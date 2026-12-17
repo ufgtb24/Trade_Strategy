@@ -231,3 +231,159 @@ def test_small_ratio_split_untouched():
     closes = [10.0, 10.1, 9.9, 10.0, 10.05, 6.8, 6.7, 6.9, 6.75, 6.8, 6.85, 6.7]
     out = dd._fix_unapplied_splits(_split_frame(closes, 6, 1.5))
     assert out["Close"].tolist() == closes
+
+
+class _FakeClash:
+    """扮演 clash 控制接口:分组表 + 当前选择,GET 读、PUT 切。"""
+
+    def __init__(self, claude_now="HTTP isp.decodo.com:10001", node_now="HTTP isp.decodo.com:10001"):
+        self.proxies = {
+            "openAI": {"type": "Selector", "now": claude_now},
+            "🔰 节点选择": {"type": "Selector", "now": node_now},
+            "HTTP isp.decodo.com:10001": {"type": "HTTP"},
+            "HK - 01": {"type": "Trojan"},
+            "HK - 02": {"type": "Trojan"},
+            "♻️ 自动选择 - HK": {"type": "URLTest", "now": "HK - 01"},
+        }
+        self.puts = []
+        self.reject = False  # 为真时扮演 clash 拒绝 PUT:回错误信息、不切(curl -s 照样退出 0)
+
+    def api(self, path, method="GET", data=None):
+        import json
+        import urllib.parse
+        if path == "/proxies":
+            return json.dumps({"proxies": self.proxies})
+        group = urllib.parse.unquote(path[len("/proxies/"):])
+        if method == "PUT":
+            self.puts.append((group, json.loads(data)["name"]))
+            if self.reject:
+                return '{"message":"Proxy does not exist"}'
+            self.proxies[group]["now"] = json.loads(data)["name"]
+            return ""
+        return json.dumps(self.proxies[group])
+
+
+def _rotation_env(monkeypatch, tmp_path, clash):
+    dd = _load_module()
+    monkeypatch.setattr(dd, "_clash_api", clash.api)
+    monkeypatch.setattr(dd, "NODE_RUN_FILE", str(tmp_path / "state" / "node.json"))
+    monkeypatch.setattr(dd.time, "sleep", lambda s: None)
+    return dd
+
+
+def test_rotation_refuses_when_claude_follows_node_group(monkeypatch, tmp_path):
+    """Claude 的分组跟着「🔰 节点选择」走(直接或经别的分组)时,一个节点都不切就拒绝。"""
+    for claude_now in ("🔰 节点选择", "♻️ 自动选择 - HK"):
+        clash = _FakeClash(claude_now=claude_now)
+        if claude_now != "🔰 节点选择":
+            clash.proxies["♻️ 自动选择 - HK"]["now"] = "🔰 节点选择"
+        dd = _rotation_env(monkeypatch, tmp_path, clash)
+        with pytest.raises(RuntimeError, match="Claude"):
+            dd._begin_node_rotation()
+        assert clash.puts == []
+        assert dd._read_node_run() is None
+
+
+def test_rotation_refuses_without_claude_group(monkeypatch, tmp_path):
+    clash = _FakeClash()
+    del clash.proxies["openAI"]
+    dd = _rotation_env(monkeypatch, tmp_path, clash)
+    with pytest.raises(RuntimeError, match="openAI"):
+        dd._begin_node_rotation()
+    assert clash.puts == []
+
+
+def test_rotation_records_and_restores(monkeypatch, tmp_path):
+    """正常一轮:开跑写下原节点,收尾切回原节点并删记录。"""
+    clash = _FakeClash()
+    dd = _rotation_env(monkeypatch, tmp_path, clash)
+    original, hk = dd._begin_node_rotation()
+    assert original == "HTTP isp.decodo.com:10001" and hk == ["HK - 01", "HK - 02"]
+    assert dd._read_node_run()["node"] == original
+    dd._switch_clash_node("HK - 02")
+    dd._end_node_rotation(original)
+    assert clash.proxies["🔰 节点选择"]["now"] == original
+    assert dd._read_node_run() is None
+
+
+def test_restore_failure_keeps_record(monkeypatch, tmp_path):
+    """收尾切不回去(clash 没响应)时留着记录,下次开跑补上。"""
+    clash = _FakeClash()
+    dd = _rotation_env(monkeypatch, tmp_path, clash)
+    original, _ = dd._begin_node_rotation()
+
+    def _down(*a, **kw):
+        raise RuntimeError("clash 没响应")
+    monkeypatch.setattr(dd, "_clash_api", _down)
+    with pytest.raises(RuntimeError):
+        dd._end_node_rotation(original)
+    assert dd._read_node_run()["node"] == original
+
+
+def test_killed_run_is_restored_next_time(monkeypatch, tmp_path):
+    """上次被强杀、节点停在 HK 上:下次开跑先切回记录里的原节点,再把它当原节点。"""
+    clash = _FakeClash(node_now="HK - 02")
+    dd = _rotation_env(monkeypatch, tmp_path, clash)
+    import json
+    import os
+    os.makedirs(os.path.dirname(dd.NODE_RUN_FILE))
+    with open(dd.NODE_RUN_FILE, "w") as f:
+        json.dump({"node": "HTTP isp.decodo.com:10001", "pid": 4194304}, f)
+    original, _ = dd._begin_node_rotation()
+    assert clash.puts == [("🔰 节点选择", "HTTP isp.decodo.com:10001")]
+    assert original == "HTTP isp.decodo.com:10001"
+    assert dd._read_node_run() == {"node": original, "pid": os.getpid()}
+
+
+def test_stale_record_leaves_user_choice(monkeypatch, tmp_path):
+    """记录过时、但用户之后自己把节点改成了非 HK 的:不动用户的选择。"""
+    clash = _FakeClash(node_now="♻️ 自动选择 - HK")
+    dd = _rotation_env(monkeypatch, tmp_path, clash)
+    import json
+    import os
+    os.makedirs(os.path.dirname(dd.NODE_RUN_FILE))
+    with open(dd.NODE_RUN_FILE, "w") as f:
+        json.dump({"node": "HTTP isp.decodo.com:10001", "pid": 4194304}, f)
+    original, _ = dd._begin_node_rotation()
+    assert clash.puts == []
+    assert original == "♻️ 自动选择 - HK"
+
+
+def test_refuses_while_another_download_runs(monkeypatch, tmp_path):
+    """记录里的进程还活着且是本脚本:另一个下载在跑,拒绝,不切节点、不动记录。"""
+    import json
+    import os
+    import subprocess
+    clash = _FakeClash(node_now="HK - 01")
+    dd = _rotation_env(monkeypatch, tmp_path, clash)
+    other = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)", "data_download.py"])
+    try:
+        os.makedirs(os.path.dirname(dd.NODE_RUN_FILE))
+        rec = {"node": "HTTP isp.decodo.com:10001", "pid": other.pid}
+        with open(dd.NODE_RUN_FILE, "w") as f:
+            json.dump(rec, f)
+        with pytest.raises(RuntimeError, match="另一个下载"):
+            dd._begin_node_rotation()
+        assert clash.puts == []
+        assert dd._read_node_run() == rec
+    finally:
+        other.kill()
+        other.wait()
+
+
+def test_rejected_switch_is_not_taken_as_done(monkeypatch, tmp_path):
+    """clash 悄悄拒绝切换时:收尾不删记录;下次开跑补复原又被拒,就停下、不把 HK 记成原节点。"""
+    clash = _FakeClash()
+    dd = _rotation_env(monkeypatch, tmp_path, clash)
+    original, _ = dd._begin_node_rotation()
+    dd._switch_clash_node("HK - 01")
+    clash.reject = True
+    with pytest.raises(RuntimeError, match="没成功"):
+        dd._end_node_rotation(original)
+    rec = dd._read_node_run()
+    assert rec["node"] == original
+
+    monkeypatch.setattr(dd, "_download_alive", lambda pid: False)  # 当作上一个进程已被强杀
+    with pytest.raises(RuntimeError, match="没成功"):
+        dd._begin_node_rotation()
+    assert dd._read_node_run() == rec

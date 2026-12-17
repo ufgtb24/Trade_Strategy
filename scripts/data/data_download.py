@@ -42,6 +42,16 @@ CLASH_PROXY = "http://127.0.0.1:7897"
 # 单节点 ~5.7/s。下载完成后复原到开跑前用户选的节点(启动时现读, 不写死)。
 CLASH_CFG = "/home/yu/.local/share/io.github.clash-verge-rev.clash-verge-rev/clash-verge.yaml"
 CLASH_GROUP = "🔰 节点选择"
+# Claude 的流量走这个分组。它直选 isp、不跟着 CLASH_GROUP 走, 切 CLASH_GROUP 才
+# 不影响 Claude; 这个前提开跑前现查(_check_claude_independent), 不成立就不切。
+CLAUDE_GROUP = "openAI"
+# 切节点的运行记录: 开跑时写下用户原来选的节点和本进程号, 正常复原后删掉。
+# 进程被强杀(kill -9、关终端、死机)时 finally 不执行, 节点会停在 HK 上; 下次
+# 开跑先照这份记录复原, 免得把 HK 节点当成「原节点」记下。记录同时当锁: 记录里
+# 的进程还活着就是另一个下载在跑, 拒绝开跑。放 ~/.local/state: 要熬过重启
+# (Clash Verge 重启后保留分组选择), 且每台机器各一份(datasets/ 经 Syncthing
+# 两台机器共享, 不能放那里)。
+NODE_RUN_FILE = os.path.expanduser("~/.local/state/trade_strategy/data_download_node.json")
 # 真实出口节点的协议类型(排除 Selector/URLTest/Fallback/LoadBalance 等分组)
 _REAL_PROXY_TYPES = ("Socks5", "Vmess", "Trojan", "HTTP", "Tuic", "Hysteria2",
                      "Shadowsocks", "Socks", "SSR", "WireGuard")
@@ -85,11 +95,19 @@ def _current_clash_node():
 
 
 def _switch_clash_node(name):
-    """切「🔰 节点选择」到指定节点(经 clash unix socket API)。"""
+    """切「🔰 节点选择」到指定节点(经 clash unix socket API), 切完读回核对。
+
+    clash 拒绝时(节点名已不存在、密钥不对)回 4xx, 但 curl -s 照样退出 0, 不读回
+    就会把没切成当成切成了——收尾时删掉运行记录、开跑时把还停着的 HK 节点记成
+    原节点。读回不一致就抛错。
+    """
     import urllib.parse
     _clash_api("/proxies/" + urllib.parse.quote(CLASH_GROUP),
                method="PUT", data='{"name":"%s"}' % name)
     time.sleep(1.0)
+    now = _current_clash_node()
+    if now != name:
+        raise RuntimeError(f"切「{CLASH_GROUP}」到 {name} 没成功, 现在是 {now}")
 
 
 def _probe_yahoo():
@@ -111,15 +129,13 @@ def _probe_yahoo():
         return False
 
 
-def _get_hk_nodes():
-    """动态读 clash 里所有 HK 真实出口节点(排除分组), 替代写死的 HK_NODES。
+def _get_hk_nodes(proxies):
+    """从 clash 的节点表(GET /proxies 的 proxies 项)取所有 HK 真实出口节点(排除分组)。
 
-    机场订阅更新节点(改名/删改)后无需手动维护列表; 每次下载启动时从 clash
-    API(GET /proxies)现读, 只取 name 以 "HK" 开头且 type 是真实协议的节点。
-    读不到则抛 RuntimeError——clash 没开/API 变了时直接报错, 不静默降级。
+    机场订阅更新节点(改名/删改)后无需手动维护列表; 每次下载启动时现读, 只取
+    name 以 "HK" 开头且 type 是真实协议的节点。一个都没有则抛 RuntimeError——
+    clash 没开/API 变了时直接报错, 不静默降级。
     """
-    import json
-    proxies = json.loads(_clash_api("/proxies"))["proxies"]
     hk = sorted(
         name for name, p in proxies.items()
         if name.startswith("HK") and p.get("type") in _REAL_PROXY_TYPES
@@ -127,6 +143,89 @@ def _get_hk_nodes():
     if not hk:
         raise RuntimeError("clash 里没有 HK 真实节点, 无法轮换下载")
     return hk
+
+
+def _check_claude_independent(proxies):
+    """确认 Claude 的流量不跟着 CLASH_GROUP 走, 否则拒绝开跑。
+
+    从 CLAUDE_GROUP 顺着各分组当前的选择往下走到真实节点; 途中经过 CLASH_GROUP,
+    切它就会把 Claude 切到 HK(Anthropic 不支持香港)。找不到 CLAUDE_GROUP 时
+    无法确认, 同样拒绝。
+    """
+    if CLAUDE_GROUP not in proxies:
+        raise RuntimeError(f"clash 里找不到「{CLAUDE_GROUP}」分组, 无法确认切节点不影响 Claude, 不开跑")
+    path, name = [], CLAUDE_GROUP
+    while name in proxies and "now" in proxies[name] and name not in path:
+        path.append(name)
+        name = proxies[name]["now"]
+    if CLASH_GROUP in path:
+        raise RuntimeError(f"Claude 的流量经「{' → '.join(path)}」跟着「{CLASH_GROUP}」走, "
+                           f"切它会把 Claude 切到 HK, 不开跑; 先把「{CLAUDE_GROUP}」改成直选 isp")
+
+
+def _read_node_run():
+    """读切节点的运行记录 {"node": 原节点, "pid": 进程号}; 没有记录时为 None。"""
+    import json
+    try:
+        with open(NODE_RUN_FILE) as f:
+            return json.load(f)
+    except FileNotFoundError:
+        return None
+
+
+def _download_alive(pid):
+    """进程号 pid 还活着且是本脚本(不是本进程)时为真; 进程号被别的程序复用不算。"""
+    if pid == os.getpid():
+        return False
+    try:
+        with open(f"/proc/{pid}/cmdline", "rb") as f:
+            return b"data_download" in f.read()
+    except OSError:
+        return False
+
+
+def _begin_node_rotation():
+    """切节点之前的检查与记录, 都过了才返回 (用户原来选的节点, HK 节点列表)。
+
+    依次: ① Claude 的流量不跟着 CLASH_GROUP 走; ② 没有别的下载在跑; ③ 上次下载
+    没复原就先复原(仅当节点还停在轮换用的 HK 节点上; 用户之后自己改过就不动);
+    ④ 记下现在的节点作为原节点, 写运行记录(独占创建, 两个下载同时开跑只有一个
+    写得进)。任何一步失败时都还没切过节点, 直接抛出即可。
+    """
+    import json
+    proxies = json.loads(_clash_api("/proxies"))["proxies"]
+    _check_claude_independent(proxies)
+    hk_nodes = _get_hk_nodes(proxies)
+
+    rec = _read_node_run()
+    if rec is not None:
+        if _download_alive(rec["pid"]):
+            raise RuntimeError(f"另一个下载(进程 {rec['pid']})正在切节点, 不能同时跑; 等它结束再跑")
+        now = _current_clash_node()
+        if now in hk_nodes and now != rec["node"]:
+            _switch_clash_node(rec["node"])
+            print(f"上次下载没复原节点(进程被强杀?), 已复原 -> {rec['node']}")
+        else:
+            print(f"上次下载留下了复原记录, 但当前节点 {now} 不是轮换用的 HK 节点, 不动它")
+        if _read_node_run() != rec:  # 这期间另一个下载清掉过时记录、写了自己的
+            raise RuntimeError("另一个下载刚开跑, 不能同时跑; 等它结束再跑")
+        os.remove(NODE_RUN_FILE)
+
+    original = _current_clash_node()
+    os.makedirs(os.path.dirname(NODE_RUN_FILE), exist_ok=True)
+    try:
+        fd = os.open(NODE_RUN_FILE, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644)
+    except FileExistsError:
+        raise RuntimeError("另一个下载刚开跑, 不能同时跑; 等它结束再跑") from None
+    with os.fdopen(fd, "w") as f:
+        json.dump({"node": original, "pid": os.getpid()}, f, ensure_ascii=False)
+    return original, hk_nodes
+
+
+def _end_node_rotation(original):
+    """复原到原节点; 复原成功才删运行记录, 失败时留着它让下次开跑补上。"""
+    _switch_clash_node(original)
+    os.remove(NODE_RUN_FILE)
 
 # 每个 worker 进程独立持有一个 curl_cffi session（惰性初始化，
 # 避免 multiprocessing fork 时共享底层连接 fd 导致的竞态）。
@@ -613,16 +712,22 @@ if __name__ == "__main__":
     # 任何残留子进程。函数 multi_download_stock 本身不再触碰 signal 模块，
     # 以便 UI 等非主线程调用方可以安全复用它。
     def _cli_stop(signum, frame):
-        print("Received signal, exiting...")
         # 主进程主动 SIGKILL 所有 daemon workers，否则 workers 卡在 libcurl
         # C 层不响应 Python 信号，主进程的 p.join() 要等每个 worker 慢慢
         # curl timeout 才返回，Ctrl-C 后 shell 感觉像"按了没反应"。
         for _p in multiprocessing.active_children():
             _p.kill()
+        try:
+            print("Received signal, exiting...")
+        except OSError:
+            pass  # 终端已关(SIGHUP)时写不出去, 不能因此跳过退出
         sys.exit(0)
 
     signal.signal(signal.SIGINT, _cli_stop)
     signal.signal(signal.SIGTERM, _cli_stop)
+    # 关掉终端标签页发的是 SIGHUP, 默认动作直接结束进程、不走 finally, 节点就
+    # 停在 HK 上; 同样转成正常退出, 让 finally 复原节点。
+    signal.signal(signal.SIGHUP, _cli_stop)
 
     # 走不走代理由顶部 CLASH_PROXY 常量控制：现值 = 走 clash 出口绕开直连惩罚;
     # 直连主 IP 恢复后置 None 即切回直连。无需再 shell 清 env。
@@ -653,10 +758,9 @@ if __name__ == "__main__":
         print("load online stock list")
         all_tickers = get_us_tickers_fast()
 
-    # 切节点前先记下用户当前的选择与 HK 节点列表; 这两步失败时还没切过任何
+    # 切节点前的检查与记录(见 _begin_node_rotation); 它失败时还没切过任何
     # 节点, 直接报错退出, 不需要复原。
-    original_node = _current_clash_node()
-    hk_nodes = _get_hk_nodes()
+    original_node, hk_nodes = _begin_node_rotation()
     print(f"当前节点: {original_node}, 可轮换 HK 节点 {len(hk_nodes)} 个")
 
     # Start downloading stock data for all tickers
@@ -677,8 +781,9 @@ if __name__ == "__main__":
             rotate_every=ROTATE_EVERY,
         )
     finally:
-        # 无论成功/失败/中断, 复原用户开跑前的节点选择
-        _switch_clash_node(original_node)
+        # 无论成功/失败/中断, 复原用户开跑前的节点选择; 被强杀时这里不执行,
+        # 由下次开跑照运行记录补上
+        _end_node_rotation(original_node)
         print(f"已复原节点 -> {original_node}")
     # 统计并输出耗时，格式为几分几秒
     elapsed = datetime.datetime.now() - start_time
