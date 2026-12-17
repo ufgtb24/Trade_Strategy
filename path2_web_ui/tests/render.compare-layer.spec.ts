@@ -8,13 +8,13 @@
 // 第二段的 link tag、diff tag、chance_high 与档位小字(detected_only / qualified_only)仍一个都不许出现。
 import { describe, it, expect } from 'vitest'
 import {
-  ANNOTATION_UNDER_SERIES, CHIP_BG, COMPARE_BRACKET_ROW_H, DIM_OPACITY, INK, LANE_LINE, LANE_PAD, TITLE_BG, UNMAPPED_EDGE, VERMILION,
+  ANNOTATION_UNDER_SERIES, CHIP_BG, CHIP_BG_ON_STRIPE, COMPARE_BRACKET_ROW_H, DIM_OPACITY, INK, LANE_LINE, LANE_PAD, TITLE_BG, UNMAPPED_EDGE, VERMILION,
   annotateLayer, bracketGeometry, buildAnnotateSubOption,
   bracketContentBottom, bracketPick, bracketRects, laneGeometry, packBrackets, type BracketItem, type CompareMarks,
 } from '../src/render/annotateLanes'
 import { buildSubDecorGraphics, buildSubOption, computeEventData, makeRenderBracket } from '../src/render/chart'
 import {
-  computeSubGeometry, BAND_TOP_PAD, BAND_LANE_H, HITS_FILL, USER_APP_EDGE_COLOR, USER_APP_EDGE_H, USER_APP_GAP,
+  computeSubGeometry, BAND_STRIPE_OPAQUE, BAND_TOP_PAD, BAND_LANE_H, HITS_FILL, USER_APP_EDGE_COLOR, USER_APP_EDGE_H, USER_APP_GAP,
 } from '../src/render/subGeometry'
 import { buyDaysOf } from '../src/render/fold'
 import { NO_HIGHLIGHT, type Highlight } from '../src/render/selHighlight'
@@ -234,7 +234,7 @@ describe('合进的主视图副图', () => {
                                     [{ feature: '站上新平台' }, { tag: 'app_only', tagTip: bi('why app_only', '为什么 app_only') }])
     const t = g.filter(x => x.type === 'text').map(x => x.style)
     expect(t[0].text).toBe('{n|plateau}  {biz|站上新平台}')
-    expect(t[0].rich.biz.backgroundColor).toBe(CHIP_BG)
+    expect(t[0].rich.biz.backgroundColor).toBe(CHIP_BG_ON_STRIPE)   // 第 0 条垫隔行灰条,名字底深一档
     expect(t[0].rich.biz.fontFamily).toBeUndefined()
     expect(t[1].text).toBe('{n|step}  {tag|app_only}')
     expect(t[1].rich.tag.fontFamily).toMatch(/mono/i)
@@ -248,6 +248,14 @@ describe('合进的主视图副图', () => {
     try { expect(titles[1].tooltip.formatter()).toContain('为什么 app_only') } finally { tipLang.value = 'en' }
     const plain = buildSubDecorGraphics(geom.bandGeom, geom.bracketH, ['plateau', 'step'], false, 800)
     expect(plain.filter(x => x.type === 'text').map(x => x.style.text)).toEqual(['plateau', 'step'])
+  })
+  it('band 表头的特征名底:隔行灰条那几条用 CHIP_BG_ON_STRIPE,白行用 CHIP_BG(两处都和这一行的底拉开深浅)', () => {
+    const geom = computeSubGeometry({ bracketLaneCount: 0, bandLaneCounts: [1, 1, 1] })
+    const g = buildSubDecorGraphics(geom.bandGeom, geom.bracketH, ['plateau', 'step', 'new_plat'], false, 800, 1, {},
+                                    [{ feature: '站上新平台' }, { feature: '放量' }, { feature: '稳定' }])
+    const t = g.filter(x => x.type === 'text').map(x => x.style)
+    expect(t.map(x => x.backgroundColor)).toEqual([BAND_STRIPE_OPAQUE, '#ffffff', BAND_STRIPE_OPAQUE])
+    expect(t.map(x => x.rich.biz.backgroundColor)).toEqual([CHIP_BG_ON_STRIPE, CHIP_BG, CHIP_BG_ON_STRIPE])
   })
   it('buildSubOption 读 input.hoverBand(反馈面板悬停的 node):那一行垫浅蓝底、描中蓝边;不给不画', () => {
     const bundle = computeEventData(bars, [ev('plateau', 1, 4), ev('step', 2, 2)], [], input)

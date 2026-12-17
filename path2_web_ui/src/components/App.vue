@@ -76,7 +76,8 @@ onBeforeUnmount(() => window.removeEventListener('pointerdown', keepFocusOnDisab
    --ink-empty  空着的状态(如空页、占位)
    --line       面板分隔线;--line-strong 输入框边;--line-soft 页签栏下沿;--bar-bg 找图清单表头的底色(页头、图头是白底)
    --chip-bg    不在输入框里的业务内容(用户起的名字、清单里的股票代码)的浅灰底:白底上要看得出,和 --line-soft 同值;
-                画布里画的、悬停框里的同一种底用 render/annotateLanes.ts 的 CHIP_BG(同值,测试核对)
+                画布里画的、悬停框里的同一种底用 render/annotateLanes.ts 的 CHIP_BG(同值,测试核对);副图 band 表头
+                隔行灰条上的名字底深一档,用同一文件的 CHIP_BG_ON_STRIPE(在灰条上和在白底上一样看得出)
    --hover-bg   清单行悬停的底:比 --chip-bg 深一档,行里名字的浅灰底照样看得出
    --name-max   页头上 pattern 名的最长宽度(pattern 下拉按钮、通知区 other 小块),超出截成省略号
    --edge-bg    左右栏栏边开着时的底(一大条浅灰面,不是名字的底,比 --chip-bg 浅一档,见 ColumnEdge.vue) */

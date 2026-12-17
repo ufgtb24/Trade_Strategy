@@ -1,6 +1,6 @@
 <template>
   <!-- 栏和图之间的栏边:开着时拖它改宽度;能收起的栏另有一个小箭头。收起后栏缩成这条栏边,点栏边或箭头打开 -->
-  <div class="column-edge" :class="[side, { collapsed, dragging }]" :data-testid="tid"
+  <div class="column-edge" :class="[side, { collapsed, dragging }]" :data-testid="tid" :style="EDGE_STYLE"
        :title="tipText(collapsed ? openTip : DRAG_TIP)"
        @pointerdown="onPointerDown" @pointermove="onPointerMove" @pointerup="onPointerUp"
        @pointercancel="onPointerUp" @click="onStripClick">
@@ -22,6 +22,7 @@
  */
 import { computed, ref } from 'vue'
 import { bi, tipText, type Bi } from '../i18n/tipText'
+import { EDGE_W } from './columnLayout'
 
 const props = defineProps<{
   side: 'left' | 'right'
@@ -39,6 +40,8 @@ const emit = defineEmits<{
 }>()
 
 const DRAG_TIP = bi('drag to change the width', '拖动改宽度')
+/** 宽度取 columnLayout.ts 的 EDGE_W(图头按图那一列收起时要算右栏的栏边占多宽,两处同一个数) */
+const EDGE_STYLE = { width: `${EDGE_W}px` }
 const dragging = ref(false)
 let x0 = 0
 let pointerId = -1
@@ -82,7 +85,7 @@ function onStripClick() {
    拖动时再深一档 --line;收着时整条用 --line-soft,比开着时深,一眼看得出这里收着一栏,悬停 --line。
    箭头是程序固定符号,黑色、等宽。灰都取自 App.vue 的 :root 变量(用户确认过的安全色板) */
 .column-edge {
-  flex: none; position: relative; width: 10px; min-height: 0;
+  flex: none; position: relative; min-height: 0;   /* 宽度见 EDGE_STYLE */
   border-left: 1px solid var(--line); border-right: 1px solid var(--line);
   background: var(--edge-bg); cursor: col-resize; user-select: none; touch-action: none;
 }

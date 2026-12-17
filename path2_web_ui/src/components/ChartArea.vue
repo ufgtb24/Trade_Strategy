@@ -1,14 +1,15 @@
 <template>
-  <div class="chart-area" :class="{ 'no-sidebar': !annotating && !showSidebar, annotating }">
+  <div ref="areaEl" class="chart-area" :class="{ 'no-sidebar': !annotating && !showSidebar, annotating }">
     <!-- 显示设置(显示档位、node 显隐、副图缩放、拓扑面板与滑块的开关)在图头最右的 display 弹层(DisplaySettings.vue);
          提示与休眠草稿在页头的通知区(NoticeArea.vue);扫描的 active pattern 下拉与参数 chip 在页头扫描块(TopBar.vue)。
          图那一列从图头开始,上面没有整宽的行 -->
     <!-- 图那一列(图头 + K 线)+ 右栏(annotate / compare 是标注侧栏,app / 扫描块是诊断侧栏)。图头只横跨图那一列,
          右栏和它并排。右栏靠图一侧有栏边,开着时拖它改宽度;两种右栏都用栏边的小箭头或 Shift+R 收起、打开(columnKeys.ts)。
          标注侧栏收起时只藏不拆(页签、正在填的内容都留着),收着时选中、画框都不自动打开;诊断侧栏收起就是不显示(开没开
-         记在 stores/panels.ts 的 showSidebar) -->
+         记在 stores/panels.ts 的 showSidebar)。
+         图头收起多少:标注块按三种看法的图那一列里最窄的宽度(headerFitWidth),扫描块按图头自己的宽度(headerFit.ts) -->
     <div class="chart-col">
-      <ChartHeader />
+      <ChartHeader :fit-width="headerFitWidth" />
       <KlineChart />
     </div>
     <ColumnEdge class="edge" side="right" :tid="annotating ? 'ann-edge' : 'detail-edge'"
@@ -46,7 +47,8 @@ const ANN_CLOSE_TIP = bi('collapse the 标注侧栏 (Shift+R)', '收起标注侧
 const ANN_OPEN_TIP = bi('open the 标注侧栏 (Shift+R)', '打开标注侧栏（Shift+R）')
 const DETAIL_CLOSE_TIP = bi('hide the 诊断侧栏 (Shift+R)', '收起诊断侧栏（Shift+R）')
 const DETAIL_OPEN_TIP = bi('show the 诊断侧栏 (Shift+R)', '打开诊断侧栏（Shift+R）')
-import { ANN_SIZE, DETAIL_SIZE, rightDragged, rightStyle } from './columnLayout'
+import { ANN_SIZE, DETAIL_SIZE, rightDragged, rightStyle, rightWidth } from './columnLayout'
+import { narrowestChartWidth, useElementWidth, useViewportWidth } from './headerFit'
 import { useViewStore } from '../stores/view'
 import { usePanelsStore } from '../stores/panels'
 import { useAnnotationStore } from '../stores/annotation'
@@ -61,6 +63,20 @@ const { showTopology, showSidebar, annCollapsed, annWidth, detailWidth, paramsDr
 const rightEl = ref<{ $el: HTMLElement } | null>(null)   // 当前显示的那个右栏
 const annStyle = computed(() => rightStyle(annWidth.value, ANN_SIZE))
 const detailStyle = computed(() => rightStyle(detailWidth.value, DETAIL_SIZE))
+
+// 标注块里图头按三种看法的图那一列里最窄的宽度收起(换看法时图头一样高、K 线不跳,理由见 headerFit.ts):整块图区的宽度
+// 三种看法一样,减去栏边和两种右栏里开着时较宽的那个(不在显示的那个按记下的宽度算);扫描块不给,图头量自己的宽度
+const areaEl = ref<HTMLElement | null>(null)
+const areaWidth = useElementWidth(areaEl)
+const viewportW = useViewportWidth()
+const headerFitWidth = computed<number | null>(() => {
+  if (scanView.value) return null
+  const vw = viewportW.value
+  return narrowestChartWidth(areaWidth.value, [
+    annCollapsed.value ? 0 : rightWidth(annWidth.value, ANN_SIZE, vw),     // annotate、compare 的标注侧栏
+    showSidebar.value ? rightWidth(detailWidth.value, DETAIL_SIZE, vw) : 0, // app 的诊断侧栏
+  ])
+})
 let rightStart = 0
 function onRightDragStart() {
   rightStart = rightEl.value?.$el.getBoundingClientRect().width ?? 0

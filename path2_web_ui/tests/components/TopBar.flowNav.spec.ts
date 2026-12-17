@@ -9,6 +9,7 @@
 // - 别的 pattern 有轮在走(不在第 1 步)时通知区出 other 一块:名字浅灰底、写步名,点开列出来并写那句话,不切 pattern;
 //   别的 pattern 在第 1 步时不出;
 // - 还没取到进度:只有 pattern 下拉和 questions N;取失败:四步的位置写 load_failed,questions N 照常;窗口重新拿到焦点时重取;
+// - 流程面板开着时重取失败:面板随导航那一段一起没了,弹层开关跟着关上,下一次点击照常落下去、不被当成点外面吞掉;
 // - 悬停中英两版各断言一次。
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
@@ -22,8 +23,11 @@ import { usePanelsStore } from '../../src/stores/panels'
 import { setTipLang } from '../../src/i18n/tipText'
 import { flowNav, otherRounds, STEPS, STEP_TEXT, WAITING_TEXT } from '../../src/annotate/progress'
 import { useProgressStore } from '../../src/stores/progress'
+import { installPopoverGuards, usePopoverStore } from '../../src/stores/popovers'
 import type { BuyQuestion } from '../../src/annotate/questions'
 import * as api from '../../src/api'
+
+installPopoverGuards()   // 应用启动时最先挂的「点外面就关、这一下吞掉」(没有弹层开着时什么都不做)
 
 vi.mock('../../src/api', () => ({
   getSymbols: vi.fn(() => Promise.resolve([])),
@@ -213,6 +217,28 @@ describe('页头 · 流程导航', () => {
     await flushPromises()
     expect(current(w)).toEqual(['answer'])
     expect(w.find('[data-testid="next-status"]').exists()).toBe(false)
+  })
+
+  it('流程面板开着时重取失败:面板随导航那一段一起没了,弹层开关跟着关;下一次点击照常落下去,不被吞', async () => {
+    const w = await mountIt({ p: progress(3) })
+    await w.get('[data-testid="flow-caret"]').trigger('click')
+    expect(w.find('[data-testid="flow-pop"]').exists()).toBe(true)
+    expect(usePopoverStore().current).toBe('flow')
+    vi.mocked(api.getProgress).mockRejectedValue(new Error('boom'))
+    window.dispatchEvent(new Event('focus'))                     // 窗口重新拿到焦点时重取,取失败
+    await flushPromises()
+    expect(w.find('[data-testid="flow-opener"]').exists()).toBe(false)
+    expect(w.find('[data-testid="flow-pop"]').exists()).toBe(false)
+    expect(w.get('[data-testid="next-status"]').text()).toBe('load_failed')
+    expect(usePopoverStore().current).toBeNull()
+    // 下一次点 questions N(一次完整的点击:按下、松开、点击):照常跳到 questions 页。弹层开关若还记着面板开着,
+    // 这一下按在「面板和开关之外」(两者都已不在),会被当成点外面吞掉,什么都不发生
+    const btn = w.get('[data-testid="next-open"]').element
+    for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click']) {
+      btn.dispatchEvent(new Event(type, { bubbles: true, cancelable: true }))
+    }
+    expect(useFinderStore().tab).toBe('questions')
+    w.unmount()
   })
 })
 

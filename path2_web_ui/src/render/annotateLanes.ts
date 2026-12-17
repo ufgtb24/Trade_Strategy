@@ -13,7 +13,8 @@
  * - 他在对话里对整天下的判断(对话样本,annotate/saidSamples.ts):同样的三角与 bracket,三角描虚线、旁边写 `said`,
  *   悬停给原话;点不中(只读)。被它盖掉的页面样本画淡、不挂 ✓ / ✗,悬停写明;
  * - 暗一档:样本日之后的 K 线区盖一层 7% 的黑,K 线的形状仍看得清。
- * 轨标题里的特征名是用户写的内容,用正常字体加浅灰底(--chip-bg 同值),「⊂」、unnamed、bracket 与字母是程序
+ * 轨标题里的特征名是用户写的内容,用正常字体加浅灰底(--chip-bg 同值;副图 band 表头隔行灰条上的用深一档的
+ * CHIP_BG_ON_STRIPE),「⊂」、unnamed、bracket 与字母是程序
  * 固定文字,用等宽字体。
  *
  * compare 下这一层(annotateLayer 的 graphics + series)合进主视图那张副图(render/chart.ts 的 buildSubOption),
@@ -53,6 +54,11 @@ export const LANES_TOP = 4            // 第一条轨上方留白
 
 export const INK = '#111'             // 文字与框线一律黑
 export const CHIP_BG = '#e4e4e7'      // 用户写的内容(不在输入框里)的浅灰底,同 App.vue 的 --chip-bg(画布、悬停框里的都用它)
+/** 副图 band 表头隔行灰条(subGeometry.ts 的 BAND_STRIPE_OPAQUE ≈ #ebebeb)上的名字底:CHIP_BG 和灰条几乎一样深,
+ *  名字在灰条上看不出有底,这里深一档。比灰条深的量不少于 CHIP_BG 比白底深的量(两处对比约 1.29 与 1.27,明度差都约 9),
+ *  白行、灰条行上的名字底看着一样明显;黑字对它仍约 13.7 : 1。整条轨名垫着这一行的底色(伸进图里也是),名字底只挨着
+ *  灰条、不直接挨着格。用户靠深浅分色(测试核对这几条;取值是会话默认,待用户看图确认) */
+export const CHIP_BG_ON_STRIPE = '#d0d0d4'
 export const LANE_LINE = '#e4e4e7'    // 轨之间的分隔线,同 --line-soft
 export const SELECTED_FILL = 'rgba(0,0,0,0.10)'   // 选中的框:填浅灰(填充只表示「选中」)
 export const SELECTED_SPAN_FILL = 'rgba(0,0,0,0.06)'   // 主图 K 线区上选中的框的范围:面积大,比轨里的浅一档,免得压住 K 线

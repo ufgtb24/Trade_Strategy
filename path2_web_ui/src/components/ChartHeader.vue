@@ -1,5 +1,6 @@
 <template>
-  <!-- data-fold、data-rows:收起了哪几样、几行,只看图头(图那一列)的宽度(headerFit.ts);收起的东西由样式按它藏 -->
+  <!-- data-fold、data-rows:收起了哪几样、几行,只看宽度(标注块是三种看法的图那一列里最窄的,扫描块是图头自己的,
+       headerFit.ts);收起的东西由样式按它藏 -->
   <div ref="headEl" class="chart-header" data-testid="chart-header" :data-fold="fit.fold" :data-rows="fit.rows">
     <!-- 股票代码可以直接选中复制,旁边的按钮一键复制。类名 symbol-title-bar 与 data-symbol 是页面测试认「图开了」的记号 -->
     <div v-if="symbol" class="grp symbol-title-bar">
@@ -72,9 +73,10 @@
  * - display:按钮上常显显示设置的摘要,点开是显示设置弹层(peaks、显示档位、node 显隐、副图缩放、拓扑面板与滑块的
  *   开关,见 DisplaySettings.vue)。
  * 点 mode、tool 的按钮不算作答面板的「面板里」,面板关(换上下文);点 display 和弹层里的开关不关。
- * 宽度不够时按固定的次序收起,收起多少只看图头有多宽(界线按 compare 的最长内容定,三种看法与扫描块在同一宽度下
- * 收起的一样多,图头一样高,见 headerFit.ts):app 名收进 compare / app 按钮的悬停(运行状态留着)→ mode、tool 两个
- * 键名收进各按钮的悬停(悬停先写键名那一句)→ 改两行。app 名本身有最长宽度,超出截成省略号,完整的在悬停。
+ * 宽度不够时按固定的次序收起:app 名收进 compare / app 按钮的悬停(运行状态留着)→ mode、tool 两个键名收进各按钮的
+ * 悬停(悬停先写键名那一句)→ 改两行。收起多少只看一个宽度(界线按 compare 的最长内容定,见 headerFit.ts):标注块里
+ * 是 fitWidth,三种看法的图那一列里最窄的那个(ChartArea.vue 算),三种看法收起的一样多、图头一样高,换看法 K 线不跳;
+ * 扫描块不给 fitWidth,按图头自己的宽度。app 名本身有最长宽度,超出截成省略号,完整的在悬停。
  */
 import { computed, ref } from 'vue'
 import { storeToRefs } from 'pinia'
@@ -114,9 +116,14 @@ const ann = useAnnotationStore()
 const appLink = useAppLinkStore()
 const brush = useBrushStore()
 
+const props = defineProps<{
+  /** 按多宽收起:标注块给三种看法的图那一列里最窄的宽度(0 = 量不到,按最宽);不给(扫描块)按图头自己的宽度 */
+  fitWidth?: number | null
+}>()
+
 const headEl = ref<HTMLElement | null>(null)
 const headWidth = useElementWidth(headEl)
-const fit = computed(() => chartHeaderFit(headWidth.value))
+const fit = computed(() => chartHeaderFit(props.fitWidth ?? headWidth.value))
 /** 键名收起时,按钮的悬停先写键名那一句 */
 const keysHidden = computed(() => fit.value.fold === 'keys')
 const modeTip = (t: Bi): Bi => keysHidden.value ? biJoin([MODE_KEY_LINE, t], '\n') : t

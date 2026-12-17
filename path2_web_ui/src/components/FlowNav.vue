@@ -71,7 +71,7 @@
  *   questions N 照常;这两种时候没有打开面板的那一段。
  * 别的 pattern 有轮在走时导航不改说它,由通知区的 other 一块说(NoticeArea.vue)。
  */
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useAnnotationStore } from '../stores/annotation'
 import { useFinderStore } from '../stores/finder'
 import { usePopoverStore } from '../stores/popovers'
@@ -129,6 +129,9 @@ onMounted(() => {
   ]
 })
 onBeforeUnmount(() => { for (const off of offs) off() })
+/** 面板画不出来了(窗口重新拿到焦点时取进度失败,打开面板的那一段和面板一起没了):关上,别让弹层开关还记着它开着
+ *  ——不然下一次点哪里都被当成「点外面」吞掉(stores/popovers.ts),白点一下。同 NoticeArea.vue 里那种通知没了就关下拉 */
+watch(() => !!(prog.nav && prog.numbers), (shown) => { if (!shown) pop.close(KEY) })
 </script>
 
 <style scoped>

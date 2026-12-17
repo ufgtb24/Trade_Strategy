@@ -4,22 +4,27 @@ import { join } from 'node:path'
 import { REPO, routeTo, startBackend, stopBackend, type Backend } from './annotateHelpers'
 import { apiBase } from './ports'
 import { NEW_STEP_SEED, openSeedChart, smallScanName, useSeedScan } from './smallScan'
-import { CHART_ONE_ROW_MIN, PAGE_ONE_ROW_MIN, type ChartFold } from '../src/components/headerFit'
+import { CHART_ONE_ROW_MIN, PAGE_ONE_ROW_MIN, chartHeaderFit, type ChartFold } from '../src/components/headerFit'
 
 /**
  * 页头、图头的高度只看宽度(src/components/headerFit.ts):
  * 1. 用户的宽度(1640×850,左栏定在 220 宽,右栏照默认)下两条头都是一行,annotate 下 K 线区上沿 ≤ 71(页头 + 图头 +
  *    留白,纵向的底线);annotate、compare、app 来回切,来了 same_name、conflict、save rejected、撤销那一行,开关 peaks,
- *    开关拓扑浮窗:每种看法里 K 线区(主图的 grid)的上沿与高度每次都一样;三种看法之间两条头的行数与高度、K 线那一块
- *    (.kline-wrap-v2)的上沿与高度都一样(主图顶上的留白 annotate 8、compare / app 40,是看法本身定的,不比;compare 有
- *    标注侧栏、app 默认没有右栏,图那一列不一样宽,收起多少可以不同)。左栏拖宽到 compare 那一列只剩 965 宽(左栏的大涨段
- *    清单到了以后的样子)时三种看法照样都是一行、一样高;
+ *    开关拓扑浮窗:每种看法里 K 线区(主图的 grid)的上沿与高度每次都一样;三种看法之间两条头的行数与高度、图头收起多少、
+ *    K 线那一块(.kline-wrap-v2)的上沿与高度都一样(主图顶上的留白 annotate 8、compare / app 40,是看法本身定的,不比;
+ *    compare 有标注侧栏、app 默认没有右栏,图那一列不一样宽,三种看法都按其中最窄的那一列收起)。左栏拖宽到 compare 那一列
+ *    只剩 965 宽(左栏的大涨段清单到了以后的样子)时三种看法照样都是一行、一样高,都收起 app 名(app 那一列自己放得下
+ *    全露,也照 compare 那一列收);
  * 2. 扫描块同样量一遍:开关拓扑浮窗、来了休眠草稿、点亮 brush、开显示设置,K 线区不动;两条头和 K 线那一块与标注块一样高;
  * 3. 收窄:页头到 PAGE_ONE_ROW_MIN 以下整条两行、第二行是通知区和 tip;图那一列(左右栏收起,宽度就是图头的宽度)跨过
  *    各条界线时依次收起 app 名、mode / tool 键名、改两行;同一宽度下三种看法收起的一样多、图头一样高;两条头一起按宽度
  *    变,K 线那一块的上沿随之移动;
  * 4. 最长的内容(很长的 pattern 名、round 两位数、questions 三位数、fixing / to_merge 两位数、四种通知;最宽的五个字母的
- *    股票代码、12 个字符的 app 名、运行状态和 peaks 都是 load_failed)在界线上刚好排成一行,不叠、不出界,undo、ok 露着。
+ *    股票代码、12 个字符的 app 名、运行状态和 peaks 都是 load_failed)在界线上刚好排成一行,不叠、不出界,undo、ok 露着;
+ * 5. 三种看法的图那一列不一样宽(标注侧栏开着、诊断侧栏收着):compare 那一列跨过界线时 app 那一列还宽,三种看法仍收起
+ *    一样多、一样高,都按最窄的 compare 那一列算;
+ * 6. 诊断侧栏开着且比标注侧栏宽:app 那一列最窄,三种看法都按它收起(只按 compare 那一列算会把 app 判成一行全露、
+ *    放不下),app 下图头各组不叠、不出界。
  * 通知用 __e2e.ann() 直接放进标注 store,长内容用接口转发改写 /progress、/questions、/mappings,让 /preview、/peaks 失败。
  * 截图挂在测试结果里(heights-*.png);PATH2_E2E_SHOTS 给了目录时另复制一份。
  *
@@ -68,6 +73,19 @@ const frame = (l: Layout) => ({ rows: l.rows, bar: l.bar, headRows: l.headRows, 
 const expectLayout = (page: Page, want: Layout) => expect.poll(() => layout(page)).toEqual(want)
 
 const viewOf = (page: Page, k: string) => page.evaluate(key => (window as any).__e2e.view[key], k)
+const headWidth = async (page: Page) => (await page.getByTestId('chart-header').boundingBox())!.width
+/** 图头里露着的各样(代码、mode、tool、app 名、运行状态、display)都在图头里面,两两不叠 */
+const headPartsFit = (page: Page) => page.evaluate(() => {
+  const head = document.querySelector('[data-testid="chart-header"]')!.getBoundingClientRect()
+  const sel = ['.symbol-title-bar', 'mode-group', 'tool-group', 'linked-app', 'app-status', 'display-group']
+    .map(t => (t.startsWith('.') ? `[data-testid="chart-header"] ${t}` : `[data-testid="${t}"]`)).join(', ')
+  const parts = [...document.querySelectorAll(sel)].map(e => e.getBoundingClientRect()).filter(r => r.width > 0)
+  const inside = parts.every(r => r.left >= head.left - 0.5 && r.right <= head.right + 0.5
+                                  && r.top >= head.top - 0.5 && r.bottom <= head.bottom + 0.5)
+  const apart = parts.every((a, i) => parts.every((b, j) => j <= i || a.right <= b.left + 0.5 || b.right <= a.left + 0.5
+                                                                     || a.bottom <= b.top + 0.5 || b.bottom <= a.top + 0.5))
+  return { parts: parts.length, inside, apart }
+})
 
 /** 放进 / 清掉四种通知(直接写标注 store):same_name、conflict、撤销那一行(最近一次删除)、save rejected */
 const putNotices = (page: Page) => page.evaluate(() => {
@@ -177,6 +195,7 @@ test.describe('两条头的高度只看宽度(标注块)', () => {
     await enterLinked(page, 'compare')
     const cmp = await layout(page)
     expect(frame(cmp)).toEqual(frame(ann))
+    expect(cmp.fold).toBe(ann.fold)
     await noticesKeep(page, cmp)
     await peaksKeep(page, cmp)
     await topologyKeep(page, cmp)
@@ -185,6 +204,7 @@ test.describe('两条头的高度只看宽度(标注块)', () => {
     await enterLinked(page, 'app')
     const app = await layout(page)
     expect(frame(app)).toEqual(frame(ann))
+    expect(app.fold).toBe(ann.fold)
     await noticesKeep(page, app)
     await topologyKeep(page, app)
 
@@ -200,17 +220,22 @@ test.describe('两条头的高度只看宽度(标注块)', () => {
     await shot(page, testInfo, 'heights-annotate-notices-1640.png')
     await clearNotices(page)
 
-    // compare 那一列只剩 965 宽(左栏更宽时):三种看法都还是一行、一样高,annotate 下 K 线区上沿 ≤ 71
+    // compare 那一列只剩 965 宽(左栏更宽时):三种看法都还是一行、一样高,annotate 下 K 线区上沿 ≤ 71;app 那一列宽
+    // 965 + 320(没有标注侧栏),自己放得下全露,也照 compare 那一列收起 app 名
     await enterView(page, 'compare')
-    const cmpWidth = (await page.getByTestId('chart-header').boundingBox())!.width
+    const cmpWidth = await headWidth(page)
     await page.setViewportSize({ width: 1640 - (cmpWidth - 965), height: 850 })
-    await expect.poll(async () => (await page.getByTestId('chart-header').boundingBox())!.width).toBe(965)
+    await expect.poll(() => headWidth(page)).toBe(965)
     const seen: Layout[] = []
+    const widths: number[] = []
     for (const m of ['compare', 'app', 'annotate'] as const) {
       await enterView(page, m)
       seen.push(await layout(page))
+      widths.push(await headWidth(page))
     }
+    expect(widths[1]).toBeGreaterThanOrEqual(CHART_ONE_ROW_MIN.none)
     expect(seen.map(l => [l.rows, l.headRows])).toEqual([['1', '1'], ['1', '1'], ['1', '1']])
+    expect(seen.map(l => l.fold)).toEqual(['app', 'app', 'app'])
     expect(seen.map(frame)).toEqual([frame(seen[0]), frame(seen[0]), frame(seen[0])])
     expect(seen[2].klineTop).toBeLessThanOrEqual(71)
   })
@@ -289,6 +314,69 @@ test.describe('两条头的高度只看宽度(标注块)', () => {
       } else expect(seen[0].head).toBe(27)
       prevHead = seen[0].head
     }
+  })
+
+  test('三种看法的图那一列不一样宽:compare 那一列跨过界线时三种看法收起一样多、一样高,按最窄的一列算', async ({ page }) => {
+    // 左栏收起,标注侧栏照默认开着(320)、诊断侧栏收着:compare、annotate 那一列比 app 那一列窄 320
+    await page.addInitScript(([k]) => {
+      localStorage.setItem(k, JSON.stringify({ leftCollapsed: true, sidebar: false }))
+    }, [PANELS_KEY])
+    await openAnnotate(page, backend!)
+    await enterLinked(page, 'app')
+    await enterLinked(page, 'compare')                           // 先各跑一次,之后换看法不再等现算
+    const offset = 1640 - await headWidth(page)                  // 视口比 compare 那一列宽多少
+    const { none, keys } = CHART_ONE_ROW_MIN
+    // compare 那一列窄于全露的界线 1px(app 那一列比它宽 320,自己放得下全露);窄于 keys 的界线 1px(app 那一列自己
+    // 一行放得下)
+    for (const [w, fold, rows] of [[none - 1, 'app', '1'], [keys - 1, 'keys', '2']] as const) {
+      await enterView(page, 'compare')
+      await page.setViewportSize({ width: w + offset, height: 850 })
+      await expect.poll(() => headWidth(page)).toBe(w)
+      const seen: Layout[] = []
+      const widths: number[] = []
+      for (const m of ['compare', 'app', 'annotate'] as const) {
+        await enterView(page, m)
+        await expect.poll(async () => { const l = await layout(page); return [l.fold, l.headRows] }, `compare 那一列 ${w}、${m}`)
+          .toEqual([fold, rows])
+        seen.push(await layout(page))
+        widths.push(await headWidth(page))
+      }
+      expect(widths[1] - widths[0]).toBe(320)                    // app 那一列确实宽 320,却和 compare 收起一样多
+      expect(Math.min(...widths)).toBe(w)
+      expect(chartHeaderFit(Math.min(...widths))).toEqual({ fold, rows: Number(rows) })
+      expect(seen.map(frame)).toEqual([frame(seen[0]), frame(seen[0]), frame(seen[0])])   // 一样高,K 线不跳
+    }
+  })
+
+  test('诊断侧栏比标注侧栏宽:app 那一列最窄,三种看法都按它收起,app 下图头不溢出', async ({ page }, testInfo) => {
+    // 左栏收起,标注侧栏照默认 320,诊断侧栏开着、拖到 640:app 那一列比 compare 那一列窄 320
+    await page.addInitScript(([k]) => {
+      localStorage.setItem(k, JSON.stringify({ leftCollapsed: true, sidebar: true, detailWidth: 640 }))
+    }, [PANELS_KEY])
+    await openAnnotate(page, backend!)
+    await enterLinked(page, 'app')
+    await enterLinked(page, 'compare')
+    // compare 那一列 1100(只看它会判成全露一行),app 那一列 780(只收得下键名、要两行);视口约 1440,半屏 720 不截诊断侧栏
+    const offset = 1640 - await headWidth(page)
+    await page.setViewportSize({ width: 1100 + offset, height: 850 })
+    await expect.poll(() => headWidth(page)).toBe(1100)
+    const want = chartHeaderFit(1100 - 320)
+    expect(want).toEqual({ fold: 'keys', rows: 2 })
+    const seen: Layout[] = []
+    const widths: number[] = []
+    for (const m of ['compare', 'app', 'annotate'] as const) {
+      await enterView(page, m)
+      await expect.poll(async () => { const l = await layout(page); return [l.fold, l.headRows] }, m)
+        .toEqual([want.fold, String(want.rows)])
+      seen.push(await layout(page))
+      widths.push(await headWidth(page))
+      const fit = await headPartsFit(page)
+      expect(fit.parts, m).toBeGreaterThanOrEqual(4)
+      expect([fit.inside, fit.apart], `${m}:图头各组在图头里、不叠`).toEqual([true, true])
+      if (m === 'app') await shot(page, testInfo, 'heights-app-narrowest.png')
+    }
+    expect(widths).toEqual([1100, 780, 1100])
+    expect(seen.map(frame)).toEqual([frame(seen[0]), frame(seen[0]), frame(seen[0])])
   })
 
   test('最长的内容在界线上排成一行:不叠、不出界,undo、ok 露着', async ({ page }, testInfo) => {

@@ -1,7 +1,8 @@
 // 左右栏拖宽的几何(src/components/columnLayout.ts):左栏夹在 [最窄, 内容全宽],到了全宽记成全开;
-// 右栏夹在 [最窄, 半屏]。拖到最窄就停,不会变成收起(收起只靠箭头和快捷键)。
+// 右栏夹在 [最窄, 半屏]。拖到最窄就停,不会变成收起(收起只靠箭头和快捷键)。右栏开着时实际占多宽(rightWidth)与
+// rightStyle 的样式算出来的一致,不在显示的那个右栏也照它算(图头按三种看法里最窄的图那一列收起要用)。
 import { describe, it, expect } from 'vitest'
-import { LEFT_MIN, ANN_SIZE, leftDragged, rightDragged, rightStyle } from '../src/components/columnLayout'
+import { LEFT_MIN, ANN_SIZE, leftDragged, rightDragged, rightStyle, rightWidth } from '../src/components/columnLayout'
 const ANN_MIN = ANN_SIZE.min
 
 describe('leftDragged', () => {
@@ -39,5 +40,14 @@ describe('rightStyle', () => {
   it('没拖过用默认宽度;拖过用拖出的;都带半屏上限与最窄下限', () => {
     expect(rightStyle(null, { dflt: 320, min: 260 })).toEqual({ width: '320px', maxWidth: '50vw', minWidth: '260px' })
     expect(rightStyle(410, { dflt: 320, min: 260 })).toEqual({ width: '410px', maxWidth: '50vw', minWidth: '260px' })
+  })
+})
+
+describe('rightWidth', () => {
+  it('没拖过是默认宽度,拖过是拖出的;宽过半屏按半屏;半屏不足最窄时取最窄(同 CSS 的 min-width 压过 max-width)', () => {
+    expect(rightWidth(null, { dflt: 320, min: 260 }, 1640)).toBe(320)
+    expect(rightWidth(410, { dflt: 320, min: 260 }, 1640)).toBe(410)
+    expect(rightWidth(900, { dflt: 320, min: 260 }, 1640)).toBe(820)
+    expect(rightWidth(null, { dflt: 320, min: 300 }, 500)).toBe(300)
   })
 })
