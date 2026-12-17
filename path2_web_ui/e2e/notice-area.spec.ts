@@ -4,12 +4,14 @@ import { join } from 'node:path'
 import { REPO, routeTo, startBackend, stopBackend, type Backend } from './annotateHelpers'
 import { openDisplay } from './displayPopover'
 import { openNotice } from './noticeArea'
+import { PAGE_ONE_ROW_MIN } from '../src/components/headerFit'
 
 /**
  * 页头的通知区:
  * 1. 来了 same_name、conflict、save rejected、撤销那一行,K 线区上沿与高度、页头高度都不变(量 DOM;1920、用户的 1640、
- *    1100 三种宽度下各比一次);页头够宽(1920)时各自一块,撤销那一行在通知区最右、tip 左边;页头窄了(1100):小块合成
- *    notices N,撤销那一行截短,undo、ok 还在,页头高度仍不随通知变;
+ *    页头还排得成一行的最窄宽度(headerFit.ts 的 PAGE_ONE_ROW_MIN)三种宽度下各比一次);页头够宽(1920)时各自一块,
+ *    撤销那一行在通知区最右、tip 左边;页头窄了(一行的最窄宽度):小块合成 notices N,撤销那一行截短,undo、ok 还在,
+ *    页头高度仍不随通知变;
  * 2. save rejected 自己展开、不抢焦点:作答面板的 note 里打字不断;点外面收回成小块,这一下照常落到下面(点到 tip zh);
  *    用户自己点开的,点外面那一下照别的下拉吞掉;点 ok 小块就没了,作答面板一直开着;合并着时来了被拒,合成的那块自己展开;
  * 3. 开着作答面板时点通知小块、开下拉、点下拉里的 ok,面板不关;下拉开着时一下 Esc 只关下拉;开下拉会关掉开着的显示设置;
@@ -152,7 +154,7 @@ test.describe('页头的通知区', () => {
   test('来了 same_name、conflict、save rejected、撤销那一行:K 线区上沿与高度、页头高度不变;窄了先合小块、再截撤销那一行', async ({ page }, testInfo) => {
     await openAnnotate(page, backend!)
     const before = await layout(page)
-    await page.setViewportSize({ width: 1100, height: 850 })
+    await page.setViewportSize({ width: PAGE_ONE_ROW_MIN, height: 850 })
     await page.waitForTimeout(300)
     const narrowBefore = await layout(page)
     await page.setViewportSize({ width: 1640, height: 850 })
@@ -192,7 +194,7 @@ test.describe('页头的通知区', () => {
     await shot(page, testInfo, 'notices-header-1640.png')
 
     // 窄了:小块合成 notices 3,撤销那一行截短,undo、ok 还在;页头高度与没有通知时一样
-    await page.setViewportSize({ width: 1100, height: 850 })
+    await page.setViewportSize({ width: PAGE_ONE_ROW_MIN, height: 850 })
     await expect(page.getByTestId('notice-merged-chip')).toBeVisible()
     await expect(page.getByTestId('notice-merged-chip')).toHaveText('notices 3 ▾')
     await expect(page.getByTestId('notice-conflict-chip')).toBeHidden()
@@ -210,7 +212,7 @@ test.describe('页头的通知区', () => {
     await expect(merged.getByTestId('notice-save-list')).toBeVisible()
     await expect(merged.getByTestId('notice-conflict-list')).toContainText('W底')
     await expect(merged.getByTestId('notice-same-name-list')).toContainText('放量')
-    await shot(page, testInfo, 'notices-header-1100.png')
+    await shot(page, testInfo, 'notices-header-narrow.png')
     // 合并着时又来了一份被拒:合成的那块自己展开
     await page.keyboard.press('Escape')
     await expect(merged).toHaveCount(0)
