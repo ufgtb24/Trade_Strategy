@@ -30,97 +30,79 @@ class _ThrottleExhausted(Exception):
     区别于退市(404)/历史不足等正常跳过——用于触发节点轮换的失败计数切换。
     """
 
-# 直连主 IP 绕行出口(2026-09-06 实测): 直连主 IP 连下约 600 只后会被 Yahoo
-# 惩罚(429 / curl-28 吊连接, 实测持续 1.5h+ 未消)。串行低并发可避免触发,
-# 但被罚期间得换出口。置 CLASH_PROXY 走 clash 代理出口绕开; 主 IP 恢复后置
-# None 切回直连。显式 proxies 而非读 env——PyCharm 启动不带代理 env, 裸
-# Session 会直连被罚的主 IP。
+# 不轮换出口时的代理(如 BreakoutStrategy 的 daily_runner 调 multi_download_stock
+# 不给出口列表): 走 clash 的代理端口, 只是借用它当前的出口, 不改 clash。直连主 IP
+# 连下约 600 只后会被 Yahoo 惩罚(429 / curl-28 吊连接, 2026-09-06 实测持续
+# 1.5h+ 未消); 主 IP 恢复后置 None 切回直连。显式 proxies 而非读 env——PyCharm
+# 启动不带代理 env, 裸 Session 会直连被罚的主 IP。
 CLASH_PROXY = "http://127.0.0.1:7897"
 
-# 节点轮换(2026-09-06): 直连主 IP 被 Yahoo 惩罚期间, 用多个 HK 机场节点轮换
-# 分摊单 IP 限速——12 个 HK 节点实测各自独立出口 IP, 4 worker 并发零惩罚,
-# 单节点 ~5.7/s。下载完成后复原到开跑前用户选的节点(启动时现读, 不写死)。
-CLASH_CFG = "/home/yu/.local/share/io.github.clash-verge-rev.clash-verge-rev/clash-verge.yaml"
-CLASH_GROUP = "🔰 节点选择"
-# Claude 的流量走这个分组。它直选 isp、不跟着 CLASH_GROUP 走, 切 CLASH_GROUP 才
-# 不影响 Claude; 这个前提开跑前现查(_check_claude_independent), 不成立就不切。
-CLAUDE_GROUP = "openAI"
-# 切节点的运行记录: 开跑时写下用户原来选的节点和本进程号, 正常复原后删掉。
-# 进程被强杀(kill -9、关终端、死机)时 finally 不执行, 节点会停在 HK 上; 下次
-# 开跑先照这份记录复原, 免得把 HK 节点当成「原节点」记下。记录同时当锁: 记录里
-# 的进程还活着就是另一个下载在跑, 拒绝开跑。放 ~/.local/state: 要熬过重启
-# (Clash Verge 重启后保留分组选择), 且每台机器各一份(datasets/ 经 Syncthing
-# 两台机器共享, 不能放那里)。
-NODE_RUN_FILE = os.path.expanduser("~/.local/state/trade_strategy/data_download_node.json")
-# 真实出口节点的协议类型(排除 Selector/URLTest/Fallback/LoadBalance 等分组)
-_REAL_PROXY_TYPES = ("Socks5", "Vmess", "Trojan", "HTTP", "Tuic", "Hysteria2",
-                     "Shadowsocks", "Socks", "SSR", "WireGuard")
-ROTATE_EVERY = 400  # 每个节点下约 400 只后切下一个(低于 585 触发线, 留安全边际)
-
-def _clash_cfg(key):
-    """读 clash 运行配置里的顶层标量项(secret / external-controller-unix 等)。"""
-    try:
-        with open(CLASH_CFG) as f:
-            for line in f:
-                if line.startswith(key + ":"):
-                    return line.split(":", 1)[1].strip().strip('"').strip("'")
-    except Exception:
-        pass
-    return ""
+# 出口轮换: 用多个 HK 机场节点轮换分摊单 IP 限速——12 个 HK 节点实测各自独立
+# 出口 IP, 4 worker 并发零惩罚, 单节点 ~5.7/s。出口由 dlproxy 提供: 它另起一个
+# 私有代理进程, 每个机场节点一个本地端口, 换出口就是换端口; 它对用户的 clash
+# 只读, 本脚本也就不改 clash 的任何分组、节点和配置(clash 的分组同时管着
+# Claude 的链路, 改它是红线)。dlproxy 是用户级 skill 里的程序, 随 ~/.claude
+# 仓库同步, 不在本项目里; 在新机器上的运行条件见它的 SKILL.md。
+DLPROXY = os.path.expanduser("~/.claude/skills/dlproxy/scripts/dlproxy")
+ROTATE_EVERY = 400  # 每个出口下约 400 只后换下一个(低于 585 触发线, 留安全边际)
 
 
-def _clash_api(path, method="GET", data=None):
-    """经 clash 控制接口(unix socket)发请求, 返回响应文本。
+def _port_proxy(port):
+    """dlproxy 端口对应的代理地址(只听本机的混合端口, HTTP 与 SOCKS5 都行)。"""
+    return f"http://127.0.0.1:{port}"
 
-    socket 路径每次从配置的 external-controller-unix 现读: Clash Verge 升级会
-    挪它的位置(2026-10 实测从 /tmp/verge/ 挪到了数据目录下), 写死的旧路径会让
-    curl 连不上(exit 7)。
-    """
+
+def _dlproxy(*args):
+    """运行 dlproxy 的一个子命令, 返回它的标准输出; 失败时连同它的报错抛出。"""
     import subprocess
-    sock = _clash_cfg("external-controller-unix")
-    if not sock:
-        raise RuntimeError(f"{CLASH_CFG} 里没有 external-controller-unix, 找不到 clash 控制接口")
-    cmd = ["curl", "-s", "--unix-socket", sock,
-           "-H", "Authorization: Bearer " + _clash_cfg("secret"), "-X", method]
-    if data is not None:
-        cmd += ["-H", "Content-Type: application/json", "--data", data]
-    cmd.append("http://localhost" + path)
-    return subprocess.check_output(cmd, timeout=15).decode("utf-8", "replace")
+    if not os.access(DLPROXY, os.X_OK):
+        raise RuntimeError(f"找不到 dlproxy({DLPROXY}); 它随 ~/.claude 仓库里的 dlproxy skill 同步, "
+                           "先在这台机器上拉取该仓库")
+    r = subprocess.run([DLPROXY, *args], capture_output=True, text=True, timeout=120)
+    if r.returncode != 0:
+        raise RuntimeError(f"dlproxy {' '.join(args)} 失败: {(r.stderr or r.stdout).strip()}")
+    return r.stdout
 
 
-def _current_clash_node():
-    """读「🔰 节点选择」当前选中的节点, 供下载结束后原样复原。"""
-    import json, urllib.parse
-    return json.loads(_clash_api("/proxies/" + urllib.parse.quote(CLASH_GROUP)))["now"]
+def _begin_exits():
+    """起好 dlproxy 私有实例, 返回 (实例是不是本次起的, HK 出口列表)。
 
-
-def _switch_clash_node(name):
-    """切「🔰 节点选择」到指定节点(经 clash unix socket API), 切完读回核对。
-
-    clash 拒绝时(节点名已不存在、密钥不对)回 4xx, 但 curl -s 照样退出 0, 不读回
-    就会把没切成当成切成了——收尾时删掉运行记录、开跑时把还停着的 HK 节点记成
-    原节点。读回不一致就抛错。
+    出口列表每项是 dlproxy list --json 的一行: {"port", "region", "name", "proxy"}。
+    实例已经在跑(别的下载用 dlproxy run 起的)时照样 up: up 会把它钉住, 免得那边
+    用完把实例关掉、本脚本的出口中途全断; 不是本次起的就不由本脚本关, 留给它的
+    主人或它自己的 12 小时期限。
     """
-    import urllib.parse
-    _clash_api("/proxies/" + urllib.parse.quote(CLASH_GROUP),
-               method="PUT", data='{"name":"%s"}' % name)
-    time.sleep(1.0)
-    now = _current_clash_node()
-    if now != name:
-        raise RuntimeError(f"切「{CLASH_GROUP}」到 {name} 没成功, 现在是 {now}")
+    import json
+    started = _dlproxy("status").split()[:2] == ["state", "stopped"]
+    _dlproxy("up")
+    exits = json.loads(_dlproxy("list", "--only", "HK", "--json"))
+    if not exits:
+        raise RuntimeError("dlproxy 里没有 HK 出口, 无法轮换下载")
+    return started, exits
 
 
-def _probe_yahoo():
-    """健康探针: 拉一只已知好股(MSFT)测当前出口节点对 Yahoo 是否通。
+def _end_exits(started):
+    """本次起的 dlproxy 实例用完就关; 关不掉(还有别的程序在用)只提示, 不报错。"""
+    if not started:
+        return
+    try:
+        _dlproxy("down")
+        print("已关闭 dlproxy 私有实例")
+    except RuntimeError as e:
+        print(f"dlproxy 私有实例没关({e}); 它会在 12 小时期限到时自己退出")
 
-    节点轮换是盲切, 若切到坏节点(线路断了/被 Yahoo 针对)会让整段 rotate_every
-    只股票陷进 4 次退避重试后静默跳过——浪费大量时间且丢数据。切节点后先探
-    一次, 不通则主进程顺延到下一个节点, 坏节点只浪费一次探针(≤10s)而非整段。
+
+def _probe_yahoo(proxy):
+    """健康探针: 经 proxy 拉一只已知好股(MSFT), 测这个出口对 Yahoo 是否通。
+
+    出口轮换是盲换, 若换到坏出口(线路断了/被 Yahoo 针对)会让整段 rotate_every
+    只股票陷进退避重试后静默跳过——浪费大量时间且丢数据。换出口前先探一次,
+    不通则主进程顺延到下一个出口, 坏出口只浪费一次探针(≤10s)而非整段。
     """
     from curl_cffi import requests as _cffi
     s = _cffi.Session(impersonate="chrome")
-    if CLASH_PROXY:
-        s.proxies = {"http": CLASH_PROXY, "https": CLASH_PROXY}
+    if proxy:
+        s.proxies = {"http": proxy, "https": proxy}
     try:
         r = s.get("https://query1.finance.yahoo.com/v8/finance/chart/MSFT",
                   params={"range": "5d", "interval": "1d"}, timeout=10)
@@ -128,129 +110,29 @@ def _probe_yahoo():
     except Exception:
         return False
 
-
-def _get_hk_nodes(proxies):
-    """从 clash 的节点表(GET /proxies 的 proxies 项)取所有 HK 真实出口节点(排除分组)。
-
-    机场订阅更新节点(改名/删改)后无需手动维护列表; 每次下载启动时现读, 只取
-    name 以 "HK" 开头且 type 是真实协议的节点。一个都没有则抛 RuntimeError——
-    clash 没开/API 变了时直接报错, 不静默降级。
-    """
-    hk = sorted(
-        name for name, p in proxies.items()
-        if name.startswith("HK") and p.get("type") in _REAL_PROXY_TYPES
-    )
-    if not hk:
-        raise RuntimeError("clash 里没有 HK 真实节点, 无法轮换下载")
-    return hk
-
-
-def _check_claude_independent(proxies):
-    """确认 Claude 的流量不跟着 CLASH_GROUP 走, 否则拒绝开跑。
-
-    从 CLAUDE_GROUP 顺着各分组当前的选择往下走到真实节点; 途中经过 CLASH_GROUP,
-    切它就会把 Claude 切到 HK(Anthropic 不支持香港)。找不到 CLAUDE_GROUP 时
-    无法确认, 同样拒绝。
-    """
-    if CLAUDE_GROUP not in proxies:
-        raise RuntimeError(f"clash 里找不到「{CLAUDE_GROUP}」分组, 无法确认切节点不影响 Claude, 不开跑")
-    path, name = [], CLAUDE_GROUP
-    while name in proxies and "now" in proxies[name] and name not in path:
-        path.append(name)
-        name = proxies[name]["now"]
-    if CLASH_GROUP in path:
-        raise RuntimeError(f"Claude 的流量经「{' → '.join(path)}」跟着「{CLASH_GROUP}」走, "
-                           f"切它会把 Claude 切到 HK, 不开跑; 先把「{CLAUDE_GROUP}」改成直选 isp")
-
-
-def _read_node_run():
-    """读切节点的运行记录 {"node": 原节点, "pid": 进程号}; 没有记录时为 None。"""
-    import json
-    try:
-        with open(NODE_RUN_FILE) as f:
-            return json.load(f)
-    except FileNotFoundError:
-        return None
-
-
-def _download_alive(pid):
-    """进程号 pid 还活着且是本脚本(不是本进程)时为真; 进程号被别的程序复用不算。"""
-    if pid == os.getpid():
-        return False
-    try:
-        with open(f"/proc/{pid}/cmdline", "rb") as f:
-            return b"data_download" in f.read()
-    except OSError:
-        return False
-
-
-def _begin_node_rotation():
-    """切节点之前的检查与记录, 都过了才返回 (用户原来选的节点, HK 节点列表)。
-
-    依次: ① Claude 的流量不跟着 CLASH_GROUP 走; ② 没有别的下载在跑; ③ 上次下载
-    没复原就先复原(仅当节点还停在轮换用的 HK 节点上; 用户之后自己改过就不动);
-    ④ 记下现在的节点作为原节点, 写运行记录(独占创建, 两个下载同时开跑只有一个
-    写得进)。任何一步失败时都还没切过节点, 直接抛出即可。
-    """
-    import json
-    proxies = json.loads(_clash_api("/proxies"))["proxies"]
-    _check_claude_independent(proxies)
-    hk_nodes = _get_hk_nodes(proxies)
-
-    rec = _read_node_run()
-    if rec is not None:
-        if _download_alive(rec["pid"]):
-            raise RuntimeError(f"另一个下载(进程 {rec['pid']})正在切节点, 不能同时跑; 等它结束再跑")
-        now = _current_clash_node()
-        if now in hk_nodes and now != rec["node"]:
-            _switch_clash_node(rec["node"])
-            print(f"上次下载没复原节点(进程被强杀?), 已复原 -> {rec['node']}")
-        else:
-            print(f"上次下载留下了复原记录, 但当前节点 {now} 不是轮换用的 HK 节点, 不动它")
-        if _read_node_run() != rec:  # 这期间另一个下载清掉过时记录、写了自己的
-            raise RuntimeError("另一个下载刚开跑, 不能同时跑; 等它结束再跑")
-        os.remove(NODE_RUN_FILE)
-
-    original = _current_clash_node()
-    os.makedirs(os.path.dirname(NODE_RUN_FILE), exist_ok=True)
-    try:
-        fd = os.open(NODE_RUN_FILE, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644)
-    except FileExistsError:
-        raise RuntimeError("另一个下载刚开跑, 不能同时跑; 等它结束再跑") from None
-    with os.fdopen(fd, "w") as f:
-        json.dump({"node": original, "pid": os.getpid()}, f, ensure_ascii=False)
-    return original, hk_nodes
-
-
-def _end_node_rotation(original):
-    """复原到原节点; 复原成功才删运行记录, 失败时留着它让下次开跑补上。"""
-    _switch_clash_node(original)
-    os.remove(NODE_RUN_FILE)
-
 # 每个 worker 进程独立持有一个 curl_cffi session（惰性初始化，
 # 避免 multiprocessing fork 时共享底层连接 fd 导致的竞态）。
 # 浏览器指纹让 Yahoo 把请求当成 Chrome 而非脚本，绕过 anti-bot 延迟，
 # 相较原生 requests 单请求快 ~1.7×。
 #
-# gen = 出口节点代号, 主进程每切一次节点 +1。gen 变了就重建 session: 切节点
-# 只影响新建的连接, 复用中的 keep-alive 连接仍走旧节点(2026-10-06 实测), 不重建
-# 等于没切。
+# gen = 出口代号, 主进程每换一次出口 +1。gen 或代理地址变了就重建 session:
+# 复用中的 keep-alive 连接会一直走旧出口(2026-10-06 实测), 不重建等于没换。
 _CFFI_SESSION = None
-_CFFI_GEN = None
-def _get_cffi_session(gen=0):
-    global _CFFI_SESSION, _CFFI_GEN
-    if _CFFI_SESSION is None or gen != _CFFI_GEN:
+_CFFI_KEY = None
+def _get_cffi_session(gen=0, proxy=CLASH_PROXY):
+    global _CFFI_SESSION, _CFFI_KEY
+    if _CFFI_SESSION is None or (gen, proxy) != _CFFI_KEY:
         if _CFFI_SESSION is not None:
             try:
                 _CFFI_SESSION.close()
             except Exception:
                 pass
-        _CFFI_GEN = gen
+        _CFFI_KEY = (gen, proxy)
         _CFFI_SESSION = cffi_requests.Session(impersonate="chrome")
         # 早期「代码层设代理在 PyCharm/多进程下不稳定」是「高并发 + 代理」
         # 组合的问题; 改单 worker 串行后显式走代理已实测稳定(700 只零惩罚)。
-        if CLASH_PROXY:
-            _CFFI_SESSION.proxies = {"http": CLASH_PROXY, "https": CLASH_PROXY}
+        if proxy:
+            _CFFI_SESSION.proxies = {"http": proxy, "https": proxy}
     return _CFFI_SESSION
 
 
@@ -323,9 +205,9 @@ def _fetch_us_daily_qfq(tic, start_dt, end_dt, rate_gate=None, node_ctl=None):
     限速窗口 ~1-2 分钟）。此前各 worker 独立短退避（5/10/20s）重试，
     反而持续刷新滑动限速窗口，表现为「目录被 clear 清空后零下载零提示」。
 
-    node_ctl: 节点轮换模式下的共享状态 {"gen": 当前节点代号, "req": 换节点请求}。
-    给了它就不走上面的原地冷却: 限速 = 当前节点被拦, 写换节点请求、等主进程
-    换完, 用新连接立即重试。原地冷却 90/180s 再在同一节点上重试(最坏 ~14.5
+    node_ctl: 出口轮换模式下的共享状态 {"gen": 当前出口代号, "req": 换出口请求,
+    "port": 当前出口的 dlproxy 端口}。给了它就不走上面的原地冷却: 限速 = 当前
+    出口被拦, 写换出口请求、等主进程换完, 用新连接立即重试。原地冷却 90/180s 再在同一节点上重试(最坏 ~14.5
     分钟)纯属浪费——实测被拦节点要两轮冷却才恢复, 而健康节点 16~25 只/秒。
 
     返回 DataFrame，列 = [date, open, high, low, close, volume]，
@@ -346,9 +228,14 @@ def _fetch_us_daily_qfq(tic, start_dt, end_dt, rate_gate=None, node_ctl=None):
                 wait = rate_gate.value - time.time()
             if wait > 0:
                 time.sleep(wait)
-        gen = node_ctl["gen"].value if node_ctl is not None else 0
+        if node_ctl is not None:
+            # 先读代号再读端口: 主进程先写端口再加代号, 读到新代号必配新端口
+            gen = node_ctl["gen"].value
+            proxy = _port_proxy(node_ctl["port"].value)
+        else:
+            gen, proxy = 0, CLASH_PROXY
         try:
-            df = yf.Ticker(tic, session=_get_cffi_session(gen)).history(
+            df = yf.Ticker(tic, session=_get_cffi_session(gen, proxy)).history(
                 start=start_dt.strftime("%Y-%m-%d"),
                 end=(end_dt + datetime.timedelta(days=1)).strftime("%Y-%m-%d"),
                 auto_adjust=False,  # 复权自己做, 见 docstring
@@ -591,7 +478,7 @@ def worker(task_queue, save_root, days_from_now, file_format, rm_invalid=False, 
             # 的都是真正未预期的异常（磁盘满、权限错误等），保留打印便于排障。
             print(f"Error: {tic} {e}")
         finally:
-            # 节点轮换用：每处理一只(含跳过/失败)计数一次, 主进程据此切节点
+            # 出口轮换用：每处理一只(含跳过/失败)计数一次, 主进程据此换出口
             if counter is not None:
                 with counter.get_lock():
                     counter.value += 1
@@ -609,7 +496,7 @@ def multi_download_stock(
     num_workers=os.cpu_count(),
     file_format="pkl",
     rm_invalid=False,
-    node_rotation=None,
+    node_rotation=None,  # 出口轮换用的 dlproxy 出口列表(_begin_exits 的返回), 不给就不轮换
     rotate_every=0,
 ):
     if clear and os.path.exists(save_root):
@@ -636,29 +523,32 @@ def multi_download_stock(
     rate_gate = multiprocessing.Value("d", 0.0)
     rotating = bool(node_rotation and rotate_every)
     counter = multiprocessing.Value("i", 0) if rotating else None
-    node_ctl = ({"gen": multiprocessing.Value("i", 0), "req": multiprocessing.Value("i", 0)}
+    node_ctl = ({"gen": multiprocessing.Value("i", 0), "req": multiprocessing.Value("i", 0),
+                 "port": multiprocessing.Value("i", 0)}
                 if rotating else None)
     throttle_count = multiprocessing.Value("i", 0)
 
     node_idx = -1
 
     def _next_healthy_node():
-        """切到下一个对 Yahoo 通的节点(健康探针 + 顺延, 最多试一轮)。
+        """换到下一个对 Yahoo 通的出口(健康探针 + 顺延, 最多试一轮), 返回节点名。
 
-        探针只拉一只, 通过不代表扛得住成批下载(实测有节点探针通、一批就被拦),
-        那种情况交给 worker 的限速上报再换。
+        只改共享的端口; 由调用方随后把代号 +1, worker 据此换连接。探针只拉一只,
+        通过不代表扛得住成批下载(实测有节点探针通、一批就被拦), 那种情况交给
+        worker 的限速上报再换。
         """
         nonlocal node_idx
         for _ in range(len(node_rotation)):
             node_idx = (node_idx + 1) % len(node_rotation)
             cand = node_rotation[node_idx]
-            _switch_clash_node(cand)
-            if _probe_yahoo():
-                return cand
-            print(f"节点 {cand} 不健康, 顺延下一个")
-        return cand  # 一轮都不健康: 停在最后一个, 由 worker 的限速上报继续推着换
+            if _probe_yahoo(_port_proxy(cand["port"])):
+                break
+            print(f"节点 {cand['name']} 不健康, 顺延下一个")
+        # 一轮都不健康: 停在最后一个, 由 worker 的限速上报继续推着换
+        node_ctl["port"].value = cand["port"]
+        return cand["name"]
 
-    # 先切到第一个健康节点再起 worker, 免得开头一批请求走用户原来的节点
+    # 先选好第一个健康出口再起 worker
     if rotating:
         print(f"切换节点 -> {_next_healthy_node()}")
 
@@ -682,9 +572,9 @@ def multi_download_stock(
     for p in processes:
         p.start()
 
-    # 节点轮换: 两种情况换下一个节点——① worker 上报限速, 立即换;
-    # ② 当前节点已下满 rotate_every 只, 预防性轮换(单 IP 累计量不超触发线)。
-    # 换完 gen+1, worker 据此丢掉走旧节点的连接(见 _get_cffi_session)。
+    # 出口轮换: 两种情况换下一个出口——① worker 上报限速, 立即换;
+    # ② 当前出口已下满 rotate_every 只, 预防性轮换(单 IP 累计量不超触发线)。
+    # 换完 gen+1, worker 据此丢掉走旧出口的连接(见 _get_cffi_session)。
     if rotating:
         last_switch_done = 0
         while any(p.is_alive() for p in processes):
@@ -725,12 +615,9 @@ if __name__ == "__main__":
 
     signal.signal(signal.SIGINT, _cli_stop)
     signal.signal(signal.SIGTERM, _cli_stop)
-    # 关掉终端标签页发的是 SIGHUP, 默认动作直接结束进程、不走 finally, 节点就
-    # 停在 HK 上; 同样转成正常退出, 让 finally 复原节点。
+    # 关掉终端标签页发的是 SIGHUP, 默认动作直接结束进程、不走 finally; 同样转成
+    # 正常退出, 让 finally 关掉本次起的 dlproxy 实例(不关它也会 12 小时后自己退出)。
     signal.signal(signal.SIGHUP, _cli_stop)
-
-    # 走不走代理由顶部 CLASH_PROXY 常量控制：现值 = 走 clash 出口绕开直连惩罚;
-    # 直连主 IP 恢复后置 None 即切回直连。无需再 shell 清 env。
 
     # datasets/pkls 是所有 worktree 共享的数据落盘目录，
     # 硬编码为主仓库绝对路径，确保任何 worktree 跑本脚本都写到同一位置。
@@ -758,10 +645,9 @@ if __name__ == "__main__":
         print("load online stock list")
         all_tickers = get_us_tickers_fast()
 
-    # 切节点前的检查与记录(见 _begin_node_rotation); 它失败时还没切过任何
-    # 节点, 直接报错退出, 不需要复原。
-    original_node, hk_nodes = _begin_node_rotation()
-    print(f"当前节点: {original_node}, 可轮换 HK 节点 {len(hk_nodes)} 个")
+    # 出口来自 dlproxy 私有实例(见顶部 DLPROXY), 不碰用户的 clash
+    started, hk_exits = _begin_exits()
+    print(f"可轮换 HK 出口 {len(hk_exits)} 个(dlproxy 端口 {hk_exits[0]['port']}–{hk_exits[-1]['port']})")
 
     # Start downloading stock data for all tickers
     start_time = datetime.datetime.now()
@@ -772,19 +658,18 @@ if __name__ == "__main__":
             days_from_now=(datetime.datetime.now() - start_date).days,
             clear=clear,
             rm_invalid=rm_invalid,
-            # HK 节点轮换: 每 400 只预防性切节点 + 任一 worker 被限速立即切
-            # + 健康探针(2026-10-06 改为立即切, 不再原地冷却)。
-            # 各节点独立出口 IP 分摊单 IP 限速, 下载完复原到开跑前的节点。
+            # HK 出口轮换: 每 400 只预防性换出口 + 任一 worker 被限速立即换
+            # + 健康探针(2026-10-06 改为立即换, 不再原地冷却)。
+            # 各出口独立 IP 分摊单 IP 限速。
             num_workers=num_workers,
             file_format="pkl",  # Change to 'csv' or 'pkl'
-            node_rotation=hk_nodes,
+            node_rotation=hk_exits,
             rotate_every=ROTATE_EVERY,
         )
     finally:
-        # 无论成功/失败/中断, 复原用户开跑前的节点选择; 被强杀时这里不执行,
-        # 由下次开跑照运行记录补上
-        _end_node_rotation(original_node)
-        print(f"已复原节点 -> {original_node}")
+        # 无论成功/失败/中断, 关掉本次起的 dlproxy 实例; 被强杀时这里不执行,
+        # 实例到 12 小时期限自己退出
+        _end_exits(started)
     # 统计并输出耗时，格式为几分几秒
     elapsed = datetime.datetime.now() - start_time
     minutes, seconds = divmod(elapsed.total_seconds(), 60)

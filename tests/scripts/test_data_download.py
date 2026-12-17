@@ -1,9 +1,8 @@
-"""scripts/data/data_download.py 的两处失败面回归钉子(2026-09-06 实测暴露)。
+"""scripts/data/data_download.py 的回归钉子。
 
-两条都表现为「整轮零落盘、日志里看不出原因」,与限速难以区分,故各钉一条:
-  1. 落盘目录不存在时必须自己建 —— 原先 mkdir 只在「clear 且目录已存在」那一支;
-  2. 传输层错误(curl 28 超时)必须走与 429 同一条全局冷却路径 —— 原先它绕过整套
-     退避,每只股票失败一次就永久跳过。
+几类失败面各钉一条: 整轮零落盘却看不出原因(落盘目录没建、传输层超时绕过冷却);
+复权修补(合股没套上、分红系数错); 出口轮换(被限速就换出口、出口来自 dlproxy、
+对用户的 clash 只读)。
 """
 import importlib.util
 import sys
@@ -68,11 +67,11 @@ def test_transport_timeout_goes_through_cooldown(monkeypatch):
     assert slept == [90, 180, 300], slept
 
 
-def test_rotation_mode_switches_node_instead_of_cooling_down(monkeypatch):
-    """节点轮换模式下被限速:请求换节点、等换完用新连接立即重试,不原地冷却。
+def test_rotation_mode_switches_exit_instead_of_cooling_down(monkeypatch):
+    """出口轮换模式下被限速:请求换出口、等换完用新连接走新端口立即重试,不原地冷却。
 
-    原地冷却 90/180s 再在同一节点上重试,而手里还有别的健康节点,纯属浪费;
-    且切节点只影响新连接,不按新节点代号重建 session 等于没切。
+    原地冷却 90/180s 再在同一出口上重试,而手里还有别的健康出口,纯属浪费;
+    且复用中的连接一直走旧出口,不按新出口代号重建 session 等于没换。
     """
     import datetime
     import multiprocessing
@@ -80,7 +79,8 @@ def test_rotation_mode_switches_node_instead_of_cooling_down(monkeypatch):
     from curl_cffi.requests.exceptions import Timeout
 
     dd = _load_module()
-    node_ctl = {"gen": multiprocessing.Value("i", 0), "req": multiprocessing.Value("i", 0)}
+    node_ctl = {"gen": multiprocessing.Value("i", 0), "req": multiprocessing.Value("i", 0),
+                "port": multiprocessing.Value("i", 21001)}
     sessions = []
 
     class _FlakyTicker:
@@ -96,9 +96,10 @@ def test_rotation_mode_switches_node_instead_of_cooling_down(monkeypatch):
                                  "Close": [1.0], "Volume": [1]}, index=idx)
 
     def _fake_main():
-        # 扮演主进程:看到换节点请求就换, gen+1
+        # 扮演主进程:看到换出口请求就换端口, 再 gen+1
         while node_ctl["req"].value <= node_ctl["gen"].value:
             pass
+        node_ctl["port"].value = 21002
         node_ctl["gen"].value += 1
 
     monkeypatch.setattr(dd.yf, "Ticker", _FlakyTicker)
@@ -107,7 +108,9 @@ def test_rotation_mode_switches_node_instead_of_cooling_down(monkeypatch):
                                 datetime.datetime(2025, 2, 1), node_ctl=node_ctl)
     assert len(df) == 1
     assert node_ctl["gen"].value == 1
-    assert sessions[0] is not sessions[1]  # 换节点后用的是新连接
+    assert sessions[0] is not sessions[1]  # 换出口后用的是新连接
+    assert sessions[0].proxies["https"] == "http://127.0.0.1:21001"
+    assert sessions[1].proxies["https"] == "http://127.0.0.1:21002"
 
 
 def _split_frame(closes, split_pos, ratio, volumes=None):
@@ -233,157 +236,90 @@ def test_small_ratio_split_untouched():
     assert out["Close"].tolist() == closes
 
 
-class _FakeClash:
-    """扮演 clash 控制接口:分组表 + 当前选择,GET 读、PUT 切。"""
+class _FakeDlproxy:
+    """扮演 dlproxy 命令行: 记下收到的子命令, 按 running 决定实例在不在跑。"""
 
-    def __init__(self, claude_now="HTTP isp.decodo.com:10001", node_now="HTTP isp.decodo.com:10001"):
-        self.proxies = {
-            "openAI": {"type": "Selector", "now": claude_now},
-            "🔰 节点选择": {"type": "Selector", "now": node_now},
-            "HTTP isp.decodo.com:10001": {"type": "HTTP"},
-            "HK - 01": {"type": "Trojan"},
-            "HK - 02": {"type": "Trojan"},
-            "♻️ 自动选择 - HK": {"type": "URLTest", "now": "HK - 01"},
-        }
-        self.puts = []
-        self.reject = False  # 为真时扮演 clash 拒绝 PUT:回错误信息、不切(curl -s 照样退出 0)
+    def __init__(self, running=False, down_refused=False):
+        self.calls, self.running, self.down_refused = [], running, down_refused
 
-    def api(self, path, method="GET", data=None):
-        import json
-        import urllib.parse
-        if path == "/proxies":
-            return json.dumps({"proxies": self.proxies})
-        group = urllib.parse.unquote(path[len("/proxies/"):])
-        if method == "PUT":
-            self.puts.append((group, json.loads(data)["name"]))
-            if self.reject:
-                return '{"message":"Proxy does not exist"}'
-            self.proxies[group]["now"] = json.loads(data)["name"]
+    def __call__(self, *args):
+        self.calls.append(args)
+        if args[0] == "status":
+            return "state    running\npid      1\n" if self.running else "state    stopped\n"
+        if args[0] == "up":
+            self.running = True
             return ""
-        return json.dumps(self.proxies[group])
+        if args[0] == "list":
+            return '[{"port": 21001, "region": "HK", "name": "HK 01", "proxy": "http://127.0.0.1:21001"}]'
+        if args[0] == "down":
+            if self.down_refused:
+                raise RuntimeError("dlproxy down 失败: 还有 1 个 run/probe 在用")
+            self.running = False
+            return ""
+        raise AssertionError(args)
 
 
-def _rotation_env(monkeypatch, tmp_path, clash):
+def test_exits_from_own_instance_are_closed_after(monkeypatch):
+    """实例是本次起的: up 起它、list 取 HK 出口, 下完 down 关掉。"""
     dd = _load_module()
-    monkeypatch.setattr(dd, "_clash_api", clash.api)
-    monkeypatch.setattr(dd, "NODE_RUN_FILE", str(tmp_path / "state" / "node.json"))
-    monkeypatch.setattr(dd.time, "sleep", lambda s: None)
-    return dd
+    fake = _FakeDlproxy(running=False)
+    monkeypatch.setattr(dd, "_dlproxy", fake)
+    started, exits = dd._begin_exits()
+    assert started and exits[0]["port"] == 21001
+    dd._end_exits(started)
+    assert ("down",) in fake.calls and not fake.running
 
 
-def test_rotation_refuses_when_claude_follows_node_group(monkeypatch, tmp_path):
-    """Claude 的分组跟着「🔰 节点选择」走(直接或经别的分组)时,一个节点都不切就拒绝。"""
-    for claude_now in ("🔰 节点选择", "♻️ 自动选择 - HK"):
-        clash = _FakeClash(claude_now=claude_now)
-        if claude_now != "🔰 节点选择":
-            clash.proxies["♻️ 自动选择 - HK"]["now"] = "🔰 节点选择"
-        dd = _rotation_env(monkeypatch, tmp_path, clash)
-        with pytest.raises(RuntimeError, match="Claude"):
-            dd._begin_node_rotation()
-        assert clash.puts == []
-        assert dd._read_node_run() is None
+def test_existing_instance_is_pinned_but_not_closed(monkeypatch):
+    """实例别人起的: 照样 up(钉住, 免得那边用完把它关了), 下完不关。"""
+    dd = _load_module()
+    fake = _FakeDlproxy(running=True)
+    monkeypatch.setattr(dd, "_dlproxy", fake)
+    started, _ = dd._begin_exits()
+    assert not started and ("up",) in fake.calls
+    dd._end_exits(started)
+    assert ("down",) not in fake.calls and fake.running
 
 
-def test_rotation_refuses_without_claude_group(monkeypatch, tmp_path):
-    clash = _FakeClash()
-    del clash.proxies["openAI"]
-    dd = _rotation_env(monkeypatch, tmp_path, clash)
-    with pytest.raises(RuntimeError, match="openAI"):
-        dd._begin_node_rotation()
-    assert clash.puts == []
+def test_refused_down_only_warns(monkeypatch, capsys):
+    """收尾时实例还有别的程序在用、down 被拒: 只提示, 不把下载判成失败。"""
+    dd = _load_module()
+    monkeypatch.setattr(dd, "_dlproxy", _FakeDlproxy(down_refused=True))
+    dd._end_exits(True)
+    assert "没关" in capsys.readouterr().out
 
 
-def test_rotation_records_and_restores(monkeypatch, tmp_path):
-    """正常一轮:开跑写下原节点,收尾切回原节点并删记录。"""
-    clash = _FakeClash()
-    dd = _rotation_env(monkeypatch, tmp_path, clash)
-    original, hk = dd._begin_node_rotation()
-    assert original == "HTTP isp.decodo.com:10001" and hk == ["HK - 01", "HK - 02"]
-    assert dd._read_node_run()["node"] == original
-    dd._switch_clash_node("HK - 02")
-    dd._end_node_rotation(original)
-    assert clash.proxies["🔰 节点选择"]["now"] == original
-    assert dd._read_node_run() is None
+def test_missing_dlproxy_says_where_it_comes_from(monkeypatch, tmp_path):
+    """dlproxy 不在(新机器没拉 ~/.claude 仓库): 开跑前就报错, 并说清去哪拿。"""
+    dd = _load_module()
+    monkeypatch.setattr(dd, "DLPROXY", str(tmp_path / "nope"))
+    with pytest.raises(RuntimeError, match="dlproxy skill"):
+        dd._begin_exits()
 
 
-def test_restore_failure_keeps_record(monkeypatch, tmp_path):
-    """收尾切不回去(clash 没响应)时留着记录,下次开跑补上。"""
-    clash = _FakeClash()
-    dd = _rotation_env(monkeypatch, tmp_path, clash)
-    original, _ = dd._begin_node_rotation()
+def test_unhealthy_exit_is_skipped(monkeypatch, capsys, tmp_path):
+    """开跑先探出口: 探不通的顺延到下一个, 起 worker 前就停在健康的那个上。"""
+    dd = _load_module()
+    probed = []
 
-    def _down(*a, **kw):
-        raise RuntimeError("clash 没响应")
-    monkeypatch.setattr(dd, "_clash_api", _down)
-    with pytest.raises(RuntimeError):
-        dd._end_node_rotation(original)
-    assert dd._read_node_run()["node"] == original
+    def _probe(proxy):
+        probed.append(proxy)
+        return proxy.endswith(":21002")
 
-
-def test_killed_run_is_restored_next_time(monkeypatch, tmp_path):
-    """上次被强杀、节点停在 HK 上:下次开跑先切回记录里的原节点,再把它当原节点。"""
-    clash = _FakeClash(node_now="HK - 02")
-    dd = _rotation_env(monkeypatch, tmp_path, clash)
-    import json
-    import os
-    os.makedirs(os.path.dirname(dd.NODE_RUN_FILE))
-    with open(dd.NODE_RUN_FILE, "w") as f:
-        json.dump({"node": "HTTP isp.decodo.com:10001", "pid": 4194304}, f)
-    original, _ = dd._begin_node_rotation()
-    assert clash.puts == [("🔰 节点选择", "HTTP isp.decodo.com:10001")]
-    assert original == "HTTP isp.decodo.com:10001"
-    assert dd._read_node_run() == {"node": original, "pid": os.getpid()}
+    monkeypatch.setattr(dd, "_probe_yahoo", _probe)
+    exits = [{"port": 21001, "name": "HK 01"}, {"port": 21002, "name": "HK 02"}]
+    dd.multi_download_stock([], save_root=str(tmp_path / "pkls"), days_from_now=30, clear=False,
+                            num_workers=1, node_rotation=exits, rotate_every=400)
+    out = capsys.readouterr().out
+    assert probed == ["http://127.0.0.1:21001", "http://127.0.0.1:21002"]
+    assert "HK 01 不健康" in out and "切换节点 -> HK 02" in out
 
 
-def test_stale_record_leaves_user_choice(monkeypatch, tmp_path):
-    """记录过时、但用户之后自己把节点改成了非 HK 的:不动用户的选择。"""
-    clash = _FakeClash(node_now="♻️ 自动选择 - HK")
-    dd = _rotation_env(monkeypatch, tmp_path, clash)
-    import json
-    import os
-    os.makedirs(os.path.dirname(dd.NODE_RUN_FILE))
-    with open(dd.NODE_RUN_FILE, "w") as f:
-        json.dump({"node": "HTTP isp.decodo.com:10001", "pid": 4194304}, f)
-    original, _ = dd._begin_node_rotation()
-    assert clash.puts == []
-    assert original == "♻️ 自动选择 - HK"
+def test_never_writes_clash():
+    """下载脚本对用户的 clash 只读: 不连 clash 的控制接口(切分组、改配置都经它)。
 
-
-def test_refuses_while_another_download_runs(monkeypatch, tmp_path):
-    """记录里的进程还活着且是本脚本:另一个下载在跑,拒绝,不切节点、不动记录。"""
-    import json
-    import os
-    import subprocess
-    clash = _FakeClash(node_now="HK - 01")
-    dd = _rotation_env(monkeypatch, tmp_path, clash)
-    other = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)", "data_download.py"])
-    try:
-        os.makedirs(os.path.dirname(dd.NODE_RUN_FILE))
-        rec = {"node": "HTTP isp.decodo.com:10001", "pid": other.pid}
-        with open(dd.NODE_RUN_FILE, "w") as f:
-            json.dump(rec, f)
-        with pytest.raises(RuntimeError, match="另一个下载"):
-            dd._begin_node_rotation()
-        assert clash.puts == []
-        assert dd._read_node_run() == rec
-    finally:
-        other.kill()
-        other.wait()
-
-
-def test_rejected_switch_is_not_taken_as_done(monkeypatch, tmp_path):
-    """clash 悄悄拒绝切换时:收尾不删记录;下次开跑补复原又被拒,就停下、不把 HK 记成原节点。"""
-    clash = _FakeClash()
-    dd = _rotation_env(monkeypatch, tmp_path, clash)
-    original, _ = dd._begin_node_rotation()
-    dd._switch_clash_node("HK - 01")
-    clash.reject = True
-    with pytest.raises(RuntimeError, match="没成功"):
-        dd._end_node_rotation(original)
-    rec = dd._read_node_run()
-    assert rec["node"] == original
-
-    monkeypatch.setattr(dd, "_download_alive", lambda pid: False)  # 当作上一个进程已被强杀
-    with pytest.raises(RuntimeError, match="没成功"):
-        dd._begin_node_rotation()
-    assert dd._read_node_run() == rec
+    clash 的分组同时管着 Claude 的链路, 改它是红线; 换出口一律走 dlproxy 的端口。
+    """
+    src = (REPO_ROOT / "scripts" / "data" / "data_download.py").read_text()
+    for needle in ("external-controller", "--unix-socket", "/proxies", "/configs"):
+        assert needle not in src, needle
