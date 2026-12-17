@@ -11,7 +11,7 @@ import { derivePeakStates, peakIdIndex } from './peakState'
 import { NO_HIGHLIGHT, dimOpacity, eventMarkDim, familyLineDim, hitMarkDim, hitMarkGrows, isRelatedMark, markScaleY, relatedEdgeRect,
          type Highlight } from './selHighlight'
 import { MONO } from './fonts'
-import { CHIP_BG } from './annotateLanes'
+import { CHIP_BG, CHIP_BG_ON_STRIPE } from './annotateLanes'
 import { tipText, type Bi } from '../i18n/tipText'
 import {
   FEEDBACK_MARK_PAD, FEEDBACK_SELECTED_OUTSET, FEEDBACK_SERIES, FEEDBACK_TEXT_PAD,
@@ -824,14 +824,16 @@ export function buildSubDecorGraphics(
     const ex = extras[bi] ?? null
     const weight = active.linked?.includes(bi) ? 'bold' : 'normal'
     const hidden = active.hidden === bi
-    // 特征名是用户写的内容:正常字体、浅灰底;app_only、hidden 是程序固定文字:等宽
+    // 特征名是用户写的内容:正常字体、浅灰底(隔行灰条上深一档 CHIP_BG_ON_STRIPE,白行上 CHIP_BG,两处和这一行的底
+    // 拉开的深浅一样);app_only、hidden 是程序固定文字:等宽
     const esc = (t: string) => t.replace(/[{}|]/g, ' ')
     const rich = (ex && (ex.feature || ex.tag)) || hidden
       ? `{n|${esc(text)}}${ex?.feature ? `  {biz|${esc(ex.feature)}}` : ''}${ex?.tag ? `  {tag|${esc(ex.tag)}}` : ''}`
         + (hidden ? '  {hid|hidden}' : '')
       : null
     // 垫一块和这一行同色的底,压在记号上面(轨名伸进 grid 时不被格、条盖住)
-    const bg = { backgroundColor: bi % 2 === 0 ? BAND_STRIPE_OPAQUE : '#ffffff', padding: [0, 2] }
+    const stripe = bi % 2 === 0
+    const bg = { backgroundColor: stripe ? BAND_STRIPE_OPAQUE : '#ffffff', padding: [0, 2] }
     graphics.push({
       type: 'text',
       left: SUB_TITLE_LEFT + TREE_INDENT * Math.max(0, depth - 1) + (depth > 0 ? TREE_INDENT / 2 : 0),
@@ -841,7 +843,8 @@ export function buildSubDecorGraphics(
       style: rich
         ? { text: rich, ...bg, rich: {
             n: { fill: '#000000', fontSize: 13, fontWeight: weight },
-            biz: { fill: '#000000', fontSize: 12, backgroundColor: CHIP_BG, padding: [1, 4], borderRadius: 3 },
+            biz: { fill: '#000000', fontSize: 12, backgroundColor: stripe ? CHIP_BG_ON_STRIPE : CHIP_BG, padding: [1, 4],
+                   borderRadius: 3 },
             tag: { fill: '#000000', fontSize: 11, fontFamily: MONO },
             // 选中的 event 画不出来时的替身:粗框框住它(全图唯一的粗框仍指着选中的那一个)
             hid: { fill: '#000000', fontSize: 11, fontFamily: MONO, borderColor: FRAME_EDGE, borderWidth: FRAME_W,

@@ -1,16 +1,23 @@
 // 页头、图头的行数与图头收起多少只看宽度(components/headerFit.ts):界线两侧收起多少、几行;挂上时按元素的宽度定,
 // 量不到宽度(宽度 0)按最宽(一行、不收);图头收起键名时 mode、tool 各按钮的悬停先写键名那一句(中英两版),app 名的
-// 悬停写全名;收起多少与通知、看法无关。收起的样子(藏 app 名、键名,折两行)在样式里,由页面测试 e2e/header-heights.spec.ts 量。
+// 悬停写全名;收起多少与通知、看法无关。标注块里图头按三种看法的图那一列里最窄的宽度收起(ChartArea 算好传给图头:
+// 整块图区减栏边,再减标注侧栏、诊断侧栏里开着时较宽的那个),扫描块按图头自己的宽度。
+// 收起的样子(藏 app 名、键名,折两行)在样式里,由页面测试 e2e/header-heights.spec.ts 量。
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { setActivePinia, createPinia } from 'pinia'
 import TopBar from '../../src/components/TopBar.vue'
 import ChartHeader from '../../src/components/ChartHeader.vue'
+import ChartArea from '../../src/components/ChartArea.vue'
+import { usePanelsStore } from '../../src/stores/panels'
+import { EDGE_W } from '../../src/components/columnLayout'
 import { useViewStore } from '../../src/stores/view'
 import { useAnnotationStore } from '../../src/stores/annotation'
 import { useAppLinkStore } from '../../src/stores/appLink'
 import { tipLang } from '../../src/i18n/tipText'
-import { CHART_ONE_ROW_MIN, PAGE_ONE_ROW_MIN, chartHeaderFit, pageHeaderRows } from '../../src/components/headerFit'
+import {
+  CHART_ONE_ROW_MIN, PAGE_ONE_ROW_MIN, chartHeaderFit, narrowestChartWidth, pageHeaderRows,
+} from '../../src/components/headerFit'
 
 vi.mock('../../src/api', () => ({
   getSymbols: vi.fn(() => Promise.resolve(['AAPL'])),
@@ -114,5 +121,64 @@ describe('两条头的行数、图头收起多少只看宽度', () => {
     tipLang.value = 'zh'
     await flushPromises()
     expect(w.get('[data-testid="linked-app"]').attributes('title')).toBe('当前 pattern 的 app：bo_only')
+  })
+})
+
+describe('标注块:三种看法按图那一列里最窄的宽度收起', () => {
+  const innerWidth = window.innerWidth
+  beforeEach(() => { setActivePinia(createPinia()); localStorage.clear() })
+  afterEach(() => { vi.restoreAllMocks(); window.innerWidth = innerWidth })
+
+  it('narrowestChartWidth:图区减栏边,再减两种右栏里较宽的;都收着只减栏边;图区量不到为 0,挤没了按 1', () => {
+    expect(narrowestChartWidth(1500, [320, 0])).toBe(1500 - EDGE_W - 320)
+    expect(narrowestChartWidth(1500, [320, 600])).toBe(1500 - EDGE_W - 600)
+    expect(narrowestChartWidth(1500, [0, 0])).toBe(1500 - EDGE_W)
+    expect(narrowestChartWidth(0, [320, 600])).toBe(0)
+    expect(narrowestChartWidth(500, [320, 600])).toBe(1)
+    expect(chartHeaderFit(narrowestChartWidth(500, [320, 600]))).toEqual({ fold: 'keys', rows: 2 })
+  })
+
+  it('图头给了 fitWidth 就按它收起,不看自己的宽度', async () => {
+    widthIs(CHART_ONE_ROW_MIN.none + 300)
+    const w = mount(ChartHeader, { props: { fitWidth: CHART_ONE_ROW_MIN.keys - 1 } })
+    await flushPromises()
+    expect([head(w).attributes('data-fold'), head(w).attributes('data-rows')]).toEqual(['keys', '2'])
+  })
+
+  it('诊断侧栏比标注侧栏宽:annotate、compare、app 都按 app 那一列收起;扫描块按图头自己的宽度', async () => {
+    window.innerWidth = 2000                                     // 半屏 1000,两个右栏都不截
+    const area = 1300
+    widthIs(area)                                                // 图区、图头量出来都是 1300
+    const panels = usePanelsStore()
+    panels.showSidebar = true
+    panels.detailWidth = 500                                     // app 那一列 1300 - 10 - 500 = 790:收起键名、两行
+                                                                 // compare 那一列 1300 - 10 - 320 = 970:只收 app 名
+    const w = mount(ChartArea, { global: { stubs: { KlineChart: true, DetailSidebar: true, TopologyControl: true } } })
+    const links = useAppLinkStore()                              // 当前 pattern 有 app,compare、app 才切得过去
+    await links.load()
+    useAnnotationStore().setCurrentPattern('P')
+    const view = useViewStore()
+    view.openSymbol('AAPL')
+    await flushPromises()
+    const fitOf = () => [head(w).attributes('data-fold'), head(w).attributes('data-rows')]
+    const want = chartHeaderFit(area - EDGE_W - 500)
+    expect(want).toEqual({ fold: 'keys', rows: 2 })
+    for (const m of ['annotate', 'compare', 'app'] as const) {
+      links.setMode(m)
+      await flushPromises()
+      expect([view.mode, view.scanView]).toEqual([m, false])
+      expect(fitOf(), m).toEqual([want.fold, String(want.rows)])
+    }
+    panels.showSidebar = false                                   // 诊断侧栏收起:最窄的是 compare 那一列(970)
+    await flushPromises()
+    expect(fitOf()).toEqual(['app', '1'])
+    panels.annCollapsed = true                                   // 两个都收着:只减栏边(1290)
+    await flushPromises()
+    expect(fitOf()).toEqual(['none', '1'])
+    panels.showSidebar = true
+    view.appSource = 'scan'                                      // 扫描块:看图头自己的宽度(1300,全露)
+    await flushPromises()
+    expect([view.mode, view.scanView]).toEqual(['app', true])
+    expect(fitOf()).toEqual(['none', '1'])
   })
 })

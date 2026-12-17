@@ -43,7 +43,20 @@ export function rightDragged(w: number, size: RightSize, viewportW: number): num
   return Math.round(Math.min(Math.max(size.min, viewportW / 2), Math.max(size.min, w)))
 }
 
-/** 右栏的样式:没拖过用默认宽度;窗口变窄时 CSS 再按半屏截一道,但不窄过最窄。 */
+/** 右栏的样式:没拖过用默认宽度;窗口变窄时 CSS 再按半屏截一道,但不窄过最窄。实际占多宽见 rightWidth。 */
 export function rightStyle(dragged: number | null, size: RightSize): Record<string, string> {
   return { width: `${dragged ?? size.dflt}px`, maxWidth: '50vw', minWidth: `${size.min}px` }
 }
+
+/**
+ * 右栏开着时实际占的宽度(CSS 像素),与 rightStyle 的样式算出来的一致:没拖过用默认宽度,不超过半屏,但不窄过最窄
+ * (最窄压过半屏,同 CSS 的 min-width 压过 max-width)。不在显示的那个右栏也能这样算出它开着会有多宽(图头按三种看法
+ * 里最窄的图那一列收起,要知道另一种右栏的宽度,见 headerFit.ts)。收着的右栏不占宽度,由调用方按 0 算。
+ * viewportW:窗口宽度(CSS 像素,同 50vw 的基准)。
+ */
+export function rightWidth(dragged: number | null, size: RightSize, viewportW: number): number {
+  return Math.max(size.min, Math.min(dragged ?? size.dflt, viewportW / 2))
+}
+
+/** 栏边的宽度(CSS 像素,含两侧的分隔线;左右栏的栏边一样宽,components/ColumnEdge.vue 照它画)。 */
+export const EDGE_W = 10

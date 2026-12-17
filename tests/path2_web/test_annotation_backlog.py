@@ -394,7 +394,8 @@ def test_handback_saves_how_many_changed_as_version_diff_counts_it(env):
 
 def test_handback_of_a_round_without_a_previous_version_saves_no_count(env):
     """定格时还没有 app 的一轮比不出上一版(version_diff 改出第一版、没有 ①):交还那几句照存,改了几处不存,读成
-    None。(这样的一轮没有定格前的 mapping 原样,交还前的检查本来会拦;这里补上一份,只看存不存这个数。)"""
+    None。(这样的一轮定格时带 --no-app,建好 app 后用 `ledger.py <P> snapshot <R> --save-before` 补存定格前的
+    mapping 原样;下面直接写一份原样代替那一步。有了这份原样,交还前的检查不拦,只是比不出上一版,所以不存「改了几处」。)"""
     _save(env, _sample("s-pc-1", "AAA", DAY))
     R = env.round("p/2026-12-14-1.json")
     R.parent.mkdir(parents=True, exist_ok=True)
