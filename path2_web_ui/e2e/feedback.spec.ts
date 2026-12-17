@@ -893,10 +893,14 @@ test.describe('反馈(new_step + 手写 mapping,CRNC)', () => {
     const band = page.getByTestId('feedback-selected-band')
     const kinds = () => page.evaluate(() => (window as any).__e2e.view.selPath.map((x: any) => x.kind))
     const yk = await klineY(page)
-    const halfK = ((await xOf(page, G.buys[0] + 1)) - (await xOf(page, G.buys[0]))) / 2
-    const edgeX = (await xOf(page, G.buys[0])) - halfK + 1                   // 竖带左边往里 1 像素
-    const cursorAt = async (x: number) => {
+    /** 竖带左边往里 1 像素,每次照此刻的图现算:左栏的内容到得晚时左栏会变宽,图跟着往右挪 */
+    const edgeX = async () => {
+      const a = await xOf(page, G.buys[0]), b = await xOf(page, G.buys[0] + 1)
+      return a - (b - a) / 2 + 1
+    }
+    const cursorAt = async () => {
       // 先挪开再挪回:鼠标已停在这一点时再挪到同一点,浏览器不一定再发 mousemove,图上的光标就停在旧的样子
+      const x = await edgeX()
       await page.mouse.move(x, yk + 20)
       await page.mouse.move(x, yk)
       return page.evaluate(() => (window as any).__e2e.chartMain().getZr().painter.getViewportRoot().style.cursor as string)
@@ -905,18 +909,18 @@ test.describe('反馈(new_step + 手写 mapping,CRNC)', () => {
     await expect.poll(kinds).toEqual(['feedback'])
     await expect(band).toBeVisible()
     await feedbackOn(page)
-    expect(await cursorAt(edgeX)).toBe('ew-resize')                         // 选中的就是它:边能拖
+    expect(await cursorAt()).toBe('ew-resize')                         // 选中的就是它:边能拖
     await blur(page)
     await page.keyboard.press('ArrowRight')
     await expect.poll(kinds).toEqual(['feedback', 'buy'])
     await expect(band).toHaveCount(0)
-    expect(await cursorAt(edgeX)).not.toBe('ew-resize')                     // 它在外层:边不认
+    expect(await cursorAt()).not.toBe('ew-resize')                     // 它在外层:边不认
     await page.keyboard.press('Escape')                                      // 先熄灭工具
     await page.keyboard.press('Escape')                                      // 再退回这条反馈
     await expect.poll(kinds).toEqual(['feedback'])
     await expect(band).toBeVisible()
     await feedbackOn(page)
-    expect(await cursorAt(edgeX)).toBe('ew-resize')
+    expect(await cursorAt()).toBe('ew-resize')
     await page.keyboard.press('Escape')                                      // 熄灭工具,选中留着
 
     // ── 点记号选中它(描边加粗),按 Enter 打开那条;delete 删掉,提示条 undo 放回 ──
