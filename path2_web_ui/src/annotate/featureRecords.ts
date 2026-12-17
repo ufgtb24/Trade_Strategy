@@ -1,7 +1,7 @@
 /**
  * 特征记录与原话里的主动引用(规格 `.scratch/feature-unification/spec.md` 第 4、5 节):纯函数,不碰网络和界面。
  * 保存在 stores/annotation.ts,按钮在 components/FeaturesPanel.vue、components/FeedbackPage.vue,升级时的提示在
- * components/AnnotationNotices.vue。
+ * 页头通知区的 same_name(components/NoticeDetail.vue)。
  *
  * 带原话的记录(textRecords):反馈(含盲看标记)、样本、pattern 定义里带引用的各行(definition_lines)。一处主动引用
  * 算不算、指哪个特征,一律照认引用的规则(annotate/mentions.ts);退掉的(行里的 {exit}、记录上的 note_exits)不算。

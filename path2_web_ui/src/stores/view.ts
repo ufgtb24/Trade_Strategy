@@ -793,7 +793,7 @@ export const useViewStore = defineStore('view', () => {
     viewWindow.value = win ? { start: win.start, end: win.end } : null
     resetChartState()
   }
-  /** 切到 annotate(直达链接没跟成时也落在这里,提示条在 annotate 下);已在 annotate 就什么都不做。
+  /** 切到 annotate(直达链接没跟成时也落在这里);已在 annotate 就什么都不做。
    *  前三档之间切图不换;从 scan 档过来时股票照 leaveScan 换回。 */
   function enterAnnotate() {
     if (mode.value === 'annotate') return

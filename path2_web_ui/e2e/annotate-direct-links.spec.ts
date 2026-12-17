@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
+import { openNotice } from './noticeArea'
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { REPO, TRAIN_END, routeTo, startBackend, stopBackend, type Backend } from './annotateHelpers'
@@ -7,9 +8,9 @@ import { REPO, TRAIN_END, routeTo, startBackend, stopBackend, type Backend } fro
  * 直达链接(格式见 src/annotate/directLinks.ts):
  * 1. 股票 + 日期 #symbol=…&date=…:新开的页带着它,打开那只股票、图窗停在那天附近、落在 annotate;页面在 app 下时
  *    地址的 # 部分换成另一个,同样落在 annotate;日期写 2026-03-01 的,看得见的和图上的最后一根 K 线都不晚于 2025-12-31;
- *    代码不在股票列表里时,当前的图不动,提示条写明。
+ *    代码不在股票列表里时,当前的图不动,页头通知区写明(url 小块,点开看明细)。
  * 2. 样本编号 #sample=…:新开的页带着它,等标注读完,打开样本所在的图并选中它(不换当前 pattern);换一个编号照样
- *    跳过去;编号不存在、写法认不出时,提示条写明,点 ok 收起。
+ *    跳过去;编号不存在、写法认不出时,页头通知区写明,下拉里点 ok 收起。
  *
  * 标注用一份固定的例子(tests/path2_web/fixtures/annotation_grouping_v1,标注存储的批次文件),由测试自己起的
  * 后端读(标注目录在系统临时目录,见 ./annotateHelpers.ts),不碰用户的标注目录。整页截图挂在测试结果里。
@@ -82,11 +83,11 @@ test.describe('直达链接', () => {
     expect(late.first >= '2025-07-04', JSON.stringify(late)).toBe(true)                       // 按 2025-12-31 往前约半年
     await page.screenshot({ path: testInfo.outputPath('02-chart-link-after-train-end.png'), fullPage: true })
 
-    // 代码不在股票列表里:不动当前的图,提示条写明代码与 not_found
+    // 代码不在股票列表里:不动当前的图,通知区的 url 写明代码与 not_found
     const symbols: string[] = await (await fetch(`${backend!.base}/symbols`)).json()
     expect(symbols).not.toContain('NOSUCH9')
     await page.evaluate(() => { location.hash = '#symbol=nosuch9&date=2024-05-10' })
-    const notice = page.getByTestId('notice-url')
+    const notice = await openNotice(page, 'notice-url')
     await expect(notice).toContainText('symbol')
     await expect(notice).toContainText('NOSUCH9')
     await expect(notice).toContainText('not_found')
@@ -118,10 +119,11 @@ test.describe('直达链接', () => {
     await expectOpened(page, 'NVDA')
     await expect.poll(() => e2e(page, 'selectedSampleId')).toBe(nvda)
 
-    // 不存在的编号:不换图,提示条写明编号与 not_found,点 ok 收起
+    // 不存在的编号:不换图,通知区的 url 写明编号与 not_found,点 ok 收起
     await page.evaluate(() => { location.hash = '#sample=s-pc-999' })
     const notice = page.getByTestId('notice-url')
     await expect(notice).toBeVisible()
+    await openNotice(page, 'notice-url')
     await expect(notice).toContainText('sample')
     await expect(notice).toContainText('s-pc-999')
     await expect(notice).toContainText('not_found')
@@ -132,14 +134,14 @@ test.describe('直达链接', () => {
 
     // 认不出的写法
     await page.evaluate(() => { location.hash = '#symbol=AAPL' })
-    await expect(notice).toContainText('bad_url')
-    await expect(notice).toHaveAttribute('title', /#symbol=AAPL/)
+    await expect(await openNotice(page, 'notice-url')).toContainText('bad_url')
+    await expect(page.getByTestId('notice-url-chip')).toHaveAttribute('title', /#symbol=AAPL/)
 
     // 另开一页带着不存在的编号:同样提示
     const tab = await page.context().newPage()
     await routeTo(tab, backend!)
     await tab.goto('/#sample=s-pc-999')
-    await expect(tab.getByTestId('notice-url')).toContainText('not_found')
+    await expect(await openNotice(tab, 'notice-url')).toContainText('not_found')
     for (const p of [page, tab]) await p.unrouteAll({ behavior: 'ignoreErrors' })
   })
 })

@@ -141,7 +141,7 @@ describe('delete', () => {
     expect(del(w, '空').attributes('title')).toContain('delete: remove this 特征 (nothing uses it)')
     tipLang.value = 'zh'
     await nextTick()
-    expect(del(w, '空').attributes('title')).toBe('delete：删掉这个特征（没有地方用它）；图上方有 undo。没标、和它名字一样的字'
+    expect(del(w, '空').attributes('title')).toBe('delete：删掉这个特征（没有地方用它）；页头有 undo。没标、和它名字一样的字'
       + '（自动匹配）之后不再算')
   })
 

@@ -16,7 +16,7 @@ import { REPO, routeTo, startBackend, stopBackend, type Backend } from './annota
  * 1. 侧栏「稳定」那一组的 rename:确认里 feedback 2 · samples 1 · blind_kept 1 · unmarked 3 · fixed 2,mark_first 1(截图
  *    rename-confirm.png);改成「企稳」confirm:一批存完、后端没拒;A、B 共享的一行都成了「没有真的{企稳}」、note 重连,
  *    没标的「价格稳定了」、退出的那一处、出货的定义、盲看标记逐字不变;框跟着显示新名(特征页那一块叫企稳、box×1);
- *    侧栏定位到「企稳」那一组;图上方 rename 稳定 → 企稳 places 3(截图 rename-notice.png);undo:各处逐字恢复、特征名回到
+ *    侧栏定位到「企稳」那一组;页头撤销那一行 rename 稳定 → 企稳 places 3(截图 rename-notice.png);undo:各处逐字恢复、特征名回到
  *    「稳定」。
  * 2. 特征页的 rename 打开同一块;按下 mark_first 后数变成 feedback 3 · unmarked 2(截图 rename-features-page.png);confirm:
  *    「价格稳定了」也成了「价格{企稳}了」;undo 后逐字恢复。

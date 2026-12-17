@@ -2,8 +2,8 @@
 // stores/atomLocate.ts、components/UndoRow.vue;原子反馈 spec 第 7 节、第 1 节「定位到侧栏」,
 // `.scratch/feature-unification/spec.md` 第 6 节「上一份 spec 侧栏组头的 `rename` 并进特征改名」):
 // - rename 就是特征改名:点了在组头下开改名的确认,和特征页的 rename 是同一块(同样的数、同一批);确认后特征名与各处主动
-//   引用的字一起换,定位到新名字的那一组,图上方 rename … undo,撤销后逐字恢复;改成别的特征现在的名字换成合并的预览
-//   (Enter 不并,点 merge 才并;并后图上方 merge … undo 撤回逐字恢复);组没接上特征时点不了,悬停写明(中英两版);开着的对照窗认的是这个特征时改名、撤销后跟上它现在的名字;
+//   引用的字一起换,定位到新名字的那一组,页头撤销那一行 rename … undo,撤销后逐字恢复;改成别的特征现在的名字换成合并的预览
+//   (Enter 不并,点 merge 才并;并后页头撤销那一行 merge … undo 撤回逐字恢复);组没接上特征时点不了,悬停写明(中英两版);开着的对照窗认的是这个特征时改名、撤销后跟上它现在的名字;
 // - 定位:canLocate 只认当前 pattern 里用户自己挑的反馈里用到的原子(落进它指的特征那一组);locate 把标注侧栏展开、
 //   切到 feedback 页,那一页把那一组展开、标出来,过一会儿标记消失;没有组的原子不做事。
 // 后端换成内存里的假实现;别的读请求一律挂起。
@@ -220,7 +220,7 @@ describe('rename', () => {
     expect(fake.batches).toEqual([])
   })
 
-  it('改成别的特征现在的名字再点 merge:并进它,原话里写着它的字换成留下那个的名字;图上方 merge … undo 撤回后逐字恢复', async () => {
+  it('改成别的特征现在的名字再点 merge:并进它,原话里写着它的字换成留下那个的名字;页头撤销那一行 merge … undo 撤回后逐字恢复', async () => {
     const { ann, page, notices } = await setup()
     const before = structuredClone(fake.read.state)
     await group(page, X).get('[data-testid="feedback-group-rename"]').trigger('click')

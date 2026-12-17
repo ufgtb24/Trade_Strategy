@@ -12,10 +12,10 @@
  *   (stores/landing.ts);没有能用的 app(没写 mapping、mapping 有问题、mapping 读不到)就照「股票 + 日期」
  *   落在 annotate,记下 compare_unavailable 和原因。标注读不到时不拦 pattern,照样换上、照样看 app。
  * - 样本编号:等标注读完,按编号打开样本所在的图并选中它(标注 store 的 openSample);编号不存在 → 记下 not_found。
- *   标注读不到时不记:提示条已经写了标注的状态。
+ *   标注读不到时不记:页头通知区已经写了标注的状态。
  * - 认不出的写法 → 记下 bad_url。
- * 记下的原因(problem)显示在 annotate 的提示条上,一直到点 ok,或下一个链接跟成。
- * openCompare 也给答题那一块用(stores/questions.ts 点一道题落到它那张图):没跟成的原因交给调用方自己显示,不进提示条。
+ * 记下的原因(problem)显示在页头通知区(标注块)的 url 小块里,一直到点 ok,或下一个链接跟成。
+ * openCompare 也给答题那一块用(stores/questions.ts 点一道题落到它那张图):没跟成的原因交给调用方自己显示,不进通知区。
  */
 import { defineStore } from 'pinia'
 import { ref, watch } from 'vue'
@@ -106,7 +106,7 @@ export const useDirectLinkStore = defineStore('directLinks', () => {
     history.replaceState(null, '', location.pathname + location.search)
     problem.value = null
     problem.value = await open(link)
-    // 落在 compare 的链接跟成时已经在 compare;其余跟成时打开图已经落在 annotate;没跟成也落在这里,提示条在 annotate 下
+    // 落在 compare 的链接跟成时已经在 compare;其余跟成时打开图已经落在 annotate;没跟成也落在这里
     if (link.kind === 'compare' && !problem.value) return
     useViewStore().enterAnnotate()
   }

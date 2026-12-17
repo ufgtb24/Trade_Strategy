@@ -1,7 +1,7 @@
 /**
  * 一个特征的主动引用在所有地方一起退回普通文字(原子反馈 spec 第 7 节侧栏 `feedback` 页的 `all to text`、第 1 节「原子
  * 退回普通文字」):纯函数,不碰网络和界面。按钮与确认行在 components/FeedbackPage.vue,保存与撤销在 stores/annotation.ts,
- * 撤销那一行在 components/AnnotationNotices.vue。侧栏按特征分组后(`.scratch/feature-unification/spec.md` 第 8 节),一个
+ * 撤销那一行在 components/UndoRow.vue。侧栏按特征分组后(`.scratch/feature-unification/spec.md` 第 8 节),一个
  * 特征的主动引用可能写着几种字(现在的名字、照名字历史认到它的旧名),所以用到哪几处(atomPlaces)与退回
  * (toTextRecord、toTextOps)都收一组字(words),哪个字都算。特征改名(同一 spec 第 6 节)在 annotate/featureRename.ts,
  * 改的也是这里的「能改的记录」(editableRecords、recordWriteOps),撤销同用 undoToTextOps。

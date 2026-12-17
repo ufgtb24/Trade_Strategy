@@ -20,7 +20,7 @@ import { tagTitle } from '../src/annotate/headCuts'
  *    agree;Backspace 回到没动;另一头拨了又拨回 app 那天。存下的切法记录只带拨过的那一头,块字段照块;`≠app` 的悬停
  *    写前写后一样(写后来自状态接口的 cuts)。截图 feedback-cuts-panel.png。
  * 2. 两条反馈里拨同一只股票、同一 node、相交的两段:存储里只有一份,两处块显示一致。
- * 3. 删反馈:切法记录还在,提示条写 annotated cut kept。
+ * 3. 删反馈:切法记录还在,撤销那一行写 annotated cut kept。
  * 4. 开口端:整族的 new_plat 终点各不相同,块上写 …;第一次拨从第一个买点日那段的终点起(D4)。
  * 5. 点事件 node(bb_v1 的 bo):一个日子,起止一起挪;`×n` 换到第二组后拨的是第二组(拨了第一组又换走的那份不存)。
  *
@@ -281,7 +281,7 @@ test.describe('行首拨两头,写出切法记录', () => {
     expect(await shown(plan.dayB)).toEqual(a)
   })
 
-  test('删反馈:切法记录还在,提示条写 annotated cut kept', async ({ page }) => {
+  test('删反馈:切法记录还在,撤销那一行写 annotated cut kept', async ({ page }) => {
     await openCompare(page, SYMBOL, PATTERN, plan.dayB)
     await openOnDay(page, plan.dayB)
     const id = await page.evaluate(() => (window as any).__e2e.fb().panel?.editingId)

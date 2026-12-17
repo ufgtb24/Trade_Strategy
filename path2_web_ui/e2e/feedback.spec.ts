@@ -1,4 +1,5 @@
 import { test, expect, type Browser, type Locator, type Page, type TestInfo } from '@playwright/test'
+import { openNotice } from './noticeArea'
 import { execFileSync } from 'node:child_process'
 import { copyFileSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -923,7 +924,7 @@ test.describe('反馈(new_step + 手写 mapping,CRNC)', () => {
     expect(await cursorAt()).toBe('ew-resize')
     await page.keyboard.press('Escape')                                      // 熄灭工具,选中留着
 
-    // ── 点记号选中它(描边加粗),按 Enter 打开那条;delete 删掉,提示条 undo 放回 ──
+    // ── 点记号选中它(描边加粗),按 Enter 打开那条;delete 删掉,撤销那一行 undo 放回 ──
     await clickStrip(page, pid)
     await openFb(page)
     await expect(panel(page)).toHaveAttribute('data-editing', pid)
@@ -1206,7 +1207,7 @@ test.describe('反馈(new_step + 手写 mapping,CRNC)', () => {
     // 链接里的 pattern 没有 mapping:落在 annotate,提示 compare_unavailable
     await page.evaluate(([s, d]) => { location.hash = `#symbol=${s}&date=${d}&pattern=${encodeURIComponent('旗形')}&mode=compare` },
                         [SYMBOL, plan.plain] as const)
-    await expect(page.getByTestId('notice-url')).toContainText('compare_unavailable')
+    await expect(await openNotice(page, 'notice-url')).toContainText('compare_unavailable')
     await expect.poll(() => view(page, 'mode')).toBe('annotate')
     await page.getByTestId('notice-url-ok').click()
 
@@ -1282,7 +1283,7 @@ test.describe('反馈(new_step + 手写 mapping,CRNC)', () => {
                                                members: ['b-pc-8', 'b-pc-9', 'b-pc-10'] })
     for (const b of ['b-pc-8', 'b-pc-9', 'b-pc-10']) expect(boxIds(st)).toContain(b)
 
-    // s-pc-14(负样本)的两个成员框只服务它:no = 只删样本,框留着;提示条 ok 放弃撤销
+    // s-pc-14(负样本)的两个成员框只服务它:no = 只删样本,框留着;撤销那一行 ok 放弃撤销
     await page.evaluate(() => { location.hash = '#sample=s-pc-14' })
     await expect.poll(() => annOf(page, 'selectedSampleId')).toBe('s-pc-14')
     await page.getByTestId('sample-delete').click()

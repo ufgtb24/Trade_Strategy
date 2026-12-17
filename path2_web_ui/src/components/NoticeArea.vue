@@ -44,7 +44,7 @@ const autoOpened = new WeakSet<object>()
 <script setup lang="ts">
 /**
  * 页头的通知区(页头见 TopBar.vue;分类、合并与截法见 noticeLayout.ts,下拉里的明细见 NoticeDetail.vue,撤销那一行见
- * UndoRow.vue)。提示不再放在图上方,来了提示 K 线图不被往下挤。
+ * UndoRow.vue)。提示放在页头,来了提示 K 线图不被往下挤。
  *
  * - 在哪几块显示:标注块(annotate、compare、app 三种看法)显示标注的通知和撤销那一行;扫描块只显示扫描的通知
  *   (dormant_drafts)。通知的状态都在各自的 store 里,切回标注块,没点掉的还在。
@@ -83,7 +83,7 @@ const pop = usePopoverStore()
 const { chipTip } = useNoticeTips()
 installPointerHeld()
 
-/** 各种小块的 testid(沿用提示条、休眠草稿条原来的;小块按钮加 -chip,下拉里的明细加 -list) */
+/** 各种小块的 testid(小块按钮加 -chip,下拉里的明细加 -list;休眠草稿的叫 dormant-banner) */
 const TID: Readonly<Record<ChipKind, string>> = {
   save: 'notice-save', annotations: 'notice-annotations', fingerprint: 'notice-fingerprint', conflict: 'notice-conflict',
   same_name: 'notice-same-name', url: 'notice-url', other: 'notice-other', dormant_drafts: 'dormant-banner',
@@ -220,7 +220,7 @@ button.chip { cursor: pointer; }
 .chip:focus:not(:focus-visible) { outline: none; }
 /* 下拉:从小块往下展开、右沿对齐小块,浮在图上;层级同显示设置弹层(DisplaySettings.vue) */
 .drop {
-  position: absolute; top: calc(100% + 5px); right: 0; z-index: 10000005; min-width: 220px; max-width: 520px;
+  position: absolute; top: calc(100% + 5px); right: 0; z-index: 10000005; width: max-content; min-width: 220px; max-width: 520px;
   padding: 6px 10px 8px; background: #fff; border: 1px solid var(--ink); border-radius: 4px; white-space: normal;
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22); cursor: default;
 }

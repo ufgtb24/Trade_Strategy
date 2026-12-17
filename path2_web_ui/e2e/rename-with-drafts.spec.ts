@@ -14,7 +14,7 @@ import { REPO, routeTo, startBackend, stopBackend, type Backend } from './annota
  * 1. 反馈面板开着(改 A,第二行另标一处 X),光标在第一行原子后面:侧栏 X 组头的 rename 点得了,点它、在改名那一块里打字、按
  *    Enter 面板都不关、没存;草稿里那几处换成新名字 X2(没标的、退出的字不变),焦点回到第一行、光标在原子后面;存反馈
  *    (Enter)不问 all / only this,标注里 A 只有新名字,B 那一行和 A 的仍一样,没有多出叫 X 的特征。
- * 2. 改名输入框里 Esc:面板不关、草稿不丢、什么都不存,焦点回原行;改名后又在第二行接着打字,点图上方 undo(面板不关):
+ * 2. 改名输入框里 Esc:面板不关、草稿不丢、什么都不存,焦点回原行;改名后又在第二行接着打字,点页头撤销那一行的 undo(面板不关):
  *    存下的与草稿都换回 X2,第二行打的字还在;改名后取消反馈(Esc 关面板):特征仍是新名字。
  * 3. 草稿开着时打一个已有的名字 Z:换成合并的预览,merge 灰、点不了,悬停写先存或关掉 feedback 面板;all to text 照旧灰。
  * 4. 样本 note 有没存的改动、反馈面板又开着:改名后两样都换(浏览器里摆得出的组合)。
@@ -250,7 +250,7 @@ test.describe('写着草稿时改名(new_step + 手写 mapping,CRNC)', () => {
     expect(await focusAt(page)).toEqual({ tid: 'feedback-note', line: 0, s: X2.length, e: X2.length })
     await saved(page)
     expect((await stored()).state).toEqual(was)
-    // 改名成 X3,之后在第二行末尾接着打字,再点图上方的 undo
+    // 改名成 X3,之后在第二行末尾接着打字,再点页头撤销那一行的 undo
     const X3 = '一路下跌'
     await renameFromGroup(page, X2, X3)
     expect((await draftBodies(page, 'fb'))[0].text).toBe(`${X3}后又回落`)

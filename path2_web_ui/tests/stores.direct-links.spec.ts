@@ -143,7 +143,7 @@ describe('样本编号', () => {
     expect(view.mode).toBe('annotate')
     expect(useDirectLinkStore().problem).toEqual({ code: 'not_found', kind: 'sample', id: 's-pc-99' })
   })
-  it('标注读不到:不记 not_found(提示条已经写了标注的状态),落在 annotate', async () => {
+  it('标注读不到:不记 not_found(通知区已经写了标注的状态),落在 annotate', async () => {
     const ann = useAnnotationStore()
     fake.gate = Promise.reject(Object.assign(new Error('x'), { status: 503 }))
     fake.gate.catch(() => {})

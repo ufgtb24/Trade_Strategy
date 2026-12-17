@@ -23,7 +23,7 @@ import { REPO, routeTo, startBackend, stopBackend, type Backend } from './annota
  * 3. all to text:反馈面板开着时按钮点不了(悬停写先存或关掉);关掉后点了出确认行,group 2 · samples 1 ·
  *    other_patterns 1 · pattern_definition 0 · blind_kept 1 · auto_match → false(截图 atom-to-text-confirm.png);confirm 一批存完、没有被拒;
  *    重读标注:盲看标记之外各处都没有 X、原话逐字不变、共享的那一行各处仍一样且共享标识不变,X 的特征记录(第 1 条保存时
- *    补建的)自动匹配关掉;提示列表里 X 只剩盲看那一处;侧栏 X 那一组没了,原来的各处按各自那一行成组;图上方一行
+ *    补建的)自动匹配关掉;提示列表里 X 只剩盲看那一处;侧栏 X 那一组没了,原来的各处按各自那一行成组;页头撤销那一行
  *    to text … undo;
  * 4. undo:各处恢复成原子、X 的自动匹配重新打开(重读标注逐条和退回之前一样),那一组回来;再退一次、点 ok,没有 undo。
  * 5. locate 与 rename(用还带着原子 Z 的 D):从侧栏 edit 打开 D,把 Z 那一组收起、侧栏翻到别的页;光标挨着原子点工具行的
@@ -318,7 +318,7 @@ test.describe('原子退回普通文字(new_step + 手写 mapping,CRNC)', () => 
     await expect(group(page, `feature:${X}`)).toHaveCount(0)
     await expect.poll(async () => (await rowIn(page, SHARED_X, A).count()) + (await rowIn(page, SHARED_X, B).count())).toBe(2)
     await expect(rowIn(page, `${A}/2`, A)).toHaveCount(1)
-    // 图上方一行 to text … undo
+    // 页头撤销那一行 to text … undo
     const note = page.getByTestId('notice-to-text')
     await expect(note).toBeVisible()
     await expect(note.getByTestId('notice-to-text-atom')).toHaveText(X)

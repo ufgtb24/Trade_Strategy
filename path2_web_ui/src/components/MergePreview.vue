@@ -94,9 +94,9 @@ const INTO_MARKED_TIP = bi('marked×n: places whose own words mark this 特征 b
   + '它们不变')
 const APPLY_TIP = bi('merge: the first 特征 goes into the second. Its boxes and attributes switch to the second, its 主动引用 in '
   + 'feedback, samples and pattern 定义 change to the name of the second, and it is removed together with its 定义; the 定义 '
-  + 'of the second stays. Saved in one batch; undo is at the top of the chart, unmerge stays below the second on the features page',
+  + 'of the second stays. Saved in one batch; undo is in the page header, unmerge stays below the second on the features page',
                      'merge：把前一个特征并进后一个。它的框和属性改指后一个，feedback、sample、pattern 定义里主动引用它的字换成'
-  + '后一个的名字，它连同定义拿掉；后一个的定义不变。一批存完；图上方有 undo，features 页后一个的下面留着 unmerge')
+  + '后一个的名字，它连同定义拿掉；后一个的定义不变。一批存完；页头有 undo，features 页后一个的下面留着 unmerge')
 const RENAME_APPLY_TIP = biJoin([bi('this name belongs to another 特征, so the rename is a merge. ',
                                      '这个名字是另一个特征的，改成它就是合并。'), APPLY_TIP])
 const FROM_PATTERN_TIP = bi('pattern_definition×n: pattern 定义 that mark this 特征 by hand (主动引用). After the merge those '

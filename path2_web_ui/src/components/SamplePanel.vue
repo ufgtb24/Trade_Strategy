@@ -90,7 +90,7 @@
  * selection 页里选中一个样本时的内容:
  * - 页头:字母(当前 pattern 的样本才有)· 样本日、三角、delete:有只服务它的框(annotate/samples.ts 的
  *   boxesOnlyFor,点下时现算)就在页头下展开一行问要不要一并删(yes 一起删 / no 只删样本 / cancel 不删),
- *   没有就直接删;删了可撤(提示条 deleted … undo);
+ *   没有就直接删;删了可撤(页头撤销那一行 deleted … undo);
  * - judgment 与 delete 的悬停写分流口诀(spec 6.14 G4):当天看得出不该买 → neg,样子就不是 → 挪走,数据错了 → 删;
  * - pattern(负样本挂在 unsorted 时显示灰字 pattern?)、judgment(pos / neg);
  * - note:和反馈面板同一个原话编辑器与行首(./LinesEditor.vue;原子反馈 spec 第 8 节),状态在 stores/sampleNote.ts:

@@ -1,4 +1,5 @@
 import { test, expect, type Page, type TestInfo } from '@playwright/test'
+import { openNotice } from './noticeArea'
 import { copyFileSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { REPO, routeTo, startBackend, stopBackend, type Backend } from './annotateHelpers'
@@ -16,7 +17,7 @@ import { REPO, routeTo, startBackend, stopBackend, type Backend } from './annota
  *   BL「像{连续阴线}{持续阴跌}{大阴线}」。
  *
  * 覆盖(串行,后一条用前一条存下的):
- * 1. 第一次读到:图上方 same_name 列出「放量 places 1」(只算有框、属性或定义的特征;截图 same-name-notice.png);ok 后
+ * 1. 第一次读到:页头通知区 same_name 点开列出「放量 places 1」(只算有框、属性或定义的特征;截图 same-name-notice.png);ok 后
  *    收起,刷新不再出现。
  * 2. 第一次保存(新建一个 pattern):同一批恰好补建「持续阴跌」「大阴线」两条只有名字的特征;写着旧名的「稳定」、只被
  *    已删特征叫过的「连续阴线」、同名两条的「平台」都不建;各条记录的原话和主动引用逐字不变;再存一次不再新增。
@@ -180,11 +181,12 @@ test.describe('特征化(CRNC,annotate)', () => {
     await open(page)
     const box = page.getByTestId('notice-same-name')
     await expect(box).toBeVisible()
-    const rows = box.getByTestId('notice-same-name-row')
+    await expect(page.getByTestId('notice-same-name-chip')).toHaveText('same_name 1 ▾')
+    const rows = (await openNotice(page, 'notice-same-name')).getByTestId('notice-same-name-row')
     await expect(rows).toHaveCount(1)
     await expect(rows.getByTestId('notice-same-name-feature')).toHaveText('放量')
     await expect(rows.getByTestId('notice-same-name-places')).toHaveText('places 1')
-    await shot(page, testInfo, 'notice-same-name', 'same-name-notice.png')
+    await shot(page, testInfo, 'notice-same-name-list', 'same-name-notice.png')
     await box.getByTestId('notice-same-name-ok').click()
     await expect(box).toHaveCount(0)
     await page.reload()
