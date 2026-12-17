@@ -1,8 +1,9 @@
 import { test, expect, type Page, type TestInfo } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
-import { copyFileSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { REPO, annState, klineY, openSymbol, routeTo, settled, startBackend, stopBackend, xOf, type Backend } from './annotateHelpers'
+import { openDisplay } from './displayPopover'
 
 /**
  * 页头流程导航(components/FlowNav.vue)的跳转与切换,和通知区的 other 一块:
@@ -13,12 +14,16 @@ import { REPO, annState, klineY, openSymbol, routeTo, settled, startBackend, sto
  *    pattern 回到 annotate;app 看法下页头同样有 pattern 下拉,切到没有 app 的 pattern 回到 annotate;扫描块页头没有导航。
  * 3. 别的 pattern 有轮在走(旗形 在 answer):通知区出 other 旗形 answer ▾,点它只开下拉、写那句话,不切 pattern;之后
  *    新放的 sample 仍归原来的 pattern(W底)。
+ * 4. 流程面板(FlowPanel.vue):作答面板开着时点导航打开,作答面板不关;Esc 只关流程面板;显示设置、通知区 other 的下拉
+ *    开着时打开流程面板会关掉它们(反过来也一样),作答面板始终不关。
+ * 5. 流程面板 answer 那行的 questions:同导航上的 questions N 展开左栏、切到 questions 页、滚到第一道没答的题,收起面板;
+ *    作答面板开着时点它,作答面板关(去答题)。
  *
  * 临时后端 + 临时标注目录 + 临时轮次目录(e2e/annotationBackend.py:轮次目录是标注目录旁的 rounds/)。标注用
  * tests/path2_web/fixtures/annotation_grouping_v1 的例子批次(pattern W底、旗形),mapping 手写:W底 → bo_only,
  * 旗形 没有 app。题经 e2e/factchecked.py 摆进临时轮次目录(一个进程里连着摆),轮的记号经 scripts/round_step.py 写。
  * 1640×850(用户的窗口大小)。不碰主目录的轮次目录与真标注。
- * 截图挂在测试结果里(flow-nav-*.png);PATH2_E2E_SHOTS 给了目录时另复制一份。
+ * 截图挂在测试结果里(flow-nav-*.png、flow-panel-*.png);PATH2_E2E_SHOTS 给了目录时另复制一份。
  */
 
 const GROUPING = join(REPO, 'tests/path2_web/fixtures/annotation_grouping_v1/batches')
@@ -57,6 +62,14 @@ function placeQuestions(pattern: string, n: number, rank: number) {
 }
 function roundStep(...args: string[]): string {
   return execFileSync('uv', ['run', 'python', join(SCRIPTS, 'round_step.py'), ...args], { cwd: REPO, encoding: 'utf8' })
+}
+/** 旗形 开轮、定格、出题完 → 在 answer(已经在走就不动:同一个文件里的测试共用一个临时后端) */
+function startOtherRound() {
+  const file = join(rounds(), '旗形', `${ROUND}.json`)
+  if (existsSync(file)) return
+  roundStep('opened', '旗形', '--rounds-dir', rounds())
+  writeFileSync(file, JSON.stringify({ format: 'path2_web.revision_round/2', pattern: '旗形' }))
+  roundStep('asked', file)
 }
 
 /** 截图:testid 给了只截那一块,否则截整页;挂在测试结果里,PATH2_E2E_SHOTS 给了目录时另复制一份。 */
@@ -193,9 +206,7 @@ test.describe('页头流程导航', () => {
     await openSymbol(page, SYMBOL)
     await expect(page.getByTestId('notice-other')).toHaveCount(0)
     // 旗形 开轮、定格、出题完 → 在 answer
-    roundStep('opened', '旗形', '--rounds-dir', rounds())
-    writeFileSync(join(rounds(), '旗形', `${ROUND}.json`), JSON.stringify({ format: 'path2_web.revision_round/2', pattern: '旗形' }))
-    roundStep('asked', join(rounds(), '旗形', `${ROUND}.json`))
+    startOtherRound()
     await refocus(page)
     const chip = page.getByTestId('notice-other-chip')
     await expect(chip).toHaveText('other 旗形 answer ▾')
@@ -223,5 +234,70 @@ test.describe('页头流程导航', () => {
     const added = ((await annState(page)).charts.find((c: any) => c.symbol === SYMBOL)?.samples ?? [])
       .filter((s: any) => !before.has(s.id))
     expect(added.map((s: any) => s.pattern)).toEqual(['W底'])
+  })
+
+  test('流程面板:作答面板开着时点导航打开、作答面板不关;Esc 只关流程面板;打开它会关掉显示设置、通知下拉', async ({ page }, testInfo) => {
+    startOtherRound()
+    await page.goto('/')
+    await enterCompare(page)
+    await openPanel(page)
+
+    // 点导航上 round 那一格:面板往下展开,作答面板不关;steps 四行、当前一步那行加框,numbers 只有两轮之间那一行
+    await page.getByTestId('flow-round').click()
+    await expect(page.getByTestId('flow-panel')).toBeVisible()
+    expect(await fbPanel(page)).toBe(true)
+    await expect(page.getByTestId('flow-panel-step')).toHaveCount(4)
+    await expect(page.locator('[data-testid="flow-panel-step"][data-current="true"]')).toHaveAttribute('data-name', 'look')
+    await expect(page.getByTestId('flow-numbers-between')).toHaveText('betweenasked2open2')
+    await expect(page.getByTestId('flow-numbers-round')).toHaveCount(0)
+    await shot(page, testInfo, 'flow-panel-open.png')
+
+    // Esc 只关流程面板,作答面板还开着
+    await page.keyboard.press('Escape')
+    await expect(page.getByTestId('flow-panel')).toHaveCount(0)
+    expect(await fbPanel(page)).toBe(true)
+
+    // 显示设置开着时点 ▾:显示设置关上、流程面板打开,一下就切过去
+    await openDisplay(page)
+    await page.getByTestId('flow-caret').click()
+    await expect(page.getByTestId('display-popover')).toHaveCount(0)
+    await expect(page.getByTestId('flow-panel')).toBeVisible()
+    // 流程面板开着时点通知区 other:面板关上、下拉打开;再点导航的一步:下拉关上、面板打开
+    await page.getByTestId('notice-other-chip').click()
+    await expect(page.getByTestId('notice-other-list')).toBeVisible()
+    await expect(page.getByTestId('flow-panel')).toHaveCount(0)
+    await page.locator('[data-testid="flow-step"][data-name="revise"]').click()
+    await expect(page.getByTestId('notice-other-list')).toHaveCount(0)
+    await expect(page.getByTestId('flow-panel')).toBeVisible()
+    expect(await fbPanel(page)).toBe(true)
+    // 再点一下导航收起
+    await page.getByTestId('flow-caret').click()
+    await expect(page.getByTestId('flow-panel')).toHaveCount(0)
+    expect(await fbPanel(page)).toBe(true)
+  })
+
+  test('流程面板 answer 那行的 questions:和导航上的一样展开左栏、切到 questions 页、滚到第一道没答的题,并收起面板;作答面板开着时关它', async ({ page }) => {
+    await page.goto('/')
+    await page.keyboard.press('Shift+L')
+    await expect(page.getByTestId('left-clip')).toBeHidden()
+    await page.getByTestId('flow-caret').click()
+    await page.getByTestId('flow-panel-questions').click()
+    await expect(page.getByTestId('flow-panel')).toHaveCount(0)
+    await expect(page.getByTestId('left-clip')).toBeVisible()
+    await expect(page.getByTestId('finder-tab-questions')).toHaveAttribute('aria-selected', 'true')
+    await expect.poll(async () => (await firstRowOffset(page))?.top ?? null).not.toBeNull()
+    await expect.poll(async () => Math.abs((await firstRowOffset(page))!.top)).toBeLessThanOrEqual(1)
+
+    // 作答面板开着:打开流程面板不关它,点面板里的 questions 关它(去答题,同导航上的 questions N)
+    await page.getByTestId('finder-tab-rally').click()
+    await enterCompare(page)
+    await openPanel(page)
+    await page.getByTestId('flow-caret').click()
+    await expect(page.getByTestId('flow-panel')).toBeVisible()
+    expect(await fbPanel(page)).toBe(true)
+    await page.getByTestId('flow-panel-questions').click()
+    await expect.poll(() => fbPanel(page)).toBe(false)
+    await expect(page.getByTestId('finder-tab-questions')).toHaveAttribute('aria-selected', 'true')
+    await expect(page.getByTestId('flow-panel')).toHaveCount(0)
   })
 })
