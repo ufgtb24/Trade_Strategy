@@ -9,7 +9,7 @@ path2 的调试可视化工具：把分析结果投影成 JSON、再渲染成可
 ### 数据与流程
 
 **扫描 / scan**：
-对全宇宙股票逐只跑一遍选定的 app，把命中与统计落盘成一个结果文件。顶栏 `mode` 的第四档也叫 `scan`，是看扫描结果的那个视图：画扫描文件里的产物和扫描窗口的 K 线，左栏是扫描面板与扫描结果列表，右栏是诊断侧栏；它和 `app` 档同一套画法，区别只在来源——`app` 档是当前 pattern 的 app 在这只股票上现算。没加载扫描时 `scan` 档的图区写 `no_scan`。
+对全宇宙股票逐只跑一遍选定的 app，把命中与统计落盘成一个结果文件。页头最左的块页签 `scan` 也叫这个名字，点它进看扫描结果的那一块：画扫描文件里的产物和扫描窗口的 K 线，左栏是扫描面板与扫描结果列表，右栏是诊断侧栏；它和 `app` 档同一套画法，区别只在来源——`app` 档是当前 pattern 的 app 在这只股票上现算。没加载扫描时这一块的图区写 `no_scan`。
 
 **临时计算**：
 用当前 yaml 参数即时重算一只选中的股票，不落盘、不进扫描结果，专给「改完参数立刻看效果」的调参循环用。
@@ -59,7 +59,7 @@ pattern 的 DAG 图，同时是 node 的控制器：点节点切显隐，双击�
 右侧的漏斗总览与逐次命中留痕：每个 node 一行三档计数，展开看候选逐条卡在哪。
 
 **标注侧栏 / annotation sidebar**：
-`annotate`、`compare` 两档的右栏，页签 `selection`、`features`、`pattern`（`compare` 多一页 `feedback`）；`app`、`scan` 两档的右栏是诊断侧栏。能用栏边的小箭头或 `Shift+R` 收起，收着时选中、画框都不自动打开。
+`annotate`、`compare` 两档的右栏，页签 `selection`、`features`、`pattern`（`compare` 多一页 `feedback`）；`app` 档与扫描那一块的右栏是诊断侧栏。能用栏边的小箭头或 `Shift+R` 收起，收着时选中、画框都不自动打开。
 
 **漏检入口**：
 回答「为什么这个事件或这条关系没命中」的几个固定查询口径——按时段查失败的 attempt、按 node 看 miss 分布、指定两个事件问它们为什么没连上。
@@ -68,7 +68,7 @@ pattern 的 DAG 图，同时是 node 的控制器：点节点切显隐，双击�
 
 **rally、random、charts**：
 = the three pages of the left-column list in the annotate, compare and app tiers, used to pick the next chart.
-标注三档左栏「找图清单」的三页（`scan` 档的左栏是扫描结果列表）。`rally` 是训练段里的大涨段清单，每行带标过的 pattern 名和框数，按这一行的图窗算；`random` 是这次抽过的图，顶栏 `random` 每抽一张加一行，只留在页面里，刷新就清空；`charts` 是全部标过的股票，一只一行，写 pattern 名、正负样本数、框数，只画了框的也列。三页只列用户自己存下的东西和这次抽到的图，不出现 app 的任何结果，也不记「看过」。点一行或按 PageUp / PageDown 换图，换图不换档。
+标注三档左栏「找图清单」的三页（扫描那一块的左栏是扫描结果列表）。`rally` 是训练段里的大涨段清单，每行带标过的 pattern 名和框数，按这一行的图窗算；`random` 是这次抽过的图，左栏顶行的 `random` 每抽一张加一行，只留在页面里，刷新就清空；`charts` 是全部标过的股票，一只一行，写 pattern 名、正负样本数、框数，只画了框的也列。三页只列用户自己存下的东西和这次抽到的图，不出现 app 的任何结果，也不记「看过」。点一行或按 PageUp / PageDown 换图，换图不换档。
 
 **off_pattern / 不像**：
 = a blind-review answer given when the hit does not have the shape of the pattern at all.
@@ -99,8 +99,8 @@ _Avoid_: 理由 —— 会被读成整条反馈的 note；原因 —— 已是�
 反馈悬停里按天列出的又一组买点日，和 `upheld`、`cleared`、`unjudged` 并列。同一次形状上、反馈标的范围外还在买的日子，当天正好是用户放的正样本，就直接按不算处理：不算进反馈的颜色，也不出逐天题。用户明说过这天「还算」的以明说为准，归 `upheld`，改版报告里点出；正样本删了就自动恢复。反馈标的范围里那天是正样本的不归这一组，照常算在 `in_range` 里。
 
 **review / 复核**：
-= the `next` value shown while an app that passed the final check is in provisional use and waits for enough new data to be checked again.
-标注工具页头「下一步」一格的取值之一，旁边写最早能复核的日期；和 tune-gates-v3 的复核阶段同名（它的三段数据叫 `training` / `final` / `review`）。复核用和最后检查同一条写死的及格线，只用最后检查之后新来的数据；过了是继续使用，没过是撤回。显示它时该做的是等，不是改结构或再送检。
+= the review stage of tune-gates-v3: an app that passed the final check is in provisional use and waits for enough new data to be checked again.
+tune-gates-v3 的复核阶段（它的三段数据叫 `training` / `final` / `review`）。复核用和最后检查同一条写死的及格线，只用最后检查之后新来的数据；过了是继续使用，没过是撤回。在这一段该做的是等，不是改结构或再送检。
 
 **known**：
 = a key on a blind-review card, pressed when the user remembers how that chart went on.
