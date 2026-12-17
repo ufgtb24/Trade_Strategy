@@ -1,0 +1,213 @@
+import { test, expect, type Page } from '@playwright/test'
+import { execFileSync } from 'node:child_process'
+import { readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { REPO, annState, klineY, openSymbol, routeTo, settled, startBackend, stopBackend, xOf, type Backend } from './annotateHelpers'
+
+/**
+ * 页头流程导航(components/FlowNav.vue)的跳转与切换,和通知区的 other 一块:
+ * 1. questions N:左栏收着时先展开、切到左栏 questions 页、页签亮起,左栏滚到当前 pattern 第一道没答的题(前后各排着
+ *    40 道别的 pattern 的题,当前 pattern 的题在折起的部分里:先展开再滚,滚过之后那一行顶在这一页最上面);停在 look
+ *    这一步也能点;已在 questions 页、滚开之后再点照样滚回那一行。
+ * 2. 作答面板开着时:点 questions N 面板关(同点左栏页签:跳过去是要答题);点 pattern 下拉面板关、切到没有 app 的
+ *    pattern 回到 annotate;app 看法下页头同样有 pattern 下拉,切到没有 app 的 pattern 回到 annotate;扫描块页头没有导航。
+ * 3. 别的 pattern 有轮在走(旗形 在 answer):通知区出 other 旗形 answer ▾,点它只开下拉、写那句话,不切 pattern;之后
+ *    新放的 sample 仍归原来的 pattern(W底)。
+ *
+ * 临时后端 + 临时标注目录 + 临时轮次目录(e2e/annotationBackend.py:轮次目录是标注目录旁的 rounds/)。标注用
+ * tests/path2_web/fixtures/annotation_grouping_v1 的例子批次(pattern W底、旗形),mapping 手写:W底 → bo_only,
+ * 旗形 没有 app。题经 e2e/factchecked.py 摆进临时轮次目录(一个进程里连着摆),轮的记号经 scripts/round_step.py 写。
+ * 1640×850(用户的窗口大小)。不碰主目录的轮次目录与真标注。
+ */
+
+const GROUPING = join(REPO, 'tests/path2_web/fixtures/annotation_grouping_v1/batches')
+const MAPPING = 'pattern: W底\nreference: bo\nfeatures:\n  w-pc-3: bo\n  w-pc-1: pk\n'
+const PATTERN_KEY = 'path2_web_ui.annotation.current_pattern.v1'
+const SCRIPTS = join(REPO, '.claude/skills/annotation-round/scripts')
+const ROUND = '2026-12-14-1'
+const SYMBOL = 'AAPL'
+
+let backend: Backend | null = null
+const rounds = () => join(backend!.root, 'rounds')
+
+async function putFixture(b: Backend) {
+  const local = (await (await fetch(`${b.base}/annotations`)).json()).fingerprint.local
+  for (const f of readdirSync(GROUPING)) {
+    const doc = JSON.parse(readFileSync(join(GROUPING, f), 'utf8'))
+    writeFileSync(join(b.root, 'annotations', f), JSON.stringify({ ...doc, data_fingerprint: local }))
+  }
+}
+
+/** 给 pattern 摆 n 道选择题(要紧程度 rank;先替核对员写核过的结果再摆,同 e2e/factchecked.py),一个进程里连着摆。 */
+function placeQuestions(pattern: string, n: number, rank: number) {
+  const code = [
+    'import sys',
+    'rounds, pattern, n, rank, here = sys.argv[1:]',
+    'sys.path.insert(0, here)',
+    'import factchecked as F',
+    'for i in range(int(n)):',
+    "    sys.argv = ['factchecked.py', 'questions.py', 'place', pattern, '--type', 'cap', '--topic', f'{pattern} 第 {i} 题',",
+    "                '--text', '算不算？', '--option', '算', '--option', '不算', '--recommendation', 'a', '--rank', rank,",
+    "                '--rounds-dir', rounds]",
+    '    if F.main() != 0: raise SystemExit(1)',
+  ].join('\n')
+  execFileSync('uv', ['run', 'python', '-c', code, rounds(), pattern, String(n), String(rank), join(REPO, 'path2_web_ui/e2e')],
+               { cwd: REPO, encoding: 'utf8' })
+}
+function roundStep(...args: string[]): string {
+  return execFileSync('uv', ['run', 'python', join(SCRIPTS, 'round_step.py'), ...args], { cwd: REPO, encoding: 'utf8' })
+}
+
+const viewOf = (page: Page, k: string) => page.evaluate(key => (window as any).__e2e.view[key], k)
+const fbPanel = (page: Page) => page.evaluate(() => !!(window as any).__e2e.fb().panel)
+const currentPattern = (page: Page) => page.evaluate(() => (window as any).__e2e.ann().currentPattern)
+/** 窗口重新拿到焦点(会话写完一步,他切回浏览器) */
+const refocus = (page: Page) => page.evaluate(() => window.dispatchEvent(new Event('focus')))
+
+/** questions 页里第一道 W底 的题离这一页上沿多远(像素),和这一页滚了多少 */
+const firstRowOffset = (page: Page) => page.evaluate(() => {
+  const pg = document.querySelector('[data-testid="finder-page-questions"]') as HTMLElement
+  const row = [...pg.querySelectorAll('[data-testid="question-row"]')]
+    .find(r => r.querySelector('[data-testid="question-head-topic"]')?.textContent?.startsWith('W底')) as HTMLElement | undefined
+  return row ? { top: row.getBoundingClientRect().top - pg.getBoundingClientRect().top, scroll: pg.scrollTop } : null
+})
+
+/** 打开 AAPL、选 pattern(默认 W底)、进 compare,等现算的 app 跑完 */
+async function enterCompare(page: Page) {
+  await openSymbol(page, SYMBOL)
+  await pickPattern(page, 'W底')
+  await page.getByTestId('mode-compare').click()
+  await expect.poll(() => viewOf(page, 'mode')).toBe('compare')
+  await expect.poll(() => page.evaluate(() => (window as any).__e2e.view.linkedRun?.symbol ?? null),
+                    { timeout: 60_000 }).toBe(SYMBOL)
+}
+async function pickPattern(page: Page, name: string) {
+  await page.getByTestId('top-pattern-button').click()
+  await page.locator(`[data-testid="top-pattern-option"][data-name="${name}"]`).click()
+  await expect.poll(() => currentPattern(page)).toBe(name)
+}
+/** 在图窗最后几根上打开一条新反馈的面板(作答面板) */
+async function openPanel(page: Page) {
+  const ok = await page.evaluate(() => {
+    const e2e = (window as any).__e2e
+    const ds: string[] = e2e.chartMain().getOption().xAxis[0].data
+    return e2e.fb().open({ symbol: 'AAPL', start: ds[ds.length - 8], end: ds[ds.length - 3], target: 'range' })
+  })
+  expect(ok).toBe(true)
+  await expect(page.getByTestId('feedback-panel')).toBeVisible()
+  await page.waitForTimeout(100)            // 「点面板外就关」的监听隔一轮才挂上
+}
+
+test.use({ viewport: { width: 1640, height: 850 } })
+
+test.describe('页头流程导航', () => {
+  test.setTimeout(300_000)
+  test.beforeAll(async () => {
+    test.setTimeout(300_000)
+    backend = await startBackend(undefined, { bo_only: MAPPING })
+    await putFixture(backend)
+    placeQuestions('旗形', 40, 1)
+    placeQuestions('W底', 2, 2)
+    placeQuestions('旗形', 40, 3)
+  })
+  test.afterAll(() => stopBackend(backend))
+
+  test.beforeEach(async ({ page }) => {
+    await routeTo(page, backend!)
+    await page.addInitScript(([key, p]) => { localStorage.setItem(key, JSON.stringify(p)) }, [PATTERN_KEY, 'W底'])
+  })
+
+  test('questions N:展开左栏、切到 questions 页、页签亮起,滚到当前 pattern 第一道没答的题;look 这一步也能点', async ({ page }) => {
+    await page.goto('/')
+    await expect(page.locator('[data-testid="flow-step"][data-current="true"]')).toHaveAttribute('data-name', 'look')
+    await expect(page.getByTestId('next-open')).toHaveText('questions 2')
+    await expect(page.getByTestId('finder-tab-rally')).toHaveAttribute('aria-selected', 'true')
+    await page.keyboard.press('Shift+L')
+    await expect(page.getByTestId('left-clip')).toBeHidden()
+
+    await page.getByTestId('next-open').click()
+    await expect(page.getByTestId('left-clip')).toBeVisible()
+    await expect(page.getByTestId('finder-tab-questions')).toHaveAttribute('aria-selected', 'true')
+    await expect(page.getByTestId('finder-tab-questions')).toHaveClass(/\bon\b/)
+    await expect(page.getByTestId('finder-page-questions')).toBeVisible()
+    // W底 的两道排在 40 道 旗形 之后、本来折着(后面还有 40 道):展开了,第一道顶在这一页最上面
+    await expect.poll(async () => (await firstRowOffset(page))?.top ?? null).not.toBeNull()
+    const at = (await firstRowOffset(page))!
+    expect(at.scroll).toBeGreaterThan(200)
+    expect(Math.abs(at.top)).toBeLessThanOrEqual(1)
+
+    // 已在 questions 页、滚回顶上之后再点:照样滚回那一行
+    await page.getByTestId('finder-page-questions').evaluate(el => { el.scrollTop = 0 })
+    await page.getByTestId('next-open').click()
+    await expect.poll(async () => Math.abs((await firstRowOffset(page))!.top)).toBeLessThanOrEqual(1)
+  })
+
+  test('作答面板开着:点 questions N、点 pattern 下拉面板都关;compare、app 下切到没有 app 的 pattern 回到 annotate;扫描块没有导航', async ({ page }) => {
+    await page.goto('/')
+    await enterCompare(page)
+
+    await openPanel(page)
+    await page.getByTestId('next-open').click()
+    await expect.poll(() => fbPanel(page)).toBe(false)
+    await expect(page.getByTestId('finder-tab-questions')).toHaveAttribute('aria-selected', 'true')
+    expect(await viewOf(page, 'mode')).toBe('compare')
+
+    await openPanel(page)
+    await page.getByTestId('top-pattern-button').click()
+    await expect.poll(() => fbPanel(page)).toBe(false)
+    await page.locator('[data-testid="top-pattern-option"][data-name="旗形"]').click()
+    await expect.poll(() => currentPattern(page)).toBe('旗形')
+    await expect.poll(() => viewOf(page, 'mode')).toBe('annotate')
+
+    // app 看法下页头同样有 pattern 下拉;切到没有 app 的 pattern 回到 annotate
+    await pickPattern(page, 'W底')
+    await page.getByTestId('mode-app').click()
+    await expect.poll(() => viewOf(page, 'mode')).toBe('app')
+    await expect(page.getByTestId('top-pattern-button')).toBeVisible()
+    await expect(page.getByTestId('flow-nav')).toBeVisible()
+    await pickPattern(page, '旗形')
+    await expect.poll(() => viewOf(page, 'mode')).toBe('annotate')
+
+    // 扫描块:页头没有流程导航
+    await page.getByTestId('mode-scan').click()
+    await expect.poll(() => viewOf(page, 'scanView')).toBe(true)
+    await expect(page.getByTestId('flow-nav')).toHaveCount(0)
+    await expect(page.getByTestId('top-pattern-button')).toHaveCount(0)
+  })
+
+  test('别的 pattern 有轮在走:通知区出 other,点它只开下拉、不切 pattern;之后新放的 sample 仍归原来的 pattern', async ({ page }) => {
+    await page.goto('/')
+    await openSymbol(page, SYMBOL)
+    await expect(page.getByTestId('notice-other')).toHaveCount(0)
+    // 旗形 开轮、定格、出题完 → 在 answer
+    roundStep('opened', '旗形', '--rounds-dir', rounds())
+    writeFileSync(join(rounds(), '旗形', `${ROUND}.json`), JSON.stringify({ format: 'path2_web.revision_round/2', pattern: '旗形' }))
+    roundStep('asked', join(rounds(), '旗形', `${ROUND}.json`))
+    await refocus(page)
+    const chip = page.getByTestId('notice-other-chip')
+    await expect(chip).toHaveText('other 旗形 answer ▾')
+    await expect(chip.locator('.biz')).toHaveText('旗形')
+    // 导航仍只说 W底:停在 look,round 1
+    await expect(page.locator('[data-testid="flow-step"][data-current="true"]')).toHaveAttribute('data-name', 'look')
+    await expect(page.getByTestId('flow-round')).toHaveText(/round\s*1/)
+
+    await chip.click()
+    await expect(page.getByTestId('notice-other-list')).toBeVisible()
+    await expect(page.getByTestId('notice-other-row')).toHaveText(/旗形\s*answer\s*you/)
+    await expect(page.getByTestId('notice-other-say')).toHaveText('switch to it to see the whole of it')
+    expect(await currentPattern(page)).toBe('W底')
+    await page.keyboard.press('Escape')
+    await expect(page.getByTestId('notice-other-list')).toHaveCount(0)
+
+    // 放一个 sample:仍归 W底
+    const before = new Set(((await annState(page)).charts.find((c: any) => c.symbol === SYMBOL)?.samples ?? []).map((s: any) => s.id))
+    const n = await page.evaluate(() => (window as any).__e2e.chartMain().getOption().xAxis[0].data.length)
+    await page.getByTestId('tool-point').click()
+    await page.mouse.click(await xOf(page, n - 20), await klineY(page))
+    await expect(page.getByTestId('sample-panel')).toBeVisible()
+    await settled(page)
+    const added = ((await annState(page)).charts.find((c: any) => c.symbol === SYMBOL)?.samples ?? [])
+      .filter((s: any) => !before.has(s.id))
+    expect(added.map((s: any) => s.pattern)).toEqual(['W底'])
+  })
+})
