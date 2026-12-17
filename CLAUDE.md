@@ -82,7 +82,7 @@ FastAPI 后端（pattern 发现 / 扫描 / 序列化 / 诊断）+ Vue3 前端（
 
 ### 共享基础设施
 - `configs/` — YAML 配置（`params/`、`scan_config.yaml`、`path2_web.yaml` 等）
-- `datasets/pkls/` — 美股历史数据（Pickle）。所有 worktree 共用主目录这一份：worktree 里的 `datasets` 是准备时建的、指向主目录的软链（见「在 git worktree 里开发」），不要在 worktree 里另建。
+- `datasets/` — 美股历史数据（Pickle）。所有 worktree 共用主目录这一份：worktree 里的 `datasets` 是准备时建的、指向主目录的软链（见「在 git worktree 里开发」），不要在 worktree 里另建。现在里面只有 `pkls_until_20251231/`：截到训练段末日的副本，网页只读它（`configs/path2_web.yaml` 的 `view_dataset_dir`）。完整行情 `pkls/` 现在没有，指向它的仍有：`configs/path2_web.yaml` 的 `dataset_dir`（网页不读它）、BreakoutStrategy 用的 `configs/scan_config.yaml`、`user_scan_config.yaml`、`ui_config.yaml`，调参 skill tune-gates-v3 自带的默认 `data_dir`，以及 `scripts/` 下的下载（`scripts/data/data_download.py` 下载到这里）、做副本与多数扫描脚本；读它的测试缺文件时跳过。
 - `annotations/` — 用户的看图标注文件（配置键 `annotation_dir`）。git 忽略，pc 与 upc 用 Syncthing 同步；worktree 里同样是指向主目录的软链，唯一例外是修标注工具的运行（`annotation-fix`）起的 worktree：那里是起运行时拷的副本。不要改、删里面已有的文件；会话只读不写（例外只有写定义：用户在页面上对起草题点了「好」之后，经 annotation-round 的 `write_definition.py` 写 pattern 定义、经 `write_feature_definition.py` 写特征定义或新建一个用户说过名字的特征，开着的轮里也可以写，这一批带会话代写的标记），读只经 `path2_web/annotation/store.py` 的 `read_annotations`（把各批次文件重放出当前状态；要看某一批写之前、之后的值用同一模块的 `batch_changes`），不自己解析文件。
 - `scripts/path2/` — path2 核心入口脚本（`run_path2_web.py` 前后端启动、`path2_eval_scan.py` 评估、`scan-top-miss.py` 漏检扫描；无 argparse。诊断环境探测脚本 `path2_diag_env.py` 随 diagnose-event skill 走、不在本目录）
 

@@ -4,6 +4,7 @@
 冒烟:真实数据 analyze 不炸(不要求有 hit——V1 参数下命中与否不是本 app 的契约)。
 """
 import pickle
+from pathlib import Path
 
 import pytest
 
@@ -76,7 +77,10 @@ def test_analyze_smoke_real_data():
     from path2_web.data import slice_window
     from path2_apps.bb_v1.dag_spec import analyze
 
-    df = slice_window(pickle.load(open("datasets/pkls/AA.pkl", "rb")), "2024-09-19", "2026-03-08")
+    pkl = Path(__file__).resolve().parents[3] / "datasets" / "pkls" / "AA.pkl"
+    if not pkl.exists():
+        pytest.skip("缺行情文件 datasets/pkls/AA.pkl(完整行情目录 datasets/pkls/ 现在不在共用数据里)")
+    df = slice_window(pickle.load(open(pkl, "rb")), "2024-09-19", "2026-03-08")
     res = analyze(df, load_params())
     assert res is not None
 

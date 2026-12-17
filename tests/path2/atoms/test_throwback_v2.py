@@ -19,9 +19,15 @@ def test_container_model():
 
 def test_detect_structure_real_data():
     import pickle
+    from pathlib import Path
+
+    import pytest
     from path2_apps.bottom_burst.dag_spec import load_params
     from path2_web.data import slice_window
-    df = slice_window(pickle.load(open("datasets/pkls/AA.pkl", "rb")), "2024-09-19", "2026-03-08")
+    pkl = Path(__file__).resolve().parents[3] / "datasets" / "pkls" / "AA.pkl"
+    if not pkl.exists():
+        pytest.skip("缺行情文件 datasets/pkls/AA.pkl(完整行情目录 datasets/pkls/ 现在不在共用数据里)")
+    df = slice_window(pickle.load(open(pkl, "rb")), "2024-09-19", "2026-03-08")
     # bb app tb 已换代 ThrowbackDetectorV4(2026-08-16),本测试自持 V2 参数
     # (旧三代不动,不再借 bb 的 throwback_kwargs)
     det = ThrowbackDetector(max_start_gap=30)

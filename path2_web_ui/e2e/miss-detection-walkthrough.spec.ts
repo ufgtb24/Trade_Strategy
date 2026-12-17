@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { dirname, resolve, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { useBackend } from './annotateHelpers'
@@ -30,6 +30,11 @@ import { closeDisplay, openDisplay } from './displayPopover'
 // 截图挂在测试结果里(entry_*.png)。
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
+
+// 夹具脚本读 DGNX、LIXT 的完整行情,入口 E 复制 DGNX 的;缺哪个就整个文件跳过(不起后端、不跑夹具)
+const MISSING_PKLS = ['DGNX', 'LIXT'].map(s => `datasets/pkls/${s}.pkl`).filter(f => !existsSync(resolve(REPO_ROOT, f)))
+test.skip(MISSING_PKLS.length > 0,
+  `缺行情文件 ${MISSING_PKLS.join('、')}(完整行情目录 datasets/pkls/ 现在不在共用数据里),夹具做不出来`)
 
 useBackend((b) => {
   execFileSync(
