@@ -292,3 +292,39 @@ by other sessions are not on it, so name them as in progress.
   [review-planning.md](review-planning.md) before the answer is presented, so the
   one approval covers the reviews too.
 
+## Targeted evidence
+
+Research and prototype tickets, and every run that measures or verifies (timing,
+replays, batch comparisons), spend machine and calendar time that pays off only
+when the result settles a decision. Gather evidence by pilot, not by sweep.
+
+1. **Precision follows the decision.** Measure only as precisely as the pending
+   choice needs, in the unit the user decides in. Exact numbers come once, after
+   the change is made, at implementation acceptance.
+2. **Records first.** Start from what the product's runs and archives already
+   record. Reproduce only what the records cannot show.
+3. **Bound, then pilot.** From the records, bound each candidate's largest
+   possible effect, and list the small bounds without building anything.
+   Prototype only the one or two largest, on a few pilot samples named before the
+   run and chosen to cover the cases the question needs. Measure an isolated unit
+   instead of the whole pipeline whenever it can be cut out.
+4. **One decision per run.** Before a long run, name the decision or validation
+   item it answers, and start only runs that answer one. Parameter sweeps,
+   every-combination runs and full-dataset runs belong to implementation
+   acceptance.
+5. **Exclusive machine only for timing.** Timing runs alone, before and after
+   interleaved, reporting differences. Correctness and outcome comparisons run in
+   parallel.
+6. **Keep what outlives the ticket.** A reading that describes how the product
+   behaves (where time goes, what runs concurrently, why a step repeats) belongs
+   in the product's own run record: when a question needs one that is missing,
+   propose adding it there instead of measuring it with a one-off patch. Results
+   for one combination of changes expire with the next code change and earn no
+   extra runs.
+7. **Budget.** Each research or prototype ticket has a wall-time budget (set by
+   the project; otherwise a couple of hours). At the budget, stop, write up what
+   exists and what was left undone, and report.
+8. **Briefs carry this.** A subagent brief for such work names the pilot samples
+   and the budget and points to this section.
+
+<!-- customize-issue-tracker source: references/decision-tickets.md 22186c5d82eb -->

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# customize-issue-tracker source: assets/implementation_board.py ea3f3b76fbbb
 """Read-only local implementation ticket board (Python standard library only).
 
     python3 scripts/implementation_board.py .scratch/<effort>-implementation --serve

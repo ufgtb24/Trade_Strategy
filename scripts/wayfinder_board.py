@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# customize-issue-tracker source: assets/wayfinder_board.py f5213259fc5f
 """A local board for a wayfinder map: every ticket, its state, and the fog.
 
     python3 scripts/wayfinder_board.py .scratch/<effort> --serve

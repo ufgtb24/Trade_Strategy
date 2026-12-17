@@ -136,3 +136,5 @@ instructions added to it and no commentary about it:
 `/mattpocock-skills:to-tickets .scratch/<effort>/spec.md`
 
 The agent cannot start that skill itself; the user runs the line.
+
+<!-- customize-issue-tracker source: references/spec-synthesis.md c439d07ec8be -->

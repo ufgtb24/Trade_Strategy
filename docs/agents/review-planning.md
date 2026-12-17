@@ -190,3 +190,5 @@ Reviews that only become apparent during execution follow implementation-tickets
 (User questions): an executor about to perform a build-on step on a result whose
 user-only part was never reviewed stops and asks. Anything else goes into the
 completion record's limitations.
+
+<!-- customize-issue-tracker source: references/review-planning.md b40ee56ae72a -->

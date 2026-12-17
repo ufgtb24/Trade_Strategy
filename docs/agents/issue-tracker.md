@@ -94,3 +94,5 @@ specialized ticket documents linked above.
 
 Mechanism documents and reusable instructions are English; actual ticket prose
 and board interfaces are Chinese. Protocol identifiers remain unchanged.
+
+<!-- customize-issue-tracker source: references/issue-tracker-local.ours.md 4114b21d3b3d -->

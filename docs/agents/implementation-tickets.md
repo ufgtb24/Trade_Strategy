@@ -73,6 +73,7 @@ tracker.
   are evidence links, not implementation blockers; do not copy the Wayfinder
   decision order as the development schedule. A Mermaid diagram is optional;
   the per-ticket dependency declarations are required.
+- Acceptance criteria that run, measure or verify follow Measuring runs.
 - Authoring or publishing implementation tickets does not change the parent spec,
   resolve decision tickets, or authorize implementation/training by itself. The
   Wayfinding lifecycle in `decision-tickets.md` applies to decision tickets, not implementation.
@@ -85,7 +86,7 @@ tracker.
 Once the approved tickets are published, end the turn with the implementation
 board command (Boards in [issue-tracker.md](issue-tracker.md)) and, where the
 personal `parallel-tickets` dispatcher is installed
-(`~/.agents/skills/parallel-tickets/`), the dispatch prompt. Give each as one
+(`~/.claude/skills/parallel-tickets/`), the dispatch prompt. Give each as one
 code line holding only the command or skill call and the implementation store
 path, with no instructions added to it and no commentary about it:
 
@@ -278,7 +279,9 @@ agent-grabbable set.
   RAM the machine can give it (RAM within the project's heavy-work budget) and is
   never shrunk to make room for other tickets; other tickets run beside it only in
   the CPU, GPU memory and RAM it leaves, and wait otherwise. Long jobs run one at a
-  time; with none in play, tickets run in parallel.
+  time; with none in play, tickets run in parallel. Correctness and outcome
+  comparisons under Measuring runs are exempt from one at a time; they run
+  beside other work in what it leaves.
 - Missing/ambiguous prerequisites, duplicate IDs, cycles, self-dependencies, unknown
   values and contradictory fields are visible errors, not grounds to drop tickets
   or guess eligibility. Retain original values and stages.
@@ -292,8 +295,10 @@ agent-grabbable set.
 
 A decision only the user can make (a spec gap, a rule that would make later tickets
 impossible, a decision whose cost now outweighs its purpose, a long job to approve,
-an undeclared dependency, a build-on step about to use a result whose user-only
-part was never reviewed) gets one question file. That last case is the fallback
+a spend of another costly resource the decision effort's map lists under
+`Costly resources:` such as looking at a holdout or publishing, an undeclared
+dependency, a build-on step about to use a result whose user-only part was never
+reviewed) gets one question file. That last case is the fallback
 for build-on points that review planning missed or that appear during execution:
 a prerequisite's `未安排人审：` part counts as never reviewed, and so does a default
 or measure marked to be validated (待验证) whose correctness only the user can
@@ -419,6 +424,35 @@ the user reads the same file.
 Checkboxes index evidence; they do not let the board verify quality. Integrity
 checks expose inconsistent records without replacing testing or required review.
 
+## Measuring runs
+
+Runs that measure or verify in an implementation ticket (validation items,
+acceptance runs, timing, replays, batch comparisons) follow these rules from the
+moment acceptance criteria are written, not only when the runs start. Take the
+decision unit, where run records live and what counts as a long run from the
+values the project sets for Targeted evidence in
+[decision-tickets.md](decision-tickets.md), where it sets any.
+
+1. **Precision follows the decision.** Measure only as precisely as the pending
+   choice needs, in the unit the user decides in. Exact numbers come once, after
+   the change is made, at implementation acceptance.
+2. **Records first.** Start from what the product's runs and archives already
+   record. Reproduce only what the records cannot show.
+3. **One decision per run.** Before a long run, name the decision or validation
+   item it answers, and start only runs that answer one. Acceptance runs what its
+   validation items require, full-dataset runs included, and no more.
+4. **Exclusive machine only for timing.** Timing runs alone, before and after
+   interleaved, reporting differences. Correctness and outcome comparisons run in
+   parallel.
+5. **Keep what outlives the ticket.** A reading that describes how the product
+   behaves (where time goes, what runs concurrently, why a step repeats) belongs
+   in the product's own run record: when a question needs one that is missing,
+   propose adding it there instead of measuring it with a one-off patch. Results
+   for one combination of changes expire with the next code change and earn no
+   extra runs.
+6. **Briefs carry this.** A subagent brief for such work names the pilot samples
+   and points to this section.
+
 ## Completion artifacts
 
 Keep only what someone still needs; everything else is temporary.
@@ -481,7 +515,7 @@ with its reason, or the user directs it for that ticket.
 1. **Claim** in the tracker checkout, committing only the ticket file:
    `Claimed: YYYY-MM-DD <executor> @ worktree <branch>`. The board shows it
    verbatim; put notes in Comments, not after the branch. Where the personal
-   `parallel-tickets` dispatcher is installed (`~/.agents/skills/parallel-tickets/`),
+   `parallel-tickets` dispatcher is installed (`~/.claude/skills/parallel-tickets/`),
    every session executing an agent-role ticket, dispatched or not, claims, stops
    and resumes by its `references/ticket-agent.md`. The dispatcher leaves a claim or
    stop written in any other form alone as an anomaly, so a ticket left waiting for
@@ -547,3 +581,5 @@ belong in its design, without a separate definition of done or dependency semant
 Distribute these rules through `customize-issue-tracker`, preserving documented
 project differences. Rule installation does not modify official plugin caches,
 unrelated projects, models or existing ticket artifacts.
+
+<!-- customize-issue-tracker source: references/implementation-tickets.md 30156f0afec5 -->
