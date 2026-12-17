@@ -193,13 +193,13 @@ describe('页头 · 流程面板', () => {
       expect(rowText(w, 'revise')).toBe(`reviseskill${fullText(STEP_TEXT[4])}`)
       expect(w.get('[data-testid="flow-panel-ways"]').text()).toBe(tipText(OTHER_WAYS))
     }
-    expect(rowText(w, 'answer')).toBe('answeryou在 questions 页答题，答多少你定做完：在会话里说一句「答完了」；只答了一部分也可以说「先改吧」')
+    expect(rowText(w, 'answer')).toBe('answeryou在 questions 页答题，答多少你定。做完：在会话里说一句「答完了」；只答了一部分也可以说「先改吧」')
     expect(w.get('[data-testid="flow-panel-ways"]').text()).toMatch(/^还能做：skill 没问到的毛病你看见了 → 自己在图上写 feedback/)
     setTipLang('en')
     await flushPromises()
     expect(rowText(w, 'look')).toBe('lookyoulook at the new version of the app on the charts; questions still waiting can be '
-                                    + 'answered any time on the questions page; marking the charts is optional'
-                                    + 'When done: to start the next round, say so in the session (e.g. "new round")')
+                                    + 'answered any time on the questions page; marking the charts is optional.'
+                                    + ' When done: to start the next round, say so in the session (e.g. "new round")')
   })
 
   it('第 2 步等他回话:ask 那行写 you,说明换成 WAITING_TEXT', async () => {

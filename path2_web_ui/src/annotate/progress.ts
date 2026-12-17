@@ -68,23 +68,23 @@ export interface StepText {
 /** 每一步做什么、做完怎么告诉会话(面板 steps 节)。 */
 export const STEP_TEXT: Record<StepNo, StepText> = {
   1: { does: [bi('look at the new version of the app on the charts; questions still waiting can be answered any time on '
-                 + 'the questions page; marking the charts is optional',
-                 '在图上看 app 的新一版；还摆着的题随时能在 questions 页答；在图上标是可选的')],
+                 + 'the questions page; marking the charts is optional.',
+                 '在图上看 app 的新一版；还摆着的题随时能在 questions 页答；在图上标是可选的。')],
        done: bi('to start the next round, say so in the session (e.g. "new round")',
                 '想开下一轮，在会话里说一句（如「新一轮」）') },
   2: { does: [bi('annotation-round is asking — it merges the tool fixes, writes down what you said in the session, freezes '
-                 + 'the round, reads everything in, picks charts and puts the questions on the questions page',
-                 'annotation-round 在出题——合工具修改、记下你在会话里说的话、定格、读齐、挑图、把题摆到 questions 页')],
+                 + 'the round, reads everything in, picks charts and puts the questions on the questions page.',
+                 'annotation-round 在出题——合工具修改、记下你在会话里说的话、定格、读齐、挑图、把题摆到 questions 页。')],
        done: bi('it says in the session how many questions there are and about how long they take. Meanwhile you can '
                 + 'look at the charts as usual',
                 '它在会话里说一共几道、大约多久。这时你照常看图') },
   3: { does: [bi('answer the questions on the ', '在 '),
-              bi(' page; how many you answer is up to you', ' 页答题，答多少你定')],
+              bi(' page; how many you answer is up to you.', ' 页答题，答多少你定。')],
        done: bi('say "done" in the session, or "revise now" if you answered only part of them',
                 '在会话里说一句「答完了」；只答了一部分也可以说「先改吧」') },
   4: { does: [bi('annotation-round is revising — it changes the app by the questions you answered and the changes you '
-                 + 'marked yourself, then hands back in a few lines in the session',
-                 'annotation-round 在改版——照你答了的题和你自己标的改动改 app，然后在会话里用几句话交还')],
+                 + 'marked yourself, then hands back in a few lines in the session.',
+                 'annotation-round 在改版——照你答了的题和你自己标的改动改 app，然后在会话里用几句话交还。')],
        done: bi('back to step 1; refresh the page to see the new version. Meanwhile you can look at the charts as usual; '
                 + 'questions not answered yet can still be answered and are used in the next round',
                 '回到第 1 步，刷新页面看新一版。这时你照常看图；没答的题照样能答，下一轮拿去改') },
@@ -93,14 +93,14 @@ export const STEP_TEXT: Record<StepNo, StepText> = {
 /** 第 2 步里等他对待合的工具修改回话时(该他)。 */
 export const WAITING_TEXT: StepText = {
   does: [bi('annotation-round has told you in the session where the tool fixes stand and is waiting for your reply '
-            + 'before it goes on asking',
-            'annotation-round 在会话里说了工具修改的情况，等你回话再接着出题')],
+            + 'before it goes on asking.',
+            'annotation-round 在会话里说了工具修改的情况，等你回话再接着出题。')],
   done: bi('reply "ok" in the session, or say which ones you do not want. Meanwhile you can look at the charts as usual',
            '在会话里回「好」，或说哪条不要。这时你照常看图'),
 }
 
 /** 面板一行里 done 前面的那几个字。 */
-export const DONE_LABEL = bi('When done: ', '做完：')
+export const DONE_LABEL = bi(' When done: ', '做完：')
 
 /** 导航上每步的悬停:一句话,第几步、该谁、做什么;完整说明点一下在面板里看。 */
 const STEP_BRIEF: Record<StepNo, Bi> = {
