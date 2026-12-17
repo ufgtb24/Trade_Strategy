@@ -1,25 +1,30 @@
 /**
- * 页头流程导航的纯函数:当前 pattern 第几轮、一轮的四步走到哪、该谁、还有几道题没答、修工具的两个数,以及别的
- * pattern 有轮在走时通知区那一块要说的。不碰网络和界面;状态在 stores/progress.ts,界面在 components/FlowNav.vue。
+ * 页头流程导航与流程面板的纯函数:当前 pattern 第几轮、一轮的四步走到哪、该谁、还有几道题没答、修工具的两个数,面板里
+ * 每一步的完整说明与这一轮(或上一轮)的数,以及别的 pattern 有轮在走时通知区那一块要说的。不碰网络和界面;状态在
+ * stores/progress.ts,界面在 components/FlowNav.vue、components/FlowPanel.vue。
  *
  * 用户眼里一轮是四步(步名照词表命名规则统一用动词,该谁由 you / skill 说):
  *   1 look 看图(you)→ 2 ask 出题中(skill)→ 3 answer 答题(you)→ 4 revise 改版中(skill)→ 回到 1。
  * 第几步由后端 GET /progress 只读投影(后端 path2_web/annotation/round_step.py:会话记了开轮就进第 2 步,记了「出题完」
  * 进第 3 步、记了「答题完」进第 4 步,交还回到第 1 步);后端没列的 pattern、没选 pattern,都是第 1 步。
  * 第 2 步开头会话把两轮之间待合的工具修改说给他、等他回「好」:这段时间后端带 waiting(会话记下的、在等他回话的那份
- * 说明),仍是第 2 步 ask,该谁换成 you,悬停换成该他在会话里回话(WAITING_TIP);他回了话、会话往下走,回到该 skill。
+ * 说明),仍是第 2 步 ask,该谁换成 you,悬停与面板那一行换成该他在会话里回话(WAITING_TEXT);他回了话、会话往下走,
+ * 回到该 skill。
  *
  * - 第几轮(round N):后端的 ordinal(旧流程走完的轮一起数;停在 look 时是即将开的那一轮)。后端没列的 pattern、没选
  *   pattern 一轮都没走过,按 1;列了却不带 ordinal(还没更新的后端)不显示。
  * - 导航只说当前 pattern(页头下拉里那个)。别的 pattern 有轮在走(不在第 1 步)时由通知区的 other 一块说
  *   (otherRounds),导航不改说别的 pattern:换 pattern 会改新放的 sample 归谁,长度也就固定。
  * - 没答的题数照答题那一块(questions 页)同一个判法(annotate/questions.ts 的 openQuestions),只数当前 pattern 的。
- * - 修工具的两个数(fixing、to_merge)取 /progress 顶层 fixes;为 0 不显示,后端没带也当 0。数不出、读不出的毛病记录
- *   (fixes_problems)不在导航上显示。
- * - 每一步的悬停写这一步做什么、做完怎么告诉会话、还能做什么及各适合什么情况(四种别的做法每一步都写);当前一步的
- *   悬停末尾接上后端报的读不出的记录、不止一轮开着。
+ * - 修工具的两个数(fixing、to_merge)取 /progress 顶层 fixes;导航上为 0 不显示,后端没带也当 0。数不出、读不出的毛病
+ *   记录(fixes_problems)不在导航上显示。
+ * - 每一步的悬停只一句:第几步、该谁、做什么,点一下看完整说明;当前一步的悬停末尾接上后端报的读不出的记录、不止一轮
+ *   开着。完整说明(做什么、做完怎么告诉会话,STEP_TEXT、WAITING_TEXT)与几种别的做法(OTHER_WAYS)在流程面板的
+ *   steps 节。
+ * - 面板 numbers 节的数(flowNumbers)与 changed 的悬停(changedTip),见各自的说明。
  */
 import { bi, biJoin, type Bi } from '../i18n/tipText'
+import type { Question } from './questions'
 
 export const TOTAL_STEPS = 4
 export type StepNo = 1 | 2 | 3 | 4
@@ -35,6 +40,12 @@ export interface PatternProgress {
   waiting?: string | null
   /** 第几轮(从 1 数,旧流程走完的轮也算;停在第 1 步时是即将开的那一轮)。旧后端没有这个字段,不显示。 */
   ordinal?: number
+  /** 流程面板里的数说的是哪一轮:有开着的轮就是它,没有是最后一个 round 文件,一个都没有为 null。旧后端没有,按 null。 */
+  numbers_round?: string | null
+  /** numbers_round 是第几轮(数法同 ordinal) */
+  numbers_ordinal?: number | null
+  /** numbers_round 那一轮改了几处(交还时存下的;还没交还、交还时没存的为 null) */
+  changed?: number | null
   problems: string[]
   problems_bi: Bi[]
 }
@@ -47,39 +58,64 @@ export const STEPS: Record<StepNo, { name: StepName; who: StepWho }> = {
   4: { name: 'revise', who: 'skill' },
 }
 
-/** 每一步做什么、做完怎么告诉会话。 */
-const STEP_TIP: Record<StepNo, Bi> = {
-  1: bi('step 1 of 4, yours: look at the new version of the app on the charts; questions still waiting can be answered '
-        + 'any time on the questions page; marking the charts is optional. When done: to start the next round, say so in '
-        + 'the session (e.g. "new round")',
-        '第 1 步，共 4 步，该你：在图上看 app 的新一版；还摆着的题随时能在 questions 页答；在图上标是可选的。'
-        + '做完：想开下一轮，在会话里说一句（如「新一轮」）'),
-  2: bi("step 2 of 4, the skill's: annotation-round is asking — it merges the tool fixes, writes down what you said in "
-        + 'the session, freezes the round, reads everything in, picks charts and puts the questions on the questions page. '
-        + 'When done: it says in the session how many questions there are and about how long they take. Meanwhile you '
-        + 'can look at the charts as usual',
-        '第 2 步，共 4 步，该 skill：annotation-round 在出题——合工具修改、记下你在会话里说的话、定格、读齐、挑图、'
-        + '把题摆到 questions 页。做完：它在会话里说一共几道、大约多久。这时你照常看图'),
-  3: bi('step 3 of 4, yours: answer the questions on the questions page; how many you answer is up to you. When done: '
-        + 'say "done" in the session, or "revise now" if you answered only part of them',
-        '第 3 步，共 4 步，该你：在 questions 页答题，答多少你定。做完：在会话里说一句「答完了」；只答了一部分也可以说「先改吧」'),
-  4: bi("step 4 of 4, the skill's: annotation-round is revising — it changes the app by the questions you answered "
-        + 'and the changes you marked yourself, then hands back in a few lines in the session. When done: back to step 1; '
-        + 'refresh the page to see the new version. Meanwhile you can look at the charts as usual; questions not '
-        + 'answered yet can still be answered and are used in the next round',
-        '第 4 步，共 4 步，该 skill：annotation-round 在改版——照你答了的题和你自己标的改动改 app，然后在会话里用几句话交还。'
-        + '做完：回到第 1 步，刷新页面看新一版。这时你照常看图；没答的题照样能答，下一轮拿去改'),
+/** 流程面板 steps 节一行的说明(完整说明在面板里,导航上每步的悬停只留一句 STEP_BRIEF):does 做什么,done 做完怎么
+ *  告诉会话(连同「这时你照常看图」)。does 分几段时,段与段之间是跳到 questions 页的按钮(只有 answer 那步分两段)。 */
+export interface StepText {
+  does: readonly Bi[]
+  done: Bi
+}
+
+/** 每一步做什么、做完怎么告诉会话(面板 steps 节)。 */
+export const STEP_TEXT: Record<StepNo, StepText> = {
+  1: { does: [bi('look at the new version of the app on the charts; questions still waiting can be answered any time on '
+                 + 'the questions page; marking the charts is optional.',
+                 '在图上看 app 的新一版；还摆着的题随时能在 questions 页答；在图上标是可选的。')],
+       done: bi('to start the next round, say so in the session (e.g. "new round")',
+                '想开下一轮，在会话里说一句（如「新一轮」）') },
+  2: { does: [bi('annotation-round is asking — it merges the tool fixes, writes down what you said in the session, freezes '
+                 + 'the round, reads everything in, picks charts and puts the questions on the questions page.',
+                 'annotation-round 在出题——合工具修改、记下你在会话里说的话、定格、读齐、挑图、把题摆到 questions 页。')],
+       done: bi('it says in the session how many questions there are and about how long they take. Meanwhile you can '
+                + 'look at the charts as usual',
+                '它在会话里说一共几道、大约多久。这时你照常看图') },
+  3: { does: [bi('answer the questions on the ', '在 '),
+              bi(' page; how many you answer is up to you.', ' 页答题，答多少你定。')],
+       done: bi('say "done" in the session, or "revise now" if you answered only part of them',
+                '在会话里说一句「答完了」；只答了一部分也可以说「先改吧」') },
+  4: { does: [bi('annotation-round is revising — it changes the app by the questions you answered and the changes you '
+                 + 'marked yourself, then hands back in a few lines in the session.',
+                 'annotation-round 在改版——照你答了的题和你自己标的改动改 app，然后在会话里用几句话交还。')],
+       done: bi('back to step 1; refresh the page to see the new version. Meanwhile you can look at the charts as usual; '
+                + 'questions not answered yet can still be answered and are used in the next round',
+                '回到第 1 步，刷新页面看新一版。这时你照常看图；没答的题照样能答，下一轮拿去改') },
 }
 
 /** 第 2 步里等他对待合的工具修改回话时(该他)。 */
-const WAITING_TIP = bi("step 2 of 4, yours: annotation-round has told you in the session where the tool fixes stand "
-                       + 'and is waiting for your reply before it goes on asking. When done: reply "ok" in the session, or '
-                       + 'say which ones you do not want. Meanwhile you can look at the charts as usual',
-                       '第 2 步，共 4 步，该你：annotation-round 在会话里说了工具修改的情况，等你回话再接着出题。'
-                       + '做完：在会话里回「好」，或说哪条不要。这时你照常看图')
+export const WAITING_TEXT: StepText = {
+  does: [bi('annotation-round has told you in the session where the tool fixes stand and is waiting for your reply '
+            + 'before it goes on asking.',
+            'annotation-round 在会话里说了工具修改的情况，等你回话再接着出题。')],
+  done: bi('reply "ok" in the session, or say which ones you do not want. Meanwhile you can look at the charts as usual',
+           '在会话里回「好」，或说哪条不要。这时你照常看图'),
+}
 
-/** 每一步都写的几种别的做法与适合的情况(spec §1.4)。 */
-const OTHER_WAYS = bi(
+/** 面板一行里 done 前面的那几个字。 */
+export const DONE_LABEL = bi(' When done: ', '做完：')
+
+/** 导航上每步的悬停:一句话,第几步、该谁、做什么;完整说明点一下在面板里看。 */
+const STEP_BRIEF: Record<StepNo, Bi> = {
+  1: bi('step 1 of 4, yours: look at the new version of the app on the charts',
+        '第 1 步，共 4 步，该你：在图上看 app 的新一版'),
+  2: bi("step 2 of 4, the skill's: annotation-round is asking", '第 2 步，共 4 步，该 skill：annotation-round 在出题'),
+  3: bi('step 3 of 4, yours: answer the questions on the questions page', '第 3 步，共 4 步，该你：在 questions 页答题'),
+  4: bi("step 4 of 4, the skill's: annotation-round is revising", '第 4 步，共 4 步，该 skill：annotation-round 在改版'),
+}
+const WAITING_BRIEF = bi('step 2 of 4, yours: annotation-round is waiting for your reply in the session about the tool fixes',
+                         '第 2 步，共 4 步，该你：annotation-round 在会话里等你对工具修改回话')
+const CLICK_FOR_PANEL = bi('; click to see the whole description', '；点一下看完整说明')
+
+/** 几种别的做法与各适合什么情况(面板 steps 节末尾)。 */
+export const OTHER_WAYS = bi(
   'You can also: you see a problem the skill did not ask about → write feedback on the chart yourself; the app does '
   + 'not buy where you think it should → place a positive sample; you disagree with a day the skill judged → say so in '
   + 'the session to change it; the tool or the skill gets in your way → say "this is wrong here" in the session and it '
@@ -92,6 +128,14 @@ export interface ToolFixes {
   fixing: number
   to_merge: number
 }
+
+/** 修工具的两个数的悬停(导航与面板 fixes 节共用)。 */
+export const FIXING_TIP = bi('fixing: tool problems you pointed out that are still being fixed (the same count the session '
+                             + 'gives when a round opens)',
+                             'fixing：你指出的工具毛病里还在修的条数（和开轮时会话说的「还在修」同数）')
+export const TO_MERGE_TIP = bi('to_merge: tool problems already fixed; the session lists them when the next round opens and '
+                               + 'merges the fixes after you reply "ok"',
+                               'to_merge：已经修好的工具毛病；下一次开轮时会话列给你，你回「好」才合进来')
 
 /** 后端 GET /progress 的整份(形状见后端 api.py 的 progress_read);旧后端没有 fixes。 */
 export interface ProgressRead {
@@ -115,7 +159,10 @@ export interface FlowStep {
   who: StepWho
   /** 是不是当前一步(加黑框和底部粗线) */
   current: boolean
+  /** 导航上的悬停:一句话(当前一步末尾另接后端报的问题) */
   tip: Bi
+  /** 面板 steps 节这一行的完整说明 */
+  text: StepText
 }
 
 /** 页头流程导航(pattern 下拉之后的部分)要显示的东西。 */
@@ -131,14 +178,14 @@ export interface FlowNav {
   toMerge: number
 }
 
-/** 一步的悬停:做什么、做完怎么告诉会话,接着别的做法;notes 接在末尾(只给当前一步)。 */
+/** 一步的悬停:一句话说第几步、该谁、做什么,提示点一下看完整说明;notes 接在末尾(只给当前一步)。 */
 function stepTip(no: StepNo, waiting: boolean, notes: Bi[]): Bi {
-  return biJoin([no === 2 && waiting ? WAITING_TIP : STEP_TIP[no], OTHER_WAYS, ...notes], '\n')
+  return biJoin([biJoin([no === 2 && waiting ? WAITING_BRIEF : STEP_BRIEF[no], CLICK_FOR_PANEL]), ...notes], '\n')
 }
 
 /** 导航:progress 是后端给当前 pattern 的那一项(后端没列、没选 pattern 为 undefined / null:第 1 步、第 1 轮),
  *  open 是它还没答的题数,fixes 是 /progress 顶层的两个数(旧后端没有)。第 2 步在等他回话(waiting)时 ask 写 you、
- *  悬停换成 WAITING_TIP。后端报了读不出的记录、不止一轮开着时,原因接在当前一步的悬停末尾。 */
+ *  悬停与面板那一行换成等回话的说法。后端报了读不出的记录、不止一轮开着时,原因接在当前一步的悬停末尾。 */
 export function flowNav(progress: PatternProgress | null | undefined, open: number,
                         fixes?: ToolFixes | null): FlowNav {
   const step: StepNo = progress?.step ?? 1
@@ -147,6 +194,7 @@ export function flowNav(progress: PatternProgress | null | undefined, open: numb
   const steps = ([1, 2, 3, 4] as const).map(no => ({
     no, name: STEPS[no].name, who: whoOf(no, waiting), current: no === step,
     tip: stepTip(no, waiting, no === step ? notes : []),
+    text: no === 2 && waiting ? WAITING_TEXT : STEP_TEXT[no],
   }))
   const ordinal = progress ? (typeof progress.ordinal === 'number' ? progress.ordinal : null) : 1
   return { ordinal, step, steps, open, fixing: fixes?.fixing ?? 0, toMerge: fixes?.to_merge ?? 0 }
@@ -166,4 +214,81 @@ export function otherRounds(current: string | null, all: Record<string, PatternP
     const step = all[p].step
     return { pattern: p, step, name: STEPS[step].name, who: whoOf(step, !!all[p].waiting) }
   })
+}
+
+/** 流程面板 numbers 节里一轮的数。 */
+export interface RoundNumbers {
+  /** 哪一轮(后端的 numbers_round) */
+  round: string
+  /** 第几轮(后端的 numbers_ordinal;旧后端没带为 null) */
+  ordinal: number | null
+  /** 摆了几道、答了几道、还剩几道 */
+  asked: number
+  answered: number
+  open: number
+  /** 改了几处;没有这个数为 null(原因见 changedTip) */
+  changed: number | null
+  /** 是已经交还的上一轮(没有开着的轮时);否则是开着的这一轮 */
+  handedBack: boolean
+}
+
+/** 流程面板 numbers 节:一轮的数,两轮之间摆的题,更早几轮还没答的题。 */
+export interface FlowNumbers {
+  /** numbers_round 那一轮;一轮都没走过(numbers_round 为 null)时没有这一行 */
+  round: RoundNumbers | null
+  /** 两轮之间摆的题(不带 round,不算进哪一轮):摆了几道、还剩几道 */
+  between: { asked: number; open: number }
+  /** 更早几轮摆的、还没答的题(带着 round、却不是 numbers_round 那一轮的);为 0 不显示 */
+  earlier: number
+}
+
+/** 面板里的数(前端算;只数 pattern 这个 pattern 的题,别的 pattern 的同名轮不算):
+ *  - 摆了几道:all 里 round 等于 numbers_round 的题;还剩几道:其中仍在 shown 里的;答了几道:两者之差。shown 是还摆着的题
+ *    (stores/questions.ts 的 shown,即 annotate/questions.ts 的 openQuestions:标注里有作答、在对话里答过的、逐天题在页面上
+ *    对那一天说过的,都算答了),所以答没答的判法只有那一处。
+ *  - 两轮之间摆的题不带 round,另起一行写摆了几道、还剩几道。
+ *  - 更早几轮摆的题(round 不是 numbers_round)还没答的另数:它们也在 questions N 里,不数就和导航上的题数对不上。
+ *  - progress 是后端给这个 pattern 的那一项;后端没列(一轮都没走过)、旧后端没带 numbers_round,都按 numbers_round 为
+ *    null,只有两轮之间那一行。开着的轮:后端的 round(开着的那一轮)就是 numbers_round。 */
+export function flowNumbers(progress: PatternProgress | null | undefined, pattern: string | null,
+                            all: readonly Question[], shown: readonly Question[]): FlowNumbers {
+  const mine = (qs: readonly Question[]) => qs.filter(q => pattern !== null && q.pattern === pattern)
+  const asked = mine(all)
+  const open = mine(shown)
+  const numbersRound = progress?.numbers_round ?? null
+  const count = (qs: Question[], f: (q: Question) => boolean) => qs.filter(f).length
+  const inRound = (q: Question) => numbersRound !== null && q.round === numbersRound
+  const between = (q: Question) => !q.round
+  const round: RoundNumbers | null = numbersRound === null ? null : {
+    round: numbersRound,
+    ordinal: progress?.numbers_ordinal ?? null,
+    asked: count(asked, inRound),
+    answered: count(asked, inRound) - count(open, inRound),
+    open: count(open, inRound),
+    changed: progress?.changed ?? null,
+    handedBack: !(progress?.round && progress.round === numbersRound),
+  }
+  return {
+    round,
+    between: { asked: count(asked, between), open: count(open, between) },
+    earlier: count(open, q => !between(q) && !inRound(q)),
+  }
+}
+
+const CHANGED_TIP = bi('changed: how many of your feedback changed state in this version — the count the session gave '
+                       + 'when it handed the round back',
+                       'changed：这一版里你的 feedback 状态变了几条，就是交还时会话说的那个数')
+const CHANGED_OPEN_TIP = bi('changed: null — this round has not been handed back yet', 'changed：null——这一轮还没交还')
+const CHANGED_UNSAVED_TIP = bi(
+  'changed: null — no such count was saved when this round was handed back. That happens to: rounds of the old flow; '
+  + 'the first round of a new pattern (there was no app yet when it was frozen, so no earlier version to compare with); '
+  + 'rounds ended early; rounds handed back with code that does not save this count yet (e.g. on the machine whose code '
+  + 'has not been updated)',
+  'changed：null——这一轮交还时没存这个数。会这样的有：旧流程的轮；新 pattern 的第一轮（定格时还没有 app，没有上一版'
+  + '可比）；提前结束的轮；用还不存这个数的代码交还的轮（比如在还没更新代码的那台机器上）')
+
+/** 面板里 changed 那个数的悬停:有数时说它是什么;为 null 时说为什么没有,按开着的这一轮、已经交还的上一轮分开写。 */
+export function changedTip(r: RoundNumbers): Bi {
+  if (r.changed !== null) return CHANGED_TIP
+  return r.handedBack ? CHANGED_UNSAVED_TIP : CHANGED_OPEN_TIP
 }

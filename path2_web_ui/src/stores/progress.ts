@@ -1,6 +1,7 @@
 /**
- * 页头流程导航(components/FlowNav.vue)与通知区 other 一块的状态:各 pattern 的一轮现在第几步、第几轮,修工具的两个数。
- * 导航怎么算(步名、该谁、悬停)是 annotate/progress.ts 的纯函数。
+ * 页头流程导航(components/FlowNav.vue)、流程面板(components/FlowPanel.vue)与通知区 other 一块的状态:各 pattern
+ * 的一轮现在第几步、第几轮,修工具的两个数,面板里的数。怎么算(步名、该谁、悬停、面板的数)是 annotate/progress.ts 的
+ * 纯函数。
  *
  * - 步、第几轮、修工具的两个数:GET /progress(会话侧命令记在轮次目录里的步与毛病记录,后端只读投影)。页面打开时取
  *   一次,窗口重新拿到焦点时再取(同 stores/questions.ts 取题的时机:会话记完一步,切回浏览器就看得到)。只在页面内存里,
@@ -8,12 +9,16 @@
  * - 导航只说当前 pattern(页头下拉里那个;后端没列的、没选 pattern 是第 1 步、第 1 轮)。别的 pattern 有轮在走时
  *   (others,annotate/progress.ts 的 otherRounds)由通知区的 other 一块说(NoticeArea.vue)。
  * - 没答的题数:答题那一块还摆着的题(stores/questions.ts 的 shown,同 questions 页签上的判法)里当前 pattern 的。
+ * - 流程面板的数(numbers):这一轮(或上一轮)摆了几道、答了几道、还剩几道、改了几处,两轮之间摆的题,更早几轮还没
+ *   答的题(annotate/progress.ts 的 flowNumbers)。
  * - 还没取到(idle、loading):导航只有 pattern 下拉;取失败(load_failed):四步的位置写 load_failed(FlowNav.vue)。
  */
 import { defineStore } from 'pinia'
 import { computed, onScopeDispose, ref, shallowRef } from 'vue'
 import { getProgress } from '../api'
-import { flowNav, otherRounds, type FlowNav, type OtherRound, type PatternProgress, type ToolFixes } from '../annotate/progress'
+import {
+  flowNav, flowNumbers, otherRounds, type FlowNav, type FlowNumbers, type OtherRound, type PatternProgress, type ToolFixes,
+} from '../annotate/progress'
 import { useAnnotationStore } from './annotation'
 import { useQuestionsStore } from './questions'
 
@@ -59,9 +64,16 @@ export const useProgressStore = defineStore('progress', () => {
     return flowNav(p === null ? null : patterns.value[p], open.value, fixes.value)
   })
 
+  /** 流程面板 numbers 节的数(当前 pattern 的;题与答没答取 stores/questions.ts);还没取到、取失败为 null。 */
+  const numbers = computed<FlowNumbers | null>(() => {
+    if (status.value !== 'ready') return null
+    const p = ann.currentPattern
+    return flowNumbers(p === null ? null : patterns.value[p], p, qs.all, qs.shown)
+  })
+
   /** 别的 pattern 有轮在走的(通知区 other 一块);还没取到、取失败为空。 */
   const others = computed<OtherRound[]>(() =>
     (status.value === 'ready' ? otherRounds(ann.currentPattern, patterns.value) : []))
 
-  return { patterns, fixes, status, open, nav, others, refresh }
+  return { patterns, fixes, status, open, nav, numbers, others, refresh }
 })
