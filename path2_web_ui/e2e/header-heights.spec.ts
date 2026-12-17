@@ -349,7 +349,7 @@ test.describe('两条头的高度只看宽度(标注块)', () => {
     }
   })
 
-  test('诊断侧栏比标注侧栏宽:app 那一列最窄,三种看法都按它收起,app 下图头不溢出', async ({ page }, testInfo) => {
+  test('诊断侧栏比标注侧栏宽:app 那一列最窄,三种看法都按它收起,app 下图头不溢出;换到没有 app 的 pattern 不算它', async ({ page }, testInfo) => {
     // 左栏收起,标注侧栏照默认 320,诊断侧栏开着、拖到 640:app 那一列比 compare 那一列窄 320
     await page.addInitScript(([k]) => {
       localStorage.setItem(k, JSON.stringify({ leftCollapsed: true, sidebar: true, detailWidth: 640 }))
@@ -386,13 +386,13 @@ test.describe('两条头的高度只看宽度(标注块)', () => {
       await page.locator(`[data-testid="top-pattern-option"][data-name="${name}"]`).click()
       await expect.poll(() => page.evaluate(() => (window as any).__e2e.ann().currentPattern)).toBe(name)
     }
+    const noApp = chartHeaderFit(1100)
+    expect(noApp).toEqual({ fold: 'none', rows: 1 })
     await pick('旗形')
     await expect(page.getByTestId('mode-compare')).toBeDisabled()
     await expect(page.getByTestId('mode-app')).toBeDisabled()
-    const noApp = chartHeaderFit(1100)
     await expect.poll(async () => { const l = await layout(page); return [l.fold, l.headRows] }, '没有 app')
       .toEqual([noApp.fold, String(noApp.rows)])
-    expect(noApp).toEqual({ fold: 'none', rows: 1 })
     await pick('W底')
     await expect(page.getByTestId('mode-app')).toBeEnabled()
     await expect.poll(async () => { const l = await layout(page); return [l.fold, l.headRows] }, '有 app')

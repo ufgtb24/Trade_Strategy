@@ -69,8 +69,8 @@ const detailStyle = computed(() => rightStyle(detailWidth.value, DETAIL_SIZE))
 
 // 标注块里图头按三种看法的图那一列里最窄的宽度收起(换看法时图头一样高、K 线不跳,理由见 headerFit.ts):整块图区的宽度
 // 三种看法一样,减去栏边和两种右栏里开着时较宽的那个(不在显示的那个按记下的宽度算)。compare、app 都点不了
-// (appLink.available 为假:当前 pattern 没有 app,或还没打开股票)时只剩 annotate 一种看法,诊断侧栏不算——它的开合、
-// 宽度和扫描块共用,在扫描块拖宽它不该让 annotate 的图头跟着多收。扫描块不给,图头量自己的宽度
+// (appLink.available 为假:当前 pattern 没有 app、mapping 还没读到,或还没打开股票)时只剩 annotate 一种看法,诊断侧栏
+// 不算——它的开合、宽度和扫描块共用,在扫描块拖宽它不该让 annotate 的图头跟着多收。扫描块不给,图头量自己的宽度
 const areaEl = ref<HTMLElement | null>(null)
 const areaWidth = useElementWidth(areaEl)
 const viewportW = useViewportWidth()
