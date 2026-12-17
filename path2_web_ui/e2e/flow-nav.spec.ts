@@ -1,6 +1,6 @@
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect, type Page, type TestInfo } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
-import { readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { copyFileSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { REPO, annState, klineY, openSymbol, routeTo, settled, startBackend, stopBackend, xOf, type Backend } from './annotateHelpers'
 
@@ -18,6 +18,7 @@ import { REPO, annState, klineY, openSymbol, routeTo, settled, startBackend, sto
  * tests/path2_web/fixtures/annotation_grouping_v1 的例子批次(pattern W底、旗形),mapping 手写:W底 → bo_only,
  * 旗形 没有 app。题经 e2e/factchecked.py 摆进临时轮次目录(一个进程里连着摆),轮的记号经 scripts/round_step.py 写。
  * 1640×850(用户的窗口大小)。不碰主目录的轮次目录与真标注。
+ * 截图挂在测试结果里(flow-nav-*.png);PATH2_E2E_SHOTS 给了目录时另复制一份。
  */
 
 const GROUPING = join(REPO, 'tests/path2_web/fixtures/annotation_grouping_v1/batches')
@@ -56,6 +57,16 @@ function placeQuestions(pattern: string, n: number, rank: number) {
 }
 function roundStep(...args: string[]): string {
   return execFileSync('uv', ['run', 'python', join(SCRIPTS, 'round_step.py'), ...args], { cwd: REPO, encoding: 'utf8' })
+}
+
+/** 截图:testid 给了只截那一块,否则截整页;挂在测试结果里,PATH2_E2E_SHOTS 给了目录时另复制一份。 */
+async function shot(page: Page, testInfo: TestInfo, name: string, testid: string | null = null) {
+  const path = testInfo.outputPath(name)
+  if (testid) await page.getByTestId(testid).screenshot({ path, scale: 'device' })
+  else await page.screenshot({ path, scale: 'device' })
+  await testInfo.attach(name, { path, contentType: 'image/png' })
+  const dir = process.env.PATH2_E2E_SHOTS
+  if (dir) { mkdirSync(dir, { recursive: true }); copyFileSync(path, join(dir, name)) }
 }
 
 const viewOf = (page: Page, k: string) => page.evaluate(key => (window as any).__e2e.view[key], k)
@@ -117,11 +128,12 @@ test.describe('页头流程导航', () => {
     await page.addInitScript(([key, p]) => { localStorage.setItem(key, JSON.stringify(p)) }, [PATTERN_KEY, 'W底'])
   })
 
-  test('questions N:展开左栏、切到 questions 页、页签亮起,滚到当前 pattern 第一道没答的题;look 这一步也能点', async ({ page }) => {
+  test('questions N:展开左栏、切到 questions 页、页签亮起,滚到当前 pattern 第一道没答的题;look 这一步也能点', async ({ page }, testInfo) => {
     await page.goto('/')
     await expect(page.locator('[data-testid="flow-step"][data-current="true"]')).toHaveAttribute('data-name', 'look')
     await expect(page.getByTestId('next-open')).toHaveText('questions 2')
     await expect(page.getByTestId('finder-tab-rally')).toHaveAttribute('aria-selected', 'true')
+    await shot(page, testInfo, 'flow-nav-look.png', 'top-bar')
     await page.keyboard.press('Shift+L')
     await expect(page.getByTestId('left-clip')).toBeHidden()
 
@@ -135,6 +147,7 @@ test.describe('页头流程导航', () => {
     const at = (await firstRowOffset(page))!
     expect(at.scroll).toBeGreaterThan(200)
     expect(Math.abs(at.top)).toBeLessThanOrEqual(1)
+    await shot(page, testInfo, 'flow-nav-questions-jump.png')
 
     // 已在 questions 页、滚回顶上之后再点:照样滚回那一行
     await page.getByTestId('finder-page-questions').evaluate(el => { el.scrollTop = 0 })
@@ -175,7 +188,7 @@ test.describe('页头流程导航', () => {
     await expect(page.getByTestId('top-pattern-button')).toHaveCount(0)
   })
 
-  test('别的 pattern 有轮在走:通知区出 other,点它只开下拉、不切 pattern;之后新放的 sample 仍归原来的 pattern', async ({ page }) => {
+  test('别的 pattern 有轮在走:通知区出 other,点它只开下拉、不切 pattern;之后新放的 sample 仍归原来的 pattern', async ({ page }, testInfo) => {
     await page.goto('/')
     await openSymbol(page, SYMBOL)
     await expect(page.getByTestId('notice-other')).toHaveCount(0)
@@ -195,6 +208,7 @@ test.describe('页头流程导航', () => {
     await expect(page.getByTestId('notice-other-list')).toBeVisible()
     await expect(page.getByTestId('notice-other-row')).toHaveText(/旗形\s*answer\s*you/)
     await expect(page.getByTestId('notice-other-say')).toHaveText('switch to it to see the whole of it')
+    await shot(page, testInfo, 'flow-nav-other.png')
     expect(await currentPattern(page)).toBe('W底')
     await page.keyboard.press('Escape')
     await expect(page.getByTestId('notice-other-list')).toHaveCount(0)
