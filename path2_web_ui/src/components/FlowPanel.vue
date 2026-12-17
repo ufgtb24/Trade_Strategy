@@ -1,0 +1,123 @@
+<template>
+  <div class="flow-panel" data-testid="flow-panel">
+    <div class="sec" :title="tipText(STEPS_TIP)">steps</div>
+    <table class="steps">
+      <tr v-for="s in nav.steps" :key="s.no" :class="{ cur: s.current }" data-testid="flow-panel-step" :data-name="s.name"
+          :data-current="String(s.current)">
+        <td class="key name">{{ s.name }}</td>
+        <td class="key who">{{ s.who }}</td>
+        <td class="say"><template v-for="(seg, i) in s.text.does" :key="i"><button
+            v-if="i > 0" type="button" class="qbtn" data-testid="flow-panel-questions" data-flow-jump
+            :title="tipText(QUESTIONS_TIP)" @click="emit('jump')">questions</button>{{ tipText(seg) }}</template><span
+            class="done">{{ tipText(DONE_LABEL) }}</span>{{ tipText(s.text.done) }}</td>
+      </tr>
+    </table>
+    <div class="say ways" data-testid="flow-panel-ways">{{ tipText(OTHER_WAYS) }}</div>
+
+    <div class="sec" :title="tipText(NUMBERS_TIP)">numbers</div>
+    <div v-if="numbers.round" class="prow" data-testid="flow-numbers-round">
+      <span class="key lead" :title="tipText(roundTip(numbers.round))">round <span class="val">{{
+        numbers.round.ordinal ?? numbers.round.round }}</span></span>
+      <span class="key" :title="tipText(ASKED_TIP)">asked</span><span class="val" data-testid="flow-asked">{{ numbers.round.asked }}</span>
+      <span class="key" :title="tipText(ANSWERED_TIP)">answered</span><span class="val" data-testid="flow-answered">{{
+        numbers.round.answered }}</span>
+      <span class="key" :title="tipText(OPEN_TIP)">open</span><span class="val" data-testid="flow-open">{{ numbers.round.open }}</span>
+      <span class="key" :title="tipText(changedTip(numbers.round))">changed</span><span class="val" data-testid="flow-changed"
+            :title="tipText(changedTip(numbers.round))">{{ numbers.round.changed ?? 'null' }}</span>
+    </div>
+    <div class="prow" data-testid="flow-numbers-between">
+      <span class="key lead" :title="tipText(BETWEEN_TIP)">between</span>
+      <span class="key" :title="tipText(BETWEEN_ASKED_TIP)">asked</span><span class="val" data-testid="flow-between-asked">{{
+        numbers.between.asked }}</span>
+      <span class="key" :title="tipText(BETWEEN_OPEN_TIP)">open</span><span class="val" data-testid="flow-between-open">{{
+        numbers.between.open }}</span>
+    </div>
+    <div v-if="numbers.earlier" class="prow" data-testid="flow-numbers-earlier">
+      <span class="key lead" :title="tipText(EARLIER_TIP)">earlier</span>
+      <span class="key" :title="tipText(EARLIER_TIP)">open</span><span class="val" data-testid="flow-earlier-open">{{
+        numbers.earlier }}</span>
+    </div>
+
+    <div class="sec" :title="tipText(FIXES_TIP)">fixes</div>
+    <div class="prow" data-testid="flow-fixes">
+      <span class="key" :title="tipText(FIXING_TIP)">fixing</span><span class="val" data-testid="flow-fixes-fixing">{{
+        nav.fixing }}</span>
+      <span class="key gap" :title="tipText(TO_MERGE_TIP)">to_merge</span><span class="val" data-testid="flow-fixes-to-merge">{{
+        nav.toMerge }}</span>
+    </div>
+  </div>
+</template>
+
+<script setup lang="ts">
+/**
+ * 流程面板(点页头流程导航打开,从导航往下展开;开关与弹层规矩在 FlowNav.vue),三节:
+ * - steps:四步各一行——步名、该谁、做什么、做完怎么告诉会话(annotate/progress.ts 的 STEP_TEXT、WAITING_TEXT,
+ *   导航悬停里原来的完整说明);当前一步那行加黑框和底部粗线,同导航;answer 那行的 questions 是跳到左栏 questions
+ *   页的按钮,同导航上的 questions N(点它由 FlowNav.vue 关上面板再跳)。末尾是几种别的做法(OTHER_WAYS)。
+ * - numbers:numbers_round 那一轮摆了几道、答了几道、还剩几道、改了几处,行首写第几轮(没有开着的轮时是已经交还的
+ *   上一轮);两轮之间摆的题另起一行;更早几轮还没答的题有就再起一行(annotate/progress.ts 的 flowNumbers)。三行的
+ *   open 加起来就是导航上 questions N 的 N。changed 为 null 时写 null,悬停按开着的这一轮、已经交还的上一轮分开说
+ *   为什么没有(changedTip)。
+ * - fixes:修工具的两个数 fixing、to_merge(为 0 也写),悬停写这两个词的意思。
+ * 说明句(做什么、做完、别的做法)是显示出来的说明句,同悬停说明一样随 tip 的语言切换;全是程序固定文字,等宽黑字。
+ */
+import {
+  DONE_LABEL, FIXING_TIP, OTHER_WAYS, TO_MERGE_TIP, changedTip, type FlowNav, type FlowNumbers, type RoundNumbers,
+} from '../annotate/progress'
+import { bi, tipText, type Bi } from '../i18n/tipText'
+
+defineProps<{ nav: FlowNav; numbers: FlowNumbers }>()
+const emit = defineEmits<{ jump: [] }>()
+
+const STEPS_TIP = bi('steps: the four steps of a round — whose turn, what to do, how to tell the session when done',
+                     'steps：一轮的四步——该谁、做什么、做完怎么告诉会话')
+const QUESTIONS_TIP = bi('open the questions page in the left column', '打开左栏 questions 页')
+const NUMBERS_TIP = bi('numbers: questions of the round (or the last round, when none is open) and how many places it '
+                       + 'changed; questions put between rounds on a line of their own',
+                       'numbers：这一轮（没有开着的轮时是上一轮）的题和改了几处；两轮之间摆的题另起一行')
+const ASKED_TIP = bi('asked: questions put in this round', 'asked：这一轮摆了几道题')
+const ANSWERED_TIP = bi('answered: how many of them are answered, on the page or in the session',
+                        'answered：其中答了几道，在页面上答的、在会话里答的都算')
+const OPEN_TIP = bi('open: how many of them still wait for your answer', 'open：其中还剩几道没答')
+const BETWEEN_TIP = bi('between: questions put between two rounds; they belong to no round',
+                       'between：两轮之间摆的题，不属于哪一轮')
+const BETWEEN_ASKED_TIP = bi('asked: questions put between rounds', 'asked：两轮之间摆了几道题')
+const BETWEEN_OPEN_TIP = bi('open: how many of them still wait for your answer', 'open：其中还剩几道没答')
+const EARLIER_TIP = bi('earlier: questions put in earlier rounds that still wait for your answer; they are counted in '
+                       + 'questions N too',
+                       'earlier：更早几轮摆的、还没答的题；它们也算在 questions N 里')
+const FIXES_TIP = bi('fixes: tool problems you pointed out; which ones, the session says when the next round opens',
+                     'fixes：你指出的工具毛病；具体是哪几条，下一次开轮时会话会说')
+
+/** 行首 round N 的悬停:开着的这一轮,或没有开着的轮时已经交还的上一轮。 */
+function roundTip(r: RoundNumbers): Bi {
+  return r.isOpen
+    ? bi(`round: the numbers are about the round now open (${r.round})`, `round：说的是开着的这一轮（${r.round}）`)
+    : bi(`round: no round is open, so the numbers are about the last round, already handed back (${r.round})`,
+         `round：没有开着的轮，说的是已经交还的上一轮（${r.round}）`)
+}
+</script>
+
+<style scoped>
+/* 字体与色值见 App.vue 的 :root 变量。全是程序固定文字:等宽、黑色。当前一步靠黑框和底部粗线认出,同导航 */
+.flow-panel { display: flex; flex-direction: column; }
+.sec, .key, .val, .say, .qbtn { font-family: var(--mono); font-size: 12px; color: var(--ink); }
+.sec { font-size: 11px; font-weight: 700; padding: 6px 0 3px; margin-bottom: 4px; border-bottom: 1px solid var(--line); }
+.sec:first-child { padding-top: 0; }
+.steps { border-collapse: collapse; }
+.steps td { padding: 2px 4px; vertical-align: top; line-height: 1.55; }
+.steps td.name, .steps td.who { white-space: nowrap; padding-right: 12px; }
+.steps tr.cur { outline: 1.5px solid var(--ink); outline-offset: -1px; }
+.steps tr.cur td { box-shadow: inset 0 -2px 0 var(--ink); }
+.say { line-height: 1.55; }
+.done { font-weight: 700; margin-left: 6px; }
+.ways { margin-top: 6px; padding: 0 4px; }
+.qbtn {
+  line-height: 16px; padding: 0 5px; border: 1px solid var(--line-strong); border-radius: 3px; background: #fff;
+  cursor: pointer;
+}
+.qbtn:focus:not(:focus-visible) { outline: none; }
+.prow { display: flex; align-items: center; gap: 6px; margin: 4px 0; white-space: nowrap; }
+.lead { min-width: 76px; }
+.gap { margin-left: 8px; }
+</style>
