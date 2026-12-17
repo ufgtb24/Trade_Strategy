@@ -29,7 +29,7 @@
       <span class="key lead" :title="tipText(BETWEEN_TIP)">between</span>
       <span class="key" :title="tipText(BETWEEN_ASKED_TIP)">asked</span><span class="val" data-testid="flow-between-asked">{{
         numbers.between.asked }}</span>
-      <span class="key" :title="tipText(BETWEEN_OPEN_TIP)">open</span><span class="val" data-testid="flow-between-open">{{
+      <span class="key" :title="tipText(OPEN_TIP)">open</span><span class="val" data-testid="flow-between-open">{{
         numbers.between.open }}</span>
     </div>
     <div v-if="numbers.earlier" class="prow" data-testid="flow-numbers-earlier">
@@ -51,8 +51,8 @@
 <script setup lang="ts">
 /**
  * 流程面板(点页头流程导航打开,从导航往下展开;开关与弹层规矩在 FlowNav.vue),三节:
- * - steps:四步各一行——步名、该谁、做什么、做完怎么告诉会话(annotate/progress.ts 的 STEP_TEXT、WAITING_TEXT,
- *   导航悬停里原来的完整说明);当前一步那行加黑框和底部粗线,同导航;answer 那行的 questions 是跳到左栏 questions
+ * - steps:四步各一行——步名、该谁、做什么、做完怎么告诉会话(annotate/progress.ts 的 STEP_TEXT、WAITING_TEXT;
+ *   导航上每步的悬停只一句,完整说明在这里);当前一步那行加黑框和底部粗线,同导航;answer 那行的 questions 是跳到左栏 questions
  *   页的按钮,同导航上的 questions N(点它由 FlowNav.vue 关上面板再跳)。末尾是几种别的做法(OTHER_WAYS)。
  * - numbers:numbers_round 那一轮摆了几道、答了几道、还剩几道、改了几处,行首写第几轮(没有开着的轮时是已经交还的
  *   上一轮);两轮之间摆的题另起一行;更早几轮还没答的题有就再起一行(annotate/progress.ts 的 flowNumbers)。三行的
@@ -72,17 +72,17 @@ const emit = defineEmits<{ jump: [] }>()
 const STEPS_TIP = bi('steps: the four steps of a round — whose turn, what to do, how to tell the session when done',
                      'steps：一轮的四步——该谁、做什么、做完怎么告诉会话')
 const QUESTIONS_TIP = bi('open the questions page in the left column', '打开左栏 questions 页')
-const NUMBERS_TIP = bi('numbers: questions of the round (or the last round, when none is open) and how many places it '
-                       + 'changed; questions put between rounds on a line of their own',
+const NUMBERS_TIP = bi('numbers: questions of the round in progress (or of the last round, when none is in progress) and '
+                       + 'how many places it changed; questions put between rounds on a line of their own',
                        'numbers：这一轮（没有开着的轮时是上一轮）的题和改了几处；两轮之间摆的题另起一行')
 const ASKED_TIP = bi('asked: questions put in this round', 'asked：这一轮摆了几道题')
 const ANSWERED_TIP = bi('answered: how many of them are answered, on the page or in the session',
                         'answered：其中答了几道，在页面上答的、在会话里答的都算')
+/** round、between 两行的 open 同义:摆的那几道里还剩几道没答 */
 const OPEN_TIP = bi('open: how many of them still wait for your answer', 'open：其中还剩几道没答')
 const BETWEEN_TIP = bi('between: questions put between two rounds; they belong to no round',
                        'between：两轮之间摆的题，不属于哪一轮')
 const BETWEEN_ASKED_TIP = bi('asked: questions put between rounds', 'asked：两轮之间摆了几道题')
-const BETWEEN_OPEN_TIP = bi('open: how many of them still wait for your answer', 'open：其中还剩几道没答')
 const EARLIER_TIP = bi('earlier: questions put in earlier rounds that still wait for your answer; they are counted in '
                        + 'questions N too',
                        'earlier：更早几轮摆的、还没答的题；它们也算在 questions N 里')
@@ -91,10 +91,10 @@ const FIXES_TIP = bi('fixes: tool problems you pointed out; which ones, the sess
 
 /** 行首 round N 的悬停:开着的这一轮,或没有开着的轮时已经交还的上一轮。 */
 function roundTip(r: RoundNumbers): Bi {
-  return r.isOpen
-    ? bi(`round: the numbers are about the round now open (${r.round})`, `round：说的是开着的这一轮（${r.round}）`)
-    : bi(`round: no round is open, so the numbers are about the last round, already handed back (${r.round})`,
+  return r.handedBack
+    ? bi(`round: no round is in progress, so the numbers are about the last round, already handed back (${r.round})`,
          `round：没有开着的轮，说的是已经交还的上一轮（${r.round}）`)
+    : bi(`round: the numbers are about the round in progress (${r.round})`, `round：说的是开着的这一轮（${r.round}）`)
 }
 </script>
 

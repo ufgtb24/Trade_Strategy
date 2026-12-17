@@ -228,8 +228,8 @@ export interface RoundNumbers {
   open: number
   /** 改了几处;没有这个数为 null(原因见 changedTip) */
   changed: number | null
-  /** 这一轮还开着(还没交还);否则是已经交还的上一轮 */
-  isOpen: boolean
+  /** 是已经交还的上一轮(没有开着的轮时);否则是开着的这一轮 */
+  handedBack: boolean
 }
 
 /** 流程面板 numbers 节:一轮的数,两轮之间摆的题,更早几轮还没答的题。 */
@@ -255,18 +255,18 @@ export function flowNumbers(progress: PatternProgress | null | undefined, patter
   const mine = (qs: readonly Question[]) => qs.filter(q => pattern !== null && q.pattern === pattern)
   const asked = mine(all)
   const open = mine(shown)
-  const R = progress?.numbers_round ?? null
+  const numbersRound = progress?.numbers_round ?? null
   const count = (qs: Question[], f: (q: Question) => boolean) => qs.filter(f).length
-  const inRound = (q: Question) => R !== null && q.round === R
+  const inRound = (q: Question) => numbersRound !== null && q.round === numbersRound
   const between = (q: Question) => !q.round
-  const round: RoundNumbers | null = R === null ? null : {
-    round: R,
+  const round: RoundNumbers | null = numbersRound === null ? null : {
+    round: numbersRound,
     ordinal: progress?.numbers_ordinal ?? null,
     asked: count(asked, inRound),
     answered: count(asked, inRound) - count(open, inRound),
     open: count(open, inRound),
     changed: progress?.changed ?? null,
-    isOpen: !!progress?.round && progress.round === R,
+    handedBack: !(progress?.round && progress.round === numbersRound),
   }
   return {
     round,
@@ -290,5 +290,5 @@ const CHANGED_UNSAVED_TIP = bi(
 /** 面板里 changed 那个数的悬停:有数时说它是什么;为 null 时说为什么没有,按开着的这一轮、已经交还的上一轮分开写。 */
 export function changedTip(r: RoundNumbers): Bi {
   if (r.changed !== null) return CHANGED_TIP
-  return r.isOpen ? CHANGED_OPEN_TIP : CHANGED_UNSAVED_TIP
+  return r.handedBack ? CHANGED_UNSAVED_TIP : CHANGED_OPEN_TIP
 }

@@ -14,7 +14,7 @@ import { openDisplay } from './displayPopover'
  *    pattern 回到 annotate;app 看法下页头同样有 pattern 下拉,切到没有 app 的 pattern 回到 annotate;扫描块页头没有导航。
  * 3. 别的 pattern 有轮在走(旗形 在 answer):通知区出 other 旗形 answer ▾,点它只开下拉、写那句话,不切 pattern;之后
  *    新放的 sample 仍归原来的 pattern(W底)。
- * 4. 流程面板(FlowPanel.vue):作答面板开着时点导航打开,作答面板不关;Esc 只关流程面板;显示设置、通知区 other 的下拉
+ * 4. 流程面板(FlowPanel.vue):作答面板开着时点导航打开、点面板里面,作答面板都不关;Esc 只关流程面板;显示设置、通知区 other 的下拉
  *    开着时打开流程面板会关掉它们(反过来也一样),作答面板始终不关。
  * 5. 流程面板 answer 那行的 questions:同导航上的 questions N 展开左栏、切到 questions 页、滚到第一道没答的题,收起面板;
  *    作答面板开着时点它,作答面板关(去答题)。
@@ -251,6 +251,11 @@ test.describe('页头流程导航', () => {
     await expect(page.getByTestId('flow-numbers-between')).toHaveText('betweenasked2open2')
     await expect(page.getByTestId('flow-numbers-round')).toHaveCount(0)
     await shot(page, testInfo, 'flow-panel-open.png')
+    // 点面板里面(numbers 那一行、steps 的一行):面板照开着,作答面板也不关
+    await page.getByTestId('flow-numbers-between').click()
+    await page.locator('[data-testid="flow-panel-step"][data-name="ask"]').click()
+    await expect(page.getByTestId('flow-panel')).toBeVisible()
+    expect(await fbPanel(page)).toBe(true)
 
     // Esc 只关流程面板,作答面板还开着
     await page.keyboard.press('Escape')

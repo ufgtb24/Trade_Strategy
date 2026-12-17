@@ -1,6 +1,6 @@
 /**
  * 弹层共用的开关规矩:不挡图、没有遮罩、改了立刻生效的弹出层都照这一套开关(现在用它的是图头的显示设置
- * DisplaySettings.vue)。
+ * DisplaySettings.vue、通知区的下拉 NoticeArea.vue、页头的流程面板 FlowNav.vue)。
  *
  * - 同一时刻只开一个:current 只记一个弹层,开一个就关掉另一个。弹层开着时点另一个弹层的开关,当前这个关上,
  *   这一下照常落到那个开关上,一下就切过去。
@@ -11,7 +11,8 @@
  *   (给不是用户点开、自己弹出来的弹层用:用户这一下本来是要点下面的东西)。
  * - 再点一下开关也关:开关算在弹层里面,点它不算点外面,由开关自己的 toggle 关。
  * - 弹层和它的开关不关作答面板:组件在弹层根上和开关上挂 data-feedback-keep(FeedbackPanel.vue、CutPanel.vue 的
- *   「点面板外」不算它们)。点外面被吞掉的那一下,面板也收不到,所以同样不关。
+ *   「点面板外」不算它们);里面嵌着要关作答面板的按钮时,改用 components/pressKeep.ts 的 keepPress 认领(流程面板
+ *   那样)。点外面被吞掉的那一下,面板也收不到,所以同样不关。
  *
  * 监听(installPopoverGuards)挂在 window 的捕获阶段,应用一启动就挂(App.vue 的 setup):作答面板、cut 面板是打开时
  * 才在 window 捕获阶段挂 Esc 的监听,同一个目标上的监听按挂的先后跑,这里挂得最早,截下时 stopImmediatePropagation,
@@ -22,7 +23,8 @@
  *   let off = () => {}
  *   onMounted(() => { off = pop.register({ key: 'display', root: () => rootEl.value, opener: () => btnEl.value }) })
  *   onBeforeUnmount(() => off())
- *   开关 @click="pop.toggle('display')",弹层 v-if="pop.current === 'display'";开关和弹层根上挂 data-feedback-keep。
+ *   开关 @click="pop.toggle('display')",弹层 v-if="pop.current === 'display'";开关和弹层根上挂 data-feedback-keep
+ *   (或用 keepPress 认领,见上)。
  * 一个弹层一个 key;同一类有好几个时各用各的 key,照样一次只开一个。
  */
 import { defineStore, getActivePinia } from 'pinia'

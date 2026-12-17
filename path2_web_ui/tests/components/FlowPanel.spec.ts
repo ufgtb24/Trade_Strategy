@@ -81,7 +81,7 @@ describe('面板的数(flowNumbers)', () => {
     const shown = openQuestions(all, state, chat)
     expect(all.filter(q => q.pattern === P)).toHaveLength(58)
     const n = flowNumbers(atLook as any, P, all, shown)
-    expect(n.round).toEqual({ round: R4, ordinal: 4, asked: 45, answered: 41, open: 4, changed: null, isOpen: false })
+    expect(n.round).toEqual({ round: R4, ordinal: 4, asked: 45, answered: 41, open: 4, changed: null, handedBack: true })
     expect(n.between).toEqual({ asked: 13, open: 5 })
     expect(n.earlier).toBe(0)
     expect(n.round!.open + n.between.open + n.earlier).toBe(shown.filter(q => q.pattern === P).length)
@@ -93,7 +93,7 @@ describe('面板的数(flowNumbers)', () => {
     const shown = openQuestions(all, state, chat)
     const n = flowNumbers({ ...atLook, step: 3, round: '2026-12-17-1', ordinal: 5, numbers_round: '2026-12-17-1',
                             numbers_ordinal: 5 } as any, P, all, shown)
-    expect(n.round).toMatchObject({ round: '2026-12-17-1', ordinal: 5, asked: 0, open: 0, isOpen: true })
+    expect(n.round).toMatchObject({ round: '2026-12-17-1', ordinal: 5, asked: 0, open: 0, handedBack: false })
     expect(n.earlier).toBe(4 + 2)
     expect(n.round!.open + n.between.open + n.earlier).toBe(shown.filter(q => q.pattern === P).length)
   })
@@ -113,8 +113,8 @@ describe('面板的数(flowNumbers)', () => {
     const open = flowNumbers({ ...atLook, step: 3, round: R4, ordinal: 4 } as any, P, [], []).round!
     const look = flowNumbers(atLook as any, P, [], []).round!
     const asking = flowNumbers({ ...atLook, step: 2, waiting: null } as any, P, [], []).round!
-    expect(open.isOpen).toBe(true)
-    expect([look.isOpen, asking.isOpen]).toEqual([false, false])
+    expect(open.handedBack).toBe(false)
+    expect([look.handedBack, asking.handedBack]).toEqual([true, true])
     setTipLang('en')
     expect(tipText(changedTip(open))).toBe('changed: null — this round has not been handed back yet')
     for (const r of [look, asking]) {
