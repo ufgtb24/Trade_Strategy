@@ -3,9 +3,7 @@
        头一行(种类词与条数,同小块上的字)只在合成的下拉里写:自己的下拉就挂在写着它的小块下面 -->
   <div class="detail" :data-testid="`${tid}-list`">
     <div v-if="head && hasDropdown(kind)" class="dline" :title="tipText(chipTip(kind))">
-      <span v-if="head.name !== undefined" class="key">{{ chipPieces(head, false).key }} <span class="biz">{{ head.name }}</span>
-        {{ chipPieces(head, false).rest }}</span>
-      <span v-else :class="['key', { strong: kind === 'save' }]">{{ chipHead(head) }}</span>
+      <span :class="['key', { strong: kind === 'save' }]"><NoticeChipText :chip="head" :caret="false" /></span>
     </div>
     <template v-if="kind === 'save'">
       <div v-for="(r, i) in ann.saveError ?? []" :key="i" class="dline" data-testid="notice-save-reason"
@@ -108,7 +106,8 @@
  * - same_name:这个浏览器第一次读到标注时,主动引用的字和已有特征(有框、属性或定义的)同名的,列出特征名和处数:
  *   这几处算到了那个特征上(规则见 annotate/featureRecords.ts 的 upgradeSameName)。不拦,点 ok 后不再出现。
  * - url:直达链接没跟成(股票代码、样本编号或 pattern 不存在,认不出的写法,或要落在 compare 却用不了),点 ok 收起。
- * - other:别的 pattern 有轮在走,逐个写名字、走到哪一步、该谁,下面一句「切到它才看得到它的全貌」(随 tip 的语言);
+ * - other:别的 pattern 有轮在走,逐个写名字、走到哪一步、该谁,下面一句「切到它才看得到它的全貌」(显示出来的说明句,
+ *   同悬停说明一样随 tip 的语言);
  *   导航只说当前 pattern,这里不切 pattern(切 pattern 会改新放的 sample 归谁)。
  * - dormant_drafts(扫描块):上次会话遗留、没扫描过的 Working Copy 草稿(休眠,未生效),逐个 restore(装回内容,
  *   图用不用它仍由参数 chip 决定,stores/view.ts 的 restoreDormant)或 discard(连同浏览器里存的一起删)。
@@ -122,7 +121,8 @@ import { findBox, findFeedback, findSample, type AnnConflict } from '../annotate
 import { sampleLetters, sampleTag } from '../annotate/samples'
 import type { SaveProblem } from '../stores/annotation'
 import { bi, rawTip, tipText } from '../i18n/tipText'
-import { chipHead, chipPieces, hasDropdown, type ChipKind, type NoticeChip } from './noticeLayout'
+import { hasDropdown, type ChipKind, type NoticeChip } from './noticeLayout'
+import NoticeChipText from './NoticeChipText.vue'
 import { useNoticeTips } from './noticeTips'
 
 defineProps<{
@@ -194,6 +194,6 @@ function feedbackLabel(c: AnnConflict): string | null {
 .key, .val, .ok { font-family: var(--mono); font-size: 12px; color: var(--ink); }
 .key.strong { font-weight: 700; }
 .biz { font-size: 13px; color: var(--ink); background: var(--chip-bg); padding: 0 4px; border-radius: 3px; }
-.say { font-family: system-ui, sans-serif; font-size: 12px; color: var(--ink); }
+.say { font-family: var(--mono); font-size: 12px; color: var(--ink); }
 .ok { padding: 0 6px; border: 1px solid var(--ink); border-radius: 3px; background: #fff; cursor: pointer; }
 </style>

@@ -14,8 +14,7 @@
           <button :ref="el => setOpener(c.kind, el)" type="button"
                   :class="['chip', { urgent: autoOpens(c.kind), open: pop.current === keyOf(c.kind) }]"
                   :data-testid="`${TID[c.kind]}-chip`" data-feedback-keep :title="tipText(chipTip(c.kind))"
-                  @mousedown.prevent @click="toggle(keyOf(c.kind))"><template v-if="c.name !== undefined">{{ chipPieces(c, true).key }} <span
-                  class="biz">{{ c.name }}</span> {{ chipPieces(c, true).rest }}</template><template v-else>{{ chipLabel(c) }}</template></button>
+                  @mousedown.prevent @click="toggle(keyOf(c.kind))"><NoticeChipText :chip="c" caret /></button>
           <div v-if="pop.current === keyOf(c.kind)" :ref="el => setRoot(c.kind, el)"
                :class="['drop', { urgent: autoOpens(c.kind) }]" data-feedback-keep @mousedown.prevent>
             <NoticeDetail :kind="c.kind" :tid="TID[c.kind]" />
@@ -72,10 +71,11 @@ import { useViewStore } from '../stores/view'
 import { usePopoverStore } from '../stores/popovers'
 import { useProgressStore } from '../stores/progress'
 import { rawTip, tipText } from '../i18n/tipText'
+import NoticeChipText from './NoticeChipText.vue'
 import NoticeDetail from './NoticeDetail.vue'
 import UndoRow from './UndoRow.vue'
 import {
-  FIT_LEVELS, MERGE_LEVEL, autoOpens, chipLabel, chipPieces, fitNotices, hasDropdown, mergedLabel, mergedTip, noticeChips,
+  FIT_LEVELS, MERGE_LEVEL, autoOpens, chipLabel, fitNotices, hasDropdown, mergedLabel, mergedTip, noticeChips,
   type ChipKind, type NoticeFit,
 } from './noticeLayout'
 import { useNoticeTips } from './noticeTips'
@@ -109,7 +109,7 @@ const chips = computed(() => noticeChips({
   sameName: ann.sameName ? ann.sameName.length : null,
   url: !!links.problem,
   dormantDrafts: view.dormantDrafts.length,
-  otherRound: prog.others.length ? { pattern: prog.others[0].pattern, step: prog.others[0].name } : null,
+  otherRound: prog.others.length ? { pattern: prog.others[0].pattern, stepName: prog.others[0].name } : null,
 }))
 
 /** 这一步压到哪(0 不压,见 noticeLayout.ts) */
@@ -235,11 +235,6 @@ button.chip { cursor: pointer; }
 .chip.open { box-shadow: inset 0 -2px 0 var(--ink); }
 .chip.urgent.open { box-shadow: 0 0 0 1.5px var(--ink), inset 0 -2px 0 var(--ink); }
 .chip:focus:not(:focus-visible) { outline: none; }
-/* other 小块上用户起的 pattern 名:自然字体、浅灰底;最长宽度同页头的 pattern 下拉,超出截短(下拉里写全) */
-.biz {
-  display: inline-block; max-width: 140px; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom;
-  font-family: system-ui, sans-serif; font-size: 12px; background: var(--chip-bg); padding: 0 4px; border-radius: 3px;
-}
 /* 下拉:从小块往下展开、右沿对齐小块,浮在图上;层级同显示设置弹层(DisplaySettings.vue) */
 .drop {
   position: absolute; top: calc(100% + 5px); right: 0; z-index: 10000005; width: max-content; min-width: 220px; max-width: 520px;

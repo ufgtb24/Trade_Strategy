@@ -103,6 +103,11 @@ export interface ProgressRead {
 
 const NOTE = bi('Note: ', '注意：')
 
+/** 一步该谁:第 2 步在等他对工具修改回话(waiting)时该 you,其余照 STEPS。 */
+function whoOf(no: StepNo, waiting: boolean): StepWho {
+  return no === 2 && waiting ? 'you' : STEPS[no].who
+}
+
 /** 导航上的一步。 */
 export interface FlowStep {
   no: StepNo
@@ -140,7 +145,7 @@ export function flowNav(progress: PatternProgress | null | undefined, open: numb
   const waiting = step === 2 && !!progress?.waiting
   const notes = (progress?.problems_bi ?? []).map(p => biJoin([NOTE, p]))
   const steps = ([1, 2, 3, 4] as const).map(no => ({
-    no, name: STEPS[no].name, who: no === 2 && waiting ? 'you' as const : STEPS[no].who, current: no === step,
+    no, name: STEPS[no].name, who: whoOf(no, waiting), current: no === step,
     tip: stepTip(no, waiting, no === step ? notes : []),
   }))
   const ordinal = progress ? (typeof progress.ordinal === 'number' ? progress.ordinal : null) : 1
@@ -159,7 +164,6 @@ export interface OtherRound {
 export function otherRounds(current: string | null, all: Record<string, PatternProgress>): OtherRound[] {
   return Object.keys(all).sort().filter(p => p !== current && all[p].step > 1).map(p => {
     const step = all[p].step
-    const who = step === 2 && all[p].waiting ? 'you' : STEPS[step].who
-    return { pattern: p, step, name: STEPS[step].name, who }
+    return { pattern: p, step, name: STEPS[step].name, who: whoOf(step, !!all[p].waiting) }
   })
 }

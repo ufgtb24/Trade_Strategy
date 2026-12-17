@@ -30,7 +30,7 @@ const none: NoticeSnapshot = {
 }
 const all: NoticeSnapshot = {
   scanBlock: false, saveReasons: 2, annotations: 'load_failed', fingerprintMismatch: true, conflicts: 3, sameName: 1,
-  url: true, dormantDrafts: 1, otherRound: { pattern: 'bottom_burst', step: 'ask' },
+  url: true, dormantDrafts: 1, otherRound: { pattern: 'bottom_burst', stepName: 'ask' },
 }
 
 describe('分类', () => {

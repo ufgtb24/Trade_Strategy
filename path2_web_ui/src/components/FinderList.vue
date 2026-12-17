@@ -285,7 +285,7 @@ watch(() => finder.questionsJump, async () => {
   const i = qs.shown.findIndex(q => q.pattern === ann.currentPattern)
   if (i < 0) { page.scrollTop = 0; return }
   if (i >= qs.visible.length) { qs.unfolded = true; await nextTick() }
-  const row = page.querySelectorAll('[data-testid="question-row"]')[i] as HTMLElement | undefined
+  const row = page.querySelectorAll('.question-list > .q')[i] as HTMLElement | undefined   // QuestionList 按 visible 的先后排的行
   if (!row) return
   page.scrollTop += row.getBoundingClientRect().top - page.getBoundingClientRect().top
 }, { flush: 'post' })

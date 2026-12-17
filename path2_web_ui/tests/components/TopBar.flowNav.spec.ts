@@ -6,7 +6,7 @@
 // - fixing N、to_merge N 取 /progress 顶层 fixes,为 0 不显示,旧后端没带也不显示;
 // - 别的 pattern 有轮在走(不在第 1 步)时通知区出 other 一块:名字浅灰底、写步名,点开列出来并写那句话,不切 pattern;
 //   别的 pattern 在第 1 步时不出;
-// - 取失败:四步的位置写 load_failed,questions N 照常;窗口重新拿到焦点时重取;
+// - 还没取到进度:只有 pattern 下拉和 questions N;取失败:四步的位置写 load_failed,questions N 照常;窗口重新拿到焦点时重取;
 // - 悬停中英两版各断言一次。
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
@@ -140,7 +140,7 @@ describe('页头 · 流程导航', () => {
     expect(w.get('[data-testid="flow-fixing"]').attributes('title')).toMatch(/^fixing: tool problems you pointed out/)
     setTipLang('zh')
     await flushPromises()
-    expect(w.get('[data-testid="flow-to-merge"]').attributes('title')).toMatch(/^to_merge：修好了的工具毛病/)
+    expect(w.get('[data-testid="flow-to-merge"]').attributes('title')).toMatch(/^to_merge：已经修好的工具毛病/)
     setTipLang('en')
     setActivePinia(createPinia())
     const w2 = await mountIt({ p: progress(1) }, 'p', { fixes: { fixing: 0, to_merge: 3 },
@@ -165,6 +165,18 @@ describe('页头 · 流程导航', () => {
     expect(finder.questionsJump).toBe(before + 1)
     await w.get('[data-testid="next-open"]').trigger('click')
     expect(finder.questionsJump).toBe(before + 2)
+  })
+
+  it('还没取到进度:只有 pattern 下拉和 questions N(题数不靠进度)', async () => {
+    vi.mocked(api.getProgress).mockReturnValue(new Promise(() => {}))
+    useAnnotationStore().currentPattern = 'p'
+    useQuestionsStore().all = [q('q-pc-1', 'p'), q('q-pc-2', 'other')]
+    const w = mount(TopBar)
+    await flushPromises()
+    expect(w.get('[data-testid="next-open"]').text()).toBe('questions 1')
+    expect(w.find('[data-testid="flow-step"]').exists()).toBe(false)
+    expect(w.find('[data-testid="next-status"]').exists()).toBe(false)
+    expect(w.find('[data-testid="flow-round"]').exists()).toBe(false)
   })
 
   it('取失败:四步的位置写 load_failed,questions N 照常能点;窗口重新拿到焦点时重取', async () => {
@@ -201,7 +213,7 @@ describe('页头 · 通知区 other', () => {
     const w2 = await mountIt({ p: progress(1), other: progress(3) })
     const chip = w2.get('[data-testid="notice-other-chip"]')
     expect(chip.text()).toBe('other other answer ▾')
-    expect(chip.get('.biz').text()).toBe('other')
+    expect(chip.get('.nm-user').text()).toBe('other')
     expect(current(w2)).toEqual(['look'])
     expect(steps(w2)[2]).toBe('answeryouquestions 2')
     expect(chip.attributes('title')).toMatch(/^other: another pattern has a round going/)
@@ -231,7 +243,7 @@ describe('页头 · 通知区 other', () => {
     const d = mount(NoticeDetail, { props: { kind: 'other', tid: 'notice-other',
                                              head: { kind: 'other', count: null, name: 'other', value: 'revise' } } })
     expect(d.get('.dline .key').text()).toBe('other other revise')
-    expect(d.get('.dline .key .biz').text()).toBe('other')
+    expect(d.get('.dline .key .nm-user').text()).toBe('other')
     expect(d.findAll('[data-testid="notice-other-row"]').map(r => r.text())).toEqual(['otherreviseskill'])
   })
 

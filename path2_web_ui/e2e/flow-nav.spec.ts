@@ -199,7 +199,7 @@ test.describe('页头流程导航', () => {
     await refocus(page)
     const chip = page.getByTestId('notice-other-chip')
     await expect(chip).toHaveText('other 旗形 answer ▾')
-    await expect(chip.locator('.biz')).toHaveText('旗形')
+    await expect(chip.locator('.nm-user')).toHaveText('旗形')
     // 导航仍只说 W底:停在 look,round 1
     await expect(page.locator('[data-testid="flow-step"][data-current="true"]')).toHaveAttribute('data-name', 'look')
     await expect(page.getByTestId('flow-round')).toHaveText(/round\s*1/)

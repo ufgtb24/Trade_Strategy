@@ -98,8 +98,8 @@ onBeforeUnmount(() => document.removeEventListener('mousedown', onDocDown, true)
   border: 1px solid var(--line-strong); border-radius: 3px; background: #fff; cursor: pointer;
 }
 .caret { font-size: 10px; }
-/* 页头上名字的最长宽度(待验证),超出截短 */
-.cur .clip { display: inline-block; max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
+/* 页头上名字的最长宽度,超出截短 */
+.cur .clip { display: inline-block; max-width: var(--name-max); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
 .menu {
   position: absolute; top: 100%; left: 0; z-index: 60; margin-top: 2px; min-width: 140px;
   display: flex; flex-direction: column; gap: 2px; padding: 4px;

@@ -84,6 +84,7 @@ export function chipPieces(c: NoticeChip, caret: boolean): { key: string; name: 
   return { key: CHIP_KEY[c.kind], name: c.name ?? null, rest: rest.join(' ') }
 }
 
+/** 三段连成一行纯文字(空的段不写) */
 function joinPieces(p: { key: string; name: string | null; rest: string }): string {
   return [p.key, p.name, p.rest].filter(x => x).join(' ')
 }
@@ -118,8 +119,8 @@ export interface NoticeSnapshot {
   /** 直达链接没跟成 */
   url: boolean
   dormantDrafts: number
-  /** 别的 pattern 有轮在走时,小块上写的那个(名字排在最前的)与它的步名;没有为 null */
-  otherRound: { pattern: string; step: string } | null
+  /** 别的 pattern 有轮在走时,小块上写的那个(名字排在最前的)与它走到的那一步的步名;没有为 null */
+  otherRound: { pattern: string; stepName: string } | null
 }
 
 /** 这一块(标注 / 扫描)此刻要摆的小块,按先后排好。撤销那一行另由组件摆在最右(只在标注块)。 */
@@ -132,7 +133,7 @@ export function noticeChips(s: NoticeSnapshot): NoticeChip[] {
   if (s.conflicts) out.push({ kind: 'conflict', count: s.conflicts })
   if (s.sameName !== null) out.push({ kind: 'same_name', count: s.sameName })
   if (s.url) out.push({ kind: 'url', count: 1 })
-  if (s.otherRound) out.push({ kind: 'other', count: null, name: s.otherRound.pattern, value: s.otherRound.step })
+  if (s.otherRound) out.push({ kind: 'other', count: null, name: s.otherRound.pattern, value: s.otherRound.stepName })
   return sortChips(out)
 }
 
