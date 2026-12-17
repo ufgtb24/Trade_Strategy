@@ -1,5 +1,4 @@
 // Task 12 · scan 发起/完成 与 Working Copy 生命周期联动(hash 守卫自动清 WC + toast)
-// spec = docs/research/2026-07-20_params-profiles-dev-modes
 //
 // 契约:
 // - markWcLaunch(pids):发起扫描时记参与 pid 的 WC.currentDict 字节快照

@@ -3,11 +3,17 @@ python {root}/.venv/bin/python
 runner pytest
 start tests
 pattern test_*.py
-serial-command .venv/bin/python -m pytest -q -p no:cacheprovider tests; (cd path2_web_ui && (test -d node_modules || npm ci --no-audit --no-fund --loglevel=error) && VITE_API_BASE=http://127.0.0.1:9 npx --no-install vitest run)
+serial-command .venv/bin/python -m pytest -q -p no:cacheprovider tests; (cd path2_web_ui && (test -d node_modules || npm ci --no-audit --no-fund --loglevel=error) && VITE_API_BASE=http://127.0.0.1:9 npx --no-install vitest run; npx --no-install vue-tsc --noEmit -p tsconfig.json)
 
 # 前端单元测试，整条命令算一个单元。请求一律打到没有服务的端口：前端接口有写标注、改配置、删扫描的路由，
-# 本机开着后端时没 mock 的测试会真打过去（2026-11-26 静态盘点）。票 worktree 里没装前端依赖时先 npm ci
-command vitest path2_web_ui,tests/path2_web/fixtures,path2_web/data.py cd path2_web_ui && (test -d node_modules || npm ci --no-audit --no-fund --loglevel=error) && VITE_API_BASE=http://127.0.0.1:9 npx --no-install vitest run
+# 本机开着后端时没 mock 的测试会真打过去（2026-11-26 静态盘点）。票 worktree 里没装前端依赖时先 npm ci；
+# 和下面的类型检查同时开跑时，flock 锁住 path2_web_ui 目录只装一次（同 path2_web_ui/e2e/runSpec.sh）
+# 两份 GLOSSARY.md：悬停说明的扫描（tests/tip-text.coverage.spec.ts）从词表词头取术语对照
+command vitest path2_web_ui,tests/path2_web/fixtures,path2_web/data.py,path2/GLOSSARY.md,path2_web/GLOSSARY.md cd path2_web_ui && flock . sh -c 'test -d node_modules || npm ci --no-audit --no-fund --loglevel=error' && VITE_API_BASE=http://127.0.0.1:9 npx --no-install vitest run
+
+# 前端类型检查（tsconfig.json 管 src/ 与 tests/，不含 e2e/）。用项目自己装的 vue-tsc（package.json 钉的版本），
+# 不让 npx 临时去拉；2026-12-17 单独跑约 7 秒、内存峰值约 0.9G
+command vue-tsc path2_web_ui/src,path2_web_ui/tests,path2_web_ui/tsconfig.json,path2_web_ui/package.json,path2_web_ui/package-lock.json cd path2_web_ui && flock . sh -c 'test -d node_modules || npm ci --no-audit --no-fund --loglevel=error' && npx --no-install vue-tsc --noEmit -p tsconfig.json
 
 # 测试不读的路径：只改这些不算改动，挑测试与合回时比代码都按这里（2026-11-26 核过没有测试读它们）。
 # *.md 只指根目录的：tests/path2/test_self_contained.py 读 path2/ 下的 Markdown，那些算改动。哪天有测试读了这里的路径，删掉对应的行
@@ -18,6 +24,9 @@ unread *.md
 wrap systemd-run --user --scope -q --collect --slice=claude-work.slice -p MemoryMax={mem} -p MemorySwapMax=0
 budget-slice claude-work.slice
 mem 4G
+# vue-tsc 的 Node 按所在 scope 的内存上限定 JS 堆的上限：2026-12-17 全量里装箱按历史给了 1.3G，堆只有约 0.7G，
+# 类型检查堆溢出被杀（单独跑实测内存峰值约 0.9G）。给 3G，堆够用
+mem cmd:vue-tsc 3G
 jobs 8
 timeout 20
 
@@ -27,6 +36,3 @@ known tests/path2/atoms/test_throwback_v4.py::TestStable::test_weak_exit_reentry
 known tests/path2/atoms/test_throwback_v4.py::TestGlobalBreak::test_ratchet_chain_then_break fail 算法输出与期望对不上（期望 break，实际 budget）
 known tests/path2/atoms/test_throwback_v4.py::TestGates::test_no_gate_on_normal_exits fail 算法输出与期望对不上（期望 rise，实际 timeout）
 known tests/path2/test_self_contained.py::test_no_breakoutstrategy_imports_in_path2 fail path2/GLOSSARY.md 的 _Avoid_ 里有一句提到 BreakoutStrategy（2026-09-06 c73c080 起）；这条测试 grep 整个 path2/，连 Markdown 也查
-known tests/path2_web/test_serialize_tbseg.py::test_serialize_tbseg_walked_from_container fail 共用数据里没有 datasets/pkls/ACUT.pkl
-known tests/path2/atoms/test_throwback_v2.py::test_detect_structure_real_data fail 共用数据里没有 datasets/pkls/AA.pkl（2026-12-05 票 26 全量时主目录 datasets/ 下已没有 pkls/，与票 26 无关）
-known tests/path2_apps/bb_v1/test_bb_v1.py::test_analyze_smoke_real_data fail 共用数据里没有 datasets/pkls/AA.pkl（同上）

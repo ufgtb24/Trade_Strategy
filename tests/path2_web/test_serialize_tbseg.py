@@ -11,11 +11,17 @@ Params.default()(测试用宽松参数),函数内 import 才能在运行时绑�
 
 def test_serialize_tbseg_walked_from_container():
     import pickle
+    from pathlib import Path
+
+    import pytest
     from path2_apps.bottom_burst.dag_spec import analyze, load_params
     from path2_web.data import slice_window
     from path2_web.serialize import serialize_analysis
 
-    df = slice_window(pickle.load(open("datasets/pkls/ACUT.pkl", "rb")),
+    pkl = Path(__file__).resolve().parents[2] / "datasets" / "pkls" / "ACUT.pkl"
+    if not pkl.exists():
+        pytest.skip("缺行情文件 datasets/pkls/ACUT.pkl(完整行情目录 datasets/pkls/ 现在不在共用数据里)")
+    df = slice_window(pickle.load(open(pkl, "rb")),
                       "2024-09-19", "2026-03-08")
     res = analyze(df, load_params())
     if not res.hits:                         # AA 无 tb 命中时用合成断言跳过?不——必须有命中

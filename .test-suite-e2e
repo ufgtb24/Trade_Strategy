@@ -43,7 +43,6 @@ serial cmd:e2e-feedback-verdicts
 serial cmd:e2e-sample-note
 
 # 已知失败（test-suite「已知失败」）：一个单元整个算一例，登记了就盖住这个文件里所有用例的新失败
-known cmd:e2e-miss-detection-walkthrough fail 文件的准备步骤失败，5 例都没过：夹具脚本 e2e/fixtures/build_miss_detection_fixture.py 读 datasets/pkls/DGNX.pkl，共用数据里没有 datasets/pkls/（与 .test-suite 里三条「共用数据里没有 datasets/pkls/」同因）
 
 # ---- 生成开始：scripts/e2e_suite_manifest.py 从代码推出，别手改 ----
 # 每个 spec 文件一个单元：command <名字> <盯着的路径，逗号分隔> <命令>；weight 是没测过核数时按几个核计

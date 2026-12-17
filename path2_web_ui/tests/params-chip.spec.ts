@@ -1,5 +1,4 @@
 // ParamsChip 两态(浏览灰/探索绿)+ chip 文本 A/B toggle + 内嵌抽屉 toggle 按钮 + mismatch dot
-// spec: docs/research/params-editor-followup-decisions.md D1/D2/D3/P3
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { setActivePinia, createPinia } from 'pinia'
@@ -23,13 +22,13 @@ describe('ParamsChip(两态)', () => {
       { ok: true, json: () => Promise.resolve({ has_snapshot: true, match: true, diffs: [] }) } as any)))
   })
 
-  it('无 snapshot:chip 整体不渲染(D3,legacy 淘汰)', () => {
+  it('无 snapshot:chip 整体不渲染(legacy 扫描已淘汰)', () => {
     useViewStore().loadScanFile(scanFileWith(null) as any)
     const w = mount(ParamsChip)
     expect(w.find('[data-testid="params-chip"]').exists()).toBe(false)
   })
 
-  it('浏览态:灰 chip;「工作副本」checkbox 已删(D1)', async () => {
+  it('浏览态:灰 chip;「工作副本」checkbox 已删', async () => {
     useViewStore().loadScanFile(scanFileWith({ bo: { total_window: 10 } }) as any)
     const w = mount(ParamsChip)
     await new Promise(r => setTimeout(r))
@@ -61,7 +60,7 @@ describe('ParamsChip(两态)', () => {
     expect(v.isExploring).toBe(true)
   })
 
-  it('内嵌按钮:两态都可点,emit toggle-drawer(P3 方案 a)', async () => {
+  it('内嵌按钮:两态都可点,emit toggle-drawer', async () => {
     const v = useViewStore()
     v.loadScanFile(scanFileWith({ bo: { total_window: 10 } }) as any)
     const w = mount(ParamsChip)

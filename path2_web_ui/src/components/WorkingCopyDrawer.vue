@@ -7,8 +7,6 @@
        · 基准四选一 radio(off|三源),取代原「对比 checkbox + 锚 radio」两级控件;
          选 WC 作基准时,刚 Write Copy 后两侧一致、diff 为空是正常的(不是 bug)。
      spec: docs/superpowers/specs/2026-07-22-params-editor-dev-parity-design.md
-         + docs/research/params-editor-followup-decisions.md(D1-D6/P1-P3;其中 D6「WC 不作锚」
-           已被本次三源对称改造推翻——WC 现可作基准)
      三层状态:File(app 目录多 yaml,assocFile 关联)→ Editor(共享 textModel)→ Memory(WC.currentDict)。
      共享 model 让 diff 的 modified 侧=编辑缓冲本身:diff 可编辑/切视图零丢字/diff=编辑区实时 vs 当前基准。-->
 <template>
@@ -192,7 +190,7 @@ let monacoMod: any = null
 let parseTimer: ReturnType<typeof setTimeout> | null = null
 let loadGen = 0   // loadContext 代次守卫:每次调用自增,await 后比对防旧请求后发先至覆盖新状态(F4)
 
-// snapshot 恒存在(D3:legacy scan 已淘汰,chip 无 snapshot 不渲染、抽屉进不来)
+// snapshot 恒存在(legacy scan 已淘汰,chip 无 snapshot 不渲染、抽屉进不来)
 const snapDict = computed<Record<string, any> | null>(() =>
   activePatternId.value ? view.snapshotOf(activePatternId.value) : null)
 // 当前生效运算参数:探索态=WC.currentDict;浏览态恒=snapshot(与锚选择无关)

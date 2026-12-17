@@ -83,14 +83,14 @@ FastAPI 后端（pattern 发现 / 扫描 / 序列化 / 诊断）+ Vue3 前端（
 
 ### 共享基础设施
 - `configs/` — YAML 配置（`params/`、`scan_config.yaml`、`path2_web.yaml` 等）
-- `datasets/pkls/` — 美股历史数据（Pickle）。所有 worktree 共用主目录这一份：worktree 里的 `datasets` 是准备时建的、指向主目录的软链（见「在 git worktree 里开发」），不要在 worktree 里另建。
+- `datasets/` — 美股历史数据（Pickle）。所有 worktree 共用主目录这一份：worktree 里的 `datasets` 是准备时建的、指向主目录的软链（见「在 git worktree 里开发」），不要在 worktree 里另建。现在里面只有 `pkls_until_20251231/`：截到训练段末日的副本，网页只读它（`configs/path2_web.yaml` 的 `view_dataset_dir`）。完整行情 `pkls/` 现在没有，指向它的仍有：`configs/path2_web.yaml` 的 `dataset_dir`（网页不读它）、BreakoutStrategy 用的 `configs/scan_config.yaml`、`user_scan_config.yaml`、`ui_config.yaml`，调参 skill tune-gates-v3 自带的默认 `data_dir`，以及 `scripts/` 下的下载（`scripts/data/data_download.py` 下载到这里）、做副本与多数扫描脚本；读它的测试缺文件时跳过。
 - `annotations/` — 用户的看图标注文件（配置键 `annotation_dir`）。git 忽略，pc 与 upc 用 Syncthing 同步；worktree 里同样是指向主目录的软链，唯一例外是修标注工具的运行（`annotation-fix`）起的 worktree：那里是起运行时拷的副本。不要改、删里面已有的文件；会话只读不写（例外只有写定义：用户在页面上对起草题点了「好」之后，经 annotation-round 的 `write_definition.py` 写 pattern 定义、经 `write_feature_definition.py` 写特征定义或新建一个用户说过名字的特征，开着的轮里也可以写，这一批带会话代写的标记），读只经 `path2_web/annotation/store.py` 的 `read_annotations`（把各批次文件重放出当前状态；要看某一批写之前、之后的值用同一模块的 `batch_changes`），不自己解析文件。
 - `scripts/path2/` — path2 核心入口脚本（`run_path2_web.py` 前后端启动、`path2_eval_scan.py` 评估、`scan-top-miss.py` 漏检扫描；无 argparse。诊断环境探测脚本 `path2_diag_env.py` 随 diagnose-event skill 走、不在本目录）
 
 ## 开发环境
 - 包管理：`uv`（`uv add` / `uv run` / `uv sync`）
-- 测试：Python 用 pytest（`tests/`），前端单元测试用 vitest（`path2_web_ui/`）。
-  - **全量**：照清单 `.test-suite` 跑。装了 test-suite skill 时运行 `python3 ~/.claude/skills/test-suite/scripts/run_suite.py run`（约 1 分钟），否则照清单里的 `serial-command` 跑。
+- 测试：Python 用 pytest（`tests/`），前端单元测试用 vitest（`path2_web_ui/`），前端类型检查用 vue-tsc（`path2_web_ui/` 的 `tsconfig.json`，不含 `e2e/`）。
+  - **全量**：照清单 `.test-suite` 跑，类型检查也在里面。装了 test-suite skill 时运行 `python3 ~/.claude/skills/test-suite/scripts/run_suite.py run`（约 1 分钟），否则照清单里的 `serial-command` 跑。只跑类型检查：`run_suite.py run --only cmd:vue-tsc`（约 7 秒）。
   - **单个文件**：在仓库根目录 `uv run pytest <文件>`；别不带路径直接跑 `pytest`，那会多收 `BreakoutStrategy/` 下的测试。前端在 `path2_web_ui/` 里 `VITE_API_BASE=http://127.0.0.1:9 npx vitest run <文件>`：请求打到空端口，碰不到本机开着的后端（它有写标注、删扫描的接口）。
   - **页面测试**（`path2_web_ui/e2e/` 下的 Playwright spec，每个文件一个单元）：单开在清单 `.test-suite-e2e`，不进全量（全跑约 5 分钟）。写或跑页面测试之前读 `~/.claude/skills/test-suite/references/页面测试.md`（页面测试怎么写、慢清单的规矩）。开发中、审阅修完只跑自己正在写或改的那几个（单个文件的跑法见本条末尾）；按改动挑出的那一批只在合回前跑一次（先把目标分支合进来，与全量同一步）：`python3 ~/.claude/skills/test-suite/scripts/select_tests.py --manifest .test-suite-e2e --run`（它报退出码 3 或 4 是常态，跑挑中的就行）。改接口层 `path2_web/`、网页配置 `configs/path2_web.yaml`、app 的 `mapping.yaml`，或前端入口、公共配置、共用的 e2e 辅助文件时会挑中全部，一遍约 5 分钟，所以每张票只跑这一次；只改引擎、app 的其余文件、其余配置或 Python 依赖不挑页面测试，交给全量。开工前不留底：旧失败已登记在清单里，报 `known:` 的不是这次改动的。全跑是手动的：`python3 ~/.claude/skills/test-suite/scripts/run_suite.py --manifest .test-suite-e2e run`。没装 test-suite skill 时照该清单的 `serial-command` 跑。单个测试文件：`sh path2_web_ui/e2e/runSpec.sh <文件名>`，或 `run_suite.py --manifest .test-suite-e2e run --only cmd:e2e-<文件名去掉 .spec.ts>`。
     - 每次运行的结果目录 `path2_web_ui/test-results/<运行编号>/`：全部通过就自动删掉，有失败的留着排查，留着的 3 天后下次运行时删。要把截图存成验收证据时，跑之前加 `PATH2_E2E_KEEP=1`，通过也不删。
@@ -156,7 +156,7 @@ FastAPI 后端（pattern 发现 / 扫描 / 序列化 / 诊断）+ Vue3 前端（
 **研究成果：plan 可以用，实施产出不能沾。** `docs/research/` 是临时目录：实施完成前一直保留，实施完成后随时可能被删。所以两边待遇不同：
 
 - **plan 里可以直接引用研究成果**，按「文件名 + 章节标题」指向即可——这就算上面第二条说的「能 grep 的定位」，不必把内容抄进正文。
-- **实施产出只承载结论本身，与研究目录彻底脱钩**：按 plan 写出的代码、测试、注释 / docstring、skill 与文档，一律不 import、执行、读取或引用 `docs/research/`，也不写研究内部的实验编号和出处标注。算法照 plan 写明的公式从头实现，golden 数字直接写进测试，需要对照研究数据的一次性核对脚本放 scratchpad、不入库。收尾自查：在改动文件里 grep `docs/research`，结果必须为空。
+- **实施产出只承载结论本身，与研究目录彻底脱钩**：按 plan 写出的代码、测试、注释 / docstring、skill 与文档，一律不 import、执行、读取或引用 `docs/research/`，也不写研究内部的实验编号和出处标注。算法照 plan 写明的公式从头实现，golden 数字直接写进测试，需要对照研究数据的一次性核对脚本放 scratchpad、不入库。收尾自查：全量里的 `tests/test_no_research_refs.py` 扫代码、测试、脚本、配置与 `.claude/`，出现研究目录的路径就失败；`docs/` 下新写的文档不在它范围里，仍在改动文件里 grep `docs/research`，结果必须为空。
 
 ## Agent skills
 

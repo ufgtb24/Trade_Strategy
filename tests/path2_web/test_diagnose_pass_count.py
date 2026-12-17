@@ -1,7 +1,7 @@
 """契约测试:handler 按 scope 分派 detector pass · 每 scope 请求下 `_dag_diagnose` 与
 `_dag_analyze_engine` 各被调 0 或 1 次(总数 = 1 · 消双 pause bug)。
 
-A' 修法(见 docs/research/2026-07-18_debug-double-pause-analysis/final_report.md §3.1):
+修法:每个 scope 只跑它要的那一趟(两趟都跑即双 pause):
 - scope=nodes → 只调 _dag_diagnose(diag=1, analyze=0)
 - scope=time  → 只调 _dag_analyze_engine + attach_and_collect(diag=0, analyze=1)
 - scope=pair  → 同 scope=time(diag=0, analyze=1)
