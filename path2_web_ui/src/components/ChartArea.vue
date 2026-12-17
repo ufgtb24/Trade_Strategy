@@ -1,13 +1,9 @@
 <template>
   <div class="chart-area" :class="{ 'no-sidebar': !annotating && !showSidebar, annotating }">
-    <!-- 第 1 行:空着(提示、休眠草稿在页头的通知区,NoticeArea.vue)。显示设置(显示档位、node 显隐、副图缩放、拓扑面板与
-         滑块的开关)在图头最右的 display 弹层(DisplaySettings.vue);扫描的 active pattern 下拉与参数 chip 在页头扫描块(TopBar.vue) -->
-    <!-- 第 2 行:拓扑面板(开关在显示设置 panels · topology;annotate 下没有。wrapper .topology-row 让 CSS 精准跨列) -->
-    <div v-if="mode !== 'annotate' && showTopology" class="topology-row">
-      <TopologyControl @hover-node="onHoverNode" />
-    </div>
-    <!-- 第 3 行:空着(标注的提示在页头的通知区) -->
-    <!-- 第 4 行:图那一列(图头 + K 线)+ 右栏(annotate / compare 是标注侧栏,app / 扫描块是诊断侧栏)。图头只横跨图那一列,
+    <!-- 显示设置(显示档位、node 显隐、副图缩放、拓扑面板与滑块的开关)在图头最右的 display 弹层(DisplaySettings.vue);
+         提示与休眠草稿在页头的通知区(NoticeArea.vue);扫描的 active pattern 下拉与参数 chip 在页头扫描块(TopBar.vue)。
+         图那一列从图头开始,上面没有整宽的行 -->
+    <!-- 图那一列(图头 + K 线)+ 右栏(annotate / compare 是标注侧栏,app / 扫描块是诊断侧栏)。图头只横跨图那一列,
          右栏和它并排。右栏靠图一侧有栏边,开着时拖它改宽度;两种右栏都用栏边的小箭头或 Shift+R 收起、打开(columnKeys.ts)。
          标注侧栏收起时只藏不拆(页签、正在填的内容都留着),收着时选中、画框都不自动打开;诊断侧栏收起就是不显示(开没开
          记在 stores/panels.ts 的 showSidebar) -->
@@ -27,6 +23,8 @@
     <WorkingCopyDrawer :open="paramsDrawer" @close="paramsDrawer = false" />
     <!-- annotate、compare:对照窗(浮在图区上,开关在 stores/atomPeek.ts) -->
     <AtomPeek v-if="annotating" />
+    <!-- compare、app、扫描块:拓扑浮窗(浮在图区上,不占图上方的高度;开关在显示设置 panels · topology 与窗上的 ×) -->
+    <TopologyWindow v-if="mode !== 'annotate' && showTopology" />
     <!-- Task 12 · 全局一次性提示(如 scan 完成自动固化 WC) -->
     <div v-if="view.toastMsg" class="toast">{{ view.toastMsg }}</div>
   </div>
@@ -35,7 +33,7 @@
 <script setup lang="ts">
 import { computed, ref, watch, onMounted, onBeforeUnmount } from 'vue'
 import { storeToRefs } from 'pinia'
-import TopologyControl from './TopologyControl.vue'
+import TopologyWindow from './TopologyWindow.vue'
 import KlineChart from './KlineChart.vue'
 import DetailSidebar from './DetailSidebar.vue'
 import ChartHeader from './ChartHeader.vue'
@@ -116,26 +114,22 @@ onMounted(() => window.addEventListener('keydown', onDeleteKey))
 onBeforeUnmount(() => window.removeEventListener('keydown', onDeleteKey))
 
 const NO_SCAN_TIP = bi('no 扫描 loaded; open or run one in the left panel', '没加载扫描；在左栏打开或跑一个')
-
-function onHoverNode(_nodeId: string | null) { /* 高亮交互留 KlineChart 内部增强 */ }
 </script>
 
 <style scoped>
 /* 三列:图那一列、右栏靠图一侧的边、右栏(宽度由右栏自己的 style 定,没有右栏时后两列为 0);
    图那一列最窄可到 0,右栏变宽时图跟着变窄(echarts 的画布有定宽,不设 0 下限会撑住这一列)。
-   四行:第 1、3 行空着(高 0)、拓扑(整宽,不在时高 0)、图那一列与右栏。 */
+   一行:图那一列与右栏(拓扑面板是浮窗 TopologyWindow,对照窗、no_scan 也都盖在上面,不占行)。 */
 .chart-area {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto;
-  grid-template-rows: auto auto auto 1fr;
+  grid-template-rows: 1fr;
   gap: 0;
   flex: 1;
   min-height: 0;
   min-width: 0;
 }
-.chart-area > .topology-row { grid-column: 1 / -1; }
-.chart-area > .topology-row { grid-row: 2; }
-.chart-area > .chart-col, .chart-area > .edge, .chart-area > .sidebar { grid-row: 4; }
+.chart-area > .chart-col, .chart-area > .edge, .chart-area > .sidebar { grid-row: 1; }
 .chart-area > .chart-col { grid-column: 1; }
 .chart-area > .edge { grid-column: 2; }
 .chart-area > .sidebar { grid-column: 3; }
@@ -144,7 +138,7 @@ function onHoverNode(_nodeId: string | null) { /* 高亮交互留 KlineChart 内
 .chart-col > .kline-wrap-v2 { flex: 1 1 0; height: auto; min-height: 0; }
 /* 扫描块没加载扫描:盖住图那一列(连图头;图本身也是空的),只写 no_scan */
 .chart-area > .no-scan {
-  grid-row: 4; grid-column: 1; z-index: 20; display: flex; align-items: center; justify-content: center;
+  grid-row: 1; grid-column: 1; z-index: 20; display: flex; align-items: center; justify-content: center;
   background: #fff; font-family: var(--mono); font-size: 13px; color: var(--ink-empty);
 }
 
