@@ -56,7 +56,8 @@
  * - round N:第几轮;四步横排,每步写该谁,当前一步加黑框和底部粗线(同按下的按钮,不靠颜色);每步的悬停只一句(第几步、
  *   该谁、做什么),完整说明在流程面板里。推导见 annotate/progress.ts 的 flowNav,状态在 stores/progress.ts。
  * - questions N(answer 那步里):当前 pattern 还没答的题数,字和左栏页签同名。在哪一步都显示、都能点:点它展开左栏、
- *   切到 questions 页、滚到这个 pattern 第一道没答的题(stores/finder.ts 的 jumpToQuestions);不自动切页签。
+ *   切到 questions 页、滚到这个 pattern 第一道没答的题(stores/finder.ts 的 jumpToQuestions);不自动切页签(走到这一步
+ *   就自动翻页,会打断正在 rally 里翻图的人)。
  * - fixing N、to_merge N:修工具的两个数,为 0 不显示。
  * - 末尾 ▾:点 pattern 下拉之后的这一整段(questions N 除外)开关流程面板(FlowPanel.vue):从导航往下展开,非模态,
  *   照弹层共用的开关规矩(stores/popovers.ts,key flow):一个时刻只开一个(开它会关掉显示设置、通知下拉)、Esc 只关它、
