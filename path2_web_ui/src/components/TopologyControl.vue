@@ -22,10 +22,11 @@
         />
       </svg>
 
-      <!-- 节点:绝对定位,完整保留现有 button 的全部绑定 -->
+      <!-- 节点:绝对定位,完整保留现有 button 的全部绑定。data-feedback-keep:开着作答面板时点节点切显隐不算「点面板外」,
+           面板不关(./TopologyWindow.vue) -->
       <button
         v-for="box in layout.nodes" :key="box.node.node_id"
-        :data-node-id="box.node.node_id"
+        :data-node-id="box.node.node_id" data-feedback-keep
         class="node" :class="{
           off: nodeVisible[box.node.node_id] === false,
           sub: !!box.node.produced_by,
@@ -64,7 +65,6 @@
         {{ p.slot }}
       </div>
     </div>
-    <div class="hint">点节点=显隐切换 · 双击=诊断 · 点边标签=miss_reasons 明细 · 悬停看类级阈值</div>
 
     <!-- 入口 B 降级:点 edge 弹出的 miss_reasons/example_failed_pairs 卡片 -->
     <div v-if="activeNodesEdge" class="nodes-popover">

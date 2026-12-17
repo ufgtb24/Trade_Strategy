@@ -1,5 +1,6 @@
 // 界面布局的显隐与尺寸,localStorage 持久化(只是界面布局,不算标注或反馈):
-// - 三个 UI 面板的显隐 + 副图高度相对 offset:拓扑面板、缩放滑块(开关在图头 display 弹层的 panels 一节)、
+// - 三个 UI 面板的显隐 + 副图高度相对 offset:拓扑面板(浮窗 components/TopologyWindow.vue,窗上的 × 也关它)、
+//   缩放滑块(两者的开关在图头 display 弹层的 panels 一节)、
 //   诊断侧栏(开关是右栏栏边的小箭头与 Shift+R)。
 //   默认全隐(首次访问 / key 缺失 / JSON 解析失败均回落 false);subHeightOffset 默认 null(fit)。
 //   spec: docs/superpowers/specs/2026-07-03-subchart-boundary-model-design.md §1
