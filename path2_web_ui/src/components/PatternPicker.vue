@@ -5,7 +5,7 @@
       <span v-if="move" class="ann-sym">move</span>
       <span v-else-if="pending" class="ann-nil">pattern?</span>
       <span v-else-if="value === null" class="ann-sym">unsorted</span>
-      <span v-else class="ann-biz">{{ value }}</span>
+      <span v-else :class="['ann-biz', { clip }]" :data-testid="`${tid}-name`">{{ value }}</span>
       <span class="ann-sym caret">▾</span>
     </button>
     <div v-if="open" :class="['menu', { end: move }]" :data-testid="`${tid}-menu`">
@@ -35,13 +35,14 @@
  * - pending:负样本挂在 unsorted 时显示灰字 pattern?(它的「像」还没有对象,算没填完);
  * - move:按钮写 move,下拉里列已有的 pattern 和 + new(挪去哪),不列 unsorted(unsorted 页上的行本来就在那里)。
  * 选中后发出 pick(名字,unsorted 为 null)。tip 是按钮的悬停说明(两版;pending 时换成「选它像的那个 pattern」)。
+ * clip:按钮上的名字有最长宽度,超出截成省略号(页头;完整的名字由调用处写进 tip)。
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useAnnotationStore } from '../stores/annotation'
 import { unsortedCount } from '../annotate/samples'
 import { bi, tipText, type Bi } from '../i18n/tipText'
 
-const props = defineProps<{ value: string | null; tid: string; tip: Bi; pending?: boolean; move?: boolean }>()
+const props = defineProps<{ value: string | null; tid: string; tip: Bi; pending?: boolean; move?: boolean; clip?: boolean }>()
 const PICK_TIP = bi('pick the pattern it looks like', '选它像的那个 pattern')
 const UNSORTED_TIP = bi('unsorted: pattern not chosen yet; n = unsorted samples on all charts',
                         'unsorted：还没选 pattern；n = 全部图上 unsorted 的 sample 数')
@@ -97,6 +98,8 @@ onBeforeUnmount(() => document.removeEventListener('mousedown', onDocDown, true)
   border: 1px solid var(--line-strong); border-radius: 3px; background: #fff; cursor: pointer;
 }
 .caret { font-size: 10px; }
+/* 页头上名字的最长宽度,超出截短 */
+.cur .clip { display: inline-block; max-width: var(--name-max); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
 .menu {
   position: absolute; top: 100%; left: 0; z-index: 60; margin-top: 2px; min-width: 140px;
   display: flex; flex-direction: column; gap: 2px; padding: 4px;

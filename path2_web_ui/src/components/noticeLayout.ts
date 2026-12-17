@@ -9,7 +9,8 @@
  * - undo(撤销那一行):deleted、to text(连同 rename、to current)、merge 三种「最近一次」,同一时刻至多一种。
  *   摊开一行,固定在通知区最右、tip 左边;永远不收进下拉、也不自己消失。
  * 另有两种小块不在这九种里:扫描块的 dormant_drafts(休眠的 Working Copy 草稿,下拉里逐个 restore / discard,
- * 归 list);other 自成一类,只在分类、先后、testid 里占了位置,眼下没有地方产出它。
+ * 归 list);other(别的 pattern 有轮在走,不在第 1 步:other <名字> <步名> ▾,名字是用户起的、浅灰底;不止一个时写
+ * 名字排在最前的那个,下拉里全列、写「切到它才看得到它的全貌」;点它不切 pattern,只开下拉),自成一类,只在标注块。
  *
  * 宽度不够时依次压(fitNotices 的 level,0 起):
  * 1. 小块(被拒、状态、清单、other)合成一个 notices N ▾(N 是合进去的块数),下拉里全列;被拒那块在里面时,
@@ -50,8 +51,11 @@ export interface NoticeChip {
   kind: ChipKind
   /** 小块上写的数:被拒的原因数、清单的条数;状态小块不写数,为 null */
   count: number | null
-  /** 状态小块写的取值(annotations unavailable / load_failed,data_fingerprint mismatched);别的为 undefined */
+  /** 状态小块写的取值(annotations unavailable / load_failed,data_fingerprint mismatched),other 写的步名;
+   *  别的为 undefined */
   value?: string
+  /** 用户起的名字(other 写的 pattern 名,浅灰底);别的为 undefined */
+  name?: string
 }
 
 /** 小块上的种类词(程序固定文字) */
@@ -70,17 +74,29 @@ export function autoOpens(kind: ChipKind): boolean {
   return NOTICE_CLASS[kind] === 'rejected'
 }
 
-/** 一种通知的头一行:种类词,后面是条数或状态取值(合成的 notices N 下拉里每一节的头一行) */
+/** 小块上的字拆成三段:种类词、用户起的名字(画成浅灰底;没有为 null)、其余(条数、取值或步名;有下拉且 caret 时
+ *  末尾带 ▾)。三段之间各空一格。 */
+export function chipPieces(c: NoticeChip, caret: boolean): { key: string; name: string | null; rest: string } {
+  const rest: string[] = []
+  if (c.value !== undefined) rest.push(c.value)
+  else if (c.count !== null) rest.push(String(c.count))
+  if (caret && hasDropdown(c.kind)) rest.push('▾')
+  return { key: CHIP_KEY[c.kind], name: c.name ?? null, rest: rest.join(' ') }
+}
+
+/** 三段连成一行纯文字(空的段不写) */
+function joinPieces(p: { key: string; name: string | null; rest: string }): string {
+  return [p.key, p.name, p.rest].filter(x => x).join(' ')
+}
+
+/** 一种通知的头一行:种类词,后面是名字、条数或取值(合成的 notices N 下拉里每一节的头一行) */
 export function chipHead(c: NoticeChip): string {
-  const parts = [CHIP_KEY[c.kind]]
-  if (c.value !== undefined) parts.push(c.value)
-  else if (c.count !== null) parts.push(String(c.count))
-  return parts.join(' ')
+  return joinPieces(chipPieces(c, false))
 }
 
 /** 小块上的字:头一行的字,有下拉的末尾带 ▾ */
 export function chipLabel(c: NoticeChip): string {
-  return hasDropdown(c.kind) ? `${chipHead(c)} ▾` : chipHead(c)
+  return joinPieces(chipPieces(c, true))
 }
 
 /** 按类排好先后 */
@@ -103,6 +119,8 @@ export interface NoticeSnapshot {
   /** 直达链接没跟成 */
   url: boolean
   dormantDrafts: number
+  /** 别的 pattern 有轮在走时,小块上写的那个(名字排在最前的)与它走到的那一步的步名;没有为 null */
+  otherRound: { pattern: string; stepName: string } | null
 }
 
 /** 这一块(标注 / 扫描)此刻要摆的小块,按先后排好。撤销那一行另由组件摆在最右(只在标注块)。 */
@@ -115,6 +133,7 @@ export function noticeChips(s: NoticeSnapshot): NoticeChip[] {
   if (s.conflicts) out.push({ kind: 'conflict', count: s.conflicts })
   if (s.sameName !== null) out.push({ kind: 'same_name', count: s.sameName })
   if (s.url) out.push({ kind: 'url', count: 1 })
+  if (s.otherRound) out.push({ kind: 'other', count: null, name: s.otherRound.pattern, value: s.otherRound.stepName })
   return sortChips(out)
 }
 

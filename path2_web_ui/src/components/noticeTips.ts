@@ -23,6 +23,11 @@ export const DORMANT_TIP = bi('dormant_drafts: Working Copy drafts left from an 
                               'dormant_drafts：上次会话遗留、还没扫描过的 Working Copy 草稿，没有生效。restore 装回，discard 丢掉；'
   + '也可以在参数抽屉里 Save As 存盘')
 
+export const OTHER_TIP = bi('other: another pattern has a round going (its name and the step it is at); the round and steps on '
+  + 'the left are only about the current pattern. Click to list them; this does not switch pattern',
+                            'other：别的 pattern 有轮在走（写它的名字和走到哪一步）；左边的 round 和四步只说当前 pattern。'
+  + '点开列出来；不会切 pattern')
+
 const URL_FORMS = bi('url forms: #symbol=<code>&date=<YYYY-MM-DD>, '
   + '#symbol=<code>&date=<YYYY-MM-DD>&pattern=<pattern>&mode=compare, or #sample=<sample id>',
                      '链接的写法：#symbol=<code>&date=<YYYY-MM-DD>，'
@@ -71,6 +76,7 @@ export function useNoticeTips(): { urlTip: ComputedRef<Bi | null>; fingerprintTi
       case 'same_name': return SAME_NAME_TIP
       case 'url': return urlTip.value
       case 'dormant_drafts': return DORMANT_TIP
+      case 'other': return OTHER_TIP
       default: return null
     }
   }

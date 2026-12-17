@@ -1,17 +1,23 @@
 /**
- * 页头「下一步」一格(next)的纯函数:当前 pattern 的一轮现在第几步、该谁、还有几道题没答,以及悬停说明。
- * 不碰网络和界面;状态在 stores/progress.ts,界面在 components/TopBar.vue。
+ * 页头流程导航的纯函数:当前 pattern 第几轮、一轮的四步走到哪、该谁、还有几道题没答、修工具的两个数,以及别的
+ * pattern 有轮在走时通知区那一块要说的。不碰网络和界面;状态在 stores/progress.ts,界面在 components/FlowNav.vue。
  *
- * 用户眼里一轮是四步(spec §1.2;步名照词表命名规则统一用动词,该谁由 you / skill 说):
+ * 用户眼里一轮是四步(步名照词表命名规则统一用动词,该谁由 you / skill 说):
  *   1 look 看图(you)→ 2 ask 出题中(skill)→ 3 answer 答题(you)→ 4 revise 改版中(skill)→ 回到 1。
  * 第几步由后端 GET /progress 只读投影(后端 path2_web/annotation/round_step.py:会话记了开轮就进第 2 步,记了「出题完」
- * 进第 3 步、记了「答题完」进第 4 步,交还回到第 1 步);没有轮次目录、这个 pattern 没跑过、没选 pattern,都是第 1 步。
+ * 进第 3 步、记了「答题完」进第 4 步,交还回到第 1 步);后端没列的 pattern、没选 pattern,都是第 1 步。
  * 第 2 步开头会话把两轮之间待合的工具修改说给他、等他回「好」:这段时间后端带 waiting(会话记下的、在等他回话的那份
  * 说明),仍是第 2 步 ask,该谁换成 you,悬停换成该他在会话里回话(WAITING_TIP);他回了话、会话往下走,回到该 skill。
- * 显示哪个 pattern 的(stores/progress.ts 的 shownPattern):当前 pattern 有轮在走就是它;它在第 1 步(或没选 pattern)
- * 而别的 pattern 有轮在走,显示那个,并在格里写出它的名字,免得他停在别的 pattern 上时以为没事可做。
- * 没答的题数照答题那一块(questions 页)同一个判法(annotate/questions.ts 的 openQuestions),只数显示的那个 pattern 的。
- * 悬停写这一步做什么、做完怎么告诉会话、还能做什么及各适合什么情况(spec §1.4,四种别的做法每一步都写)。
+ *
+ * - 第几轮(round N):后端的 ordinal(旧流程走完的轮一起数;停在 look 时是即将开的那一轮)。后端没列的 pattern、没选
+ *   pattern 一轮都没走过,按 1;列了却不带 ordinal(还没更新的后端)不显示。
+ * - 导航只说当前 pattern(页头下拉里那个)。别的 pattern 有轮在走(不在第 1 步)时由通知区的 other 一块说
+ *   (otherRounds),导航不改说别的 pattern:换 pattern 会改新放的 sample 归谁,长度也就固定。
+ * - 没答的题数照答题那一块(questions 页)同一个判法(annotate/questions.ts 的 openQuestions),只数当前 pattern 的。
+ * - 修工具的两个数(fixing、to_merge)取 /progress 顶层 fixes;为 0 不显示,后端没带也当 0。数不出、读不出的毛病记录
+ *   (fixes_problems)不在导航上显示。
+ * - 每一步的悬停写这一步做什么、做完怎么告诉会话、还能做什么及各适合什么情况(四种别的做法每一步都写);当前一步的
+ *   悬停末尾接上后端报的读不出的记录、不止一轮开着。
  */
 import { bi, biJoin, type Bi } from '../i18n/tipText'
 
@@ -27,6 +33,8 @@ export interface PatternProgress {
   last: 'asked' | 'answered' | 'revised' | null
   /** 在等他回话的那份工具修改说明(第 2 步里该他);不在等为 null。旧后端没有这个字段,按不在等算。 */
   waiting?: string | null
+  /** 第几轮(从 1 数,旧流程走完的轮也算;停在第 1 步时是即将开的那一轮)。旧后端没有这个字段,不显示。 */
+  ordinal?: number
   problems: string[]
   problems_bi: Bi[]
 }
@@ -79,43 +87,83 @@ const OTHER_WAYS = bi(
   '还能做：skill 没问到的毛病你看见了 → 自己在图上写 feedback；app 没买、你觉得该买 → 放 positive sample；'
   + 'skill 判的某天你不同意 → 在会话里说一句改掉；工具或 skill 不顺手 → 在会话里说「这里不对」，会被记下开修')
 
-const NOTE = bi('Note: ', '注意：')
-const COUNT_TIP = bi('questions of this pattern waiting for your answer on the questions page',
-                     '这个 pattern 在 questions 页还没答的题')
-const OTHER_TIP = (p: string) => bi(`this is pattern ${p}: the current pattern has no round going, ${p} has`,
-                                    `这是 pattern ${p} 的：当前 pattern 没有轮在走，${p} 有`)
-const OTHER_NAME_TIP = bi('the pattern whose round is going (the current pattern has none)',
-                          '有轮在走的 pattern（当前 pattern 没有）')
+/** 修工具的两个数(/progress 顶层 fixes):还在修的条数、修好了等他回「好」才合的条数。 */
+export interface ToolFixes {
+  fixing: number
+  to_merge: number
+}
 
-/** 页头那一格要显示的东西。other:显示的不是当前 pattern 时,显示的那个 pattern 的名字(否则为 null)。 */
-export interface NextCell {
-  step: StepNo
+/** 后端 GET /progress 的整份(形状见后端 api.py 的 progress_read);旧后端没有 fixes。 */
+export interface ProgressRead {
+  patterns: Record<string, PatternProgress>
+  fixes?: ToolFixes
+  fixes_problems?: string[]
+  fixes_problems_bi?: Bi[]
+}
+
+const NOTE = bi('Note: ', '注意：')
+
+/** 一步该谁:第 2 步在等他对工具修改回话(waiting)时该 you,其余照 STEPS。 */
+function whoOf(no: StepNo, waiting: boolean): StepWho {
+  return no === 2 && waiting ? 'you' : STEPS[no].who
+}
+
+/** 导航上的一步。 */
+export interface FlowStep {
+  no: StepNo
   name: StepName
   who: StepWho
-  open: number
-  other: string | null
+  /** 是不是当前一步(加黑框和底部粗线) */
+  current: boolean
   tip: Bi
-  countTip: Bi
-  otherTip: Bi
 }
 
-/** 显示哪个 pattern 的:当前 pattern 有轮在走(第 2～4 步)就是它;它在第 1 步或没选 pattern,而别的 pattern 有轮在走,
- *  取名字排在最前的那个;都没有就是当前 pattern(可能为 null)。 */
-export function shownPattern(current: string | null, all: Record<string, PatternProgress>): string | null {
-  if (current !== null && (all[current]?.step ?? 1) > 1) return current
-  return Object.keys(all).sort().find(p => p !== current && all[p].step > 1) ?? current
+/** 页头流程导航(pattern 下拉之后的部分)要显示的东西。 */
+export interface FlowNav {
+  /** 第几轮;后端列了这个 pattern 却没带 ordinal 时为 null(不显示) */
+  ordinal: number | null
+  step: StepNo
+  steps: FlowStep[]
+  /** 当前 pattern 还没答的题数(questions N) */
+  open: number
+  /** 为 0 不显示 */
+  fixing: number
+  toMerge: number
 }
 
-/** 那一格:progress 是后端给显示的那个 pattern 的一项(没有就是第 1 步),open 是它还没答的题数,other 是它不是当前
- *  pattern 时它的名字。第 2 步在等他回话(waiting)时该 you、悬停换成 WAITING_TIP。后端报了读不出的记录、不止一轮
- *  开着时,原因接在悬停末尾。 */
-export function nextCell(progress: PatternProgress | null | undefined, open: number,
-                         other: string | null = null): NextCell {
+/** 一步的悬停:做什么、做完怎么告诉会话,接着别的做法;notes 接在末尾(只给当前一步)。 */
+function stepTip(no: StepNo, waiting: boolean, notes: Bi[]): Bi {
+  return biJoin([no === 2 && waiting ? WAITING_TIP : STEP_TIP[no], OTHER_WAYS, ...notes], '\n')
+}
+
+/** 导航:progress 是后端给当前 pattern 的那一项(后端没列、没选 pattern 为 undefined / null:第 1 步、第 1 轮),
+ *  open 是它还没答的题数,fixes 是 /progress 顶层的两个数(旧后端没有)。第 2 步在等他回话(waiting)时 ask 写 you、
+ *  悬停换成 WAITING_TIP。后端报了读不出的记录、不止一轮开着时,原因接在当前一步的悬停末尾。 */
+export function flowNav(progress: PatternProgress | null | undefined, open: number,
+                        fixes?: ToolFixes | null): FlowNav {
   const step: StepNo = progress?.step ?? 1
   const waiting = step === 2 && !!progress?.waiting
   const notes = (progress?.problems_bi ?? []).map(p => biJoin([NOTE, p]))
-  const head = other === null ? [] : [OTHER_TIP(other)]
-  const body = waiting ? WAITING_TIP : STEP_TIP[step]
-  return { step, name: STEPS[step].name, who: waiting ? 'you' : STEPS[step].who, open, other,
-           tip: biJoin([...head, body, OTHER_WAYS, ...notes], '\n'), countTip: COUNT_TIP, otherTip: OTHER_NAME_TIP }
+  const steps = ([1, 2, 3, 4] as const).map(no => ({
+    no, name: STEPS[no].name, who: whoOf(no, waiting), current: no === step,
+    tip: stepTip(no, waiting, no === step ? notes : []),
+  }))
+  const ordinal = progress ? (typeof progress.ordinal === 'number' ? progress.ordinal : null) : 1
+  return { ordinal, step, steps, open, fixing: fixes?.fixing ?? 0, toMerge: fixes?.to_merge ?? 0 }
+}
+
+/** 别的 pattern 的一轮(通知区 other 一块)。 */
+export interface OtherRound {
+  pattern: string
+  step: StepNo
+  name: StepName
+  who: StepWho
+}
+
+/** 当前 pattern 以外、有轮在走(不在第 1 步)的 pattern,按名字排;没有为空。第一个是 other 小块上写的那个。 */
+export function otherRounds(current: string | null, all: Record<string, PatternProgress>): OtherRound[] {
+  return Object.keys(all).sort().filter(p => p !== current && all[p].step > 1).map(p => {
+    const step = all[p].step
+    return { pattern: p, step, name: STEPS[step].name, who: whoOf(step, !!all[p].waiting) }
+  })
 }

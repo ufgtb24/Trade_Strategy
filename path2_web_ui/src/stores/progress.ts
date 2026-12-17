@@ -1,18 +1,19 @@
 /**
- * 页头「下一步」一格(components/TopBar.vue)的状态:各 pattern 的一轮现在第几步,和当前 pattern 那一格要显示的东西。
- * 一格怎么算(步名、该谁、悬停)是 annotate/progress.ts 的纯函数。
+ * 页头流程导航(components/FlowNav.vue)与通知区 other 一块的状态:各 pattern 的一轮现在第几步、第几轮,修工具的两个数。
+ * 导航怎么算(步名、该谁、悬停)是 annotate/progress.ts 的纯函数。
  *
- * - 步:GET /progress(会话侧命令记在轮次目录里的步,后端只读投影)。页面打开时取一次,窗口重新拿到焦点时再取
- *   (同 stores/questions.ts 取题的时机:会话记完一步,切回浏览器就看得到)。只在页面内存里,不写浏览器存储。
- * - 显示哪个 pattern 的:annotate/progress.ts 的 shownPattern(当前 pattern 有轮在走就是它;它在第 1 步或没选,而别的
- *   pattern 有轮在走,显示那个、格里写出名字)。后端没列的 pattern 是第 1 步。
- * - 没答的题数:答题那一块还摆着的题(stores/questions.ts 的 shown,同 questions 页签上的判法)里显示的那个 pattern 的。
- * - 还没取到(idle、loading):那一格不显示;取失败(load_failed):显示 load_failed,悬停说没取到。
+ * - 步、第几轮、修工具的两个数:GET /progress(会话侧命令记在轮次目录里的步与毛病记录,后端只读投影)。页面打开时取
+ *   一次,窗口重新拿到焦点时再取(同 stores/questions.ts 取题的时机:会话记完一步,切回浏览器就看得到)。只在页面内存里,
+ *   不写浏览器存储。
+ * - 导航只说当前 pattern(页头下拉里那个;后端没列的、没选 pattern 是第 1 步、第 1 轮)。别的 pattern 有轮在走时
+ *   (others,annotate/progress.ts 的 otherRounds)由通知区的 other 一块说(NoticeArea.vue)。
+ * - 没答的题数:答题那一块还摆着的题(stores/questions.ts 的 shown,同 questions 页签上的判法)里当前 pattern 的。
+ * - 还没取到(idle、loading):导航只有 pattern 下拉;取失败(load_failed):四步的位置写 load_failed(FlowNav.vue)。
  */
 import { defineStore } from 'pinia'
 import { computed, onScopeDispose, ref, shallowRef } from 'vue'
 import { getProgress } from '../api'
-import { nextCell, shownPattern, type NextCell, type PatternProgress } from '../annotate/progress'
+import { flowNav, otherRounds, type FlowNav, type OtherRound, type PatternProgress, type ToolFixes } from '../annotate/progress'
 import { useAnnotationStore } from './annotation'
 import { useQuestionsStore } from './questions'
 
@@ -23,10 +24,11 @@ export const useProgressStore = defineStore('progress', () => {
   const qs = useQuestionsStore()
 
   const patterns = shallowRef<Record<string, PatternProgress>>({})
+  const fixes = shallowRef<ToolFixes | null>(null)
   const status = ref<ProgressStatus>('idle')
 
   let request = 0
-  /** 取各 pattern 的步;连着取时只认最后一次的结果。 */
+  /** 取各 pattern 的步与修工具的两个数;连着取时只认最后一次的结果。 */
   async function refresh(): Promise<void> {
     const mine = ++request
     if (status.value === 'idle') status.value = 'loading'
@@ -34,6 +36,7 @@ export const useProgressStore = defineStore('progress', () => {
       const r = await getProgress()
       if (mine !== request) return
       patterns.value = r.patterns
+      fixes.value = r.fixes ?? null
       status.value = 'ready'
     } catch {
       if (mine === request) status.value = 'load_failed'
@@ -43,14 +46,22 @@ export const useProgressStore = defineStore('progress', () => {
   window.addEventListener('focus', onFocus)
   onScopeDispose(() => window.removeEventListener('focus', onFocus))
 
-  /** 那一格;还没取到为 null。 */
-  const cell = computed<NextCell | null>(() => {
-    if (status.value !== 'ready') return null
-    const current = ann.currentPattern
-    const p = shownPattern(current, patterns.value)
-    const open = p === null ? 0 : qs.shown.filter(q => q.pattern === p).length
-    return nextCell(p === null ? null : patterns.value[p], open, p !== current ? p : null)
+  /** 当前 pattern 还没答的题数(questions N;不靠 /progress,取失败时照样有)。 */
+  const open = computed(() => {
+    const p = ann.currentPattern
+    return p === null ? 0 : qs.shown.filter(q => q.pattern === p).length
   })
 
-  return { patterns, status, cell, refresh }
+  /** 导航(pattern 下拉之后的部分);还没取到、取失败为 null。 */
+  const nav = computed<FlowNav | null>(() => {
+    if (status.value !== 'ready') return null
+    const p = ann.currentPattern
+    return flowNav(p === null ? null : patterns.value[p], open.value, fixes.value)
+  })
+
+  /** 别的 pattern 有轮在走的(通知区 other 一块);还没取到、取失败为空。 */
+  const others = computed<OtherRound[]>(() =>
+    (status.value === 'ready' ? otherRounds(ann.currentPattern, patterns.value) : []))
+
+  return { patterns, fixes, status, open, nav, others, refresh }
 })

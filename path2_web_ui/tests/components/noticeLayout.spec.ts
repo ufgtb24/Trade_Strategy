@@ -1,7 +1,7 @@
 /**
  * 页头通知区的分类、合并与撤销那一行的截短(src/components/noticeLayout.ts):
  * - 分类:九种提示各落进哪一类(被拒、一直成立的状态、看一眼点掉的清单、撤销那一行);小块的先后与字;
- * - 在哪几块显示:标注块只摆标注的小块,扫描块只摆 dormant_drafts;
+ * - 在哪几块显示:标注块只摆标注的小块(含别的 pattern 有轮在走的 other),扫描块只摆 dormant_drafts;
  * - 合并:小块合成 notices N(N 是块数),撤销那一行永不进合并块;被拒在里面时合成块标为自己展开;
  * - 撤销那一行的截短次序:先截名字(连同说明收进悬停),最后才收种类词;undo、ok 不在可收起的段里;
  * - notices N 的悬停与截短后撤销那一行的悬停,中英两版各断言一次。
@@ -11,7 +11,7 @@ import { mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import { setActivePinia, createPinia } from 'pinia'
 import {
-  FIT_LEVELS, MERGE_LEVEL, NOTICE_CLASS, chipHead, chipLabel, fitNotices, hasDropdown, mergedLabel, mergedTip, noticeChips,
+  FIT_LEVELS, MERGE_LEVEL, NOTICE_CLASS, chipHead, chipLabel, chipPieces, fitNotices, hasDropdown, mergedLabel, mergedTip, noticeChips,
   undoParts, undoTruncated, type NoticeSnapshot,
 } from '../../src/components/noticeLayout'
 import UndoRow from '../../src/components/UndoRow.vue'
@@ -26,11 +26,11 @@ vi.mock('../../src/api', async (orig) => {
 
 const none: NoticeSnapshot = {
   scanBlock: false, saveReasons: null, annotations: null, fingerprintMismatch: false, conflicts: 0, sameName: null,
-  url: false, dormantDrafts: 0,
+  url: false, dormantDrafts: 0, otherRound: null,
 }
 const all: NoticeSnapshot = {
   scanBlock: false, saveReasons: 2, annotations: 'load_failed', fingerprintMismatch: true, conflicts: 3, sameName: 1,
-  url: true, dormantDrafts: 1,
+  url: true, dormantDrafts: 1, otherRound: { pattern: 'bottom_burst', stepName: 'ask' },
 }
 
 describe('分类', () => {
@@ -52,13 +52,16 @@ describe('分类', () => {
 
   it('标注块:被拒最前,其次状态、清单;状态小块不带 ▾、没有下拉', () => {
     const chips = noticeChips(all)
-    expect(chips.map(c => c.kind)).toEqual(['save', 'annotations', 'fingerprint', 'conflict', 'same_name', 'url'])
+    expect(chips.map(c => c.kind)).toEqual(['save', 'annotations', 'fingerprint', 'conflict', 'same_name', 'url', 'other'])
     expect(chips.map(chipLabel)).toEqual(['save rejected 2 ▾', 'annotations load_failed', 'data_fingerprint mismatched',
-      'conflict 3 ▾', 'same_name 1 ▾', 'url 1 ▾'])
+      'conflict 3 ▾', 'same_name 1 ▾', 'url 1 ▾', 'other bottom_burst ask ▾'])
     expect(chips.filter(c => !hasDropdown(c.kind)).map(c => c.kind)).toEqual(['annotations', 'fingerprint'])
     // 合成的下拉里每一节的头一行:同小块上的字,不带 ▾
     expect(chips.map(chipHead)).toEqual(['save rejected 2', 'annotations load_failed', 'data_fingerprint mismatched',
-      'conflict 3', 'same_name 1', 'url 1'])
+      'conflict 3', 'same_name 1', 'url 1', 'other bottom_burst ask'])
+    // other 的名字是用户起的,另成一段(画成浅灰底)
+    expect(chipPieces(chips[6], true)).toEqual({ key: 'other', name: 'bottom_burst', rest: 'ask ▾' })
+    expect(chipPieces(chips[3], true)).toEqual({ key: 'conflict', name: null, rest: '3 ▾' })
     expect(noticeChips(none)).toEqual([])
   })
 

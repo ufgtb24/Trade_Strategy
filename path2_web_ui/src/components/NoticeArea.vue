@@ -14,7 +14,7 @@
           <button :ref="el => setOpener(c.kind, el)" type="button"
                   :class="['chip', { urgent: autoOpens(c.kind), open: pop.current === keyOf(c.kind) }]"
                   :data-testid="`${TID[c.kind]}-chip`" data-feedback-keep :title="tipText(chipTip(c.kind))"
-                  @mousedown.prevent @click="toggle(keyOf(c.kind))">{{ chipLabel(c) }}</button>
+                  @mousedown.prevent @click="toggle(keyOf(c.kind))"><NoticeChipText :chip="c" caret /></button>
           <div v-if="pop.current === keyOf(c.kind)" :ref="el => setRoot(c.kind, el)"
                :class="['drop', { urgent: autoOpens(c.kind) }]" data-feedback-keep @mousedown.prevent>
             <NoticeDetail :kind="c.kind" :tid="TID[c.kind]" />
@@ -47,8 +47,9 @@ const autoOpened = new WeakSet<object>()
  * 页头的通知区(页头见 TopBar.vue;分类、合并与截法见 noticeLayout.ts,下拉里的明细见 NoticeDetail.vue,撤销那一行见
  * UndoRow.vue)。提示放在页头,来了提示 K 线图不被往下挤。
  *
- * - 在哪几块显示:标注块(annotate、compare、app 三种看法)显示标注的通知和撤销那一行;扫描块只显示扫描的通知
- *   (dormant_drafts)。通知的状态都在各自的 store 里,切回标注块,没点掉的还在。
+ * - 在哪几块显示:标注块(annotate、compare、app 三种看法)显示标注的通知、别的 pattern 有轮在走(other,读
+ *   stores/progress.ts 的 others)和撤销那一行;扫描块只显示扫描的通知(dormant_drafts)。通知的状态都在各自的 store
+ *   里,切回标注块,没点掉的还在。点 other 只开下拉、不切 pattern(切 pattern 会改新放的 sample 归谁)。
  * - 小块的下拉照弹层共用的开关规矩(stores/popovers.ts):一个时刻只开一个(开下拉会关掉显示设置,反过来也一样)、
  *   Esc 只关下拉、点外面收回、再点小块也收回。每种小块一个 key(notice:<种类>),合成的那块是 notice:merged。
  *   下拉开着时那种通知没了(点了 ok、条件消失、换了块),下拉跟着关,免得之后点外面的一下被白白吞掉。
@@ -68,7 +69,9 @@ import { useAnnotationStore } from '../stores/annotation'
 import { useDirectLinkStore } from '../stores/directLinks'
 import { useViewStore } from '../stores/view'
 import { usePopoverStore } from '../stores/popovers'
+import { useProgressStore } from '../stores/progress'
 import { rawTip, tipText } from '../i18n/tipText'
+import NoticeChipText from './NoticeChipText.vue'
 import NoticeDetail from './NoticeDetail.vue'
 import UndoRow from './UndoRow.vue'
 import {
@@ -83,6 +86,7 @@ const links = useDirectLinkStore()
 const view = useViewStore()
 const { scanView } = storeToRefs(view)
 const pop = usePopoverStore()
+const prog = useProgressStore()
 const { chipTip } = useNoticeTips()
 installPointerHeld()
 
@@ -105,6 +109,7 @@ const chips = computed(() => noticeChips({
   sameName: ann.sameName ? ann.sameName.length : null,
   url: !!links.problem,
   dormantDrafts: view.dormantDrafts.length,
+  otherRound: prog.others.length ? { pattern: prog.others[0].pattern, stepName: prog.others[0].name } : null,
 }))
 
 /** 这一步压到哪(0 不压,见 noticeLayout.ts) */
