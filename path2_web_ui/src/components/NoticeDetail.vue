@@ -3,7 +3,9 @@
        头一行(种类词与条数,同小块上的字)只在合成的下拉里写:自己的下拉就挂在写着它的小块下面 -->
   <div class="detail" :data-testid="`${tid}-list`">
     <div v-if="head && hasDropdown(kind)" class="dline" :title="tipText(chipTip(kind))">
-      <span :class="['key', { strong: kind === 'save' }]">{{ chipHead(head) }}</span>
+      <span v-if="head.name !== undefined" class="key">{{ chipPieces(head, false).key }} <span class="biz">{{ head.name }}</span>
+        {{ chipPieces(head, false).rest }}</span>
+      <span v-else :class="['key', { strong: kind === 'save' }]">{{ chipHead(head) }}</span>
     </div>
     <template v-if="kind === 'save'">
       <div v-for="(r, i) in ann.saveError ?? []" :key="i" class="dline" data-testid="notice-save-reason"
@@ -75,6 +77,13 @@
       </div>
     </template>
 
+    <template v-else-if="kind === 'other'">
+      <div v-for="o in prog.others" :key="o.pattern" class="dline" data-testid="notice-other-row" :data-name="o.pattern">
+        <span class="biz">{{ o.pattern }}</span><span class="key">{{ o.name }}</span><span class="key">{{ o.who }}</span>
+      </div>
+      <div class="dline say" data-testid="notice-other-say">{{ tipText(OTHER_SAY) }}</div>
+    </template>
+
     <template v-else-if="kind === 'dormant_drafts'">
       <div v-for="d in view.dormantDrafts" :key="d.pid" class="dline" data-testid="dormant-draft">
         <span class="key">{{ d.pid }}</span>
@@ -99,6 +108,8 @@
  * - same_name:这个浏览器第一次读到标注时,主动引用的字和已有特征(有框、属性或定义的)同名的,列出特征名和处数:
  *   这几处算到了那个特征上(规则见 annotate/featureRecords.ts 的 upgradeSameName)。不拦,点 ok 后不再出现。
  * - url:直达链接没跟成(股票代码、样本编号或 pattern 不存在,认不出的写法,或要落在 compare 却用不了),点 ok 收起。
+ * - other:别的 pattern 有轮在走,逐个写名字、走到哪一步、该谁,下面一句「切到它才看得到它的全貌」(随 tip 的语言);
+ *   导航只说当前 pattern,这里不切 pattern(切 pattern 会改新放的 sample 归谁)。
  * - dormant_drafts(扫描块):上次会话遗留、没扫描过的 Working Copy 草稿(休眠,未生效),逐个 restore(装回内容,
  *   图用不用它仍由参数 chip 决定,stores/view.ts 的 restoreDormant)或 discard(连同浏览器里存的一起删)。
  * 特征名、pattern 名是用户的内容,加浅灰底;其余是程序固定文字,等宽黑字。
@@ -106,11 +117,12 @@
 import { useAnnotationStore } from '../stores/annotation'
 import { useDirectLinkStore } from '../stores/directLinks'
 import { useViewStore } from '../stores/view'
+import { useProgressStore } from '../stores/progress'
 import { findBox, findFeedback, findSample, type AnnConflict } from '../annotate/model'
 import { sampleLetters, sampleTag } from '../annotate/samples'
 import type { SaveProblem } from '../stores/annotation'
 import { bi, rawTip, tipText } from '../i18n/tipText'
-import { chipHead, hasDropdown, type ChipKind, type NoticeChip } from './noticeLayout'
+import { chipHead, chipPieces, hasDropdown, type ChipKind, type NoticeChip } from './noticeLayout'
 import { useNoticeTips } from './noticeTips'
 
 defineProps<{
@@ -124,6 +136,7 @@ defineProps<{
 const ann = useAnnotationStore()
 const links = useDirectLinkStore()
 const view = useViewStore()
+const prog = useProgressStore()
 const { urlTip, fingerprintTip, chipTip } = useNoticeTips()
 
 const SAVE_OK_TIP = bi('hide; the change stays unsaved', '收起；这次改动仍没有保存')
@@ -136,6 +149,8 @@ const SAME_NAME_OK_TIP = bi('seen; do not show this again in this browser', '看
 const URL_OK_TIP = bi('hide', '收起')
 const RESTORE_TIP = bi('restore: put this draft back as the Working Copy; whether the chart uses it is still up to the params chip',
                        'restore：把这份草稿装回成 Working Copy；图用不用它仍由参数 chip 决定')
+/** other 下拉里那句(显示出来的说明句,随 tip 的语言) */
+const OTHER_SAY = bi('switch to it to see the whole of it', '切到它才看得到它的全貌')
 const DISCARD_TIP = bi('discard: delete this draft, including the copy kept in this browser', 'discard：删掉这份草稿，连同浏览器里存的')
 
 /** 时间戳 20261103T091000.000Z → 2026-11-03 09:10 */
@@ -179,5 +194,6 @@ function feedbackLabel(c: AnnConflict): string | null {
 .key, .val, .ok { font-family: var(--mono); font-size: 12px; color: var(--ink); }
 .key.strong { font-weight: 700; }
 .biz { font-size: 13px; color: var(--ink); background: var(--chip-bg); padding: 0 4px; border-radius: 3px; }
+.say { font-family: system-ui, sans-serif; font-size: 12px; color: var(--ink); }
 .ok { padding: 0 6px; border: 1px solid var(--ink); border-radius: 3px; background: #fff; cursor: pointer; }
 </style>

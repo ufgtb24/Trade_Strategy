@@ -8,27 +8,8 @@
       <button type="button" :class="['btab', { on: scanView }]" data-testid="mode-scan"
               :aria-pressed="scanView" :title="tipText(scanTitle)" @click="view.enterScan()">scan</button>
     </nav>
-    <template v-if="!scanView">
-      <div class="grp" data-testid="pattern-group">
-        <span class="key" :title="tipText(PATTERN_TIP)">pattern</span>
-        <PatternPicker :value="ann.currentPattern" tid="top-pattern" :tip="PATTERN_TIP"
-                       @pick="ann.setCurrentPattern($event)" />
-      </div>
-      <div v-if="prog.cell" class="grp" data-testid="next-group" :data-step="prog.cell.step"
-           :title="tipText(prog.cell.tip)">
-        <span class="key">next</span>
-        <span v-if="prog.cell.other" class="name" data-testid="next-pattern"
-              :title="tipText(prog.cell.otherTip)">{{ prog.cell.other }}</span>
-        <span class="val" data-testid="next-step">step {{ prog.cell.step }}/{{ TOTAL_STEPS }}</span>
-        <span class="val" data-testid="next-name">{{ prog.cell.name }}</span>
-        <span class="val" data-testid="next-who">{{ prog.cell.who }}</span>
-        <span class="val" data-testid="next-open" :title="tipText(prog.cell.countTip)">questions {{ prog.cell.open }}</span>
-      </div>
-      <div v-else-if="prog.status === 'load_failed'" class="grp" data-testid="next-group">
-        <span class="key">next</span>
-        <span class="status" data-testid="next-status" :title="tipText(NEXT_FAILED_TIP)">load_failed</span>
-      </div>
-    </template>
+    <!-- 标注块:pattern 下拉加流程导航(FlowNav.vue) -->
+    <FlowNav v-if="!scanView" />
     <!-- 扫描块:画哪个 app 的扫描结果(active pattern)与它的参数 chip;没加载扫描时都不出现 -->
     <div v-else class="grp" data-testid="active-group">
       <template v-if="view.patternIds.length > 0">
@@ -62,10 +43,9 @@
  *   也落在这里;没加载扫描时图区是 no_scan;进出时股票怎么带见 stores/view.ts 的 enterScan / leaveScan。
  *   annotation = 标注块:点它回到进扫描前的那种看法(annotate / compare / app),那种看法这时用不了就落在 annotate
  *   (stores/appLink.ts 的 enterAnnotationBlock)。点块页签算换上下文,开着的作答面板照旧关。
- * - 标注块:pattern(当前 pattern,新放的样本归它;下拉里有 unsorted · n 和 + new);next 一格:当前 pattern 的一轮
- *   现在第几步(step k/4)、步名、该谁(you / skill)、questions 页还有几道这个 pattern 的题没答;当前 pattern 没有轮
- *   在走、别的 pattern 有时,显示那个并写出它的名字(浅灰底,是他起的名字);悬停写这一步做什么、做完怎么告诉会话、
- *   还能做什么(annotate/progress.ts,状态在 stores/progress.ts)。还没取到不显示,取失败写 load_failed。
+ * - 标注块:流程导航(FlowNav.vue)——pattern 下拉(当前 pattern,不写键名;下拉里有 unsorted · n 和 + new)、第几轮、
+ *   一轮的四步走到哪、该谁、questions N(点它跳到左栏 questions 页)、修工具的两个数。别的 pattern 有轮在走时由通知区的
+ *   other 一块说。
  * - 扫描块:active(画哪个 app 的扫描结果,active pattern)与它的参数 chip(ParamsChip;参数抽屉开没开记在
  *   stores/panels.ts,抽屉画在图区)。
  * - 通知区(中段与 tip 之间余下的宽度,内容靠右):提示按「要不要用户动手」分成小块,撤销那一行摊开在最右;标注块
@@ -79,30 +59,24 @@
 import { computed, onMounted } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useViewStore } from '../stores/view'
-import { useAnnotationStore } from '../stores/annotation'
 import { useAppLinkStore } from '../stores/appLink'
 import { usePanelsStore } from '../stores/panels'
-import PatternPicker from './PatternPicker.vue'
+import { useProgressStore } from '../stores/progress'
+import FlowNav from './FlowNav.vue'
 import ParamsChip from './ParamsChip.vue'
 import NoticeArea from './NoticeArea.vue'
-import { useProgressStore } from '../stores/progress'
-import { TOTAL_STEPS } from '../annotate/progress'
 import { bi, setTipLang, tipLang, tipText, type Bi } from '../i18n/tipText'
-/** 页头 pattern 一组的悬停 */
-const PATTERN_TIP = bi('the current pattern: new samples go to it', '当前 pattern：新的 sample 归到它下面')
 /** tip 一组的悬停(它自己也随语言切换) */
 const TIP_GROUP_TIP = bi('language of the hover explanations (this one included); buttons, field names and terms stay as they are',
                          '悬停说明的语言（包括这一条）；按钮、字段名和术语不随之改变')
-const NEXT_FAILED_TIP = bi('could not fetch which step the round is at; it is fetched again when the window gets focus',
-                           '没取到这一轮走到哪一步；窗口重新拿到焦点时再取')
 const ANNOTATION_TAB_TIP = bi('annotation: your boxes and samples, compared with the app of the current pattern (mode annotate / compare / app); coming back from 扫描 returns to the mode you left',
                               'annotation：你的框和 sample，和当前 pattern 的 app 对照（mode annotate / compare / app）；从扫描回来时回到离开时的那种 mode')
 const ACTIVE_TIP = bi('active pattern: the app whose 扫描 results the chart draws', 'active pattern：图上画哪个 app 的扫描结果')
 
 const view = useViewStore()
 const { scanView } = storeToRefs(view)
-const ann = useAnnotationStore()
 const appLink = useAppLinkStore()
+// 流程导航与通知区 other 一块读的进度:页头一挂上就取(在扫描块打开页面也取,切回标注块就有)
 const prog = useProgressStore()
 const { paramsDrawer } = storeToRefs(usePanelsStore())
 /** scan 页签的悬停:扫描文件里的结果;没加载扫描时说怎么加载。 */
@@ -127,8 +101,7 @@ onMounted(() => { void prog.refresh() })
   padding: 4px 10px; background: #fff; border-bottom: 1px solid var(--line); color: var(--ink);
 }
 .grp { display: flex; align-items: center; gap: 6px; }
-.key, .status, .entry { font-family: var(--mono); font-size: 12px; color: var(--ink); }
-.status { padding: 0 6px; border: 1px solid var(--ink); border-radius: 3px; }
+.key, .entry { font-family: var(--mono); font-size: 12px; color: var(--ink); }
 .entry {
   padding: 1px 8px; border: 1px solid var(--line-strong); border-radius: 3px; background: #fff; cursor: pointer;
 }
@@ -145,6 +118,4 @@ onMounted(() => { void prog.refresh() })
   font-family: var(--mono); font-size: 12px; color: var(--ink); padding: 1px 4px;
   border: 1px solid var(--line-strong); border-radius: 3px; background: #fff;
 }
-.val { font-family: var(--mono); font-size: 12px; color: var(--ink); }
-.name { font-family: system-ui, sans-serif; font-size: 12px; color: var(--ink); padding: 0 4px; background: var(--chip-bg); border-radius: 3px; }   /* 他起的 pattern 名:自然字体、浅灰底 */
 </style>

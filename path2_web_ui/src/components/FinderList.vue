@@ -99,7 +99,7 @@
         </table>
       </div>
 
-      <div v-show="finder.tab === 'questions'" class="page" data-testid="finder-page-questions">
+      <div v-show="finder.tab === 'questions'" ref="questionsEl" class="page" data-testid="finder-page-questions">
         <QuestionList />
       </div>
     </div>
@@ -127,12 +127,14 @@
  * - random:这次用左栏顶行 random(SymbolRandomRow.vue)抽过的图,按抽的先后;每行同样写标过什么;
  * - charts:全部标过的股票,一只一行,写 pattern 名、正负样本数、框数;
  * - questions:答题那一块(components/QuestionList.vue),页签上带还没答的道数;PageUp / PageDown 挨个开题。
+ *   页头流程导航的 questions N 按钮跳过来时(stores/finder.ts 的 jumpToQuestions),这一页滚到当前 pattern 第一道没答的题
+ *   (把那一行顶到这一页最上面;它在折起的部分里就先展开;当前 pattern 没有题就滚回顶上)。
  * 点一行,或在当前页签上按 PageUp / PageDown 挨个翻,换到那张图;换图不换档(view.openFromFinder)。
  * 焦点在任何输入框(单行、多行)、下拉框里时翻页键不切(守卫同 Delete 删框,另加自绘下拉的菜单开着时);
  * scan 档里左栏换成扫描列表,这里的翻页键不接。不带「敲字母搜股票」,搜股票用左栏顶行的 symbol。
  * 只把当前打开的那一行标出来,看过哪几行不记。
  */
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useViewStore } from '../stores/view'
 import { useAnnotationStore } from '../stores/annotation'
 import { FINDER_TABS, useFinderStore, type FinderTab, type RallyStatus } from '../stores/finder'
@@ -274,6 +276,19 @@ function revealRow(page: HTMLElement | null, i: number) {
   if (rr.top < pr.top + head) page.scrollTop -= pr.top + head - rr.top
   else if (rr.bottom > pr.bottom) page.scrollTop += rr.bottom - pr.bottom
 }
+
+// ── 跳到答题:滚到当前 pattern 第一道没答的题 ──
+const questionsEl = ref<HTMLElement | null>(null)
+watch(() => finder.questionsJump, async () => {
+  const page = questionsEl.value
+  if (!page) return
+  const i = qs.shown.findIndex(q => q.pattern === ann.currentPattern)
+  if (i < 0) { page.scrollTop = 0; return }
+  if (i >= qs.visible.length) { qs.unfolded = true; await nextTick() }
+  const row = page.querySelectorAll('[data-testid="question-row"]')[i] as HTMLElement | undefined
+  if (!row) return
+  page.scrollTop += row.getBoundingClientRect().top - page.getBoundingClientRect().top
+}, { flush: 'post' })
 
 function onPageKey(e: KeyboardEvent) {
   if (view.scanView) return

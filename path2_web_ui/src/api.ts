@@ -6,7 +6,7 @@ import type {
 } from './types'
 import type { AnnOp, AnnRead } from './annotate/model'
 import type { ChatAnswer, Question } from './annotate/questions'
-import type { PatternProgress } from './annotate/progress'
+import type { ProgressRead } from './annotate/progress'
 import type { Remark } from './annotate/remarks'
 import type { Bi } from './i18n/tipText'
 // Task 10 · ParamsChip(及 Task 11 抽屉)按 `from '../api'` 消费 diff 响应类型,故随 getParamsDiff 一并重导出。
@@ -71,9 +71,9 @@ export function getQuestions(): Promise<{ questions: Question[]; chat_answers: C
                                          problems_bi: Bi[] }> {
   return getJson('/questions')
 }
-/** 每个 pattern 的一轮现在第几步(GET /progress,只读;后端 path2_web/annotation/round_step.py,形状见
- *  annotate/progress.ts):不在 patterns 里的 pattern 是第 1 步。 */
-export function getProgress(): Promise<{ patterns: Record<string, PatternProgress> }> {
+/** 每个 pattern 的一轮现在第几步、第几轮,与顶层修工具的两个数(GET /progress,只读;后端
+ *  path2_web/annotation/round_step.py、tool_fixes.py,形状见 annotate/progress.ts):不在 patterns 里的 pattern 是第 1 步。 */
+export function getProgress(): Promise<ProgressRead> {
   return getJson('/progress')
 }
 /** annotation-round 贴在页面上的说明(还贴着的;后端 path2_web/annotation/remarks.py,只读投影)。 */
