@@ -274,9 +274,7 @@ test.describe('冲突与指纹不符', () => {
     await expect(page.getByTestId('notice-fingerprint')).toHaveCount(1)
     await expect(page.getByTestId('notice-fingerprint')).toContainText('mismatched')
     await expect(page.getByTestId('notice-conflict-chip')).toHaveText('conflict 1 ▾')
-    const conflicts = await openNotice(page, 'notice-conflict')
-    await expect(conflicts).toContainText('×1')
-    await expect(conflicts).toContainText('回踩')
+    await expect(await openNotice(page, 'notice-conflict')).toContainText('回踩')
     // 图照常显示:K 线与例子里的框都在
     expect(await barCount(page)).toBeGreaterThan(100)
     await laneY(page, '放量突破')

@@ -6,11 +6,11 @@ import { openDisplay } from './displayPopover'
 import { openNotice } from './noticeArea'
 
 /**
- * 页头的通知区(提示不再放在图上方):
+ * 页头的通知区:
  * 1. 来了 same_name、conflict、save rejected、撤销那一行,K 线区上沿与高度、页头高度都不变(量 DOM);撤销那一行在通知区
  *    最右、tip 左边;页头窄了:小块合成 notices N,撤销那一行截短,undo、ok 还在,页头高度仍不随通知变;
  * 2. save rejected 自己展开、不抢焦点:作答面板的 note 里打字不断;点外面收回成小块,这一下照常落到下面(点到 tip zh);
- *    点小块再开、点 ok 小块就没了,作答面板一直开着;
+ *    用户自己点开的,点外面那一下照别的下拉吞掉;点 ok 小块就没了,作答面板一直开着;合并着时来了被拒,合成的那块自己展开;
  * 3. 开着作答面板时点通知小块、开下拉、点下拉里的 ok,面板不关;下拉开着时一下 Esc 只关下拉;开下拉会关掉开着的显示设置;
  * 4. 鼠标键按着(平移图窗、用 box 拖框)时来了被拒不弹,松手才展开(拖框松手就存了新框,按现有规矩那次保存会清掉
  *    之前的被拒,小块随之没了);
@@ -201,6 +201,11 @@ test.describe('页头的通知区', () => {
     await expect(merged.getByTestId('notice-conflict-list')).toContainText('W底')
     await expect(merged.getByTestId('notice-same-name-list')).toContainText('放量')
     await shot(page, testInfo, 'notices-header-1100.png')
+    // 合并着时又来了一份被拒:合成的那块自己展开
+    await page.keyboard.press('Escape')
+    await expect(merged).toHaveCount(0)
+    await putRejected(page)
+    await expect(page.getByTestId('notice-merged-list')).toBeVisible()
   })
 
   test('save rejected 自己展开不抢焦点(note 里打字不断);点外面收回,这一下落到下面;点 ok 小块没了;作答面板一直开着', async ({ page }, testInfo) => {
@@ -223,7 +228,14 @@ test.describe('页头的通知区', () => {
     await expect(page.getByTestId('feedback-panel')).toBeVisible()
     await page.getByTestId('tip-en').click()
 
-    // 点小块再开,点 ok:小块没了,面板还开着、草稿原样
+    // 用户自己点开的:点外面照别的下拉,这一下被吞掉(tip 不变)
+    await page.getByTestId('notice-save-chip').click()
+    await expect(page.getByTestId('notice-save-list')).toBeVisible()
+    await page.getByTestId('tip-zh').click()
+    await expect(page.getByTestId('notice-save-list')).toHaveCount(0)
+    await expect(page.getByTestId('tip-en')).toHaveAttribute('aria-pressed', 'true')
+
+    // 再开,点 ok:小块没了,面板还开着、草稿原样
     await page.getByTestId('notice-save-chip').click()
     await expect(page.getByTestId('notice-save-list')).toBeVisible()
     await page.getByTestId('notice-save-ok').click()

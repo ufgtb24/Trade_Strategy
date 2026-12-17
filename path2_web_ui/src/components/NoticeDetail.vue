@@ -1,10 +1,11 @@
 <template>
-  <!-- 下拉里一种通知的明细(小块自己的下拉、合成的 notices N 下拉里各一节都是它);testid 是 <小块的 testid>-list -->
+  <!-- 下拉里一种通知的明细(小块自己的下拉、合成的 notices N 下拉里各一节都是它);testid 是 <小块的 testid>-list。
+       头一行(种类词与条数,同小块上的字)只在合成的下拉里写:自己的下拉就挂在写着它的小块下面 -->
   <div class="detail" :data-testid="`${tid}-list`">
+    <div v-if="head && hasDropdown(kind)" class="dline" :title="tipText(chipTip(kind))">
+      <span :class="['key', { strong: kind === 'save' }]">{{ chipHead(head) }}</span>
+    </div>
     <template v-if="kind === 'save'">
-      <div class="dline" :title="tipText(SAVE_TIP)">
-        <span class="key">save</span><span class="val strong">rejected</span>
-      </div>
       <div v-for="(r, i) in ann.saveError ?? []" :key="i" class="dline" data-testid="notice-save-reason"
            :title="r.message_bi ? tipText(r.message_bi) : rawTip(r.message)">
         <span class="val">{{ r.code }}</span>
@@ -32,9 +33,6 @@
     </div>
 
     <template v-else-if="kind === 'conflict'">
-      <div class="dline" :title="tipText(CONFLICT_TIP)">
-        <span class="key">conflict</span><span class="val">×{{ ann.newConflicts.length }}</span>
-      </div>
       <div v-for="c in ann.newConflicts" :key="c.later.ref" class="dline">
         <span class="key">{{ c.kind }}</span>
         <span v-if="label(c)" class="biz">{{ label(c) }}</span>
@@ -49,9 +47,6 @@
     </template>
 
     <template v-else-if="kind === 'same_name'">
-      <div class="dline" :title="tipText(SAME_NAME_TIP)">
-        <span class="key">same_name</span><span class="val">×{{ ann.sameName?.length ?? 0 }}</span>
-      </div>
       <div v-for="x in ann.sameName ?? []" :key="x.fid" class="dline" data-testid="notice-same-name-row">
         <span class="biz" data-testid="notice-same-name-feature">{{ x.name }}</span>
         <span class="key" data-testid="notice-same-name-places" :title="tipText(SAME_NAME_PLACES_TIP)">places {{ x.places }}</span>
@@ -64,7 +59,6 @@
 
     <template v-else-if="kind === 'url' && links.problem">
       <div class="dline" :title="tipText(urlTip)">
-        <span class="key">url</span>
         <template v-if="links.problem.code === 'not_found'">
           <span class="key">{{ links.problem.kind }}</span>
           <span v-if="links.problem.kind === 'pattern'" class="biz">{{ links.problem.id }}</span>
@@ -82,9 +76,6 @@
     </template>
 
     <template v-else-if="kind === 'dormant_drafts'">
-      <div class="dline" :title="tipText(DORMANT_TIP)">
-        <span class="key">dormant_drafts</span><span class="val">×{{ view.dormantDrafts.length }}</span>
-      </div>
       <div v-for="d in view.dormantDrafts" :key="d.pid" class="dline" data-testid="dormant-draft">
         <span class="key">{{ d.pid }}</span>
         <button type="button" class="ok" :data-testid="`dormant-restore-${d.pid}`" :title="tipText(RESTORE_TIP)"
@@ -119,19 +110,21 @@ import { findBox, findFeedback, findSample, type AnnConflict } from '../annotate
 import { sampleLetters, sampleTag } from '../annotate/samples'
 import type { SaveProblem } from '../stores/annotation'
 import { bi, rawTip, tipText } from '../i18n/tipText'
-import type { ChipKind } from './noticeLayout'
-import { CONFLICT_TIP, DORMANT_TIP, SAME_NAME_TIP, SAVE_TIP, useNoticeTips } from './noticeTips'
+import { chipHead, hasDropdown, type ChipKind, type NoticeChip } from './noticeLayout'
+import { useNoticeTips } from './noticeTips'
 
 defineProps<{
   kind: ChipKind
   /** 小块的 testid(明细的 testid 是它加 -list) */
   tid: string
+  /** 头一行写的那块(合成的 notices N 下拉里给;小块自己的下拉不给,不写头一行) */
+  head?: NoticeChip | null
 }>()
 
 const ann = useAnnotationStore()
 const links = useDirectLinkStore()
 const view = useViewStore()
-const { urlTip, fingerprintTip } = useNoticeTips()
+const { urlTip, fingerprintTip, chipTip } = useNoticeTips()
 
 const SAVE_OK_TIP = bi('hide; the change stays unsaved', '收起；这次改动仍没有保存')
 const CONFLICT_OK_TIP = bi('seen; do not show these again', '看过了；不再显示这些')
@@ -184,7 +177,7 @@ function feedbackLabel(c: AnnConflict): string | null {
 .dline { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .dline.foot { margin-top: 4px; }
 .key, .val, .ok { font-family: var(--mono); font-size: 12px; color: var(--ink); }
-.val.strong { font-weight: 700; }
+.key.strong { font-weight: 700; }
 .biz { font-size: 13px; color: var(--ink); background: var(--chip-bg); padding: 0 4px; border-radius: 3px; }
 .ok { padding: 0 6px; border: 1px solid var(--ink); border-radius: 3px; background: #fff; cursor: pointer; }
 </style>

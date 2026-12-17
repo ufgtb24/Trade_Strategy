@@ -1,8 +1,9 @@
 <template>
   <!-- 页头的通知区:占页头中段与 tip 之间余下的宽度(自身宽度不随内容变,页头的高度也就不随通知变),内容靠右。
-       data-merged / data-names / data-details / data-kind 是这一步的压法(noticeLayout.ts 的 fitNotices),样式照它收起 -->
+       data-merged、data-undo-* 是这一步的压法(noticeLayout.ts 的 fitNotices),样式照它收起 -->
   <div ref="zoneEl" class="notice-area" data-testid="notice-area" :data-merged="fit.merged ? 1 : 0"
-       :data-names="fit.undo.names" :data-details="String(fit.undo.details)" :data-kind="String(fit.undo.kind)">
+       :data-undo-names="fit.undo.names" :data-undo-details="String(fit.undo.detailsShown)"
+       :data-undo-kind="String(fit.undo.kindShown)">
     <div ref="innerEl" class="inner">
       <!-- 各自一块(合并时整排藏起、换成 notices N)。小块、下拉、下拉里的 ok 都挂 data-feedback-keep:作答面板开着时
            点它们面板不关;mousedown.prevent:点它们不夺焦点(焦点留在正在打字的输入框里) -->
@@ -12,8 +13,8 @@
         <span v-else class="wrap single" :data-testid="TID[c.kind]">
           <button :ref="el => setOpener(c.kind, el)" type="button"
                   :class="['chip', { urgent: autoOpens(c.kind), open: pop.current === keyOf(c.kind) }]"
-                  :data-testid="`${TID[c.kind]}-chip`" data-feedback-keep :title="c.kind === 'annotations' ? rawTip(ann.loadError) : tipText(chipTip(c.kind))"
-                  @mousedown.prevent @click="pop.toggle(keyOf(c.kind))">{{ chipLabel(c) }}</button>
+                  :data-testid="`${TID[c.kind]}-chip`" data-feedback-keep :title="tipText(chipTip(c.kind))"
+                  @mousedown.prevent @click="toggle(keyOf(c.kind))">{{ chipLabel(c) }}</button>
           <div v-if="pop.current === keyOf(c.kind)" :ref="el => setRoot(c.kind, el)"
                :class="['drop', { urgent: autoOpens(c.kind) }]" data-feedback-keep @mousedown.prevent>
             <NoticeDetail :kind="c.kind" :tid="TID[c.kind]" />
@@ -25,10 +26,10 @@
         <button ref="mergedOpener" type="button"
                 :class="['chip', { urgent: mergedChip.autoOpen, open: pop.current === MERGED_KEY }]"
                 data-testid="notice-merged-chip" data-feedback-keep :title="tipText(mergedTip(mergedChip))"
-                @mousedown.prevent @click="pop.toggle(MERGED_KEY)">{{ mergedLabel(mergedChip) }}</button>
+                @mousedown.prevent @click="toggle(MERGED_KEY)">{{ mergedLabel(mergedChip) }}</button>
         <div v-if="pop.current === MERGED_KEY" ref="mergedRoot" :class="['drop', { urgent: mergedChip.autoOpen }]"
              data-testid="notice-merged-list" data-feedback-keep @mousedown.prevent>
-          <NoticeDetail v-for="c in mergedChip.chips" :key="c.kind" class="sect" :kind="c.kind" :tid="TID[c.kind]" />
+          <NoticeDetail v-for="c in mergedChip.chips" :key="c.kind" class="sect" :kind="c.kind" :tid="TID[c.kind]" :head="c" />
         </div>
       </span>
       <UndoRow v-if="!scanView" :parts="fit.undo" />
@@ -53,7 +54,9 @@ const autoOpened = new WeakSet<object>()
  *   下拉开着时那种通知没了(点了 ok、条件消失、换了块),下拉跟着关,免得之后点外面的一下被白白吞掉。
  * - save rejected 自己展开:来了一份新的被拒原因就打开它的下拉(合并着时打开合成的那块),每份只弹一次。不抢键盘焦点
  *   (用户可能正在 note 或作答面板里打字);正在拖框、拖反馈的竖带(鼠标键按着)时不弹,等松手再展开
- *   (pointerHeld.ts);点外面收回成小块时这一下照常落到下面(登记 passThrough),小块留到点 ok。
+ *   (pointerHeld.ts);自己展开的,点外面收回成小块时这一下照常落到下面(登记的 passThrough 只在 autoShown 时为真:
+ *   用户这一下本来是要点下面的东西),用户自己点开的照别的下拉吞掉;小块留到点 ok。拖框、拖竖带松手时会存下
+ *   新的改动,照 stores/annotation.ts 的 commit,新的保存清掉之前的被拒,那时小块随之没了、不再展开。
  * - 宽度不够时依次压:先把小块合成 notices N,再截撤销那一行。压到哪一步按实测定:通知区自己的宽度由页头余下的宽度
  *   决定、不随内容变,每次宽度或内容变了(ResizeObserver、内容的 watch),从不压起一步步试,直到内容放得下或压到底。
  *   试的时候直接改通知区上的 data-* 属性、当场量(不经 Vue 重绘),所以试的中间步骤不会画出来;两种排法(各自一块、
@@ -69,7 +72,7 @@ import { rawTip, tipText } from '../i18n/tipText'
 import NoticeDetail from './NoticeDetail.vue'
 import UndoRow from './UndoRow.vue'
 import {
-  FIT_LEVELS, autoOpens, chipLabel, fitNotices, hasDropdown, mergedLabel, mergedTip, noticeChips,
+  FIT_LEVELS, MERGE_LEVEL, autoOpens, chipLabel, fitNotices, hasDropdown, mergedLabel, mergedTip, noticeChips,
   type ChipKind, type NoticeFit,
 } from './noticeLayout'
 import { useNoticeTips } from './noticeTips'
@@ -89,8 +92,9 @@ const TID: Readonly<Record<ChipKind, string>> = {
   same_name: 'notice-same-name', url: 'notice-url', other: 'notice-other', dormant_drafts: 'dormant-banner',
 }
 const KINDS = Object.keys(TID) as ChipKind[]
-const MERGED_KEY = 'notice:merged'
 const keyOf = (k: ChipKind) => `notice:${k}`
+const MERGED_KEY = 'notice:merged'
+const SAVE_KEY = keyOf('save')
 
 const chips = computed(() => noticeChips({
   scanBlock: scanView.value,
@@ -107,7 +111,7 @@ const chips = computed(() => noticeChips({
 const level = ref(0)
 const fit = computed<NoticeFit>(() => fitNotices(chips.value, level.value))
 /** 合成的那一块:只要有小块就一直在 DOM 里(不合并时由样式藏起),量宽度时两种排法都现成 */
-const mergedChip = computed(() => fitNotices(chips.value, 1).merged)
+const mergedChip = computed(() => fitNotices(chips.value, MERGE_LEVEL).merged)
 const merged = computed(() => fit.value.merged !== null)
 
 // ── 弹层登记 ─────────────────────────────────────────────
@@ -124,16 +128,23 @@ function setRoot(k: ChipKind, el: El) {
   if (el instanceof HTMLElement) roots.set(k, el)
   else roots.delete(k)
 }
+/** 开着的是自己展开的被拒(它的下拉,或合并着时合成的那块):点外面收回时这一下落到下面 */
+const autoShown = ref(false)
+/** 用户点小块开关下拉 */
+function toggle(key: string) {
+  autoShown.value = false
+  pop.toggle(key)
+}
+watch(() => pop.current, (cur) => { if (cur !== SAVE_KEY && cur !== MERGED_KEY) autoShown.value = false })
 let offs: (() => void)[] = []
 onMounted(() => {
   offs = KINDS.filter(hasDropdown).map(k => pop.register({
     key: keyOf(k), root: () => roots.get(k) ?? null, opener: () => openers.get(k) ?? null,
-    passThrough: autoOpens(k),
+    get passThrough() { return autoOpens(k) && autoShown.value },
   }))
-  // 合成的那块里有被拒时,点外面收回这一下同样落到下面
   offs.push(pop.register({
     key: MERGED_KEY, root: () => mergedRoot.value, opener: () => mergedOpener.value,
-    get passThrough() { return mergedChip.value?.autoOpen ?? false },
+    get passThrough() { return autoShown.value },
   }))
 })
 onBeforeUnmount(() => { for (const off of offs) off() })
@@ -149,7 +160,7 @@ watch(merged, (m) => {
   const cur = pop.current
   if (m && cur?.startsWith('notice:') && cur !== MERGED_KEY) pop.open(MERGED_KEY)
   else if (!m && cur === MERGED_KEY) {
-    if (chips.value.some(c => autoOpens(c.kind))) pop.open(keyOf('save'))
+    if (chips.value.some(c => autoOpens(c.kind))) pop.open(SAVE_KEY)
     else pop.close(MERGED_KEY)
   }
 })
@@ -160,7 +171,8 @@ watch([() => ann.saveError, scanView], ([err, scan]) => {
   autoOpened.add(err)
   whenPointerReleased(() => {
     if (ann.saveError !== err || scanView.value) return
-    pop.open(merged.value ? MERGED_KEY : keyOf('save'))
+    pop.open(merged.value ? MERGED_KEY : SAVE_KEY)
+    autoShown.value = true
   })
 }, { immediate: true })
 
@@ -172,9 +184,9 @@ const innerEl = ref<HTMLElement | null>(null)
 function apply(zone: HTMLElement, lv: number) {
   const f = fitNotices(chips.value, lv)
   zone.dataset.merged = f.merged ? '1' : '0'
-  zone.dataset.names = f.undo.names
-  zone.dataset.details = String(f.undo.details)
-  zone.dataset.kind = String(f.undo.kind)
+  zone.dataset.undoNames = f.undo.names
+  zone.dataset.undoDetails = String(f.undo.detailsShown)
+  zone.dataset.undoKind = String(f.undo.kindShown)
 }
 /** 从不压起一步步试,停在第一个放得下的一步(或压到底) */
 function refit() {
@@ -229,9 +241,9 @@ button.chip { cursor: pointer; }
 
 /* 压法:合并时藏各自一块、露出 notices N,不合并时反过来;撤销那一行照截法收起(类名见 UndoRow.vue) */
 .notice-area[data-merged="1"] .single, .notice-area[data-merged="0"] .merged { display: none; }
-.notice-area[data-names="short"] :deep(.nm) {
+.notice-area[data-undo-names="short"] :deep(.nm) {
   display: inline-block; max-width: 64px; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom;
 }
-.notice-area[data-names="hidden"] :deep(.nm), .notice-area[data-details="false"] :deep(.dt),
-.notice-area[data-kind="false"] :deep(.kd) { display: none; }
+.notice-area[data-undo-names="hidden"] :deep(.nm), .notice-area[data-undo-details="false"] :deep(.dt),
+.notice-area[data-undo-kind="false"] :deep(.kd) { display: none; }
 </style>

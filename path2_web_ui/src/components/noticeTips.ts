@@ -8,7 +8,7 @@ import { useDirectLinkStore } from '../stores/directLinks'
 import { bi, biJoin, type Bi } from '../i18n/tipText'
 import type { ChipKind } from './noticeLayout'
 
-export const SAVE_TIP = bi('save rejected: this change was not saved. Each reason names the box or sample it is about '
+export const SAVE_REJECTED_TIP = bi('save rejected: this change was not saved. Each reason names the box or sample it is about '
   + '(hover a reason for the full message); stays until ok',
                            'save rejected：这次改动没有保存。每条原因写出说的是哪个框、哪个 sample（悬停看原话）；点 ok 才收起')
 export const CONFLICT_TIP = bi('both machines changed the same object before syncing; the later change is in effect',
@@ -65,7 +65,7 @@ export function useNoticeTips(): { urlTip: ComputedRef<Bi | null>; fingerprintTi
 
   function chipTip(kind: ChipKind): Bi | null {
     switch (kind) {
-      case 'save': return SAVE_TIP
+      case 'save': return SAVE_REJECTED_TIP
       case 'fingerprint': return fingerprintTip.value
       case 'conflict': return CONFLICT_TIP
       case 'same_name': return SAME_NAME_TIP

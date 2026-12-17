@@ -11,8 +11,8 @@ import { mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import { setActivePinia, createPinia } from 'pinia'
 import {
-  FIT_LEVELS, NOTICE_CLASS, chipLabel, fitNotices, hasDropdown, mergedLabel, mergedTip, noticeChips, undoParts,
-  undoTruncated, type NoticeSnapshot,
+  FIT_LEVELS, MERGE_LEVEL, NOTICE_CLASS, chipHead, chipLabel, fitNotices, hasDropdown, mergedLabel, mergedTip, noticeChips,
+  undoParts, undoTruncated, type NoticeSnapshot,
 } from '../../src/components/noticeLayout'
 import UndoRow from '../../src/components/UndoRow.vue'
 import { useAnnotationStore } from '../../src/stores/annotation'
@@ -56,6 +56,9 @@ describe('分类', () => {
     expect(chips.map(chipLabel)).toEqual(['save rejected 2 ▾', 'annotations load_failed', 'data_fingerprint mismatched',
       'conflict 3 ▾', 'same_name 1 ▾', 'url 1 ▾'])
     expect(chips.filter(c => !hasDropdown(c.kind)).map(c => c.kind)).toEqual(['annotations', 'fingerprint'])
+    // 合成的下拉里每一节的头一行:同小块上的字,不带 ▾
+    expect(chips.map(chipHead)).toEqual(['save rejected 2', 'annotations load_failed', 'data_fingerprint mismatched',
+      'conflict 3', 'same_name 1', 'url 1'])
     expect(noticeChips(none)).toEqual([])
   })
 
@@ -69,13 +72,10 @@ describe('分类', () => {
 describe('合并', () => {
   it('第 0 步各自一块;从第 1 步起合成 notices N,N 是块数,下拉里按先后全列', () => {
     const chips = noticeChips({ ...none, conflicts: 3, sameName: 2, fingerprintMismatch: true })
-    const f0 = fitNotices(chips, 0)
-    expect(f0.merged).toBeNull()
-    expect(f0.chips.map(c => c.kind)).toEqual(['fingerprint', 'conflict', 'same_name'])
+    expect(MERGE_LEVEL).toBe(1)
+    expect(fitNotices(chips, 0).merged).toBeNull()
     for (let lv = 1; lv < FIT_LEVELS; lv++) {
       const f = fitNotices(chips, lv)
-      expect(f.chips).toEqual([])
-      expect(f.merged!.count).toBe(3)
       expect(mergedLabel(f.merged!)).toBe('notices 3 ▾')
       expect(f.merged!.chips.map(c => c.kind)).toEqual(['fingerprint', 'conflict', 'same_name'])
     }
@@ -101,14 +101,14 @@ describe('合并', () => {
 describe('撤销那一行的截短次序', () => {
   it('先截名字(短、再收起,连同说明),最后才收种类词;不压时全露', () => {
     const seq = Array.from({ length: FIT_LEVELS }, (_, lv) => undoParts(lv))
-    expect(seq[0]).toEqual({ names: 'full', details: true, kind: true })
+    expect(seq[0]).toEqual({ names: 'full', detailsShown: true, kindShown: true })
     expect(seq.map(p => p.names)).toEqual(['full', 'full', 'short', 'hidden', 'hidden'])
     // 种类词收起时,名字和说明早已收起;名字没收起时种类词一定在
     for (const p of seq) {
-      if (!p.kind) expect([p.names, p.details]).toEqual(['hidden', false])
-      if (p.names !== 'hidden') expect(p.kind).toBe(true)
+      if (!p.kindShown) expect([p.names, p.detailsShown]).toEqual(['hidden', false])
+      if (p.names !== 'hidden') expect(p.kindShown).toBe(true)
     }
-    expect(seq[FIT_LEVELS - 1]).toEqual({ names: 'hidden', details: false, kind: false })
+    expect(seq[FIT_LEVELS - 1]).toEqual({ names: 'hidden', detailsShown: false, kindShown: false })
     expect(seq.map(undoTruncated)).toEqual([false, false, true, true, true])
     expect(undoParts(99)).toEqual(seq[FIT_LEVELS - 1])
   })
@@ -149,18 +149,22 @@ describe('撤销那一行(UndoRow)', () => {
     expect(row.findAll('.nm').map(e => e.text())).toEqual(['AAPL 2025-01-02 – 2025-01-09'])
   })
 
-  it('有几段收起时,悬停先写整行说明,再写这一行做什么;不收起时只写后者', async () => {
+  it('有几段收起时,整行与 undo、ok 的悬停先写整行说明,再写原来那句;不收起时只写后者', async () => {
     withDeletion()
     const w = mount(UndoRow, { props: { parts: undoParts(0) } })
-    const row = () => w.get('[data-testid="notice-undo"]')
-    expect(row().attributes('title')).toBe('undo the last delete: puts the deleted objects back under their old ids; '
+    const tip = (id: string) => w.get(`[data-testid="${id}"]`).attributes('title')
+    expect(tip('notice-undo')).toBe('undo the last delete: puts the deleted objects back under their old ids; '
       + 'changes made since then are kept')
-    await w.setProps({ parts: undoParts(3) })
-    expect(row().attributes('title')).toBe('deleted box AAPL 2025-01-02 – 2025-01-09\n'
+    expect(tip('notice-undo-btn')).toBe('put back what this delete removed')
+    await w.setProps({ parts: undoParts(FIT_LEVELS - 1) })
+    const desc = 'deleted box AAPL 2025-01-02 – 2025-01-09\n'
+    expect(tip('notice-undo')).toBe(desc
       + 'undo the last delete: puts the deleted objects back under their old ids; changes made since then are kept')
+    expect(tip('notice-undo-btn')).toBe(`${desc}put back what this delete removed`)
+    expect(tip('notice-undo-ok')).toBe(`${desc}hide; this delete can no longer be undone`)
     tipLang.value = 'zh'
     await nextTick()
-    expect(row().attributes('title')).toBe('deleted box AAPL 2025-01-02 – 2025-01-09\n'
-      + '撤销最近一次删除：把删掉的对象按原来的编号放回；之后做的修改都保留')
+    expect(tip('notice-undo')).toBe(`${desc}撤销最近一次删除：把删掉的对象按原来的编号放回；之后做的修改都保留`)
+    expect(tip('notice-undo-btn')).toBe(`${desc}放回这次删掉的东西`)
   })
 })

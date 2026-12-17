@@ -10,9 +10,9 @@
     <span v-if="deleted.boxes" class="key dt" :title="tipText(BOXES_TIP)">+{{ deleted.boxes }} {{ deleted.boxes === 1 ? 'box' : 'boxes' }}</span>
     <span v-if="ann.lastDeletion?.cutsKept" class="key dt" data-testid="notice-cuts-kept" :title="tipText(CUTS_KEPT_TIP)">annotated cut kept</span>
     <button type="button" class="ok" data-testid="notice-undo-btn" :disabled="deleted.nameTaken"
-            :title="tipText(deleted.nameTaken ? UNDO_NAME_TAKEN_TIP : UNDO_BTN_TIP)"
+            :title="tipText(rowTip(deleted.nameTaken ? UNDO_NAME_TAKEN_TIP : UNDO_BTN_TIP))"
             @click="ann.undoDeletion()">undo</button>
-    <button type="button" class="ok" data-testid="notice-undo-ok" :title="tipText(UNDO_OK_TIP)"
+    <button type="button" class="ok" data-testid="notice-undo-ok" :title="tipText(rowTip(UNDO_OK_TIP))"
             @click="ann.lastDeletion = null">ok</button>
   </div>
   <div v-else-if="ann.lastToText" class="undo" data-testid="notice-to-text" :title="tipText(rowTip(TO_TEXT_TIPS[toTextKind].row))">
@@ -26,10 +26,10 @@
     <span v-if="ann.lastToText.record.auto?.length" class="key dt" data-testid="notice-to-text-auto-match"
           :title="tipText(TO_TEXT_AUTO_TIP)">auto_match: false</span>
     <button type="button" class="ok" data-testid="notice-to-text-undo" data-feedback-keep :disabled="!!undoHeld || renameUndoBlocked"
-            :title="tipText(renameUndoBlocked ? RENAME_UNDO_TAKEN_TIP : undoHeld ?? TO_TEXT_TIPS[toTextKind].undo)"
+            :title="tipText(rowTip(renameUndoBlocked ? RENAME_UNDO_TAKEN_TIP : undoHeld ?? TO_TEXT_TIPS[toTextKind].undo))"
             @click="undoToText">undo</button>
     <button type="button" class="ok" data-testid="notice-to-text-ok" data-feedback-keep
-            :title="tipText(TO_TEXT_TIPS[toTextKind].ok)" @click="ann.lastToText = null">ok</button>
+            :title="tipText(rowTip(TO_TEXT_TIPS[toTextKind].ok))" @click="ann.lastToText = null">ok</button>
   </div>
   <div v-else-if="merged" class="undo" data-testid="notice-merge" :title="tipText(rowTip(MERGE_TIP))">
     <span class="key kd">merge</span><span class="biz nm" data-testid="notice-merge-from">{{ merged.from }}</span>
@@ -37,9 +37,9 @@
     <span class="key dt" data-testid="notice-merge-boxes" :title="tipText(MERGE_BOXES_TIP)">box×{{ merged.box }} · attr×{{ merged.attr }}</span>
     <span class="key dt" data-testid="notice-merge-places" :title="tipText(MERGE_PLACES_TIP)">places {{ merged.marked }}</span>
     <button type="button" class="ok" data-testid="notice-merge-undo" :disabled="openDrafts.length > 0 || merged.blocked"
-            :title="tipText(merged.blocked ? MERGE_UNDO_TAKEN_TIP : openDraftsTip(openDrafts) ?? MERGE_UNDO_TIP)"
+            :title="tipText(rowTip(merged.blocked ? MERGE_UNDO_TAKEN_TIP : openDraftsTip(openDrafts) ?? MERGE_UNDO_TIP))"
             @click="undoMerge">undo</button>
-    <button type="button" class="ok" data-testid="notice-merge-ok" :title="tipText(MERGE_OK_TIP)"
+    <button type="button" class="ok" data-testid="notice-merge-ok" :title="tipText(rowTip(MERGE_OK_TIP))"
             @click="ann.lastMerge = null">ok</button>
   </div>
 </template>
@@ -232,7 +232,7 @@ const rowDesc = computed<string>(() => {
   const m = merged.value
   return m ? `merge ${m.from} → ${m.into} box×${m.box} · attr×${m.attr} places ${m.marked}` : ''
 })
-/** 整行的悬停:有几段收进了悬停时,先写整行说明,再写这一行做什么 */
+/** 整行与 undo、ok 的悬停:有几段收进了悬停时,先写整行说明(压到底只剩 undo、ok 时也悬停得到),再写原来那句 */
 function rowTip(tip: Bi): Bi {
   return undoTruncated(props.parts) ? biJoin([rowDesc.value, '\n', tip]) : tip
 }

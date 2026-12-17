@@ -9,13 +9,13 @@
  * - undo(撤销那一行):deleted、to text(连同 rename、to current)、merge 三种「最近一次」,同一时刻至多一种。
  *   摊开一行,固定在通知区最右、tip 左边;永远不收进下拉、也不自己消失。
  * 另有两种小块不在这九种里:扫描块的 dormant_drafts(休眠的 Working Copy 草稿,下拉里逐个 restore / discard,
- * 归 list)与另一个 pattern 有轮在走时的 other(自成一类,由流程导航填)。
+ * 归 list);other 自成一类,只在分类、先后、testid 里占了位置,眼下没有地方产出它。
  *
  * 宽度不够时依次压(fitNotices 的 level,0 起):
  * 1. 小块(被拒、状态、清单、other)合成一个 notices N ▾(N 是合进去的块数),下拉里全列;被拒那块在里面时,
  *    合成的这块照样自己展开(autoOpen)。撤销那一行永远不进合并块;
- * 2. 撤销那一行截短说明:先截名字(names short,再 hidden,连同处数这类细节一起收进悬停),最后连种类词也收进
- *    悬停(kind false);undo、ok 永远露在外面,位置不变。
+ * 2. 撤销那一行截短说明:先截名字(names short,再 hidden,连同处数这类说明一起收进悬停),最后连种类词也收进
+ *    悬停(kindShown false);undo、ok 永远露在外面,位置不变。
  * 页头高度只看宽度、不看来了几条通知:压到哪一步由页头实测的宽度定(NoticeArea.vue),这里只给每一步长什么样。
  */
 import { bi, type Bi } from '../i18n/tipText'
@@ -70,17 +70,21 @@ export function autoOpens(kind: ChipKind): boolean {
   return NOTICE_CLASS[kind] === 'rejected'
 }
 
-/** 小块上的字:种类词,后面是条数或状态取值;有下拉的末尾带 ▾ */
-export function chipLabel(c: NoticeChip): string {
+/** 一种通知的头一行:种类词,后面是条数或状态取值(合成的 notices N 下拉里每一节的头一行) */
+export function chipHead(c: NoticeChip): string {
   const parts = [CHIP_KEY[c.kind]]
   if (c.value !== undefined) parts.push(c.value)
   else if (c.count !== null) parts.push(String(c.count))
-  if (hasDropdown(c.kind)) parts.push('▾')
   return parts.join(' ')
 }
 
+/** 小块上的字:头一行的字,有下拉的末尾带 ▾ */
+export function chipLabel(c: NoticeChip): string {
+  return hasDropdown(c.kind) ? `${chipHead(c)} ▾` : chipHead(c)
+}
+
 /** 按类排好先后 */
-export function sortChips(chips: readonly NoticeChip[]): NoticeChip[] {
+function sortChips(chips: readonly NoticeChip[]): NoticeChip[] {
   return [...chips].sort((a, b) => CHIP_ORDER.indexOf(a.kind) - CHIP_ORDER.indexOf(b.kind))
 }
 
@@ -119,43 +123,41 @@ export interface UndoParts {
   /** 名字(特征名、样本、框的起止这类):全写、截短成省略号、收进悬停 */
   names: 'full' | 'short' | 'hidden'
   /** 名字之外的说明(places n、+2 boxes、box×n · attr×n、auto_match、annotated cut kept 等)露不露 */
-  details: boolean
+  detailsShown: boolean
   /** 种类词(deleted、rename、to text、to current、merge,以及 deleted 后面删的是什么)露不露 */
-  kind: boolean
+  kindShown: boolean
 }
 
 /** 撤销那一行有几处收进了悬停:有就要把整行说明写进悬停 */
 export function undoTruncated(p: UndoParts): boolean {
-  return p.names !== 'full' || !p.details || !p.kind
+  return p.names !== 'full' || !p.detailsShown || !p.kindShown
 }
 
 /** 合成的那一块 */
 export interface MergedChip {
-  /** 合进去的块数 */
-  count: number
-  /** 合进去的小块(按先后),下拉里全列 */
+  /** 合进去的小块(按先后),下拉里全列;块数就是它的长度 */
   chips: NoticeChip[]
   /** 被拒那块在里面:合成的这块照样自己展开 */
   autoOpen: boolean
 }
 
 export interface NoticeFit {
-  /** 单独摆出的小块;合并时为空 */
-  chips: NoticeChip[]
-  /** 合成的那一块;没合并(或没有小块)时为 null */
+  /** 合成的那一块;没合并(或没有小块)时为 null,小块各自一块 */
   merged: MergedChip | null
   undo: UndoParts
 }
 
 /** 压法一共几步(level 取 0 … FIT_LEVELS - 1;0 是不压) */
 export const FIT_LEVELS = 5
+/** 从这一步起小块合成 notices N */
+export const MERGE_LEVEL = 1
 
 const UNDO_BY_LEVEL: readonly UndoParts[] = [
-  { names: 'full', details: true, kind: true },     // 0 不压
-  { names: 'full', details: true, kind: true },     // 1 只合并小块
-  { names: 'short', details: true, kind: true },    // 2 名字截短
-  { names: 'hidden', details: false, kind: true },  // 3 名字与细节收进悬停
-  { names: 'hidden', details: false, kind: false }, // 4 种类词也收进悬停,只剩 undo ok
+  { names: 'full', detailsShown: true, kindShown: true },     // 0 不压
+  { names: 'full', detailsShown: true, kindShown: true },     // 1 只合并小块
+  { names: 'short', detailsShown: true, kindShown: true },    // 2 名字截短
+  { names: 'hidden', detailsShown: false, kindShown: true },  // 3 名字与说明收进悬停
+  { names: 'hidden', detailsShown: false, kindShown: false }, // 4 种类词也收进悬停,只剩 undo ok
 ]
 
 /** 撤销那一行在第 level 步露出哪几段 */
@@ -167,23 +169,24 @@ function clampLevel(level: number): number {
   return Math.max(0, Math.min(FIT_LEVELS - 1, Math.floor(level)))
 }
 
-/** 第 level 步的样子:1 起小块合成 notices N,2 起截撤销那一行(见模块说明)。 */
+/** 第 level 步的样子:MERGE_LEVEL 起小块合成 notices N,再往后截撤销那一行(见模块说明)。 */
 export function fitNotices(chips: readonly NoticeChip[], level: number): NoticeFit {
   const lv = clampLevel(level)
-  const sorted = sortChips(chips)
   const undo = undoParts(lv)
-  if (lv === 0 || !sorted.length) return { chips: sorted, merged: null, undo }
-  return { chips: [], merged: { count: sorted.length, chips: sorted, autoOpen: sorted.some(c => autoOpens(c.kind)) }, undo }
+  if (lv < MERGE_LEVEL || !chips.length) return { merged: null, undo }
+  const sorted = sortChips(chips)
+  return { merged: { chips: sorted, autoOpen: sorted.some(c => autoOpens(c.kind)) }, undo }
 }
 
 /** notices N ▾ 的字 */
 export function mergedLabel(m: MergedChip): string {
-  return `notices ${m.count} ▾`
+  return `notices ${m.chips.length} ▾`
 }
 
 /** notices N ▾ 的悬停 */
 export function mergedTip(m: MergedChip): Bi {
   const kinds = m.chips.map(c => CHIP_KEY[c.kind]).join(', ')
-  return bi(`notices: ${m.count} folded together because the page header is too narrow (${kinds}); click to list them`,
-            `notices：页头放不下，${m.count} 块合在一起（${kinds}）；点开全列出来`)
+  const n = m.chips.length
+  return bi(`notices: ${n} folded together because the page header is too narrow (${kinds}); click to list them`,
+            `notices：页头放不下，${n} 块合在一起（${kinds}）；点开全列出来`)
 }
