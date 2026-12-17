@@ -8,8 +8,8 @@
  *   所以连着点几下,base 也都是最新的,不会自己和自己记成冲突。
  * - 新对象的编号在动作发生时就取定(显示与保存用同一个编号):机器名取 state.machine,序号从当前显示的
  *   next_seq 往上取。
- * - 保存没通过(后端校验拒绝、标注目录不在等):这一个意图丢掉,原因放进 saveError(界面上一直显示到点 ok),
- *   并重读一次标注:被拒多半是另一台机器同步来的修改改变了前提,重读后显示的就是后端眼下的状态。
+ * - 保存没通过(后端校验拒绝、标注目录不在等):这一个意图丢掉,原因放进 saveError(界面上一直显示到点 ok;之后的
+ *   保存不清掉它,再被拒就整份换成新的原因),并重读一次标注:被拒多半是另一台机器同步来的修改改变了前提,重读后显示的就是后端眼下的状态。
  *
  * 样本与成员框(成员框的规则见 annotate/membership.ts):
  * - point 工具点一根 K 线放样本,归当前 pattern、默认 pos,成员框按推断;同一 pattern 同一天已有样本就是选中它;
@@ -33,7 +33,7 @@
  * 合并与拆回(规格 `.scratch/feature-unification/spec.md` 第 6 节;一批改什么、怎么拆回见 annotate/featureMerge.ts):合并是
  * 一批操作(改写涉及的框、原话里主动引用被并特征的字换成留下那个的名字、删掉被并的特征)。还能拆回的合并由后端从标注
  * 文件里认出来(读结果的 merges),刷新、换机器后照样能拆回;拆回再写一批,把特征用原编号放回、框和原话改回去。合并也进
- * 「最近一次」(lastMerge,和删除、退回、改名共用一份,见下),图上方一行 merge … undo 当场撤:被并的特征没有框和属性、
+ * 「最近一次」(lastMerge,和删除、退回、改名共用一份,见下),页头撤销那一行 merge … undo 当场撤:被并的特征没有框和属性、
  * 主动引用只在盲看标记里时,后端认不出那一批,只有这一条路能撤。拆回、撤销时被并的特征原来的名字已被别的特征叫着
  * 就不做(unmergeBlocked)。
  *
@@ -55,7 +55,7 @@
  * - toggleDefinitionExit:特征定义里自动匹配上的字逐处退出与恢复,只换这个特征的 definition_exits(定义的只读显示上点,
  *   components/DefinitionField.vue);
  * - deleteFeedback:删一条;盲看标记删不得,什么都不做;切法记录是另一种记录,不跟着删(删反馈不删切法记录),
- *   删的这条行首挂的 node 对得上切法记录时,提示条多一句 annotated cut kept(lastDeletion.cutsKept);
+ *   删的这条行首挂的 node 对得上切法记录时,撤销那一行多一句 annotated cut kept(lastDeletion.cutsKept);
  * - feedbackOf / feedbackOfPattern:取当前显示的(含还没存完的)反馈,图上与侧栏用。
  * - 答「不是」的题带出的作答(source asked)也是他的反馈(annotate/model.ts 的 isOwnFeedback):上面几样照常对它,
  *   saveFeedback 改它时附的话可以不写,来源、题号、答法原样带着;盲看标记另用 isBlindMark 认。
@@ -92,7 +92,7 @@
  *   在各自的 store 里登记(registerDraftHost,DraftHost);这里不认得它们是谁。
  * - renameFeature 同一下把有没存的改动的草稿里主动引用它的字换成新名字(反馈面板开着就算;样本 note、pattern 定义看各自
  *   的 dirty),没有没存的改动的由宿主按存下的重开。改名立刻生效,之后取消那份草稿也不退(R2:改名改的是特征自己,
- *   不属于某一条反馈;要退用图上方那一行的 undo)。
+ *   不属于某一条反馈;要退用页头撤销那一行的 undo)。
  * - undoToText 撤的是改名时,草稿一起换回;撤别的(退回、换成现名)时没存改动的草稿同样按存下的重开。
  * - 改名这一批没保存成(被拒,或保存时已改不了):草稿换回,免得存草稿时按新名字另建一个特征。撤销那一批没保存成时
  *   草稿不再换过去(存下的原话里写着新名字的照名字历史认到这个特征)。
@@ -115,7 +115,7 @@
  * 冲突提示一次:读结果里每条冲突以 later.ref 为准,看过的记在浏览器里,之后不再弹出。
  *
  * 升级时的同名(sameName,D34):这个浏览器第一次读到标注时,数一遍主动引用的字和已有特征同名的(规则见
- * annotate/featureRecords.ts 的 upgradeSameName);有就在图上方列出特征名和处数,点 ok 后记在浏览器里、不再数;一处
+ * annotate/featureRecords.ts 的 upgradeSameName);有就在页头通知区列出特征名和处数(same_name),点 ok 后记在浏览器里、不再数;一处
  * 都没有时当场记下。换一个浏览器会重新数一次。
  */
 import { defineStore } from 'pinia'
@@ -324,7 +324,7 @@ function cutWriteOps(r: AnnRead, cutOps: readonly { id: string; value: Record<st
  * - removed:被删对象删前的值(带 symbol),第一个是用户点删的那个(样本、框或反馈),其后是一并删的框;
  * - members:这一批顺带从别的样本成员里拿掉的框;attach:顺带拿掉 attach 的框和它原来挂的框;
  * - intent:这次删除的动作本身(保存没成时据它把记录撤掉);
- * - cutsKept:删的是反馈时,它行首挂的 node 对得上的切法记录有几份(删反馈不删它们,提示条写 annotated cut kept)。
+ * - cutsKept:删的是反馈时,它行首挂的 node 对得上的切法记录有几份(删反馈不删它们,撤销那一行写 annotated cut kept)。
  */
 export interface LastDeletion {
   removed: { kind: AnnKind; id: string; value: Record<string, any> }[]
@@ -656,7 +656,6 @@ export const useAnnotationStore = defineStore('annotation', () => {
   function commit(it: Intent): void {
     const r = view.value
     if (!server.value || !r) return
-    saveError.value = null
     const ops = it(r)
     const n = backfillNames(r, ops).length
     if (n) {
@@ -1301,7 +1300,7 @@ export const useAnnotationStore = defineStore('annotation', () => {
   /**
    * 把 from 并进 into(一批改什么见 annotate/featureMerge.ts 的 mergeOps):同一批改写涉及的框、把原话里主动引用 from 的字
    * 换成 into 的名字、删掉 from(后端据这一批认出合并,拆回时用)。记进「最近一次」(lastMerge,换掉上一次删除、退回或
-   * 改名的记录),图上方可撤。两个不都在、或是同一个时不做事。
+   * 改名的记录),页头撤销那一行可撤。两个不都在、或是同一个时不做事。
    */
   function applyMerge(from: string, into: string): void {
     const r = view.value

@@ -78,7 +78,7 @@
  *   的段不显示:box / attr(有框或属性的)、words(没有框和属性,但有主动引用、定义或对到 node 的)、empty(空着的),
  *   段内照词表的先后;
  * - delete:只在 empty 段(没有框、属性、定义、主动引用,也没对到 node;对到 node 看全部 app 的 mapping,
- *   stores/appLink.ts),删这一条记录,图上方 deleted … undo 可撤(stores/annotation.ts 的 deleteFeature);mapping 还没
+ *   stores/appLink.ts),删这一条记录,页头撤销那一行 deleted … undo 可撤(stores/annotation.ts 的 deleteFeature);mapping 还没
  *   读到或有一个读不出时点不了,悬停写明。别的段没有 delete,为什么不空看段名的悬停;
  * - 定义:还空着时留一格写,写下后点 ✎ 随时能改(见 DefinitionField.vue);✎ 只管改定义;
  * - 收起与展开(stores/itemCollapse.ts,记在本浏览器里):每块名字前的小三角收起这一块,只留名字这一行(改名、选 merge
@@ -136,9 +136,9 @@ const SEGMENTS: { key: FeatureSegment; label: string; tip: Bi }[] = [
             'empty：没有框、属性、定义、主动引用，也没写进 mapping 的特征；只有它们能删。没标、和名字一样的字（自动匹配）'
       + '不算用着') },
 ]
-const DELETE_TIP = bi('delete: remove this 特征 (nothing uses it); undo is at the top of the chart. Words equal to its name '
+const DELETE_TIP = bi('delete: remove this 特征 (nothing uses it); undo is in the page header. Words equal to its name '
   + 'that are not marked (自动匹配) no longer count',
-                      'delete：删掉这个特征（没有地方用它）；图上方有 undo。没标、和它名字一样的字（自动匹配）之后不再算')
+                      'delete：删掉这个特征（没有地方用它）；页头有 undo。没标、和它名字一样的字（自动匹配）之后不再算')
 const DELETE_NO_MAPPING_TIP = bi('delete: off — the mappings are not read yet (or one of them cannot be read), so it is unknown '
   + 'whether an app uses this 特征',
                                  'delete：点不了——mapping 还没读到（或有一个读不出），不知道有没有 app 用到这个特征')

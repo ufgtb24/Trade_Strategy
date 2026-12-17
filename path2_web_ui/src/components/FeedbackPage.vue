@@ -187,7 +187,7 @@
  *   先在组头下出一行确认,写这个特征的主动引用在几处(现在的名字、照名字历史认到它的旧名都算;没接上特征的组按组上
  *   的字),分开数:这一组里的(group)、样本里的(samples)、别的 pattern 里的(other_patterns)、pattern 定义里的
  *   (pattern_definition,一个 pattern 的定义算一处)、盲看标记里的(blind_kept,改不了,照原样留下);confirm 一批存完(stores/annotation.ts 的 atomToText),各处的这些主动引用都变回
- *   普通文字、这个特征的自动匹配关掉,这一组随之没了,图上方出一行 to text … undo(components/AnnotationNotices.vue);
+ *   普通文字、这个特征的自动匹配关掉,这一组随之没了,页头撤销那一行出 to text … undo(components/UndoRow.vue);
  *   cancel 收起。只靠自动匹配成的组 group 等都是 0,confirm 只关自动匹配。
  *   同时只开一行确认。有面板开着没存时(stores/openDrafts.ts:反馈面板、副图 band 上起的 cut 面板、样本 note 与 pattern
  *   定义有没存的改动)
@@ -488,8 +488,8 @@ const PATTERN_TIP = bi('pattern 定义 with a 主动引用 of this 特征 (every
 const BLIND_TIP = bi('blind marks with a 主动引用 of this 特征: they cannot be changed once made, so they keep it',
                      '主动引用了这个特征的盲看标记数：盲看标记创建后不能改，照原样留着')
 const CONFIRM_TIP = bi('turn it back into plain words in all these places and turn off the 自动匹配 of its 特征, saved in one '
-  + 'batch (undo is at the top of the chart)',
-                       '在这些地方一起退回普通文字，并关掉它那个特征的自动匹配，一批存完（图上方有 undo）')
+  + 'batch (undo is in the page header)',
+                       '在这些地方一起退回普通文字，并关掉它那个特征的自动匹配，一批存完（页头有 undo）')
 const CANCEL_TIP = bi('do nothing', '不改')
 
 function jump(r: FeedbackRow): void {

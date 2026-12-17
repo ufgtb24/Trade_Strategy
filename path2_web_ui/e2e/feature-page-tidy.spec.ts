@@ -15,7 +15,7 @@ import { routeTo, startBackend, stopBackend, type Backend } from './annotateHelp
  * 1. 分段:box / attr ×2(横盘、缩量)、words ×3(派发、持续阴跌、平台)、empty ×1(标错了),空着的在最后
  *    (截图 features-segments.png)。
  * 2. 有框、当过属性、有定义、有主动引用、对到 node 的各一例:都没有 delete(各在 box / attr、words 段);空着的有、点得了。
- * 3. 空着的删:点 delete,存下的记录里没有它,特征页、提示里都没有它;图上方 deleted feature 标错了(截图
+ * 3. 空着的删:点 delete,存下的记录里没有它,特征页、提示里都没有它;页头撤销那一行 deleted feature 标错了(截图
  *    deleted-feature-notice.png);undo 后原样回来(同一编号、同一个值),还在 empty 段。
  * 4. 对持续阴跌 all to text 后它落进 empty 段、能删;删了再在 S1 里标同样的字并保存:建的是一条新特征(新编号),自动匹配
  *    开着(没标的同样的字画线);这时 deleted … undo 点不了(名字已被新的那条用了)。

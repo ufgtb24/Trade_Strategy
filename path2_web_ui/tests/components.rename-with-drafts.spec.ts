@@ -1,11 +1,11 @@
 // 写着草稿时改名的界面(规格 `.scratch/feature-edit-complete/spec.md` 第一节;stores/annotation.ts 的「开着的草稿跟着改名」):
 // - 原话编辑器:编辑器之外只把原子里的字换了时,光标、选区留在原来那个字的同一个位置上(焦点不在这一行也挪好);撤销栈
 //   清空,Ctrl+Z 不会把旧名字带回来;
-// - 侧栏组头的 rename、改名的 confirm:反馈面板开着时点得了;报的数把草稿算进去;rename、改名那一块、提示条的 undo / ok
+// - 侧栏组头的 rename、改名的 confirm:反馈面板开着时点得了;报的数把草稿算进去;rename、改名那一块、撤销那一行的 undo / ok
 //   都带 data-feedback-keep(点它们不算点反馈面板外);
 // - 改名的 Enter、Esc 只管改名(不传到外面);做完、取消后焦点还回打开时那一行原话;
 // - 选中的样本 note 有没存的改动时 confirm 不丢它;
-// - 提示条:改名的 undo 在反馈面板开着时点得了、草稿一起换回;all to text 的 undo 照旧被挡,悬停写先存或关掉。
+// - 撤销那一行:改名的 undo 在反馈面板开着时点得了、草稿一起换回;all to text 的 undo 照旧被挡,悬停写先存或关掉。
 // 后端换成内存里的假实现;别的读请求一律挂起。
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
@@ -41,7 +41,7 @@ vi.mock('../src/api', async (orig) => {
 import LinesEditor, { type LinesOps } from '../src/components/LinesEditor.vue'
 import FeedbackPage from '../src/components/FeedbackPage.vue'
 import FeaturesPanel from '../src/components/FeaturesPanel.vue'
-import AnnotationNotices from '../src/components/AnnotationNotices.vue'
+import UndoRow from '../src/components/UndoRow.vue'
 import { useAnnotationStore } from '../src/stores/annotation'
 import { useFeedbackStore } from '../src/stores/feedback'
 import { useSampleNoteStore } from '../src/stores/sampleNote'
@@ -137,7 +137,7 @@ describe('反馈面板开着时改名', () => {
     ann.setCurrentPattern('p')
     const fb = useFeedbackStore()
     const page = mount(FeedbackPage, { attachTo: document.body })
-    const notices = mount(AnnotationNotices, { attachTo: document.body })
+    const notices = mount(UndoRow, { attachTo: document.body })
     ws.push(page, notices)
     await settle()
     // 反馈面板开着(改 f-pc-1,另写了一行带引用的)
@@ -180,7 +180,7 @@ describe('反馈面板开着时改名', () => {
     expect(fb.panel!.lines.map(l => bodyOf(l.text, l.atoms))).toEqual([['平台上', { atom: '放量' }], ['又', { atom: '放量' }]])
     expect(ann.state!.features.map(f => f.name)).toEqual(['放量'])
     expect(document.activeElement).toBe(note)                                           // 焦点还回原话
-    // 提示条:改名的 undo 在面板开着时点得了,点了草稿一起换回
+    // 撤销那一行:改名的 undo 在面板开着时点得了,点了草稿一起换回
     const undo = ws[1].get('[data-testid="notice-to-text-undo"]')
     expect(undo.attributes('disabled')).toBeUndefined()
     expect(undo.attributes('data-feedback-keep')).toBeDefined()

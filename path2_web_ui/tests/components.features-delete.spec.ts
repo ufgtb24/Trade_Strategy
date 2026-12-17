@@ -1,10 +1,10 @@
 // features 页的分段与删空着的特征(components/FeaturesPanel.vue、stores/annotation.ts 的 deleteFeature、
-// components/AnnotationNotices.vue 的 deleted … undo;规格 `.scratch/feature-unification/spec.md` 第 5、8 节,D2、D15、D17;
+// components/UndoRow.vue 的 deleted … undo;规格 `.scratch/feature-unification/spec.md` 第 5、8 节,D2、D15、D17;
 // 票 11):
 // - 三段 box / attr、words、empty,段名与个数,空着的在最后;段内照词表的先后;没有特征的段不列;段名悬停两版;
 // - delete 只在 empty 段(那里不列 box×0 · attr×0);有框、属性、定义、主动引用、对到 node 的没有 delete;mapping 还没读到时
 //   空着的点不了,悬停写明;
-// - 点 delete:一批只删这一条;提示条 deleted feature <名字>,undo 用原编号放回原值(自动匹配开关一起);
+// - 点 delete:一批只删这一条;撤销那一行 deleted feature <名字>,undo 用原编号放回原值(自动匹配开关一起);
 // - 和 all to text 共用同一份「最近一次」;选好的合并用到它时清掉;
 // - 删后名字被别的特征用了:undo 点不了、悬停写明,撤销什么都不放回;
 // - 保存时已不空(重读后另一台同步来了框):什么都不写,也不留可撤的记录。
@@ -43,7 +43,7 @@ vi.mock('../src/api', async (orig) => {
   }
 })
 
-import AnnotationNotices from '../src/components/AnnotationNotices.vue'
+import UndoRow from '../src/components/UndoRow.vue'
 import FeaturesPanel from '../src/components/FeaturesPanel.vue'
 import { tipLang } from '../src/i18n/tipText'
 import { useAnnotationStore } from '../src/stores/annotation'
@@ -86,7 +86,7 @@ async function setup(): Promise<{ w: VueWrapper<any>; n: VueWrapper<any>; ann: R
   await ann.load()
   void useAppLinkStore(pinia).load()
   const w = mount(FeaturesPanel, { attachTo: document.body, global: { plugins: [pinia] } })
-  const n = mount(AnnotationNotices, { attachTo: document.body, global: { plugins: [pinia] } })
+  const n = mount(UndoRow, { attachTo: document.body, global: { plugins: [pinia] } })
   await flushPromises()
   return { w, n, ann }
 }
@@ -141,7 +141,7 @@ describe('delete', () => {
     expect(del(w, '空').attributes('title')).toContain('delete: remove this 特征 (nothing uses it)')
     tipLang.value = 'zh'
     await nextTick()
-    expect(del(w, '空').attributes('title')).toBe('delete：删掉这个特征（没有地方用它）；图上方有 undo。没标、和它名字一样的字'
+    expect(del(w, '空').attributes('title')).toBe('delete：删掉这个特征（没有地方用它）；页头有 undo。没标、和它名字一样的字'
       + '（自动匹配）之后不再算')
   })
 
@@ -162,7 +162,7 @@ describe('delete', () => {
     expect(del(w, '空').attributes('title')).toContain('(or one of them cannot be read)')
   })
 
-  it('点了一批只删这一条;提示条 deleted feature 名字;undo 用原编号放回原值(自动匹配开关一起)', async () => {
+  it('点了一批只删这一条;撤销那一行 deleted feature 名字;undo 用原编号放回原值(自动匹配开关一起)', async () => {
     const { w, n } = await setup()
     await del(w, '放量').trigger('click')
     await flushPromises()

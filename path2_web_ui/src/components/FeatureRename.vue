@@ -78,8 +78,8 @@
  * - 新名字是别的特征以前叫过、眼下没人叫的名字,还有主动引用写着它时(名字被再用,同一 spec 第 6 节):多一行 `reused_name n`,
  *   改名后这 n 处就算到这个特征上(现在的名字优先;annotate/featureRecords.ts 的 reusedNames)。只告知、不拦;新名字是它
  *   自己以前的名字时不列(那几处本来就算它)。
- * - confirm 存完:开着的对照窗认的是这个特征时跟上新名字;发出 done(新名字),再发 close。可撤:图上方一行
- *   rename … undo(components/AnnotationNotices.vue)。
+ * - confirm 存完:开着的对照窗认的是这个特征时跟上新名字;发出 done(新名字),再发 close。可撤:页头撤销那一行
+ *   rename … undo(components/UndoRow.vue)。
  * - 按键只管改名(D6c):Enter、Esc 在输入框上截下,不传到反馈面板与页面的快捷键(不存反馈、不逐层退)。打开时焦点在
  *   原话里的一行上(从写着的原话里点过来的)时,做完、取消后焦点还回那一行,光标在原处(./noteFocus.ts);装它的一方给了
  *   returnTo 时还给它(定义面板里正写着定义时点的 `rename`:焦点在定义那一格上,要还的是进那一格之前的那一行原话)。
@@ -201,9 +201,9 @@ const PROBLEM_TIP: Record<RenameProblem, Bi> = {
   same: bi('the new name is the same as the current one', '新名字和现在的一样'),
   name_taken: NAME_TAKEN_TIP,
 }
-const CONFIRM_TIP = bi('rename this 特征 and change its 主动引用 in these places, saved in one batch (undo is at the top of the '
-  + 'chart); boxes and attributes show the new name',
-                       '给这个特征改名，并在这些地方换掉它的主动引用的字，一批存完（图上方有 undo）；框和属性跟着显示新名字')
+const CONFIRM_TIP = bi('rename this 特征 and change its 主动引用 in these places, saved in one batch (undo is in the page '
+  + 'header); boxes and attributes show the new name',
+                       '给这个特征改名，并在这些地方换掉它的主动引用的字，一批存完（页头有 undo）；框和属性跟着显示新名字')
 const CANCEL_TIP = bi('do nothing', '不改')
 const DRAFT_ONLY_TIP = bi('draft_only: no 特征 has these words yet (marked in an open draft, not saved): only these words in the '
   + 'open drafts change; no 特征 is made, and there is no undo (rename again to change back). Saving the draft makes the 特征 '

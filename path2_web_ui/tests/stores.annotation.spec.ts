@@ -289,7 +289,7 @@ describe('删框与保存失败', () => {
     expect(ops[2].value).not.toHaveProperty('attach')
   })
 
-  it('保存被拒:显示退回后端的状态,原因留给界面显示', async () => {
+  it('保存被拒:显示退回后端的状态,原因留给界面显示;之后的保存不清掉它', async () => {
     const s = await ready(emptyRead({ charts: [{ symbol: 'AAA', samples: [],
       boxes: [{ id: 'b-pc-1', feature: null, start: '2025-01-06', end: '2025-01-10' }] }] }))
     fake.reject = [{ code: 'box_crosses_sample_date', message: 'x' }]
@@ -297,6 +297,12 @@ describe('删框与保存失败', () => {
     expect(s.state!.charts[0].boxes[0].end).toBe('2025-01-20')
     await s.flushed()
     expect(s.state!.charts[0].boxes[0].end).toBe('2025-01-10')
+    expect(s.saveError).toEqual([{ code: 'box_crosses_sample_date', message: 'x' }])
+    // 之后的保存照常存下,不清掉被拒(界面上留到点 ok)
+    fake.reject = null
+    s.resizeBox('b-pc-1', '2025-01-06', '2025-01-08')
+    await s.flushed()
+    expect(s.state!.charts[0].boxes[0].end).toBe('2025-01-08')
     expect(s.saveError).toEqual([{ code: 'box_crosses_sample_date', message: 'x' }])
   })
 })

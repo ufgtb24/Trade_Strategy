@@ -3,6 +3,7 @@ import { readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { REPO, TRAIN_END, drag, openSymbol, routeTo, startBackend, stopBackend, xOf, type Backend } from './annotateHelpers'
 import { enterScanTier } from './scanTier'
+import { openNotice } from './noticeArea'
 
 /**
  * 页头块页签 annotation / scan 与图头(spec 5.2、第 9 节「端到端」最后两条;页面布局重排的块页签与两条头):
@@ -10,7 +11,7 @@ import { enterScanTier } from './scanTier'
  *    加载扫描后落在扫描块;进出时股票照 5.2 的规矩带——进:当前股票在扫描文件里就留着,不在就回扫描列表上次停的
  *    那只;出:在扫描块里点过扫描列表的行就带着那只,没点过回到进扫描前那只。
  * 2. 扫描专用的按键和控件只在扫描块:敲字母搜股票、PageUp / PageDown 切扫描股、Shift+P 参数抽屉在标注块不起作用、
- *    在扫描块照旧;扫描的休眠草稿横幅在扫描块出现、不出现在 compare。
+ *    在扫描块照旧;扫描的休眠草稿(页头通知区的 dormant_drafts)在扫描块出现、不出现在 compare,下拉里 restore、discard 能用。
  * 3. 两块切换:扫描块里看不到 mode、pattern、next,页头是 active,图头 tool 只有 brush;从 annotate / compare / app
  *    进扫描,点 annotation 回到原来那种看法。
  * 4. brush:点亮后常亮(拖过一段照常查询,仍亮),再点、Shift+, 、换股票熄。
@@ -149,7 +150,7 @@ test.describe('块页签 annotation / scan 与图头', () => {
     await page.unrouteAll({ behavior: 'ignoreErrors' })
   })
 
-  test('扫描专用的按键与控件在前三档不起作用、scan 档照旧;休眠草稿横幅不出现在 compare', async ({ page }, testInfo) => {
+  test('扫描专用的按键与控件在前三档不起作用、scan 档照旧;休眠草稿不出现在 compare,restore、discard 能用', async ({ page }, testInfo) => {
     test.setTimeout(300_000)
     await routeTo(page, b!)
     await page.goto('/')
@@ -163,7 +164,7 @@ test.describe('块页签 annotation / scan 与图头', () => {
     await expectTier(page, 'scan', rows[0])
     const search = page.getByTestId('symbol-search')
 
-    // scan 档:横幅在;敲字母进搜索框;PageDown 切到下一只;Shift+P 开关抽屉
+    // scan 档:休眠草稿在;敲字母进搜索框;PageDown 切到下一只;Shift+P 开关抽屉
     await expect(page.getByTestId('dormant-banner')).toBeVisible()
     await blur(page)
     await page.keyboard.press('x')
@@ -198,7 +199,7 @@ test.describe('块页签 annotation / scan 与图头', () => {
     await page.keyboard.press('Shift+P')
     await expect(page.getByTestId('wc-drawer')).toHaveCount(0)
 
-    // compare:没有休眠草稿横幅;PageDown 不切股、不离开 compare
+    // compare:没有休眠草稿;PageDown 不切股、不离开 compare
     await page.getByTestId('mode-compare').click()
     await expect.poll(() => view(page, 'mode')).toBe('compare')
     await expect(page.getByTestId('ann-edge')).toBeVisible()
@@ -210,9 +211,21 @@ test.describe('块页签 annotation / scan 与图头', () => {
     await expect(page.getByTestId('wc-drawer')).toHaveCount(0)
     await page.screenshot({ path: testInfo.outputPath('scan-tier-compare.png'), fullPage: true })
 
-    // 回 scan:横幅又出现
+    // 回 scan:休眠草稿又出现
     await page.getByTestId('mode-scan').click()
     await expect(page.getByTestId('dormant-banner')).toBeVisible()
+    await expect(page.getByTestId('dormant-banner-chip')).toHaveText('dormant_drafts 1 ▾')
+
+    // 下拉里 restore:装回成 Working Copy,小块没了
+    await (await openNotice(page, 'dormant-banner')).getByTestId('dormant-restore-bo_only').click()
+    await expect(page.getByTestId('dormant-banner')).toHaveCount(0)
+    await expect.poll(() => page.evaluate(() => !!(window as any).__e2e.view.workingCopy.bo_only)).toBe(true)
+    // 刷新后它又是休眠的草稿:这回 discard,浏览器里存的一起删掉
+    await page.reload()
+    await openScan(page, scan.name)
+    await (await openNotice(page, 'dormant-banner')).getByTestId('dormant-discard-bo_only').click()
+    await expect(page.getByTestId('dormant-banner')).toHaveCount(0)
+    expect(await page.evaluate(([ts]) => localStorage.getItem(`p2wc:${ts}:bo_only`), [scan.ts])).toBeNull()
     await page.unrouteAll({ behavior: 'ignoreErrors' })
   })
 

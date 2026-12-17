@@ -40,7 +40,8 @@
       </template>
       <ParamsChip :drawer-open="paramsDrawer" @toggle-drawer="paramsDrawer = !paramsDrawer" />
     </div>
-    <span class="spacer" />
+    <!-- 通知区:占中段与 tip 之间余下的宽度,内容靠右;撤销那一行在它最右(NoticeArea.vue) -->
+    <NoticeArea />
     <!-- data-feedback-keep:开着 feedback / cut 面板时切语言不算「点面板外」,面板不关(正是要看它的悬停的时候) -->
     <div class="grp" data-testid="tip-group" data-feedback-keep :title="tipText(TIP_GROUP_TIP)">
       <span class="key">tip</span>
@@ -67,6 +68,9 @@
  *   还能做什么(annotate/progress.ts,状态在 stores/progress.ts)。还没取到不显示,取失败写 load_failed。
  * - 扫描块:active(画哪个 app 的扫描结果,active pattern)与它的参数 chip(ParamsChip;参数抽屉开没开记在
  *   stores/panels.ts,抽屉画在图区)。
+ * - 通知区(中段与 tip 之间余下的宽度,内容靠右):提示按「要不要用户动手」分成小块,撤销那一行摊开在最右;标注块
+ *   显示标注的通知,扫描块只显示扫描的通知(休眠草稿)。宽度不够时先合小块、再截撤销那一行,页头不因通知变高
+ *   (NoticeArea.vue)。
  * 找图的入口 symbol、random 不在这里,在标注块左栏的顶行(SymbolRandomRow.vue)。
  * - tip(最右):悬停说明的语言 en / zh(i18n/tipText.ts),管整页;只切悬停说明,按钮、字段名、术语不变。
  *   开着作答面板时切它不关面板(正是要看面板的悬停的时候)。
@@ -80,6 +84,7 @@ import { useAppLinkStore } from '../stores/appLink'
 import { usePanelsStore } from '../stores/panels'
 import PatternPicker from './PatternPicker.vue'
 import ParamsChip from './ParamsChip.vue'
+import NoticeArea from './NoticeArea.vue'
 import { useProgressStore } from '../stores/progress'
 import { TOTAL_STEPS } from '../annotate/progress'
 import { bi, setTipLang, tipLang, tipText, type Bi } from '../i18n/tipText'
@@ -122,7 +127,6 @@ onMounted(() => { void prog.refresh() })
   padding: 4px 10px; background: #fff; border-bottom: 1px solid var(--line); color: var(--ink);
 }
 .grp { display: flex; align-items: center; gap: 6px; }
-.spacer { flex: 1 1 0; min-width: 0; }
 .key, .status, .entry { font-family: var(--mono); font-size: 12px; color: var(--ink); }
 .status { padding: 0 6px; border: 1px solid var(--ink); border-radius: 3px; }
 .entry {

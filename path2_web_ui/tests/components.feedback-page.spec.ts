@@ -9,7 +9,7 @@
 // - 点一行:compare 里打开那只股票,图窗包住那段日期,选中那条(当前日竖线停在范围起点走图的默认聚焦,
 //   挂上图在 tests/components/KlineChart.landing.spec.ts 里测);
 // - 行上 delete 删掉那条;
-// - 特征组组头的 all to text:确认行分四类数处数,confirm 一批存完(盲看标记不动)、这一组没了、图上方的提示条可撤;
+// - 特征组组头的 all to text:确认行分四类数处数,confirm 一批存完(盲看标记不动)、这一组没了、页头撤销那一行可撤;
 //   只有自动匹配的特征点了只关自动匹配,组没了,撤销后回来;
 //   有面板开着没存时按钮、confirm、撤销都点不了,悬停写先存或关掉哪一样;选中的样本 note 没改动的存完按存下的重开。
 // - 收起与展开(stores/itemCollapse.ts):组初始展开(按原子分组时记下的收起状态不读);小三角收起一组、只留组头,
@@ -56,7 +56,7 @@ vi.mock('../src/api', async (orig) => {
 })
 
 import AnnotationSidebar from '../src/components/AnnotationSidebar.vue'
-import AnnotationNotices from '../src/components/AnnotationNotices.vue'
+import UndoRow from '../src/components/UndoRow.vue'
 import { useSampleNoteStore } from '../src/stores/sampleNote'
 import { useAtomPeekStore } from '../src/stores/atomPeek'
 import FeedbackPage from '../src/components/FeedbackPage.vue'
@@ -561,11 +561,11 @@ describe('all to text', () => {
 
   const featureOf = (r: AnnRead, id: string) => r.state.features.find(f => f.id === id)
 
-  it('只在特征组的组头;点了出确认行,分四类数;confirm 一批存完(连同关掉它那个特征的自动匹配),盲看标记不动,这一组没了;提示条可撤,撤时开关一起恢复', async () => {
+  it('只在特征组的组头;点了出确认行,分四类数;confirm 一批存完(连同关掉它那个特征的自动匹配),盲看标记不动,这一组没了;撤销那一行可撤,撤时开关一起恢复', async () => {
     seedAtoms()
     const { ann } = await setup()
     const w = mount(FeedbackPage)
-    const n = mount(AnnotationNotices)
+    const n = mount(UndoRow)
     await settle()
     expect(w.findAll('[data-testid="feedback-group-to-text"]').length).toBe(2)          // 两个原子组,别的组没有
     expect(group(w, 'f-pc-2').find('[data-testid="feedback-group-to-text"]').exists()).toBe(false)
@@ -597,7 +597,7 @@ describe('all to text', () => {
       .toBe(`${X}\n又回吐过半`)                                                      // 字不动
     expect(group(w, `feature:${X}`).exists()).toBe(false)
     expect(group(w, 'feature:回吐过半').exists()).toBe(true)
-    // 提示条:to text、原子的字、改了几处;undo 另写一批换回,这一组回来
+    // 撤销那一行:to text、原子的字、改了几处;undo 另写一批换回,这一组回来
     const note = n.get('[data-testid="notice-to-text"]')
     expect(note.get('[data-testid="notice-to-text-atom"]').text()).toBe(X)
     expect(note.text()).toContain('places 4')
@@ -662,7 +662,7 @@ describe('all to text', () => {
     aaa.feedback[2] = { ...aaa.feedback[2], ...lines([{ body: ['又是派发'] }]) }
     const { ann } = await setup()
     const w = mount(FeedbackPage)
-    const n = mount(AnnotationNotices)
+    const n = mount(UndoRow)
     await settle()
     const g = () => group(w, 'feature:派发')
     expect(g().attributes('data-places')).toBe('2')
@@ -759,7 +759,7 @@ describe('all to text', () => {
     seedAtoms()
     const { ann } = await setup()
     const w = mount(FeedbackPage)
-    const n = mount(AnnotationNotices)
+    const n = mount(UndoRow)
     await settle()
     ann.atomToText(X)
     await settle()
@@ -801,11 +801,11 @@ describe('all to text', () => {
     seedAtoms()
     const { ann, fb } = await setup()
     const w = mount(FeedbackPage)
-    const n = mount(AnnotationNotices)
+    const n = mount(UndoRow)
     await settle()
     const btn = () => group(w, `feature:${X}`).get('[data-testid="feedback-group-to-text"]')
     await btn().trigger('click')
-    ann.atomToText('回吐过半')                                                        // 让提示条上有一行可撤
+    ann.atomToText('回吐过半')                                                        // 让撤销那一行出现
     await settle()
     fb.panel = { symbol: 'AAA', lines: [{ text: '', nodes: [] }], cur: 0, cuts: [] } as any   // 反馈面板开着
     await settle()

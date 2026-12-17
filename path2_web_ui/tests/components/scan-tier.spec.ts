@@ -3,7 +3,7 @@
 //   没有 app 时 compare、app 灰,scan 照样能点;有 app 时 app 是现算、scan 是扫描结果;
 // - 从扫描块点 annotation:回到进扫描前的那种看法(annotate / compare / app),那种看法这时用不了就落在 annotate;
 // - no_scan:没加载扫描时点 scan,图区写 no_scan、股票不带过去;在 scan 里删掉当前扫描也落到这里;
-// - 扫描列表的敲字母搜股票、PageUp / PageDown 切股,Shift+P 参数抽屉,休眠草稿横幅:前三档不起作用,scan 档照旧。
+// - 扫描列表的敲字母搜股票、PageUp / PageDown 切股,Shift+P 参数抽屉,页头通知区的休眠草稿:前三档不起作用,scan 档照旧。
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { mount, flushPromises, type VueWrapper } from '@vue/test-utils'
 import { setActivePinia, createPinia } from 'pinia'
@@ -38,7 +38,7 @@ vi.mock('../../src/api', () => ({
 
 const DrawerStub = { name: 'WorkingCopyDrawer', template: '<div></div>', props: { open: Boolean } }
 const STUBS = { KlineChart: true, DetailSidebar: true, TopologyControl: true, AnnotationSidebar: true,
-                AnnotationNotices: true, WorkingCopyDrawer: DrawerStub }
+                WorkingCopyDrawer: DrawerStub }
 
 
 const mounted: VueWrapper[] = []
@@ -316,29 +316,29 @@ describe('块页签 annotation / scan 与图头 mode', () => {
     })
   })
 
-  describe('扫描的休眠草稿横幅只在 scan 档', () => {
+  describe('扫描的休眠草稿(页头通知区 dormant_drafts)只在 scan 档', () => {
     function withDraft(): MultiScanResultFile {
       const f = scanOf(['AAPL'])
       localStorage.setItem(`p2wc:${f.scan.scan_ts}:${f.pattern_ids[0]}`, JSON.stringify({ dict: {}, baseline: {}, savedAt: 1 }))
       return f
     }
 
-    it('拦:compare 里没有休眠草稿横幅', async () => {
-      const { area, view, links } = await mountPage('P')
+    it('拦:compare 里没有休眠草稿', async () => {
+      const { top, view, links } = await mountPage('P')
       view.loadScanFile(withDraft())
       view.openSymbol('AAPL')
       links.setMode('compare')
       await flushPromises()
       expect(view.dormantDrafts.length).toBe(1)
       expect(view.mode).toBe('compare')
-      expect(area.find('[data-testid="dormant-banner"]').exists()).toBe(false)
+      expect(top.find('[data-testid="dormant-banner"]').exists()).toBe(false)
     })
 
-    it('放:scan 档横幅照常出现', async () => {
-      const { area, view } = await mountPage('NONE')
+    it('放:scan 档休眠草稿照常出现', async () => {
+      const { top, view } = await mountPage('NONE')
       view.loadScanFile(withDraft())
       await flushPromises()
-      expect(area.find('[data-testid="dormant-banner"]').exists()).toBe(true)
+      expect(top.find('[data-testid="dormant-banner"]').exists()).toBe(true)
     })
   })
 })

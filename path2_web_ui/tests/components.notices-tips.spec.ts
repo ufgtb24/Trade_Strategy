@@ -1,6 +1,6 @@
-// 提示条 AnnotationNotices 的悬停两版(顶栏 tip: en | zh):
+// 页头通知区(NoticeArea)小块与下拉的悬停两版(页头 tip: en | zh):
 // - 指纹对不上:一句说明随语言切换,local / recorded 两行是数据;本机读不到的原因读后端的 local_error_bi,老接口没有时按原话;
-// - 保存被拒:每条原因悬停读后端的 message_bi,页面自己造的 save_failed 只有原话,按数据原样;
+// - 保存被拒:下拉自己展开;每条原因悬停读后端的 message_bi,页面自己造的 save_failed 只有原话,按数据原样;
 // - 标注读不到:悬停是后端原样的报错(数据)。
 // 后端换成内存里的假实现;别的读请求一律挂起。
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
@@ -18,7 +18,7 @@ vi.mock('../src/api', async (orig) => {
   return { ...out, getAnnotations: async () => structuredClone(fake.read) }
 })
 
-import AnnotationNotices from '../src/components/AnnotationNotices.vue'
+import NoticeArea from '../src/components/NoticeArea.vue'
 import { tipLang } from '../src/i18n/tipText'
 import { useAnnotationStore } from '../src/stores/annotation'
 
@@ -44,7 +44,7 @@ async function mounted(fingerprint: AnnRead['fingerprint']) {
   const ann = useAnnotationStore()
   await ann.load()
   await flushPromises()
-  return { ann, w: mount(AnnotationNotices) }
+  return { ann, w: mount(NoticeArea) }
 }
 
 describe('指纹对不上', () => {
