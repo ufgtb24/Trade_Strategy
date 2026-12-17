@@ -323,8 +323,8 @@ const NOT_BOUGHT_TIP = bi('this version of the app does not buy on this day, or 
                           '这一版 app 不在这天买，或这张图还没在 compare 里打开：只能 drop 或 later')
 const SCOPE_TIP = bi('scope: is it only this day, or this whole family', 'scope：只是这一天，还是这一族')
 const POINT_TIP = bi('point: only this day', 'point：只是这一天')
-const FAMILY_TIP = bi('family: every buy day of this family (the hits starting together with the one buying on this day)',
-                      'family：这一族的全部买点日（和这天在买的那个 hit 同一起点的那些 hit）')
+const FAMILY_TIP = bi('family: every buy point of this family (the hits starting together with the one buying on this day)',
+                      'family：这一族的全部 buy point（和这天在买的那个 hit 同一起点的那些 hit）')
 const NO_FAMILY_TIP = bi('family: no family can be taken on this day', 'family：这天取不出一族')
 const NOTE_TIP = bi('note: one line you may add (optional); writing the name of a 特征 refers to it',
                     'note：可附的一句（可不写）；写到特征的名字就算引用它')
