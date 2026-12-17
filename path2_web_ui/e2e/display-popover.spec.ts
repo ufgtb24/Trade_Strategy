@@ -3,6 +3,7 @@ import { readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { REPO, annState, boxesOf, routeTo, startBackend, stopBackend, xOf, type Backend } from './annotateHelpers'
 import { closeDisplay, openDisplay } from './displayPopover'
+import { CHART_ONE_ROW_MIN } from '../src/components/headerFit'
 
 /**
  * 图头最右的 display(显示设置):
@@ -14,7 +15,8 @@ import { closeDisplay, openDisplay } from './displayPopover'
  * 5. 开着作答面板时点 display、在弹层里切各开关(含副图缩放),面板不关、草稿原样;弹层开着时按一下 Esc 只关弹层,
  *    作答面板、亮着的工具、选中都还在;
  * 6. 图那一列窄到摘要放不下时,peaks 一段完整,档位、nodes 一段截成省略号,完整的在悬停;再窄到那一段截光,
- *    按钮停在 display ▾ 加 peaks 的宽度,peaks 仍完整。
+ *    按钮停在 display ▾ 加 peaks 的宽度,peaks 仍完整。图头收起 app 名、键名、折两行只看宽度(components/headerFit.ts),
+ *    先窄到图头已折两行,之后再窄就只剩摘要在截。
  *
  * 后端是 e2e/annotationBackend.py 起的测试后端(标注在临时目录,用 tests/path2_web/fixtures/annotation_grouping_v1
  * 的例子批次,mapping 手写:pattern W底 → bo_only,基准 node bo)。截图挂在测试结果里(display-*.png)。
@@ -308,6 +310,11 @@ test.describe('图头 display 弹层(显示设置)', () => {
     const tail = page.getByTestId('display-summary-tail')
     await expect(tail).toHaveText(/^· \w+ · nodes \d+\/\d+$/)
     const full = (await head(page).textContent())! + ' ' + (await tail.textContent())!
+    // 先窄到图头折两行(再窄不会再收起别的,display 在第二行靠右)
+    const hw = (await page.getByTestId('chart-header').boundingBox())!.width
+    await page.setViewportSize({ width: Math.round(page.viewportSize()!.width - (hw - (CHART_ONE_ROW_MIN.keys - 61))), height: 900 })
+    await expect(page.getByTestId('chart-header')).toHaveAttribute('data-rows', '2')
+    await page.waitForTimeout(300)
     // 量出图头里空着的那段(spacer)和 tail 的整宽;把视口收窄到空着的那段用完、tail 只放得下一半
     const m = await page.evaluate(() => {
       const t = document.querySelector('[data-testid="display-summary-tail"]') as HTMLElement
