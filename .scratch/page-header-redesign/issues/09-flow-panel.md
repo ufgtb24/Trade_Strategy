@@ -1,8 +1,9 @@
 # 流程面板：四步怎么走、这一轮的数、修工具的两个数
 
 Status: ready-for-agent
-Progress: not-started
+Progress: in-progress
 Blocked by: 01, 08
+Claimed: 2026-12-17 parallel-tickets ticket-09 @ worktree impl/09-flow-panel
 
 本文件中所有项目内路径均相对 repo root。
 
