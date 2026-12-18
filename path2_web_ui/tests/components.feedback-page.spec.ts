@@ -1,6 +1,6 @@
 // 侧栏 feedback 页(components/FeedbackPage.vue)与页签(AnnotationSidebar.vue):
 // - 页签 feedback 在 annotate、compare 下都有,换档不把页签翻走;annotate 下翻到这页才去取状态,点一行落到 compare;
-// - 当前 pattern 的全部反馈跨股票列出,按接口给的 red 排前、不买了却挂着标签的其次、再按股票日期;行的颜色档(朱红 / 浅黄 / 浅蓝 / 白底深灰边)、状态、
+// - 当前 pattern 的全部反馈跨股票列出,按接口给的 red 排前、不买了却挂着标签的其次、再按股票日期;行的颜色档(朱红 / 浅黄 / 浅蓝 / 中灰)、状态、
 //   答案 / node / 理由;只列用户自己挑的(盲看标记不列);会话原因标签照接口给的挂(含不红的
 //   redefined);会话段有问题时页头一行;loading;
 // - 分组:旧形状一个 issue 一组;一行一行写的按特征分组(一处引用两个特征进两组、还红着的那处两组都算进 matched;
@@ -192,7 +192,7 @@ describe('页内容', () => {
     await settle()
     const rows = w.findAll('[data-testid="feedback-row"]')
     expect(rows.map(r => r.attributes('data-id'))).toEqual(['f-pc-3', 'f-pc-2', 'f-pc-7', 'f-pc-5', 'f-pc-1'])
-    // 朱红 = 还在买;浅蓝 = 改好了(不买了没挂标签、定义改过);白底深灰边 = 没有定论(不买了却挂着标签、状态读不到)
+    // 朱红 = 还在买;浅蓝 = 改好了(不买了没挂标签、定义改过);中灰 = 没有定论(不买了却挂着标签、状态读不到)
     expect(rows.map(r => r.attributes('data-tone'))).toEqual(['red', 'unsure', 'fixed', 'unsure', 'fixed'])
     expect(rows[0].classes()).toContain('red')
     expect(rows[2].classes()).toContain('fixed')
@@ -898,7 +898,7 @@ describe('颜色的小色块', () => {
     // 和行用同一个类名(样式同一条),颜色不会各走各的
     expect(legend().every(x => x.classes().includes(x.attributes('data-tone')!))).toBe(true)
     const tips = () => legend().map(x => x.attributes('title')!)
-    expect(tips().map(t => t.split(/[ (:,]/)[0])).toEqual(['red', 'yellow', 'blue', 'white'])
+    expect(tips().map(t => t.split(/[ (:,]/)[0])).toEqual(['red', 'yellow', 'blue', 'gray'])
     tipLang.value = 'zh'
     await nextTick()
     expect(tips()[0]).toBe('红（matched）：app 还在你说不该买的日子买')

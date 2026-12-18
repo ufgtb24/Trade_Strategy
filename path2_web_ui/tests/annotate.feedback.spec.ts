@@ -247,7 +247,7 @@ describe('侧栏排序', () => {
       .toEqual(['f-pc-1', 'f-pc-6', 'f-pc-5', 'f-pc-4', 'f-pc-3', 'f-pc-2'])
   })
 
-  it('feedbackTone:朱红 = 接口给的 red;浅黄 = 还没评;浅蓝 = 不买了没挂标签、或定义改过;白底深灰边 = 不买了却挂着标签、状态没取到或读不到', () => {
+  it('feedbackTone:朱红 = 接口给的 red;浅黄 = 还没评;浅蓝 = 不买了没挂标签、或定义改过;中灰 = 不买了却挂着标签、状态没取到或读不到', () => {
     const s = (status: 'matched' | 'unjudged' | 'unmatched' | null, tag: string | null, red: boolean) => ({ status, tag, red, reason: null })
     expect(feedbackTone(s('matched', null, true))).toBe('red')
     expect(feedbackTone(s('unjudged', null, false))).toBe('unjudged')        // 还没评:和没有定论分开的一档

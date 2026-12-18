@@ -172,7 +172,7 @@
  * - 每处一行:股票、日期范围、状态(后端状态接口给的 matched / unjudged / unmatched;还没取到或读不到行情为 null,
  *   悬停写原因;取到了悬停写按天拆开的来由,同图上记号的悬停);行底分四档(annotate/feedback.ts 的 feedbackTone):朱红 = app 还在买你说不该买的日子(接口给的 red)、
  *   浅黄 = 还没评(unjudged:同一次形状上还在买你没评过的日子,等你逐天判)、浅蓝 = 改好了(不买了且没挂原因标签,或
- *   定义改过)、白底深灰边 = 没有定论(不买了却挂着原因标签、状态没取到),一律黑字;
+ *   定义改过)、中灰 = 没有定论(不买了却挂着原因标签、状态没取到),一律黑字;
  *   接口给了会话原因标签 tag 的行照着挂(白底蓝描边,同 unmapped;挂不挂由后端判,悬停逐个取值写意思)——
  *   含 redefined:定义改过的那条 matched 了也不红,标签说明为什么不红;unmatched 而挂着标签的,是那一处
  *   不买了、但会话说原来的毛病还在;
@@ -251,7 +251,6 @@ import { RENAME_TIP, RENAME_TWO_TIP } from './renameTips'
 import { trimName } from '../annotate/mentions'
 import { isOwnFeedback, type AnnFeedback } from '../annotate/model'
 import { UNMAPPED_EDGE, VERMILION } from '../render/annotateLanes'
-import { FEEDBACK_EDGE } from '../render/feedbackStrip'
 import { bi, biJoin, rawTip, tipText, type Bi } from '../i18n/tipText'
 
 const ann = useAnnotationStore()
@@ -271,8 +270,9 @@ const FIXED_BG = '#9DC8E8'
 // 还没评的行底:中等深度的黄,和朱红同是暖色但亮得多,和浅蓝冷暖相反;不取更淡的奶油黄,那种和理由的
 // 浅灰底深浅相近、分不出来(色值待验证)
 const UNJUDGED_BG = '#F5D76E'
-// 没有定论的行:白底,比另外三种都亮;组里也是白底,靠深灰描边认(同图上常色记号的描边)
-const UNSURE_EDGE = FEEDBACK_EDGE
+// 没有定论的行底:中灰,不冷不暖,比另外三种都深;不用白底(和组头、组的白底分不开),也不用名字底的浅灰
+// (--chip-bg,铺在白底上看不出)。黑字照样清楚(色值待验证)
+const UNSURE_BG = '#969696'
 const TAG_EDGE = UNMAPPED_EDGE
 
 const rows = computed(() => ann.feedbackOfPattern().filter(r => isOwnFeedback(r.feedback)))
@@ -351,11 +351,11 @@ const LEGEND: readonly { tone: ReturnType<typeof feedbackTone>; tip: Bi }[] = [
   { tone: 'fixed', tip: bi('blue: fixed\n· unmatched, no tag: the app no longer buys there\n· matched, tagged redefined: it still buys, '
     + 'but you changed the 定义, so it is not counted against the app',
                            '蓝：改好了\n· unmatched、没挂标签：app 不买了\n· matched、挂着 redefined：还在买，但你改过定义，不算 app 的错') },
-  { tone: 'unsure', tip: bi('white, dark gray edge: no conclusion\n· unmatched, with a tag: the app no longer buys there, but the session '
+  { tone: 'unsure', tip: bi('gray: no conclusion\n· unmatched, with a tag: the app no longer buys there, but the session '
     + 'marked that the problem is still there\n· null: the status could not be read, or is not read yet',
-                            '白底深灰边：没有定论\n· unmatched、挂着标签：app 不买了，但会话标记说原来的毛病还在\n· null：状态没读到，或还没取到') },
+                            '灰：没有定论\n· unmatched、挂着标签：app 不买了，但会话标记说原来的毛病还在\n· null：状态没读到，或还没取到') },
 ]
-/** 行的颜色档:red 朱红、unjudged 浅黄、fixed 浅蓝、unsure 白底深灰边(见 feedbackTone)。 */
+/** 行的颜色档:red 朱红、unjudged 浅黄、fixed 浅蓝、unsure 中灰(见 feedbackTone)。 */
 const toneOf = (r: FeedbackRow) => feedbackTone(st(r))
 const statusOf = (r: FeedbackRow) => st(r)?.status ?? null
 /** 状态的悬停:没取到、读不到行情的原因,或按天拆开的来由(同图上记号的悬停)。 */
@@ -560,7 +560,7 @@ function edit(r: FeedbackRow): void {
 .fb-row.red, .fb-swatch.red { background: v-bind(RED_BG); border-color: v-bind(RED_BG); }
 .fb-row.unjudged, .fb-swatch.unjudged { background: v-bind(UNJUDGED_BG); border-color: v-bind(UNJUDGED_BG); }
 .fb-row.fixed, .fb-swatch.fixed { background: v-bind(FIXED_BG); border-color: v-bind(FIXED_BG); }
-.fb-row.unsure, .fb-swatch.unsure { background: #fff; border-color: v-bind(UNSURE_EDGE); }
+.fb-row.unsure, .fb-swatch.unsure { background: v-bind(UNSURE_BG); border-color: v-bind(UNSURE_BG); }
 /* 选中的那一处:黑粗边,粗细同图上选中的反馈记号(render/feedbackStrip.ts 的 FEEDBACK_SELECTED_STROKE_W);
    一半压在行里、一半在行外,不压字、不碰相邻的行 */
 .fb-row.on { outline: 3.5px solid var(--ink); outline-offset: -1.5px; }
