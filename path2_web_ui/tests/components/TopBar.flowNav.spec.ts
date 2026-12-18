@@ -143,7 +143,7 @@ describe('页头 · 流程导航', () => {
     const w = await mountIt({ p: progress(1) }, 'p', { fixes: { fixing: 1, to_merge: 2 } })
     expect(w.get('[data-testid="flow-fixing"]').text()).toBe('fixing1')
     expect(w.get('[data-testid="flow-to-merge"]').text()).toBe('to_merge2')
-    expect(w.get('[data-testid="flow-fixing"]').attributes('title')).toMatch(/^fixing: tool problems you pointed out/)
+    expect(w.get('[data-testid="flow-fixing"]').attributes('title')).toMatch(/^fixing: tool problems still being fixed/)
     setTipLang('zh')
     await flushPromises()
     expect(w.get('[data-testid="flow-to-merge"]').attributes('title')).toMatch(/^to_merge：已经修好的工具毛病/)

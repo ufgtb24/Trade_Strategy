@@ -13,7 +13,7 @@
       <span class="ann-k" :title="tipText(STATUS_KEY_TIP)">status</span>
       <span :class="status ? 'ann-sym' : 'ann-nil'" data-testid="feedback-status"
             :title="tipText(statusTip)">{{ status?.status ?? 'null' }}</span>
-      <span v-if="tag" class="ann-k fb-tag" data-testid="feedback-tag" :title="tipText(tagHint(tag))">{{ tag }}</span>
+      <span v-if="tag" class="ann-k ann-tag" data-testid="feedback-tag" :title="tipText(tagHint(tag))">{{ tag }}</span>
     </div>
     <div v-if="skillDays.length" class="fb-line fb-skill" data-testid="feedback-skill-days">
       <span class="ann-k" :title="tipText(SKILL_ROW_TIP)">skill</span>
@@ -225,7 +225,6 @@ import { DAY_CHOICES, dayVerdictReply } from '../annotate/questions'
 import { feedbackStatusTip, tagHint, type IssueChoice } from '../annotate/feedback'
 import { bi, biJoin, rawTip, tipText, type Bi } from '../i18n/tipText'
 import { isDrag } from '../annotate/boxGeometry'
-import { UNMAPPED_EDGE } from '../render/annotateLanes'
 import {
   cannotSaveYet, clampToViewport, isOnScrollbar, keepsKeyInPanel, NOTE_MAX_H, panelKeyAction, placePanel, typesText,
   type PanelAnchor, type Pt, type Size,
@@ -646,7 +645,6 @@ onBeforeUnmount(() => {
 .fb-skill { flex-wrap: wrap; max-height: 14em; overflow-y: auto; }
 .fb-skill-day { display: inline-flex; align-items: center; gap: 4px; padding-right: 6px; }
 .fb-foot { margin: 6px 0 0; }
-.fb-tag { padding: 0 4px; border: 1.5px solid v-bind(UNMAPPED_EDGE); border-radius: 3px; background: #fff; cursor: help; }
 .fb-node { display: inline-flex; align-items: center; gap: 4px; }
 .fb-node.gone { border-style: dashed; }
 /* +stretch 正等你在主图上拖一段:虚线黑框(同行首块上 add 的等待) */

@@ -772,7 +772,10 @@ def client(w, tmp_path, monkeypatch):
 
 
 def _fixes(client) -> dict:
-    return client.get("/progress").json()["fixes"]
+    """两个数;顺带认清单与数同数(page_items)。"""
+    body = client.get("/progress").json()
+    assert {k: len(v) for k, v in body["fix_items"].items()} == body["fixes"]
+    return body["fixes"]
 
 
 def _said_still(text: str) -> int:
@@ -880,6 +883,39 @@ def test_progress_fixes_equal_what_the_brief_says(w, client):
     assert got == {"fixing": _said_still(br.text), "to_merge": _to_merge(br)} and got["to_merge"] >= 1
 
 
+def test_progress_lists_what_is_being_fixed_and_what_waits(w, client):
+    """/progress 的 fix_items:还在修的写它说的事——他说的、代理找的是原话照字面(原话里的编号也不动),挪出来的是为什么
+    挪,数出来的是脚本写的说明;他说的排在前面;cost 去掉记录编号。待合的写修好后给他看的那句、原话放 quote,没写那句
+    时直接写它说的事。毛病编号、对话记录的位置不给页面。"""
+    spotted, counted, moved = w.bug(tb.SPOTTED), w.bug(tb.COUNTED), w.bug(tb.MOVED_OUT)
+    said = w.bug(quote="反馈 f-pc-92 那处不对\n怎么回事")
+    for b, change in ((spotted, {"cost": f"又出现一次（先前记在 {said}；这次更早）：多问一句反馈 f-pc-92 的事"}),
+                      (moved, {"reason": "题 q-pc-3 的检查判错"})):
+        f = tb.bug_dir(w.rounds) / f"{b}.bug"
+        f.write_text(json.dumps({**json.loads(f.read_text(encoding="utf-8")), **change}, ensure_ascii=False), encoding="utf-8")
+    done, no_words = w.fixed(), w.fixed(tb.SPOTTED, summary=None)
+    r = client.get("/progress")
+    assert r.json()["fix_items"] == {
+        "fixing": [
+            {"source": "said", "text": "反馈 f-pc-92 那处不对\n怎么回事", "quote": None, "cost": None},
+            {"source": "moved_out", "text": "题的检查判错", "quote": None, "cost": None},
+            {"source": "spotted", "text": UNJUDGED, "quote": None,
+             "cost": "又出现一次（先前记在另一条；这次更早）：多问一句反馈的事"},
+            {"source": "counted", "text": "没答的题连着两轮涨", "quote": None, "cost": None}],
+        "to_merge": [
+            {"source": "said", "text": "修好了一处（5）", "quote": "这里不对 5", "cost": None},
+            {"source": "spotted", "text": UNJUDGED, "quote": None, "cost": "多懂一个词"}]}
+    assert not any(b in r.text for b in (spotted, counted, moved, said, done, no_words)) and "jsonl" not in r.text
+
+
+def test_progress_says_an_unsent_sentence_in_plain_words(w, client):
+    """说明里查到内部词、开轮时记成的那条:记下的原文写给会话看,页面上换成一句他读得懂的,不露出查到的内部词。"""
+    w.fixed(summary="见 round_state.py 那处修好了")
+    w.brief()
+    assert client.get("/progress").json()["fix_items"]["fixing"] == [
+        {"source": "counted", "text": "有一句给你的说明夹了内部用语，没发出来", "quote": None, "cost": None}]
+
+
 def test_progress_fixes_skip_unreadable_records_and_report_them(w, client):
     """读不出的毛病记录(写坏的、冲突副本)不计数,原因进 fixes_problems 与悬停两版 fixes_problems_bi(位置照写,原因
     原样);/progress 其余字段照常。"""
@@ -908,6 +944,7 @@ def test_progress_fixes_degrade_when_git_cannot_be_read(w, client, monkeypatch):
     monkeypatch.setattr("path2_web.api._main_checkout", no_repo)
     body = client.get("/progress").json()
     assert body["fixes"] == {"fixing": 0, "to_merge": 0} and P in body["patterns"]
+    assert body["fix_items"] == {"fixing": [], "to_merge": []}
     assert body["fixes_problems_bi"] == [{"en": "fixes: cannot be counted, shown as 0: 不在 git 仓库里",
                                           "zh": "fixes：数不出，当作 0：不在 git 仓库里"}]
 

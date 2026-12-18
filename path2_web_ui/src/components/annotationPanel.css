@@ -1,12 +1,15 @@
 /* annotate 侧栏各页共用的样式(字体与色值见 App.vue 的 :root 变量)。
    - 程序固定文字(字段名、按钮、状态)用等宽字体:.ann-k、.ann-btn、.ann-sym;
    - 用户写的内容(特征名、定义、note)用正常字体,不在输入框里的加浅灰底:.ann-biz;
-   - 文字一律黑;灰字只留给空着或没判过的状态(.ann-nil),和点不了的按钮(全界面一种样子,见 App.vue 的 button:disabled);
+   - 文字一律黑(例外只有会话原因标签 .ann-tag);灰字只留给空着或没判过的状态(.ann-nil),和点不了的按钮(全界面一种样子,见 App.vue 的 button:disabled);
    - 按下的按钮靠黑边加粗与下划线区分,不靠颜色。 */
 .ann-hdr { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; }
 .ann-grow { flex: 1; }
 .ann-kv { display: grid; grid-template-columns: 76px 1fr; gap: 6px 8px; align-items: start; }
 .ann-k { font-family: var(--mono); font-size: 12px; color: var(--ink); padding-top: 2px; cursor: help; }
+/* 会话原因标签:深灰底白字,和白底、能点的按钮(.ann-btn)分开;深到放在中灰的行上也分得出(用户 2026-12-18 定,
+   是「文字一律黑」的例外;色值待验证) */
+.ann-tag { padding: 1px 5px; border-radius: 3px; background: #333; color: #fff; }
 .ann-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-width: 0; }
 .ann-sym { font-family: var(--mono); font-size: 12px; color: var(--ink); }
 .ann-nil { font-family: var(--mono); font-size: 12px; color: var(--ink-empty); }

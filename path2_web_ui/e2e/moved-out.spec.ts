@@ -5,8 +5,8 @@ import { join } from 'node:path'
 import { MACHINE, REPO, routeTo, startBackend, stopBackend, type Backend } from './annotateHelpers'
 
 /**
- * 挪出去的旁注(票 16):会话用挪出去的命令把一条反馈、一道还摆着的题、一张图挪出这一轮 → 页面上那一处旁边贴着
- * 一格 deferred / next_round(工具在这一处出了毛病,这一轮先不做、下一轮补),没有 wrong 可点;下一轮定格之后不再贴着。
+ * 挪出去的旁注:会话用挪出去的命令把一条反馈、一道还摆着的题、一张图挪出这一轮 → 他只看得到「下一轮处理」
+ * (next_round),看不到工具出了毛病;反馈的不显示(行上的颜色和标签已经看得出没改好);下一轮定格之后都不再显示。
  *
  * 临时后端 + 临时标注目录 + 临时轮次目录(e2e/annotationBackend.py:轮次目录是标注目录旁的 rounds/),现成的 app
  * new_step 加一份手写的 mapping(pattern W底 → new_step),标注用 tests/path2_web/fixtures/annotation_grouping_v1 的例子
@@ -14,11 +14,11 @@ import { MACHINE, REPO, routeTo, startBackend, stopBackend, type Backend } from 
  * 题经 scripts/questions.py、挪出去经 scripts/move_out.py 写进临时轮次目录(round 文件在临时轮次目录里,毛病记录与旁注
  * 都写在它旁边;--annotation-dir 指临时标注目录;不碰主目录的轮次目录、毛病记录与真标注)。
  *
- * 覆盖(票 16 验收第 2 条):
- * 1. questions 页:还摆着的那道题下面贴着 deferred 那一格(不带头、没有 wrong);remarks 一览里挪出去的那张图带 CRNC、
- *    那天与 chart,同样一格 deferred、没有 wrong;截图(答题那一块);点它的头落到 CRNC 的 compare。
- * 2. 侧栏 feedback 页:那条反馈下面贴着 deferred 那一格;截图(那条反馈连同旁注)。
- * 3. 下一轮定格(手写下一轮的 round 文件)→ 窗口重新拿到焦点后三格都不再贴着。
+ * 覆盖:
+ * 1. questions 页:还摆着的那道题下面一格 next_round(不带头、没有 wrong);挪出去的那张图单列在 next_round 下,带 CRNC、
+ *    那天与 chart,没有 wrong;没有 remarks 一览;截图(答题那一块);点它的头落到 CRNC 的 compare。
+ * 2. 侧栏 feedback 页:那条反馈下面什么都不贴。
+ * 3. 下一轮定格(手写下一轮的 round 文件)→ 窗口重新拿到焦点后都不再显示。
  *
  * 环境变量 PATH2_E2E_SHOTS 给了目录时,截图另复制一份到那里(给人过目、做证据)。
  */
@@ -102,54 +102,49 @@ test.describe('挪出去的旁注(new_step + 手写 mapping)', () => {
                                         '--recommendation', 'a', '--rounds-dir', rounds()))![1]
     mkdirSync(join(rounds(), PATTERN), { recursive: true })
     writeFileSync(roundFile(ROUND), ROUND_DOC(ROUND))
-    notes.feedback = moveOut('--feedback', fid)
+    moveOut('--feedback', fid)
     notes.question = moveOut('--question', open)
     notes.chart = moveOut('--chart', SYMBOL, CHART_DAY)
   })
   test.afterAll(() => stopBackend(backend))
 
-  test('旁注贴在那一处旁、没有 wrong;下一轮定格后不再贴着', async ({ page }, testInfo) => {
+  test('题下面与单列的 next_round、没有 wrong;反馈的不显示;下一轮定格后都没了', async ({ page }, testInfo) => {
     await routeTo(page, backend!)
     await page.goto('/')
     await page.getByTestId('finder-tab-questions').click()
 
-    // ── 1. 还摆着的那道题下面:deferred 一格、不带头、没有 wrong;remarks 一览:那张图带股票、日子与 chart ──
+    // ── 1. 还摆着的那道题下面一格、不带头、没有 wrong;那张图单列,带股票、日子与 chart;两处都不提 deferred ──
     const row = page.locator(`[data-testid="question-row"][data-question="${open}"]`)
     const onRow = row.getByTestId('remark-item')
     await expect(onRow).toHaveCount(1)
     await expect(onRow).toHaveAttribute('data-remark', notes.question)
-    await expect(onRow).toHaveAttribute('data-kind', 'deferred')
-    await expect(onRow.getByTestId('remark-deferred')).toHaveText(/deferred\s*next_round/)
-    await expect(onRow.getByTestId('remark-head')).toHaveCount(0)
+    await expect(onRow).toHaveText('next_round')
     await expect(onRow.getByTestId('remark-wrong')).toHaveCount(0)
-    const listed = page.getByTestId('remarks').locator(`[data-testid="remark-item"][data-remark="${notes.chart}"]`)
+    const next = page.getByTestId('next-round')
+    await expect(page.getByTestId('next-round-count')).toHaveText('1')
+    const listed = next.getByTestId('remark-item')
+    await expect(listed).toHaveCount(1)
+    await expect(listed).toHaveAttribute('data-remark', notes.chart)
     await expect(listed.getByTestId('remark-head')).toContainText(SYMBOL)
     await expect(listed.getByTestId('remark-head')).toContainText(CHART_DAY)
     await expect(listed.getByTestId('remark-pin')).toHaveText('chart')
-    await expect(listed.getByTestId('remark-deferred')).toBeVisible()
     await expect(listed.getByTestId('remark-wrong')).toHaveCount(0)
+    await expect(page.getByTestId('remarks')).toHaveCount(0)
     await shot(testInfo, page.getByTestId('question-list'), 'moved-out-questions.png')
     await listed.getByTestId('remark-head').click()
     await expect.poll(() => view(page, 'mode'), { timeout: 60_000 }).toBe('compare')
     await expect.poll(() => view(page, 'symbol')).toBe(SYMBOL)
 
-    // ── 2. 侧栏 feedback 页:那条反馈下面贴着 deferred 一格 ──
+    // ── 2. 侧栏 feedback 页:那条反馈下面什么都不贴 ──
     await page.getByTestId('annotation-tab-feedback').click()
     await expect(page.locator(`[data-testid="feedback-row"][data-id="${fid}"]`)).toBeVisible()
-    const beside = page.getByTestId('feedback-page').locator(`[data-testid="remark-item"][data-feedback="${fid}"]`)
-    await expect(beside).toHaveCount(1)
-    await expect(beside).toHaveAttribute('data-kind', 'deferred')
-    await expect(beside.getByTestId('remark-deferred')).toBeVisible()
-    await expect(beside.getByTestId('remark-wrong')).toHaveCount(0)
-    await shot(testInfo, page.getByTestId('feedback-group')
-      .filter({ has: page.locator(`[data-testid="remark-item"][data-feedback="${fid}"]`) }), 'moved-out-beside-feedback.png')
+    await expect(page.getByTestId('feedback-page').getByTestId('remark-item')).toHaveCount(0)
 
-    // ── 3. 下一轮定格:三格都不再贴着 ──
+    // ── 3. 下一轮定格:都不再显示 ──
     writeFileSync(roundFile(NEXT), ROUND_DOC(NEXT))
     await page.evaluate(() => window.dispatchEvent(new Event('focus')))
-    await expect(page.getByTestId('feedback-page').locator('[data-testid="remark-item"]')).toHaveCount(0)
+    await expect(page.getByTestId('next-round')).toHaveCount(0)
     await page.getByTestId('finder-tab-questions').click()
     await expect(row.getByTestId('remark-item')).toHaveCount(0)
-    await expect(page.getByTestId('remarks')).toHaveCount(0)
   })
 })

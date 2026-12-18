@@ -24,7 +24,7 @@
 - --read / --change:写给他看的白话,「你这句我读成 X，所以改成 Y」的 X 与 Y;--reading / --condition 指账本里的键,
   其余几样是会话另报的这句还碰到什么(各是什么见模块说明「一条说明的字段」);--day 可以给几次,每次三四个值。
 - remark:写一条其余说明的稿(不判写不写),--text 里查到内部词同样拒写。
-- list:这个 pattern 还贴着的说明(页面上贴着的就是它们;挪出去的旁注也在,由 move_out.py 写)。
+- list:这个 pattern 还贴着的说明(挪出去的旁注也在,由 move_out.py 写;页面只显示其中别处看不出没处理的)。
 - revoke-list:他点了「不对」、还没撤回的说明,带要改回去的几处(账本里的读法、条件、判下的日子)与他点的时刻、机器。
   下一轮开头照它把那几处改回去,每条改完跑 revoke。
 - revoke:记一条撤回;--reply 是他点的那个「不对」的记录编号(revoke-list 里有),他在对话里说的就给 --quote 原话。
@@ -226,7 +226,7 @@ def _line(n: dict) -> str:
     where = (f"题 {n['question']}" if "question" in n else f"反馈 {n['feedback']}" if "feedback" in n
              else f"样本 {n['sample']}" if "sample" in n else f"图 {n['symbol']} {n['date']}")
     said = (f"读成「{n['read']}」，所以「{n['change']}」" if n["kind"] == "read_as"
-            else "挪出去的旁注（这一轮先不做、下一轮补）" if n["kind"] == "deferred" else f"说明「{n['text']}」")
+            else "挪出去的旁注（这一轮没做、下一轮处理）" if n["kind"] == "deferred" else f"说明「{n['text']}」")
     return f"{n['id']}（{n['round']}，贴在{where} 旁）{said}"
 
 

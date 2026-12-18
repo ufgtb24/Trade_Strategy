@@ -85,3 +85,10 @@ def test_glossary_heads_only(tmp_path):
         assert [h.word for h in iw.find("pos_sample 与 old_name、in_hit", root=tmp_path)] == ["old_name"]
     finally:
         iw.glossary_words.cache_clear()
+
+
+def test_without_records_drops_only_the_ids():
+    """去编号:毛病编号换成「另一条」,批次、反馈(带行号)、题、待办的编号去掉;文件名、步骤号、股票与日期照留。"""
+    text = "先前记在 upc-20261218T154328.431Z；反馈 f-pc-92/2 与题 q-upc-7 在 pc-20261214T070809.123Z-5 里，待办 t-3，见 a.py"
+    assert iw.without_records(text) == "先前记在另一条；反馈与题在里，待办，见 a.py"
+    assert iw.without_records("GOVX 2025-08-01 第 3 步") == "GOVX 2025-08-01 第 3 步"

@@ -78,12 +78,12 @@ status_line 是给续跑的一行事实。他不碰 git。
 的话(spec §5.4:修什么、怎么修全在修的模块里)。这时没有开着的轮,挪出去的命令(move_out.py)用不上。缺一句话的:他说的
 用他的原话兜底,其余的待合并进「内部问题」,notice / asked 缺一句话的不进(没法告诉他会变什么、问什么),报给会话。
 
-认法只写一处(开头说明与 GET /progress 的两个数)
------------------------------------------------
+认法只写一处(开头说明与 GET /progress 的两个数、两份清单)
+-------------------------------------------------------
 一条这次列不列进说明、待合的要合哪些提交、算不算还在修,只在 standing 里认:只读毛病记录、说明记录、交来的批次清单
 与本机 git,不写任何东西、不取远端。brief 拿它的结果拼说明、存说明记录、记等回话、把查到内部词的那句记成毛病;
 页面后端 GET /progress 顶层的 fixes 也拿它数——to_merge 是列进说明的修好的条数(合进「内部问题」那一句的也算),
-fixing 是「上次记的 N 条还在修」的 N。两处各认各的,一处改了另一处没跟上,/progress 和开轮说明就说两样(同 round_step.py
+fixing 是「上次记的 N 条还在修」的 N;顶层的 fix_items 是这两个数各自是哪几条(page_items)。两处各认各的,一处改了另一处没跟上,/progress 和开轮说明就说两样(同 round_step.py
 的「认法只写一处」)。
 - /progress 不取远端、不跑 settle_answers、不补比没跑完的修的运行:远端刚推上来的修改、他在页面上刚答的工具题、
   补比出来的批次清单,要等下一次开轮 brief 跑过才数进 /progress。
@@ -117,7 +117,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Iterable, Mapping, NamedTuple, Optional
 
-from path2_web.annotation import internal_words, questions, round_step, tool_bugs
+from path2_web.annotation import internal_words, questions, round_step, tool_bugs, verbatim
 from path2_web.config import MACHINE_PATTERN
 
 SCHEMA = 1
@@ -132,6 +132,8 @@ _EACH, _NOTICE, _INNER = "each", "notice", "inner"      # 说明里分到哪一�
 _SOURCE_LEAD = {tool_bugs.SAID: "你上次指出的", tool_bugs.MOVED_OUT: "上一轮挪到下一轮的那一处",
                 tool_bugs.COUNTED: "开轮时数出来的"}
 _DEFERRAL_LEAD = "又出了毛病、改成问你的那一处"          # moved_out 里没挪、带 deferral 的
+_UNCLEAN_PLACE = "开头说明里的一句 "                        # 说明里查到内部词记成的那条毛病的键,后接毛病编号
+_UNCLEAN_WORDS = "有一句给你的说明夹了内部用语，没发出来"    # 那条毛病在页面上写的话(记下的原文是写给会话看的)
 _BRIEF_RE = re.compile(rf"(?:{MACHINE_PATTERN})-\d{{8}}T\d{{6}}\.\d{{3}}Z")
 _BATCH_RE = re.compile(rf"({MACHINE_PATTERN})-(\d{{8}}T\d{{6}}\.\d{{3}}Z)-[1-9]\d*")
 _IN_PROGRESS = ("MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "rebase-merge", "rebase-apply")
@@ -186,15 +188,20 @@ class _Listed(NamedTuple):
 class Standing:
     """这一次开头说明会怎样认每一条(standing 的结果;模块说明「认法只写一处」)。listed 是会列进说明的(查到内部词的
     已拿掉),unclean 是查到内部词、没列进的 [(毛病编号, 查到的内部词那句)],commits 是待合的那几条各自要合的提交
-    {毛病编号: [提交号]},tainted 是这次新说到的批次清单变了的那几批,fixing 是「上次记的 N 条还在修」的 N,notes 是
-    给会话看的「注意」几行,unreadable 是读不出的毛病记录 [(文件名, 原因)](不计数)。"""
+    {毛病编号: [提交号]},tainted 是这次新说到的批次清单变了的那几批,still 是「上次记的 N 条还在修」的那几条(先后照
+    _order),notes 是给会话看的「注意」几行,unreadable 是读不出的毛病记录 [(文件名, 原因)](不计数)。"""
     listed: list[_Listed]
     unclean: list[tuple[str, str]]
     commits: dict[str, list[str]]
     tainted: list[Tainted]
-    fixing: int
+    still: list[dict]
     notes: list[str]
     unreadable: list[tuple[str, str]]
+
+    @property
+    def fixing(self) -> int:
+        """「上次记的 N 条还在修」的 N。"""
+        return len(self.still)
 
     @property
     def to_merge(self) -> int:
@@ -274,7 +281,7 @@ def brief(repo: Path, rounds_dir: Path, pattern: str, *, machine: str, tainted: 
     if s.unclean:
         lines += [f"没进说明:{b} 给他看的那句{why}" for b, why in s.unclean]
         for b, why in s.unclean:
-            tool_bugs.record_counted(rounds_dir, rnd=f"{pattern}/开轮前", step="开头说明", place=f"开头说明里的一句 {b}",
+            tool_bugs.record_counted(rounds_dir, rnd=f"{pattern}/开轮前", step="开头说明", place=f"{_UNCLEAN_PLACE}{b}",
                                      text=f"修的模块写给他看的那句{why}", machine=machine, now=now)
         lines.append("这是修的模块写错了:已从这一次说明里拿掉、记成一条毛病,其余照常发;它留到修好那句之后的说明再说")
     text, numbered = _compose(s.listed, s.tainted, s.fixing)
@@ -324,12 +331,12 @@ def standing(repo: Path, rounds_dir: Path, *, tainted: Iterable[Tainted] = (),
     told, placed, told_batches = _told(recs)
     running = _iso(running_since) if running_since is not None else None
     listed: list[_Listed] = []
-    fixing = 0                                                   # 正在跑的运行里刚修好、还没比过批次清单的
+    still: list[dict] = []                                       # 还在修的;先收正在跑的运行里刚修好、还没比过批次清单的
     for e in sorted(entries.values(), key=_order):
         bug, status = e["id"], e["status"]
         if status == tool_bugs.FIXED and bug not in effective:
             if running is not None and _state(e) >= running:
-                fixing += 1
+                still.append(e)
                 continue
             if bug not in commits:
                 if bug not in held:
@@ -370,9 +377,40 @@ def standing(repo: Path, rounds_dir: Path, *, tainted: Iterable[Tainted] = (),
         listed = [x for x in listed if x.entry["id"] not in out_ids]
     new_tainted = [t for t in tainted if not set(t.batches) <= told_batches]
     mentioned = {x.entry["id"] for x in listed if x.kind == tool_bugs.UNFIXABLE}
-    still = fixing + len([e for e in tool_bugs.open_entries(entries.values()) if e["id"] not in mentioned])
-    return Standing(listed=listed, unclean=unclean, commits=commits, tainted=new_tainted, fixing=still, notes=lines,
-                    unreadable=bugs.unreadable)
+    still += [e for e in tool_bugs.open_entries(entries.values()) if e["id"] not in mentioned]
+    return Standing(listed=listed, unclean=unclean, commits=commits, tainted=new_tainted,
+                    still=sorted(still, key=_order), notes=lines, unreadable=bugs.unreadable)
+
+
+def page_items(s: Standing) -> dict:
+    """页面流程面板 fixes 节列的那几条(GET /progress 顶层的 fix_items):{fixing: [...], to_merge: [...]},各与同名的那个数
+    同数、先后照 _order(他说的在前)。一条是 {source, text, quote, cost}:
+    - source:tool_bugs.SOURCES 之一;
+    - text:显示的那句。还在修的是它说的事(_told_words);待合的是修的模块写给他看的 summary,没写时同还在修的;
+    - quote:text 是 summary 时,它说的事(悬停里给);否则 null;
+    - cost:让他多花了什么(悬停里给);记的时候没写为 null(代理找的必写,其余可不写)。
+    他的原话照字面;cost、挪的原因、数出来的说明原本写给会话看,去掉里面的记录编号(internal_words.without_records)。
+    毛病编号、对话记录的位置不给页面。"""
+    return {"fixing": [_page_item(e) for e in s.still],
+            "to_merge": [_page_item(x.entry, (x.entry["summary"] or "").strip()) for x in s.listed
+                         if x.kind == tool_bugs.FIXED]}
+
+
+def _page_item(e: dict, summary: str = "") -> dict:
+    told = _told_words(e)
+    return {"source": e["source"], "text": summary or told, "quote": told if summary else None,
+            "cost": internal_words.without_records(e["cost"] or "") or None}
+
+
+def _told_words(e: dict) -> str:
+    """这条毛病说的事:他说的、代理找的是他的原话(几段各一行;代理找的只引了报错时用 cost),挪出来的是为什么挪,
+    数出来的是脚本写的说明(其中说明里查到内部词的那种写 _UNCLEAN_WORDS)。"""
+    if e["source"] == tool_bugs.COUNTED and (e["place"] or "").startswith(_UNCLEAN_PLACE):
+        return _UNCLEAN_WORDS
+    if e["source"] in (tool_bugs.MOVED_OUT, tool_bugs.COUNTED):      # 没挪的那种可以不带为什么挪,写它引的话
+        return internal_words.without_records(e["reason"] or "\n".join(q["text"] for q in e["quotes"]))
+    words = [q["text"].strip() for q in e["quotes"] if q["kind"] == verbatim.WORDS]
+    return "\n".join(words) or internal_words.without_records(e["cost"] or "")
 
 
 def _compose(listed: list[_Listed], tainted: list[Tainted], still: int) -> tuple[str, dict]:

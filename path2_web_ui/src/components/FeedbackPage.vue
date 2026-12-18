@@ -17,6 +17,7 @@
     <div v-else class="ann-hdr fb-bar" data-testid="feedback-bar">
       <span v-for="t in LEGEND" :key="t.tone" :class="['fb-swatch', t.tone]" data-testid="feedback-legend"
             :data-tone="t.tone" :title="tipText(t.tip)" />
+      <span class="ann-k ann-tag" data-testid="feedback-tag-legend" :title="tipText(TAG_LEGEND_TIP)">tag</span>
       <span class="ann-grow" />
       <button type="button" class="ann-btn" data-testid="feedback-collapse-all" data-feedback-keep
               :data-all-collapsed="String(allCollapsed)" :title="tipText(allCollapsed ? EXPAND_ALL_TIP : COLLAPSE_ALL_TIP)"
@@ -123,7 +124,7 @@
           <span class="ann-grow" />
           <span :class="statusOf(r) ? 'ann-k' : 'ann-nil'" data-testid="feedback-row-status"
                 :title="tipText(statusTip(r))">{{ statusOf(r) ?? 'null' }}</span>
-          <span v-if="tagOf(r)" class="ann-k fb-tag" data-testid="feedback-row-tag"
+          <span v-if="tagOf(r)" class="ann-k ann-tag" data-testid="feedback-row-tag"
                 :title="tipText(tagHint(tagOf(r)!))">{{ tagOf(r) }}</span>
           <button type="button" class="ann-btn"
                   data-testid="feedback-row-edit" :title="tipText(EDIT_TIP)"
@@ -173,11 +174,12 @@
  *   悬停写原因;取到了悬停写按天拆开的来由,同图上记号的悬停);行底分四档(annotate/feedback.ts 的 feedbackTone):朱红 = app 还在买你说不该买的日子(接口给的 red)、
  *   浅黄 = 还没评(unjudged:同一次形状上还在买你没评过的日子,等你逐天判)、浅蓝 = 改好了(不买了且没挂原因标签,或
  *   定义改过)、中灰 = 没有定论(不买了却挂着原因标签、状态没取到),一律黑字;
- *   接口给了会话原因标签 tag 的行照着挂(白底蓝描边,同 unmapped;挂不挂由后端判,悬停逐个取值写意思)——
+ *   接口给了会话原因标签 tag 的行照着挂(深灰底白字,annotationPanel.css 的 .ann-tag;挂不挂由后端判,悬停逐个取值写意思)——
  *   含 redefined:定义改过的那条 matched 了也不红,标签说明为什么不红;unmatched 而挂着标签的,是那一处
  *   不买了、但会话说原来的毛病还在;
  * - 列表上面一行(.fb-bar,滚动时停在页签下面):左边四个小色块,各一档行底,不写字,悬停写这一档的含义(LEGEND;四块
- *   始终都在,不看列表里有没有那一档),右边 collapse all;
+ *   始终都在,不看列表里有没有那一档;照判的先后排:红、黄、灰、蓝),接着一个和行上标签同样子的小格子 tag,悬停列出会话
+ *   原因标签各个取值的意思(annotate/feedback.ts 的 TAG_LEGEND_TIP),右边 collapse all;
  * - 页头:mapping 会话段有形状问题时一行 session ledger: <原因>(悬停写全);状态正在取时 loading;
  * - 点一行(annotate 下也一样,先切进 compare;当前 pattern 没有能用的 app 时只在 annotate 里打开那只股票):在 compare 里打开那只股票,图窗包住那段日期,当前日竖线停在范围起点,选中那条(图上记号描黑粗边、
  *   另有一条贯穿主副图的竖带;落点见 stores/landing.ts);行上 edit 同样落过去,落下后在那条记号旁打开作答面板
@@ -236,8 +238,8 @@ import { definitionTarget, toTextWords } from '../annotate/featureRecords'
 import { formerPlaces } from '../annotate/featureRename'
 import type { AnnFeature } from '../annotate/model'
 import {
-  feedbackStatusTip, feedbackTone, groupCount, groupRefsOf, sortFeedbackGroups, tagHint, type FeedbackGroup,
-  type FeedbackRow,
+  feedbackStatusTip, feedbackTone, groupCount, groupRefsOf, sortFeedbackGroups, tagHint, TAG_LEGEND_TIP,
+  type FeedbackGroup, type FeedbackRow,
 } from '../annotate/feedback'
 import { rangeLinkWindow } from '../annotate/directLinks'
 import FeatureRename from './FeatureRename.vue'
@@ -250,7 +252,7 @@ import type { DefAnchor } from './definitionPanel'
 import { RENAME_TIP, RENAME_TWO_TIP } from './renameTips'
 import { trimName } from '../annotate/mentions'
 import { isOwnFeedback, type AnnFeedback } from '../annotate/model'
-import { UNMAPPED_EDGE, VERMILION } from '../render/annotateLanes'
+import { VERMILION } from '../render/annotateLanes'
 import { bi, biJoin, rawTip, tipText, type Bi } from '../i18n/tipText'
 
 const ann = useAnnotationStore()
@@ -273,7 +275,6 @@ const UNJUDGED_BG = '#F5D76E'
 // 没有定论的行底:中灰,不冷不暖,比另外三种都深;不用白底(和组头、组的白底分不开),也不用名字底的浅灰
 // (--chip-bg,铺在白底上看不出)。黑字照样清楚(色值待验证)
 const UNSURE_BG = '#969696'
-const TAG_EDGE = UNMAPPED_EDGE
 
 const rows = computed(() => ann.feedbackOfPattern().filter(r => isOwnFeedback(r.feedback)))
 /** 认引用要的特征清单与名字历史(当前显示的,含还没存完的) */
@@ -342,18 +343,20 @@ const sessionProblemTip = computed<Bi | null>(() =>
   appLink.mapping?.session_problem_bi ?? (sessionProblem.value ? biJoin([sessionProblem.value]) : null))
 
 const st = (r: FeedbackRow) => fb.statusById[r.feedback.id]
-/** 列表上面的小色块:行底的四档与各自的含义(档怎么分见 feedbackTone;色值和行底是同一条样式)。 */
+/** 列表上面的小色块:行底的四档与各自的含义,照判的先后排(先碰上哪条就是哪种;档怎么分见 feedbackTone;色值和行底是同一条样式)。 */
 const LEGEND: readonly { tone: ReturnType<typeof feedbackTone>; tip: Bi }[] = [
-  { tone: 'red', tip: bi('red (matched): the app still buys on days you said it should not buy',
-                         '红（matched）：app 还在你说不该买的日子买') },
-  { tone: 'unjudged', tip: bi('yellow (unjudged): waiting for you to judge — the app still buys on days of the same shape you have not judged yet',
-                              '黄（unjudged）：等你判——app 在同一次形状上还在买，但那几天你没评过') },
-  { tone: 'fixed', tip: bi('blue: fixed\n· unmatched, no tag: the app no longer buys there\n· matched, tagged redefined: it still buys, '
-    + 'but you changed the 定义, so it is not counted against the app',
-                           '蓝：改好了\n· unmatched、没挂标签：app 不买了\n· matched、挂着 redefined：还在买，但你改过定义，不算 app 的错') },
-  { tone: 'unsure', tip: bi('gray: no conclusion\n· unmatched, with a tag: the app no longer buys there, but the session '
-    + 'marked that the problem is still there\n· null: the status could not be read, or is not read yet',
-                            '灰：没有定论\n· unmatched、挂着标签：app 不买了，但会话标记说原来的毛病还在\n· null：状态没读到，或还没取到') },
+  { tone: 'red', tip: bi('red (matched): the app still buys on at least one day inside the range of the feedback. Days outside the '
+    + 'range of the feedback that you said still count (upheld) and the app still buys are red too',
+                         '红（matched）：feedback 的范围里，app 还有至少一天在买。feedback 的范围外，你亲口说过「还算」（upheld）的日子还在买，也算红') },
+  { tone: 'unjudged', tip: bi('yellow (unjudged): the app no longer buys inside the range of the feedback, but on the same shape it moved '
+    + 'to a day outside the range of the feedback, and you have not judged that day yet',
+                              '黄（unjudged）：feedback 的范围里不买了，但在同一次形状上挪到了 feedback 的范围外的某天买，而那天你没评过') },
+  { tone: 'unsure', tip: bi('gray: the app buys neither inside the range of the feedback nor on that shape, but it no longer recognizes the '
+    + 'shape you marked, and the tag from the session is still there: either really fixed, or only recognized differently now. '
+    + 'Also gray when the status could not be read',
+                            '灰：feedback 的范围里和那次形状上都不买了，但 app 已经认不出你当时标的那次形状，而且会话挂的标签还在。'
+    + '这说不准是真改好了，还是认法变了。状态没读到时也是灰') },
+  { tone: 'fixed', tip: bi('blue: everything else, taken as fixed', '蓝：其余情况，当作改好了') },
 ]
 /** 行的颜色档:red 朱红、unjudged 浅黄、fixed 浅蓝、unsure 中灰(见 feedbackTone)。 */
 const toneOf = (r: FeedbackRow) => feedbackTone(st(r))
@@ -528,7 +531,7 @@ function edit(r: FeedbackRow): void {
 
 <style src="./annotationPanel.css"></style>
 <style scoped>
-/* 字体与色值见 App.vue 的 :root 变量;文字一律黑,颜色只在行底、描边与标签描边上 */
+/* 字体与色值见 App.vue 的 :root 变量;文字一律黑(会话原因标签除外),颜色只在行底与描边上 */
 .fb-head { margin: 0 0 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: help; }
 /* 色块与 collapse all 那一行:往下滚时停在页签下面(页签的高 --tabs-h 见 AnnotationSidebar.vue);白底盖住滚过去的行,
    左右各伸出 8px(侧栏内容的边距),选中行描在行外的粗边也盖住 */
@@ -564,7 +567,6 @@ function edit(r: FeedbackRow): void {
 /* 选中的那一处:黑粗边,粗细同图上选中的反馈记号(render/feedbackStrip.ts 的 FEEDBACK_SELECTED_STROKE_W);
    一半压在行里、一半在行外,不压字、不碰相邻的行 */
 .fb-row.on { outline: 3.5px solid var(--ink); outline-offset: -1.5px; }
-.fb-tag { padding: 0 4px; border: 1.5px solid v-bind(TAG_EDGE); border-radius: 3px; background: #fff; cursor: help; }
 .fb-node { padding: 0 3px; border: 1px solid var(--line-strong); border-radius: 3px; background: #fff; }
 /* all to text 的确认行:组头下一行,上边一道细线和组头分开;四个计数之间拉开些(同组头的计数) */
 .fb-confirm { padding-top: 3px; border-top: 1px dashed var(--line-strong); column-gap: 8px; }

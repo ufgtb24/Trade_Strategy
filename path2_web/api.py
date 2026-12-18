@@ -142,10 +142,10 @@ def _main_checkout() -> Path:
 
 
 def _tool_fix_counts(cfg: dict, patterns: Iterable[str]) -> dict:
-    """GET /progress 顶层修工具的两个数与读不出的毛病记录(path2_web/annotation/tool_fixes.py 的 standing,与开轮说明
-    同一套认法;只读,不取远端、不存说明记录、不记等回话、不补比修的运行)。查内部词放过 patterns 各自的 pattern 名与
-    node 名(这两个数不分 pattern,开轮说明按开轮的那个 pattern 放)。认不出主目录、git 出错或跑不起来、机器名不合格、
-    读不了文件:两个数当作 0,原因进 fixes_problems,不连累各 pattern 的步。"""
+    """GET /progress 顶层修工具的两个数、各是哪几条(fix_items)与读不出的毛病记录(path2_web/annotation/tool_fixes.py 的
+    standing、page_items,与开轮说明同一套认法;只读,不取远端、不存说明记录、不记等回话、不补比修的运行)。查内部词放过
+    patterns 各自的 pattern 名与 node 名(这两个数不分 pattern,开轮说明按开轮的那个 pattern 放)。认不出主目录、git 出错或跑不起来、机器名不合格、
+    读不了文件:两个数当作 0、清单为空,原因进 fixes_problems,不连累各 pattern 的步。"""
     rounds = rounds_dir(cfg)
     problems = []
     try:
@@ -154,11 +154,13 @@ def _tool_fix_counts(cfg: dict, patterns: Iterable[str]) -> dict:
                                            **annotation_fix_run.brief_inputs(rounds, machine_name(cfg)))
     except (annotation_tool_bugs.NotInRepo, RuntimeError, ValueError, OSError) as e:
         fixes = {"fixing": 0, "to_merge": 0}
+        items = {"fixing": [], "to_merge": []}
         problems.append(bi(f"fixes: cannot be counted, shown as 0: {e}", f"fixes：数不出，当作 0：{e}"))
     else:
         fixes = {"fixing": s.fixing, "to_merge": s.to_merge}
+        items = annotation_tool_fixes.page_items(s)
         problems += [bi(f"{where}: {why}", f"{where}：{why}") for where, why in s.unreadable]
-    return {"fixes": fixes, "fixes_problems": [p["zh"] for p in problems], "fixes_problems_bi": problems}
+    return {"fixes": fixes, "fix_items": items, "fixes_problems": [p["zh"] for p in problems], "fixes_problems_bi": problems}
 
 
 def _validate_scan_name(name: str) -> None:
@@ -952,7 +954,8 @@ def build_router(*, registry, config_path, get_config, set_config,
 
         顶层另给修工具的两个数(毛病记录各 pattern 共用一份):fixes {fixing, to_merge},fixing 是还在修的条数、to_merge 是
         修好了等他回「好」才合的条数,同开轮说明(tool_fixes.standing)里「上次记的 N 条还在修」的 N 与列进说明的修好的
-        那几条;fixes_problems 是读不出的毛病记录「文件名：原因」(不计数),fixes_problems_bi 是同一条的悬停两版(写法同
+        那几条;fix_items {fixing: [...], to_merge: [...]} 是这两个数各是哪几条,一条 {source, text, quote, cost}(形状见
+        tool_fixes.page_items);fixes_problems 是读不出的毛病记录「文件名：原因」(不计数),fixes_problems_bi 是同一条的悬停两版(写法同
         /questions 的 problems_bi)。见 _tool_fix_counts。"""
         cfg = get_config()
         rd = rounds_dir(cfg)
