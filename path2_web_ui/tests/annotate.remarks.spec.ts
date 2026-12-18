@@ -2,11 +2,11 @@
  * 贴在页面上的说明的纯函数(src/annotate/remarks.ts):贴在哪、他点没点「不对」、点「不对」存成什么(和后端
  * path2_web/annotation/store.py「回答记录」同一形状:value wrong、question 是说明编号)、说明贴着的那张图、先后;
  * 贴在题旁的:他对那道题的作答、哪几条画在还摆着的题下面;以及「不对」不算题的作答(src/annotate/questions.ts 的
- * answeredKeys);挪出去的旁注(deferred)贴在哪照样认、没有「不对」。
+ * answeredKeys);挪出去的旁注(deferred)贴在哪照样认、没有「不对」,只在别处看不出没处理时显示。
  */
 import { describe, it, expect } from 'vitest'
 import {
-  canBeWrong,
+  canBeWrong, deferredShown,
   pinOf, questionAnswer, remarkChart, remarkKey, remarkOrder, remarksOnFeedback, remarksOnQuestions, wrongMarks, wrongReply,
   type Remark,
 } from '../src/annotate/remarks'
@@ -60,6 +60,39 @@ describe('挪出去的旁注', () => {
     expect(canBeWrong(d)).toBe(false)
     expect(canBeWrong(remark('x-pc-1'))).toBe(true)
     expect(canBeWrong(remark('x-pc-2', { kind: 'remark', text: '一句' } as Partial<Remark>))).toBe(true)
+  })
+})
+
+describe('挪出去的旁注显不显示(deferredShown)', () => {
+  const at = '2026-12-14T10:00:00Z'
+  const pin = (p: Partial<Remark>) => remark('x-pc-8', { kind: 'deferred', question: undefined, created: at, ...p } as Partial<Remark>)
+  const ask = (id: string, created: string, symbol = 'BBB', date = '2024-03-01'): BuyQuestion =>
+    ({ schema: 1, id, pattern: 'new_step', type: 'buy', created, machine: 'pc', rank: 1, symbol, date, unannotated: false })
+  const st = state({ charts: [{ symbol: 'BBB', boxes: [],
+    samples: [{ id: 's-pc-5', date: '2024-03-01', pattern: 'new_step', judgment: 'pos', members: [] }],
+    feedback: [{ id: 'f-pc-6', pattern: 'new_step', app_id: 'a', app_ver: 'v', start: '2024-05-02', end: '2024-05-09',
+                 target: 'range', source: 'picked', note: '放量不够' }] }] })
+
+  it('反馈的不显示,也不贴在那条反馈下面;别的说明照贴', () => {
+    const d = pin({ feedback: 'f-pc-6' }), r = remark('x-pc-9', { question: undefined, feedback: 'f-pc-6' })
+    expect(deferredShown(d, [], st)).toBe(false)
+    expect(remarksOnFeedback([d, r], 'f-pc-6')).toEqual([r])
+  })
+
+  it('题、样本、图的显示;样本删掉了的不显示', () => {
+    expect(deferredShown(pin({ question: 'q-pc-1' }), [ask('q-pc-1', at)], st)).toBe(true)
+    expect(deferredShown(pin({ sample: 's-pc-5' }), [], st)).toBe(true)
+    expect(deferredShown(pin({ sample: 's-pc-404' }), [], st)).toBe(false)
+    expect(deferredShown(pin({ symbol: 'BBB', date: '2024-03-01' }), [], st)).toBe(true)
+  })
+
+  it('之后另摆了问同一张图的题就不显示;早先就有的题、别的图别的 pattern 的题不算', () => {
+    const later = '2026-12-14T10:05:00Z', earlier = '2026-12-14T09:00:00Z'
+    const d = pin({ sample: 's-pc-5' })
+    expect(deferredShown(d, [ask('q-pc-2', later)], st)).toBe(false)
+    expect(deferredShown(d, [ask('q-pc-2', earlier)], st)).toBe(true)
+    expect(deferredShown(d, [ask('q-pc-2', later, 'BBB', '2024-03-04')], st)).toBe(true)
+    expect(deferredShown(d, [{ ...ask('q-pc-2', later), pattern: 'other' }], st)).toBe(true)
   })
 })
 

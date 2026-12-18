@@ -6,8 +6,9 @@
  * path2_web/annotation/remarks.py,接口,改要先问用户)。三种(kind):
  * - read_as:会话多推了一步的读法,read 是「读成 X」的 X,change 是「所以改成 Y」的 Y;
  * - remark:其余说明(两种对不上、辅证没够线这类),text 是那一句;
- * - deferred:挪出去的旁注——工具在这一处出了毛病,这一轮先不做、下一轮补。没有会话写的字,页面上是一格固定标记;
- *   不是读法,没有「不对」可点(canBeWrong)。下一轮定格后后端就不再投影它。
+ * - deferred:挪出去的旁注——这一处这一轮没做、下一轮补。没有会话写的字,页面上是一格固定的 next_round,不提工具出了
+ *   毛病(那是内部的事);不是读法,没有「不对」可点(canBeWrong),不列进 remarks 一览。只在别处看不出没处理时才显示
+ *   (deferredShown;用户 2026-12-18 定)。下一轮定格后后端就不再投影它。
  * 贴的地方恰好一样:question(题号)、feedback(他的反馈编号)、sample(样本编号)、symbol + date(一张图)。
  *
  * 贴在题旁的:题还摆着(一览里看得到那一行)的画在那道题下面;题答过了(一览里没了)的列在说明一览里,带上题干与他的
@@ -97,9 +98,21 @@ export function remarkChart(r: Remark, questions: readonly Question[], state: An
   return null
 }
 
-/** 贴在某条反馈旁的说明,按写的先后。 */
+/** 一条挪出去的旁注(deferred)显不显示:他说过的话这一轮没处理、别处又看不出来时才显示。
+ *  - 贴在反馈旁的不显示:那一行的颜色和会话挂的标签已经看得出没改好;
+ *  - 写下旁注之后另摆了一道问同一张图的题(答没答都算)的不显示:已经改成问他了;
+ *  - 贴着的样本删掉了的不显示:没有要做的了。 */
+export function deferredShown(r: Remark, questions: readonly Question[], state: AnnState | null): boolean {
+  if (r.feedback) return false
+  const c = remarkChart(r, questions, state)
+  if (!c) return !r.sample
+  return !questions.some(q => q.pattern === r.pattern && q.id !== r.question && q.created >= r.created
+    && 'symbol' in q && q.symbol === c.symbol && q.date === c.date)
+}
+
+/** 贴在某条反馈旁的说明,按写的先后;挪出去的旁注不在里面(见 deferredShown)。 */
 export function remarksOnFeedback(remarks: readonly Remark[], fid: string): Remark[] {
-  return remarks.filter(r => r.feedback === fid)
+  return remarks.filter(r => r.feedback === fid && r.kind !== 'deferred')
 }
 
 /** 说明一览的先后:新写的在前(同一时刻按编号)。 */

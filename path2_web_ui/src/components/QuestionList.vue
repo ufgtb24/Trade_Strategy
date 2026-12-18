@@ -178,6 +178,13 @@
     <span v-if="qs.fileProblems.length" class="status" data-testid="questions-unreadable"
           :title="tipText(biJoin([UNREADABLE_TIP, biJoin(qs.fileProblems, '\n')]))">unreadable {{ qs.fileProblems.length }}</span>
 
+    <div v-if="rs.nextRound.length" class="remarks" data-testid="next-round">
+      <div class="rhead">
+        <span class="key" :title="tipText(NEXT_ROUND_TIP)">next_round</span>
+        <span class="num" data-testid="next-round-count">{{ rs.nextRound.length }}</span>
+      </div>
+      <RemarkItem v-for="r in rs.nextRound" :key="`${r.pattern}/${r.id}`" :remark="r" with-head />
+    </div>
     <div v-if="rs.listed.length" class="remarks" data-testid="remarks">
       <div class="rhead">
         <span class="key" :title="tipText(REMARKS_TIP)">remarks</span>
@@ -210,6 +217,7 @@
  * - 答完那道不再摆,顶上一行 answered … undo 可撤回;
  * - annotation-round 改版时贴在页面上的说明(components/RemarkItem.vue):贴在还摆着的题旁的,画在那道题下面;其余的在题
  *   下面的 remarks 一览(新写的在前),每条带它贴着的那张图与贴在哪,贴在答过的题旁的另带题干与他的作答;读错了点 wrong。
+ *   这一轮没处理、下一轮处理的几处(答过的题、样本、图上的某一天)单列成 next_round,不进 remarks;反馈的不列(stores/remarks.ts)。
  * 题面的字(text、about)是会话写的业务话:正常字体、浅灰底;按钮、字段名是程序固定文字:等宽(界面文字风格)。
  */
 import { computed } from 'vue'
@@ -334,12 +342,13 @@ const UNREADABLE_TIP = bi('unreadable: question files this page cannot read (wri
                          'unreadable：这个页面读不出的题文件（另一台机器的新代码写的，或写坏了），没摆出来：\n')
 const MORE_TIP = bi('more: show the less urgent questions folded here', 'more：展开折起来的、没那么要紧的题')
 const REMARKS_TIP = bi('remarks: what annotation-round left on the page while revising, newest first: how it read your words one step further '
-                       + '(read_as), other remarks (remark), and places left for the next round because the tool '
-                       + 'broke there (deferred); those beside a question still waiting sit under that question instead. '
+                       + '(read_as) and other remarks (remark); those beside a question still waiting sit under that question instead. '
                        + 'Click wrong on any reading or remark that is off and it is taken back next round',
                        'remarks：annotation-round 改版时贴的说明，新写的在前：它把你的话多推一步读成了什么（read_as），'
-                       + '其余说明（remark），以及工具出了毛病、这一轮先不做的地方（deferred）；贴在还摆着的题旁的画在那道题下面，'
+                       + '以及其余说明（remark）；贴在还摆着的题旁的画在那道题下面，'
                        + '不在这里。读法或说明哪条不对就点 wrong，下一轮撤回')
+const NEXT_ROUND_TIP = bi('next_round: places not handled in this round; they are handled in the next one',
+                          'next_round：这一轮没处理的几处，下一轮处理')
 const REMARKS_UNREADABLE_TIP = bi('unreadable: remark files this page cannot read (written by newer code on another machine, or broken); they are left out:\n',
                                   'unreadable：这个页面读不出的说明文件（另一台机器的新代码写的，或写坏了），没贴出来：\n')
 const PROBLEM_TIP: Record<AnswerProblem, Bi> = {

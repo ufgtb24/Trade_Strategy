@@ -1,5 +1,5 @@
-"""挪出去的会话侧命令:工具或 skill 出毛病时,把受影响的那一处挪出这一轮——记一条毛病、页面上那一处贴旁注「这一轮先
-不做、下一轮补」、报这一轮挪出去几处;或这一轮提前结束。认法与口径全在 path2_web/annotation/move_out.py 的模块说明;
+"""挪出去的会话侧命令:工具或 skill 出毛病时,把受影响的那一处挪出这一轮——记一条毛病、记一格旁注(页面上写「下一轮
+处理」,反馈的不显示)、报这一轮挪出去几处;或这一轮提前结束。认法与口径全在 path2_web/annotation/move_out.py 的模块说明;
 这里只是外壳。
 
     P=.claude/skills/annotation-round/scripts/move_out.py
@@ -119,7 +119,9 @@ def run(a, cfg: dict | None = None) -> tuple[str, int]:
     if m.bug is not None:
         lines.append(f"- 记下毛病 {m.bug['id']}")
     if m.note is not None:
-        lines.append(f"- 页面上那一处贴了旁注 {m.note['id']}（这一轮先不做、下一轮补）")
+        seen = ("页面上不显示：反馈行上的颜色和标签已经看得出没改好" if "feedback" in m.note
+                else "页面上那一处标着 next_round：下一轮处理")
+        lines.append(f"- 记下旁注 {m.note['id']}（{seen}）")
     lines.append(f"- 这一轮挪出去 {m.count} 处")
     return "\n".join(lines), 0
 

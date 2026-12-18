@@ -32,10 +32,11 @@
         <span class="ann-biz say" data-testid="remark-change">{{ remark.change }}</span>
       </div>
     </template>
-    <div v-else-if="remark.kind === 'deferred'" class="kv" data-testid="remark-deferred">
-      <span class="key" :title="tipText(DEFERRED_TIP)">deferred</span>
-      <span class="key" :title="tipText(NEXT_ROUND_TIP)">next_round</span>
-    </div>
+    <template v-else-if="remark.kind === 'deferred'">
+      <div v-if="!withHead" class="kv" data-testid="remark-deferred">
+        <span class="key" :title="tipText(NEXT_ROUND_TIP)">next_round</span>
+      </div>
+    </template>
     <div v-else class="kv">
       <span class="key" :title="tipText(REMARK_TIP)">remark</span>
       <span class="ann-biz say" data-testid="remark-text">{{ remark.text }}</span>
@@ -52,7 +53,7 @@
 /**
  * 一条贴在页面上的说明(状态在 stores/remarks.ts,形状在 annotate/remarks.ts):
  * - read_as:「读成 X」(read_as 一格)与「所以改成 Y」(change 一格);remark:其余说明那一句;deferred:挪出去的
- *   旁注(固定的 deferred / next_round 两格,工具在这一处出了毛病,这一轮先不做、下一轮补),没有 wrong;
+ *   旁注(画在题下面时是固定的一格 next_round:这一处这一轮没处理、下一轮处理;单列时小标题已写了,只留行头),没有 wrong;
  * - wrong:点了记一个「不对」(按下的样子),再点撤回;下一轮 annotation-round 照它把这一处改回去,说明就不再贴着;
  * - withHead:说明一览里(答题那一块)带一行头,写它贴着的那张图(股票、日子)、贴在哪(question / feedback / sample /
  *   chart)和那道题关于哪件事,点头落到那张图;贴在题旁的另带题干(text)与他的作答(answer:他点的选项原文,或作答的值;
@@ -74,10 +75,7 @@ const READ_TIP = bi('read_as: how annotation-round read your words, one step bey
 const CHANGE_TIP = bi('change: what annotation-round changed because of this reading', 'change：因为这样读，annotation-round 改了什么')
 const REMARK_TIP = bi('remark: what annotation-round left about this place; click wrong if it is off',
                       'remark：annotation-round 在这一处留的说明；不对就点 wrong')
-const DEFERRED_TIP = bi('deferred: the annotation tool broke at this place, so this round leaves it alone; '
-                        + 'the problem is recorded and being fixed',
-                        'deferred：标注工具在这一处出了毛病，这一轮先不做；毛病已记下、在修')
-const NEXT_ROUND_TIP = bi('next_round: this place comes back in the next round', 'next_round：下一轮补上这一处')
+const NEXT_ROUND_TIP = bi('next_round: not handled in this round; it is handled in the next one', 'next_round：这一轮没处理，下一轮处理')
 const WRONG_TIP = bi('wrong: this is not what you meant; next round annotation-round takes this change back',
                      'wrong：不是你的意思；下一轮 annotation-round 撤回这一处')
 const WRONG_ON_TIP = bi('wrong is marked: next round annotation-round takes this change back; click again to take the mark back',
