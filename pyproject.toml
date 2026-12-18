@@ -57,3 +57,7 @@ packages = ["BreakoutStrategy"]
 dev = [
     "pytest>=7.0.0",
 ]
+
+[tool.pytest.ini_options]
+# 不带路径跑 pytest 时只收 tests/，不收 BreakoutStrategy/ 下前身流水线的测试
+testpaths = ["tests"]
