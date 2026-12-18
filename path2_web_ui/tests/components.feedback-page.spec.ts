@@ -16,6 +16,8 @@
 //   页头按钮全收全展;各 pattern 分开记;
 //   选中的那一处在收起的组里时不自动展开、整组描粗边(一处在几组里几组都描);收起的组上 all to text 的确认行照常。
 // 后端换成内存里的假实现;别的读请求一律挂起。
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
@@ -67,6 +69,7 @@ import { ITEM_COLLAPSE_KEY } from '../src/stores/itemCollapse'
 import { useLandingStore } from '../src/stores/landing'
 import { useViewStore } from '../src/stores/view'
 import { rangeLinkWindow } from '../src/annotate/directLinks'
+import { tagHint } from '../src/annotate/feedback'
 import { tipLang } from '../src/i18n/tipText'
 
 // 默认是以前存下的带 answer 的形状(侧栏不显示 answer);f-pc-1、f-pc-5 是界面现在写出的不带 answer 的形状
@@ -223,7 +226,7 @@ describe('页内容', () => {
     expect(txt(rows[1], 'feedback-row-status')).toEqual(['unmatched'])
     expect(txt(rows[1], 'feedback-row-tag')).toEqual(['unhandled'])
     // 标签的悬停逐个取值写意思
-    expect(rows[1].get('[data-testid="feedback-row-tag"]').attributes('title')).toBe('the session has not dealt with this feedback yet')
+    expect(rows[1].get('[data-testid="feedback-row-tag"]').attributes('title')).toContain('not dealt with yet')
     expect(rows[0].get('[data-testid="feedback-row-tag"]').attributes('title')).toContain('not be worth adding')
     // 定义改过:matched 了也不红、算改好了(浅蓝),标签说明为什么不红
     expect(txt(rows[2], 'feedback-row-status')).toEqual(['matched'])
@@ -893,18 +896,37 @@ describe('颜色的小色块', () => {
     await settle()
     const legend = () => w.findAll('[data-testid="feedback-bar"] [data-testid="feedback-legend"]')
     expect(legend().map(x => [x.attributes('data-tone'), x.text()]))
-      .toEqual([['red', ''], ['unjudged', ''], ['fixed', ''], ['unsure', '']])
+      .toEqual([['red', ''], ['unjudged', ''], ['unsure', ''], ['fixed', '']])   // 照判的先后
     expect(w.findAll('[data-testid="feedback-row"][data-tone="unjudged"]').length).toBe(0)
     // 和行用同一个类名(样式同一条),颜色不会各走各的
     expect(legend().every(x => x.classes().includes(x.attributes('data-tone')!))).toBe(true)
     const tips = () => legend().map(x => x.attributes('title')!)
-    expect(tips().map(t => t.split(/[ (:,]/)[0])).toEqual(['red', 'yellow', 'blue', 'gray'])
+    expect(tips().map(t => t.split(/[ (:,]/)[0])).toEqual(['red', 'yellow', 'gray', 'blue'])
     tipLang.value = 'zh'
     await nextTick()
-    expect(tips()[0]).toBe('红（matched）：app 还在你说不该买的日子买')
-    expect(tips()[1]).toContain('等你判')
-    expect(tips()[2].split('\n').length).toBe(3)                // 改好了的两种
-    expect(tips()[3].split('\n').length).toBe(3)                // 没有定论的两种
+    expect(tips().map(t => t.slice(0, 1))).toEqual(['红', '黄', '灰', '蓝'])
+    expect(tips().slice(0, 3).every(t => t.includes('feedback 的范围里'))).toBe(true)
+    tipLang.value = 'en'
+    w.unmount()
+  })
+
+  it('色块右边的 tag:悬停列出会话原因标签的全部取值,意思和行上标签的悬停相同', async () => {
+    await setup()
+    const w = mount(FeedbackPage)
+    await settle()
+    const tag = () => w.get('[data-testid="feedback-bar"] [data-testid="feedback-tag-legend"]')
+    expect(tag().text()).toBe('tag')
+    // 取值以后端为准(path2_web/mapping.py 的 SESSION_TAGS):多一个、少一个都要在这里改
+    const py = readFileSync(resolve(__dirname, '../../path2_web/mapping.py'), 'utf-8')
+    const known = [...py.match(/^SESSION_TAGS = \((.*)\)$/m)![1].matchAll(/"(\w+)"|TAG_REDEFINED/g)].map(m => m[1] ?? 'redefined')
+    expect(known.length).toBe(6)
+    const listed = () => tag().attributes('title')!.split('\n').slice(1).map(l => l.match(/^· (\w+): (.+)$/)!.slice(1))
+    for (const lang of ['en', 'zh'] as const) {
+      tipLang.value = lang
+      await nextTick()
+      expect(listed().map(x => x[0])).toEqual(known)
+      expect(listed().map(x => x[1])).toEqual(known.map(t => tagHint(t)[lang]))
+    }
     tipLang.value = 'en'
     w.unmount()
   })

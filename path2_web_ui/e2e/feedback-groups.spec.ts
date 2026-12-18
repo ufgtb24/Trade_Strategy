@@ -328,7 +328,7 @@ test.describe('侧栏 feedback 页按特征分组(new_step + 手写 mapping,CRNC
       return [cs.backgroundColor, cs.borderTopColor]
     })
     const bgs: string[] = []
-    for (const tone of ['red', 'unjudged', 'fixed', 'unsure']) {
+    for (const tone of ['red', 'unjudged', 'unsure', 'fixed']) {
       const swatch = await look(`[data-testid="feedback-legend"][data-tone="${tone}"]`)
       expect(swatch).toEqual(await look(`[data-testid="feedback-row"][data-tone="${tone}"]`))
       bgs.push(swatch[0])

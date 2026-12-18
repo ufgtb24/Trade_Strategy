@@ -338,20 +338,27 @@ export function feedbackTone(st: FeedbackStatusOf | null | undefined): 'red' | '
  * 悬停写通用的一句)。标签挂不挂由后端判(match.py 的 shown_tag),页面三处照接口给的写。
  */
 const TAG_HINT: Record<string, Bi> = {
-  unhandled: bi('the session has not dealt with this feedback yet', '会话还没处理这条 feedback'),
+  unhandled: bi('not dealt with yet: its turn has not come, you chose to leave it for now, or this version changed it but the app still buys there',
+                '还没处理好：没轮到、你选了先放着，或这一版改了但还在买'),
   for_tuning: bi('the condition is already there, only its threshold is off; left for parameter tuning',
-                 '条件已经有了，只是门槛不对；留给调参'),
-  not_worth: bi('measured: a condition for it would not be worth adding', '量过了：为它加一条条件不值得'),
-  hindsight: bi('the reason cannot be seen on the buy point, only afterwards, so no condition can catch it',
-                '这个原因在 buy point 当天看不出来，事后才看得到，所以没有条件能拦住它'),
-  accepted: bi('you said buy points like this are fine', '你说过这样的 buy point 没问题'),
-  redefined: bi('you changed the pattern definition; this buy point fits the new wording, so it is not counted against the app',
-                '你改了 pattern 定义；这个 buy point 符合新的说法，所以不算 app 的错'),
+                 '条件已经有了，只是门槛不对，留给调参'),
+  not_worth: bi('measured: a condition for it would not be worth adding', '量过了，为它加一条条件不划算'),
+  hindsight: bi('this problem cannot be seen on the day, only afterwards, so no condition can catch it',
+                '这个毛病当天看不出来，事后才看得到，所以拦不住'),
+  accepted: bi('you said buying like this is fine', '你说过这种可以买'),
+  redefined: bi('you said this feedback no longer counts, e.g. because you changed the 定义; not counted against the app even if it still buys (blue)',
+                '你说过这条 feedback 不再作数，比如你改了定义；app 还在买也不算错，显示蓝色'),
 }
 const TAG_HINT_OTHER = bi('reason the session gave for this feedback', '会话给这条 feedback 写的原因')
 export function tagHint(tag: string): Bi {
   return TAG_HINT[tag] ?? TAG_HINT_OTHER
 }
+/** 侧栏列表上面 tag 小格子的悬停:标签是什么,和各个取值的意思(一行一个,同 tagHint)。 */
+export const TAG_LEGEND_TIP: Bi = biJoin([
+  bi('tag: why a feedback the app still buys is not fixed yet; the session writes it after changing the app each round',
+     'tag：app 还在买的 feedback 为什么还没改好，会话每轮改完 app 后写上'),
+  ...Object.entries(TAG_HINT).flatMap(([tag, hint]) => [`\n· ${tag}: `, hint]),
+])
 
 /** 侧栏行与面板里状态那一格的悬停:没取到写 status not read yet;读不到行情写原因(后端的 reason_bi;老接口只有
  *  reason 时按数据原样);取到了写来由(render/feedbackStrip.ts 的 feedbackDaysLines,同图上记号的悬停,一行一组,

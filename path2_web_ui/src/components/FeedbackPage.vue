@@ -17,6 +17,7 @@
     <div v-else class="ann-hdr fb-bar" data-testid="feedback-bar">
       <span v-for="t in LEGEND" :key="t.tone" :class="['fb-swatch', t.tone]" data-testid="feedback-legend"
             :data-tone="t.tone" :title="tipText(t.tip)" />
+      <span class="ann-k fb-tag" data-testid="feedback-tag-legend" :title="tipText(TAG_LEGEND_TIP)">tag</span>
       <span class="ann-grow" />
       <button type="button" class="ann-btn" data-testid="feedback-collapse-all" data-feedback-keep
               :data-all-collapsed="String(allCollapsed)" :title="tipText(allCollapsed ? EXPAND_ALL_TIP : COLLAPSE_ALL_TIP)"
@@ -177,7 +178,8 @@
  *   含 redefined:定义改过的那条 matched 了也不红,标签说明为什么不红;unmatched 而挂着标签的,是那一处
  *   不买了、但会话说原来的毛病还在;
  * - 列表上面一行(.fb-bar,滚动时停在页签下面):左边四个小色块,各一档行底,不写字,悬停写这一档的含义(LEGEND;四块
- *   始终都在,不看列表里有没有那一档),右边 collapse all;
+ *   始终都在,不看列表里有没有那一档;照判的先后排:红、黄、灰、蓝),接着一个和行上标签同样子的小格子 tag,悬停列出会话
+ *   原因标签各个取值的意思(annotate/feedback.ts 的 TAG_LEGEND_TIP),右边 collapse all;
  * - 页头:mapping 会话段有形状问题时一行 session ledger: <原因>(悬停写全);状态正在取时 loading;
  * - 点一行(annotate 下也一样,先切进 compare;当前 pattern 没有能用的 app 时只在 annotate 里打开那只股票):在 compare 里打开那只股票,图窗包住那段日期,当前日竖线停在范围起点,选中那条(图上记号描黑粗边、
  *   另有一条贯穿主副图的竖带;落点见 stores/landing.ts);行上 edit 同样落过去,落下后在那条记号旁打开作答面板
@@ -236,8 +238,8 @@ import { definitionTarget, toTextWords } from '../annotate/featureRecords'
 import { formerPlaces } from '../annotate/featureRename'
 import type { AnnFeature } from '../annotate/model'
 import {
-  feedbackStatusTip, feedbackTone, groupCount, groupRefsOf, sortFeedbackGroups, tagHint, type FeedbackGroup,
-  type FeedbackRow,
+  feedbackStatusTip, feedbackTone, groupCount, groupRefsOf, sortFeedbackGroups, tagHint, TAG_LEGEND_TIP,
+  type FeedbackGroup, type FeedbackRow,
 } from '../annotate/feedback'
 import { rangeLinkWindow } from '../annotate/directLinks'
 import FeatureRename from './FeatureRename.vue'
@@ -342,18 +344,20 @@ const sessionProblemTip = computed<Bi | null>(() =>
   appLink.mapping?.session_problem_bi ?? (sessionProblem.value ? biJoin([sessionProblem.value]) : null))
 
 const st = (r: FeedbackRow) => fb.statusById[r.feedback.id]
-/** 列表上面的小色块:行底的四档与各自的含义(档怎么分见 feedbackTone;色值和行底是同一条样式)。 */
+/** 列表上面的小色块:行底的四档与各自的含义,照判的先后排(先碰上哪条就是哪种;档怎么分见 feedbackTone;色值和行底是同一条样式)。 */
 const LEGEND: readonly { tone: ReturnType<typeof feedbackTone>; tip: Bi }[] = [
-  { tone: 'red', tip: bi('red (matched): the app still buys on days you said it should not buy',
-                         '红（matched）：app 还在你说不该买的日子买') },
-  { tone: 'unjudged', tip: bi('yellow (unjudged): waiting for you to judge — the app still buys on days of the same shape you have not judged yet',
-                              '黄（unjudged）：等你判——app 在同一次形状上还在买，但那几天你没评过') },
-  { tone: 'fixed', tip: bi('blue: fixed\n· unmatched, no tag: the app no longer buys there\n· matched, tagged redefined: it still buys, '
-    + 'but you changed the 定义, so it is not counted against the app',
-                           '蓝：改好了\n· unmatched、没挂标签：app 不买了\n· matched、挂着 redefined：还在买，但你改过定义，不算 app 的错') },
-  { tone: 'unsure', tip: bi('gray: no conclusion\n· unmatched, with a tag: the app no longer buys there, but the session '
-    + 'marked that the problem is still there\n· null: the status could not be read, or is not read yet',
-                            '灰：没有定论\n· unmatched、挂着标签：app 不买了，但会话标记说原来的毛病还在\n· null：状态没读到，或还没取到') },
+  { tone: 'red', tip: bi('red (matched): the app still buys on at least one day inside the range of the feedback. Days outside the '
+    + 'range of the feedback that you said still count (upheld) and the app still buys are red too',
+                         '红（matched）：feedback 的范围里，app 还有至少一天在买。feedback 的范围外，你亲口说过「还算」（upheld）的日子还在买，也算红') },
+  { tone: 'unjudged', tip: bi('yellow (unjudged): the app no longer buys inside the range of the feedback, but on the same shape it moved '
+    + 'to a day outside the range of the feedback, and you have not judged that day yet',
+                              '黄（unjudged）：feedback 的范围里不买了，但在同一次形状上挪到了 feedback 的范围外的某天买，而那天你没评过') },
+  { tone: 'unsure', tip: bi('gray: the app buys neither inside the range of the feedback nor on that shape, but it no longer recognizes the '
+    + 'shape you marked, and the tag from the session is still there: either really fixed, or only recognized differently now. '
+    + 'Also gray when the status could not be read',
+                            '灰：feedback 的范围里和那次形状上都不买了，但 app 已经认不出你当时标的那次形状，而且会话挂的标签还在。'
+    + '这说不准是真改好了，还是认法变了。状态没读到时也是灰') },
+  { tone: 'fixed', tip: bi('blue: everything else, taken as fixed', '蓝：其余情况，当作改好了') },
 ]
 /** 行的颜色档:red 朱红、unjudged 浅黄、fixed 浅蓝、unsure 中灰(见 feedbackTone)。 */
 const toneOf = (r: FeedbackRow) => feedbackTone(st(r))
