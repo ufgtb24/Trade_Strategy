@@ -74,6 +74,14 @@ tracker.
   decision order as the development schedule. A Mermaid diagram is optional;
   the per-ticket dependency declarations are required.
 - Acceptance criteria that run, measure or verify follow Measuring runs.
+- Before presenting the breakdown, check it against the current repository. Every
+  spec statement about existing code or data that a ticket builds on (how many
+  cases a module handles, what records exist on disk, how a layout behaves) still
+  holds: open the file or run the command. Every acceptance criterion can be met by
+  changing only what its ticket may change; a criterion that needs edits owned by
+  another ticket moves to that ticket or a later one. A mismatch goes back to the
+  spec as a clarification before publication, not into a ticket to be found during
+  execution.
 - Authoring or publishing implementation tickets does not change the parent spec,
   resolve decision tickets, or authorize implementation/training by itself. The
   Wayfinding lifecycle in `decision-tickets.md` applies to decision tickets, not implementation.
@@ -540,9 +548,10 @@ with its reason, or the user directs it for that ticket.
    voids that review (review-planning.md, Which version). Run it as the project's
    test manifest says (test-suite skill), or as its instruction file says where it
    has none. A failure that also fails on the commit before the ticket's changes
-   is registered as a known failure and does not block the merge. Tests skipped
-   because another job holds the GPU are listed as unrun in the completion
-   explanation and rerun when the batch ends.
+   is registered as a known failure and does not block the merge. Tests the
+   test runner reports as unrun (skipped because another job holds a resource
+   they need) are listed as unrun in the completion explanation and rerun when
+   the batch ends.
 6. **Leave the worktree, keeping it.** In the checkout holding the base branch (the
    tracker checkout for the tracker branch) merge back with `--no-ff`, never squash
    or rebase: evidence pins commit ids and the completion record cites the merge
@@ -559,7 +568,8 @@ with its reason, or the user directs it for that ticket.
 
 When the last ticket of a batch is done, the dispatcher, or without one the
 executor of that ticket, reports the project's known failures and the batch's
-unrun tests to the user, and reruns the unrun tests once the GPU is free.
+unrun tests to the user, and reruns the unrun tests once the resource they
+waited for is free.
 
 Worktrees isolate code only: interfaces, data reached through links and compute stay
 shared, so check them before simultaneous work. Sessions sharing one checkout stage
@@ -582,4 +592,4 @@ Distribute these rules through `customize-issue-tracker`, preserving documented
 project differences. Rule installation does not modify official plugin caches,
 unrelated projects, models or existing ticket artifacts.
 
-<!-- customize-issue-tracker source: references/implementation-tickets.md 30156f0afec5 -->
+<!-- customize-issue-tracker source: references/implementation-tickets.md 0d687501d78a -->

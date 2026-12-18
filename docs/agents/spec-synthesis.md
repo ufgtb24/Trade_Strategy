@@ -25,6 +25,10 @@ project's ticket numbers, decisions, or acceptance thresholds into that record.
    conditions, and approval evidence. Normalize synonymous topic names into a
    topic index. A clause may belong to several topics when it affects several
    interfaces.
+4. When the effort replaces an earlier spec or effort, that spec's approved
+   decisions belong to the source set. List each one and give it a destination in
+   the adoption table: adopted as is, adopted in a new form, or dropped with the
+   user's approval. Omission is not a destination.
 
 Start with traversal and indexing, rather than repeated keyword searches or
 comparing every whole ticket against every other ticket. Compare clauses within
@@ -117,6 +121,9 @@ Before finishing, verify:
 - Readiness reflects unresolved decisions and validation prerequisites accurately.
 - Every agent default carries its class, and every 待验证 value says who settles it.
 - Each hard constraint keeps the reason its source decision gives for it.
+- Every statement about existing code or data (how many cases exist, what a module
+  does, which records are on disk) carries a source, a path with line or a command
+  with its output, checked against the current repository.
 
 If a source changes during synthesis, revisit its affected topic groups and
 dependent clauses before finalizing; do not overwrite concurrent source edits.
@@ -137,4 +144,4 @@ instructions added to it and no commentary about it:
 
 The agent cannot start that skill itself; the user runs the line.
 
-<!-- customize-issue-tracker source: references/spec-synthesis.md c439d07ec8be -->
+<!-- customize-issue-tracker source: references/spec-synthesis.md 5ddd089c9aed -->
