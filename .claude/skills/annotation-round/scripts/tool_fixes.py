@@ -73,6 +73,9 @@ def run(a, tf, rounds: Path, repo: Path, machine: str, cfg: dict) -> int:
             print(f"- {line}")
         if b.record is None:
             print("- 没有要他回话的,不用 apply")
+        else:
+            from path2_web.annotation.round_step import HIS_TURN
+            print(f"- {HIS_TURN}")
         return 0
     if a.cmd == "status":
         print(tf.status_line(repo, rounds))
