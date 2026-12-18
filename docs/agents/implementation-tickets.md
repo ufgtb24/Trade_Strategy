@@ -7,10 +7,6 @@ Matt Pocock ticket format without replacing its five triage roles.
 [issue-tracker.md](issue-tracker.md) is the tracker entry point; decision synthesis
 belongs in [spec-synthesis.md](spec-synthesis.md).
 
-Mechanism instructions and reusable templates are English. Actual ticket titles,
-Purpose/Direction text, deliverables, acceptance criteria, results and board UI are
-Chinese. Keep protocol fields, enum values, commands and identifiers unchanged.
-
 ## Artifact layout and publication
 
 For a Wayfinder effort, keep decision work and implementation work in separate
@@ -45,28 +41,21 @@ tracker.
   After publication, append to it only when the ticket set changes.
 - Review the proposed breakdown in conversation or `ticket-breakdown.md`, then
   publish approved tickets into implementation `issues/` in dependency order.
-  New work does not require a separate draft lifecycle or drafts directory.
   Keep planning material out of the decision effort's research directory.
-- When presenting the breakdown for review, flag tickets whose execution likely
-  needs a human in the loop: repeated judgment while it runs (for example training
-  that is tuned as results arrive), external access, or manual testing. Give each
-  flagged ticket a recommended role and a one-sentence reason, and let the user
-  confirm the roles in the same review round; this is part of that review, not a
-  separate approval step.
+- Mark tickets whose execution likely needs a human in the loop `ready-for-human`:
+  repeated judgment while it runs (for example training that is tuned as results
+  arrive), external access, or manual testing. Write the reason in the ticket's
+  Comments; the one-sentence review report names these tickets
+  (review-planning.md, Reporting to the user).
 - Whoever adds implementation tickets or `Blocked by` prerequisites, by any route
   (a breakdown, a decision answer, a follow-up to a closed ticket, a question's
   resolution, a scope adjustment), drafts the tickets and their prerequisites
   first, then reads and follows [review-planning.md](review-planning.md) to settle
-  where the user reviews results, including its upstream check for older results
-  that gain a new consumer, before presenting them; the reviews are presented in
-  the same review round. The acceptance criteria then carry the review; executors
-  do not decide it.
-- Published tickets default to `ready-for-agent` unless the user chose
-  `ready-for-human` in that review, including those waiting for
-  prerequisites; readiness is derived separately. Update overview links without
-  retaining duplicate editable drafts. Existing approval covers publication.
-  Inspect existing drafts before any authorized migration; installing these
-  rules neither approves nor publishes them.
+  where the user reviews results before presenting them. The acceptance criteria
+  then carry the review; executors do not decide it.
+- Published tickets default to `ready-for-agent` unless marked `ready-for-human`
+  at breakdown, including those waiting for prerequisites; readiness is derived
+  separately. Update overview links. Existing approval covers publication.
 - Every implementation ticket has explicit acceptance criteria and `Blocked by:`
   prerequisites from the implementation store (write `none` if empty). These
   edges form an acyclic graph of technical prerequisites. Source decision tickets
@@ -80,8 +69,7 @@ tracker.
   holds: open the file or run the command. Every acceptance criterion can be met by
   changing only what its ticket may change; a criterion that needs edits owned by
   another ticket moves to that ticket or a later one. A mismatch goes back to the
-  spec as a clarification before publication, not into a ticket to be found during
-  execution.
+  spec as a clarification before publication.
 - Authoring or publishing implementation tickets does not change the parent spec,
   resolve decision tickets, or authorize implementation/training by itself. The
   Wayfinding lifecycle in `decision-tickets.md` applies to decision tickets, not implementation.
@@ -122,7 +110,7 @@ verifiable behavior. Reuse equivalent sections instead of duplicating text.
 | Inherited Direction | Extract relevant approved trade-offs and boundaries. Give each hard constraint with the reason the source states for it (what it guards against), so an executor can tell whether a later case is one it was meant to cover. Do not copy the whole spec or invent a direction the source never approved. |
 | What to build | Describe the observable behavior or deliverable, including verifiable outcomes for preparatory refactors. |
 | Scope and exclusions | Define responsibility and prevent incidental refactors, research expansion or changes to unrelated work. |
-| Blocked by | Identify actual prerequisite deliverables from the same implementation ticket store; do not copy decision-solving order. |
+| Blocked by | Identify actual prerequisite deliverables from the same implementation ticket store. |
 | Acceptance criteria | Provide checkable behavior and a reproducible verification route, not merely "matches spec" or "tests pass". |
 | Validation responsibility | Link each contract by ID to its spec clause instead of copying it; identify a closure owner where multiple tickets supply evidence. |
 
@@ -212,10 +200,7 @@ The local `Progress` extension has only three values:
 | `in-progress` | Claimed work, including implementation, testing, review and acceptance. |
 | `done` | Ticket acceptance and applicable workflow requirements met, with a recorded completion explanation. |
 
-New tickets record `Progress` explicitly. For compatibility, an official ticket
-without it and without a structured claim/completion record defaults to not
-started. If such records exist without a progress value, report ambiguity instead
-of guessing from prose or checked boxes. Do not write lifecycle values in `Status`.
+New tickets record `Progress` explicitly. Do not write lifecycle values in `Status`.
 
 Use `Claimed: YYYY-MM-DD <executor or session>` with `in-progress`. Keep the claim
 at completion for traceability. An active ticket lacking a claim is not free to
@@ -223,10 +208,9 @@ claim; show a warning. A claim with `not-started` is contradictory.
 
 Put the explicit completion explanation and evidence in `## Completion` (Chinese
 body), or the equivalent recognized headings `## 完成记录`, `## 完成说明`, or
-`## 完成结果`. A legacy `Completed:` field signals that progress cannot safely be
-assumed absent, but does not replace the completion explanation. A completion
-record with a non-done progress value is contradictory: move historical reports
-to clearly marked history/Comments when handing off unfinished work.
+`## 完成结果`. A completion record with a non-done progress value is
+contradictory: move historical reports to clearly marked history/Comments when
+handing off unfinished work.
 
 For an already approved implementation ticket, information gaps may change
 `Status` to `needs-info` while preserving progress and
@@ -236,9 +220,6 @@ blocks the ticket. When clarified, restore the appropriate ready role. `wontfix`
 means work is no longer executing. Do not use `done` to clear abandoned work.
 `done` combined with needs-info, needs-triage or wontfix is contradictory.
 
-A `done` or `wontfix` ticket is a closed record: never edit it, Comments included;
-follow it up through a new ticket or a question.
-
 - Do not put a spec version on tickets; every revision would then touch them all.
   At completion, recheck the ticket's clauses if the spec changed since the claim.
 - Shared code changed while a ticket is in progress does not edit other tickets.
@@ -246,21 +227,7 @@ follow it up through a new ticket or a question.
   recheck once the not-started tickets that use them, rewriting only clauses
   that became false.
 
-Accept both `Status: ...` and official `**Status:** ...` syntax, and similarly for
-the other metadata fields. Fields must be unique and explicit in the preamble;
-fenced code and quoted examples are not metadata.
-
-## External-request triage is a separate workflow
-
-Do not re-triage tickets generated from an approved spec by to-tickets. When a
-local file represents an incoming request being processed by triage, preserve
-that skill's requirements: exactly one category (bug/enhancement) and one state,
-AI-triage disclaimer, durable brief/comments, and its needs-info-to-needs-triage
-re-evaluation after a reporter replies unless the maintainer explicitly overrides.
-The implementation-resumption rule above does not bypass that re-evaluation.
-Category and triage notes remain ticket content, not extra execution stages.
-Remote PR-specific role meanings belong to a configured remote tracker; this
-local customization does not enable external-PR discovery or merging.
+Fields must be unique and explicit in the preamble.
 
 ## Prerequisites, frontier and anomalies
 
@@ -293,11 +260,6 @@ agent-grabbable set.
 - Missing/ambiguous prerequisites, duplicate IDs, cycles, self-dependencies, unknown
   values and contradictory fields are visible errors, not grounds to drop tickets
   or guess eligibility. Retain original values and stages.
-- Active/done tickets with unfinished prerequisites need an anomaly warning; the
-  board must not silently roll them back or use invalid completion to unlock work.
-- The board also keeps a ready, not-started ticket off the frontier while an
-  unresolved user question lists it, with a warning. This is a safeguard against a
-  missed `needs-info`, not a replacement for it.
 
 ## User questions
 
@@ -388,9 +350,7 @@ the user reads the same file.
    Fix standards violations and spec findings and rerun the affected tests; a smell
    may be declined with a reason in the completion record.
    Do not review again after the fixes. Keep the review reports under
-   `evidence/<NN>/`. A human review gate at the end of the ticket comes after these
-   fixes and any regeneration they require (review-planning.md, Where and when the
-   review sits). All of these remain in-progress; there is no separate
+   `evidence/<NN>/`. All of these remain in-progress; there is no separate
    awaiting-acceptance stage.
 3. Write the completion explanation with observed behavior, commands/results,
    artifact or commit references, limitations, validation-item outcomes, and any
@@ -517,8 +477,8 @@ with its reason, or the user directs it for that ticket.
   in every command (`git -C <worktree>`, `cd <worktree> && …`).
 - **Provisioning:** supply ignored resources (data, dependencies, build products,
   local configuration) by the project's worktree preparation instructions. Without
-  them, find and supply what the run needs, then propose recording the list in the
-  project instruction file.
+  them, find and supply what the run needs, then propose recording the list where
+  later runs will find it.
 
 1. **Claim** in the tracker checkout, committing only the ticket file:
    `Claimed: YYYY-MM-DD <executor> @ worktree <branch>`. The board shows it
@@ -580,16 +540,4 @@ wait.
 This defines where each executor works and where ticket state lives; it does not add
 remote PR handling or orchestration across executors.
 
-## Board and distribution boundaries
-
-Ticket state belongs only in ticket files; question files explain decisions and
-record answers, but do not replace ticket state. Label mappings are interpretation rules;
-spec/evidence links are references; maps, overviews and generated manifests are not
-state authorities. The board is read-only. Layout, colors, sorting and refresh
-belong in its design, without a separate definition of done or dependency semantics.
-
-Distribute these rules through `customize-issue-tracker`, preserving documented
-project differences. Rule installation does not modify official plugin caches,
-unrelated projects, models or existing ticket artifacts.
-
-<!-- customize-issue-tracker source: references/implementation-tickets.md 0d687501d78a -->
+<!-- customize-issue-tracker source: references/implementation-tickets.md 2dd7e88b2b6f -->

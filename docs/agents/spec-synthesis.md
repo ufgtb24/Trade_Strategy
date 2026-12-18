@@ -28,7 +28,7 @@ project's ticket numbers, decisions, or acceptance thresholds into that record.
 4. When the effort replaces an earlier spec or effort, that spec's approved
    decisions belong to the source set. List each one and give it a destination in
    the adoption table: adopted as is, adopted in a new form, or dropped with the
-   user's approval. Omission is not a destination.
+   user's approval.
 
 Start with traversal and indexing, rather than repeated keyword searches or
 comparing every whole ticket against every other ticket. Compare clauses within
@@ -144,4 +144,4 @@ instructions added to it and no commentary about it:
 
 The agent cannot start that skill itself; the user runs the line.
 
-<!-- customize-issue-tracker source: references/spec-synthesis.md 5ddd089c9aed -->
+<!-- customize-issue-tracker source: references/spec-synthesis.md 871904f0741d -->

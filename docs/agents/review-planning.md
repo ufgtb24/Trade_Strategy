@@ -1,13 +1,8 @@
 # Review planning for implementation tickets
 
-Read and apply this document whenever implementation tickets or `Blocked by`
-prerequisites are added, by any route: a breakdown (`to-tickets` or an equivalent
-workflow), a decision answer that proposes tickets, a follow-up to a closed
-ticket, a user question's resolution, or a scope adjustment. Draft the tickets and
-their prerequisites first, then apply this document before they are presented for
-review: finding a build-on point (Step 2) follows the prerequisites. This document
-settles where the user reviews results, so that the acceptance criteria carry the
-review and executors never decide it.
+This document settles where the user reviews implementation results whenever
+tickets or `Blocked by` prerequisites are added. Draft the tickets and their
+prerequisites first: finding a build-on point (Step 2) follows them.
 [implementation-tickets.md](implementation-tickets.md) governs everything else
 about the tickets.
 
@@ -15,15 +10,10 @@ Every ticket already gets checkable acceptance criteria, tests and an independen
 code review (implementation-tickets.md). This document adds only human review, and
 only where a wrong result would otherwise be built on.
 
-The user decides direction, not parameters (see User questions there): this
-document asks the user only where a wrong choice of review would be expensive, and
-fills in the rest from a recommendation the user can still change.
-
 ## When the source already says
 
 If the spec, a decision or an approved validation item already specifies how a
-result is reviewed, copy it into the ticket and skip the steps below for it. Do
-not ask again.
+result is reviewed, copy it into the ticket and skip the steps below for it.
 
 Project rules that force a review regardless of planning still apply. Account for
 them in the plan instead of planning a second review of the same thing.
@@ -103,11 +93,10 @@ a decision newly declares work outside tickets that consumes a result, also walk
 upstream from the new consumer along `Blocked by`, passing through tickets that
 would only rerun.
 
-For each upstream ticket carrying a `未安排人审：` line, ask whether a step of the
+For each upstream ticket carrying a `未安排人审：` line, check whether a step of the
 new consumer is that result's build-on point. If it is, add a human review gate: in
 the upstream ticket when it has not started (then check Make sure a gate holds);
 otherwise in the new consumer's ticket, immediately before its build-on step.
-Present the added gates in the same round as the new tickets or prerequisites.
 
 ## Make sure a gate holds
 
@@ -119,10 +108,11 @@ it reflects a real technical dependency; otherwise move the gate into that ticke
 just before its build-on step, as the second case of rule 1 in Where and when the
 review sits.
 
-## The recommendation
+## The review plan
 
 Write one for every human review gate, choosing the method from the ticket's
-content rather than from a fixed list:
+content rather than from a fixed list, and put it in the gate's line (Writing it
+into the ticket):
 
 - **What the review covers**: what the acceptance criteria check, what is left for
   the user, in one or two sentences.
@@ -139,33 +129,29 @@ content rather than from a fixed list:
   approves launching a long job; that approval is a separate question about the
   machine's time. On failure, fix within the ticket and review again, or return to
   the decision process if the fix changes an interface or an approved decision.
-- **Alternatives**: one or two other methods or timings with their cost, such as
-  merging into a later gate, or planning no gate and recording the part as
-  unreviewed.
 
-## Asking the user
+## Reporting to the user
 
-Ask in the round where the proposed tickets are reviewed, not in a separate round.
-Use the interactive question tool (AskUserQuestion in Claude Code): the
-recommended option first, labelled as recommended, then at most two alternatives
-and a "decide later" option; free-form answers go through the tool's own "Other".
-It takes at most four questions per call, so split larger rounds into several
-calls, keeping gates that share a build-on point together.
+Whether a result gets a gate, and how and when it is reviewed, follow from the
+ticket's content and its build-on point, which the drafting session has in view.
+Settle them by the steps above and write them into the tickets; asking per gate
+spends the user's attention on long text the user does not need to read.
 
-- **Human review gates: one question per gate.** The header names the ticket. The
-  question states what only the user can judge, the build-on point the review
-  protects, and the recommended method and timing. The recommended option's
-  description gives method, timing and cost; alternatives include planning no gate
-  (recording the part as unreviewed, with what that risks) or merging into a later
-  gate. Gates that share a build-on point go in the same call, and the question
-  says whether one review can cover them.
-- **Every other ticket: one question for the whole round.** The breakdown first
-  lists every other ticket on one line each: the ticket and either "no human
-  review" or its `未安排人审：` line with the reason. One question in the last call
-  then confirms them: "apply as listed" (recommended), or "change some" with ticket
-  numbers and changes written in "Other", most often adding a gate. If the
-  breakdown itself is approved through the question tool, fold this into that
-  question instead of asking separately.
+When the added tickets or prerequisites are presented (a breakdown, or a decision
+answer, follow-up or adjustment that adds them), report their review in one
+sentence that counts: of the N tickets, which stop before which step for the user
+to look at samples ("NN stops before X for you to look at samples", naming X, not
+"when done"); how many record `未安排人审：`, so that the rest carry nothing only
+the user can judge; which are human-driven (`ready-for-human`); and any gate added
+to an existing ticket (Adding tickets or prerequisites later), named the same way.
+It takes the place of per-ticket review lines. The counts matter because a ticket
+judged to hold nothing only the user can judge carries no line at all, and the
+fallback during execution (implementation-tickets.md, User questions) catches
+only `未安排人审：` lines and values marked 待验证: the count is the only place that
+judgment shows.
+
+Ask the user only requirement questions the session cannot settle, as short
+multiple-choice questions.
 
 ## Writing it into the ticket
 
@@ -183,12 +169,13 @@ are the only classification: do not add numbered levels.
   records a skipped review. The executor does not stop for it; later additions
   (Adding tickets or prerequisites later) and execution (implementation-tickets.md)
   read it.
-- Record in Comments where the review came from: copied from the source, chosen by
-  the user at breakdown, or written from the recommendation.
+- Record in Comments where the review came from: copied from the source, planned
+  by this document, or set by the user (an answer, or a change asked for after
+  the sentence in Reporting to the user).
 
 Reviews that only become apparent during execution follow implementation-tickets.md
 (User questions): an executor about to perform a build-on step on a result whose
 user-only part was never reviewed stops and asks. Anything else goes into the
 completion record's limitations.
 
-<!-- customize-issue-tracker source: references/review-planning.md b40ee56ae72a -->
+<!-- customize-issue-tracker source: references/review-planning.md 4c83e129dea8 -->

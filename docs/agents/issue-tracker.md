@@ -21,10 +21,12 @@ current branch. There is no GitHub Issues usage; do not reach for `gh`.
 Wayfinder decision tickets and implementation tickets use separate directories.
 The decision effort's `.scratch/<effort>/spec.md` remains the sole authoritative
 specification; tickets link its clauses rather than copy them, so each rule has
-one live text. Never edit closed tickets, resolved questions or synthesis
-records; they show what held then. While an effort has open work, rewrite its
-documents in place when false, without "read X as Y" layers, so they show what
-holds now.
+one live text. Never edit closed tickets (an implementation ticket is closed at
+`done` or `wontfix`) or their Comments, resolved questions, or synthesis records;
+they show what held then. Follow up a closed ticket through a new ticket or a
+question.
+While an effort has open work, rewrite its documents in place when false,
+without "read X as Y" layers, so they show what holds now.
 
 Each effort or feature store under `.scratch/` serves one piece of work. Once all
 its implementation tickets are done, everything in it, spec included, records what
@@ -87,7 +89,7 @@ frontiers; they do not claim, publish, complete or resolve tickets themselves.
 | Implementation | Development progress and executable frontier | Formal implementation `issues/*.md` and `questions/*.md` only | `python3 scripts/implementation_board.py .scratch/<effort>-implementation --serve` | http://127.0.0.1:8766 |
 
 Implementation triage mappings interpret names only; neither an overview nor a
-manifest supplies ticket state. Empty formal stores do not trigger draft publication.
+manifest supplies ticket state.
 Stop a foreground viewer with Ctrl-C; use each script's `--help` for optional
 arguments. Decision and implementation lifecycle semantics remain in their respective
 specialized ticket documents linked above.
@@ -95,4 +97,4 @@ specialized ticket documents linked above.
 Mechanism documents and reusable instructions are English; actual ticket prose
 and board interfaces are Chinese. Protocol identifiers remain unchanged.
 
-<!-- customize-issue-tracker source: references/issue-tracker-local.ours.md 4114b21d3b3d -->
+<!-- customize-issue-tracker source: references/issue-tracker-local.ours.md 9c9405ead57f -->
