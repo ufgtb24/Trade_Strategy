@@ -356,6 +356,14 @@ export function useLineDraft<D extends LineDraftCore>(host: LineDraftHost<D>) {
     return sh ? tagTitle(cutEnds(rec, sh, view.barDates, view.referenceNode)) : null
   }
 
+  /** 当前 app 在这只股票上切出的全部事件的起止(不分 node、不管在不在这一处、成没成买点)。 */
+  const currentSpans = computed(() => new Set((view.effectiveAnalysis?.events ?? [])
+    .map(e => `${view.barDates[e.start_idx]}|${view.barDates[e.end_idx]}`)))
+  /** 这一块存下的段当前 app 还切不切得出:版本换了,而且有一段在当前结果里找不到,才算已经不这样切。不分 node 地找:宁可
+   *  漏说也不错说。版本没换、这一处挂不了(现算的是别的 app)、没有现算结果:不算。 */
+  const recutOf = (b: AnnLineNode): boolean =>
+    canAttach.value && b.ver !== ver.value && b.seen.some(([s, e]) => !currentSpans.value.has(`${s}|${e}`))
+
   /** 行首上各块的样子(按行、按块;编辑器照它画)。 */
   const heads = computed<HeadView[][]>(() => {
     const d = draft.value
@@ -389,6 +397,7 @@ export function useLineDraft<D extends LineDraftCore>(host: LineDraftHost<D>) {
           waiting: isAwaited(d, b),
         },
         editable: canAttach.value && !buy,
+        recut: recutOf(b),
       }
     }))
   })

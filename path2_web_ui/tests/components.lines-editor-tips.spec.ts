@@ -1,6 +1,6 @@
 // 原话编辑器(src/components/LinesEditor.vue)悬停说明的两版:行首上每种控件(日期各状态、×n、deny、add 三态、补认日期、
 // dates、old、现象时段一块与它的起止、to_day 两态)、行号、`dates from`、`to feature` 都画出来,
-// 分别在 en、zh 下看悬停:没有拼坏的([object Object]、空串),两版不同;抽几句核对译文。
+// 分别在 en、zh 下看悬停:没有拼坏的([object Object]、空串),两版不同;抽几句核对译文。另核行首日期的来历(app、old 什么时候写)。
 import { describe, it, expect, afterEach } from 'vitest'
 import { mount, type VueWrapper } from '@vue/test-utils'
 import { nextTick } from 'vue'
@@ -18,7 +18,7 @@ const HEAD_OPS: HeadOps = {
 const end = (state: EndView['state'], day: string | null, app = '2025-01-06'): EndView => ({ day, state, app })
 const head = (over: Partial<HeadView>): HeadView => ({
   dialable: true, point: false, start: end('app', '2025-01-06'), end: end('app', '2025-01-08', '2025-01-08'),
-  groups: 0, group: 0, tag: null, buy: false, from: null, deny: false, add: null, editable: true, ...over,
+  groups: 0, group: 0, tag: null, buy: false, from: null, deny: false, add: null, editable: true, recut: false, ...over,
 })
 
 const LINES: DraftLine[] = [
@@ -67,6 +67,48 @@ function mountEditor(stretchRedrag: number | null = null) {
   })
 }
 const titles = (): string[] => w!.findAll('[title]').map(x => x.attributes('title')!)
+
+describe('行首日期的来历', () => {
+  const BLOCK = { node: 'step', seen: [['2022-07-25', '2022-07-26']] as [string, string][], ver: 'v1', seen_from: 'hit' as const }
+  const APP = { start: end('app', '2022-07-25', '2022-07-25'), end: end('app', '2022-07-26', '2022-07-26') }
+  const at = (h: Partial<HeadView>, block: object = BLOCK) => {
+    w = mount(LinesEditor, { attachTo: document.body, props: {
+      lines: [{ text: '07-25 到 08-01 阶跃上涨耗时较久', nodes: [block] }] as any, cur: 0, ops: OPS, tid: 't',
+      heads: [[head({ groups: 4, group: 0, ...h })]], headOps: HEAD_OPS } })
+    const of = (id: string) => w!.find(`[data-testid="t-head-${id}"]`)
+    return { src: of('src'), old: of('old'), text: w.get('[data-testid="t-head-block"]').text(),
+             date: w.findAll('[data-testid="t-head-date"]').map(x => x.attributes('title'))[0] }
+  }
+
+  it('没拨过:日期前写 app,悬停说不是你写的、哪一版切的;当前 app 还这样切,不写 old', () => {
+    const r = at(APP)
+    expect(r.text).toMatch(/^step\s*app\s*07-25→07-26/)
+    expect(r.src.attributes('title')).toBe('app: the app cut these dates, you did not write them; saved with this line as app v1 cut them')
+    expect(r.date).toMatch(/^start: 2022-07-25, cut by app v1\n/)
+    expect(r.old.exists()).toBe(false)
+  })
+  it('写下之后 app 换了版、已经不这样切(recut):再写 old,悬停说明', () => {
+    const r = at({ ...APP, group: -1, recut: true })
+    expect(r.src.exists()).toBe(true)
+    expect(r.old.attributes('title')).toBe('old: the app cut it this way when this line was written (app v1); '
+      + 'the current app no longer cuts step this way')
+  })
+  it('只是对不上这一处的哪一组(如他改过反馈的起止):不写 old', () => {
+    expect(at({ ...APP, group: -1 }).old.exists()).toBe(false)
+  })
+  it('他拨过或认可过一头:日期里有他的,不写 app、old', () => {
+    for (const h of [{ ...APP, end: end('moved', '2022-08-01', '2022-07-26') }, { ...APP, end: end('agree', '2022-07-26', '2022-07-26') }]) {
+      const r = at({ ...h, group: -1, recut: true })
+      expect([r.src.exists(), r.old.exists()]).toEqual([false, false])
+      w!.unmount()
+    }
+  })
+  it('日期收起、这一处没有它的事件(none):都不写', () => {
+    expect(at(APP, { ...BLOCK, show: false } as any).src.exists()).toBe(false)
+    w!.unmount()
+    expect(at({ start: null, end: null }, { ...BLOCK, seen: [] }).src.exists()).toBe(false)
+  })
+})
 
 describe('LinesEditor 的悬停说明两版', () => {
   it.each([null, 0])('每种控件在 en、zh 下都有说明,没有拼坏;两版不同(重拖第 %s 行)', async (redrag) => {
