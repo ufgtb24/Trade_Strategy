@@ -12,7 +12,7 @@ uv run python .claude/skills/annotation-round/scripts/round_state.py --pattern <
 
 ## 记下走到哪
 
-页头「下一步」一格和开头判断都照这里记的认：会话每条消息开头那句和页头说的是同一件事，磁盘上没记，页头就停在上一步。（P、G）
+页头「下一步」一格和开头判断都照这里记的认：磁盘上没记，页头就停在上一步。（P、G）
 
 ```bash
 S=.claude/skills/annotation-round/scripts/round_step.py

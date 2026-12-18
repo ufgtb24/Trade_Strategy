@@ -56,7 +56,8 @@ annotation-round 的会话侧命令 check.py handback(交还前的检查)、ques
 7. 每处挪出去的进了下一轮要做的事:下一轮开轮按毛病记录里 round 为「<pattern>/<round 名>」(move_out.bug_round)把这一轮
    挪出去的列回来(carried)。记着这一轮的 round 名、写法却不是这个的(只写 round 名、带 .json、带路径)拦:下一轮
    认不出它。别的 pattern 同名的一轮(<另一个 pattern>/<同一个 round 名>)不算。
-8. 给了交还那几句的,里面查到内部词(internal_words.py;pattern 名与 app 的 node 名放过)拦:改成他的话再交还。
+8. 给了交还那几句的,里面查到内部词(internal_words.py;pattern 名与 app 的 node 名放过)拦:改成他的话再交还;最后一段
+   里没有「现在要你做的：」或「现在不用你做什么」(NEXT_ACTION)的也拦:要他做什么埋在前面,他看完还得来问。会话平时每条消息的结尾照 SKILL.md「一轮四步」同样写,没有脚本经手,这里核不到。
 9. 上一轮挪出去、这一轮回来的那一处(round 文件 backlog.carried)这一轮有着落(spec §5.1「挪出去变成悄悄丢掉」;那一处的
    键怎么认见 move_out.py):反馈由第 3 项管(还在买就要有去处;这一处不能再挪,挪出去的命令拒第二次);题还在(摆着、
    答了或有结束方式);样本、图:贴着那张图(样本取样本日)有一道还摆着或这一轮摆的题、有一条这一轮写的说明(挪出去的
@@ -154,6 +155,7 @@ COUNTS = (("open_questions", "没答的题"), ("oldest_question_rounds", "最老
           ("handback_chars", "上一轮交还那几句的字数"), ("notes", "页面上贴的说明"),
           ("moved_out", "上一轮挪出去的处数"), ("stuck_feedback", "连着两轮以上没改好的反馈"))
 HANDBACK_SUFFIX = MO.HANDBACK_SUFFIX
+NEXT_ACTION = ("现在要你做的：", "现在不用你做什么")      # 给他的话结尾那一段的两种开头(SKILL.md「一轮四步」同样写)
 _FID = re.compile(r"f-[A-Za-z0-9]+-\d+")
 
 
@@ -626,10 +628,13 @@ def _save_changed(f: Facts, registry) -> Optional[int]:
 
 # check: form
 def _words_problems(f: Facts, handback: str) -> list[str]:
-    """第 8 项:交还那几句里没有内部词(pattern 名与这一版 app 的 node 名放过)。"""
+    """第 8 项:交还那几句里没有内部词(pattern 名与这一版 app 的 node 名放过),最后一段写着要他做什么。"""
     nodes = sorted({n for b in (f.new_buys or {}).values() if b is not None for n in b.node_names})
     words = internal_words.find(handback, (f.pattern, *nodes))
-    return [f"交还那几句里{internal_words.describe(words)}"] if words else []
+    out = [f"交还那几句里{internal_words.describe(words)}"] if words else []
+    if not any(w in re.split(r"\n\s*\n", handback.strip())[-1] for w in NEXT_ACTION):
+        out.append(f"交还那几句的最后一段没写要他做什么:结尾单独一段,写「{'」或「'.join(NEXT_ACTION)}」")
+    return out
 
 
 # check: verdict
