@@ -112,7 +112,7 @@ uv run python .claude/skills/annotation-round/scripts/check.py handback <R> [--t
 | 上一轮挪出去、这一轮回来的那一处还没有着落 | 照常做；做不了的，贴着它摆一道 `deferral` 题（[tool-bugs.md](tool-bugs.md)「回来的那一处」）（B） |
 | 回来的那一处又出了毛病，还没有贴着它的 `deferral` 题 | 照挪出去的命令打印的那条摆上，用业务话问他这一处怎么办（B、F） |
 | 挪出去的那条反馈，账本里引它的这一轮改了 | 撤回这处改动、照上一版：挪出去的那一处这一轮不改（P） |
-| 交还那几句里有内部词 | 改成他的话再跑（[remarks.md](remarks.md)「发给他的字查内部词」）（N） |
+| 交还那几句里有内部词，或最后一段没写要他做什么 | 改成他的话（[remarks.md](remarks.md)「发给他的字查内部词」）、补上，再跑（N、G） |
 
 - 「这一轮改了」按账本认：你改 app 时记下的条件（`from` 写着哪几条反馈）。改了却没记进账本的，检查认不出它改过。（O、B）
 - 只做一件事的一轮：定格时带 `--single-task cut`（只改切法）或 `--single-task tuning`（只调参），按设计不碰的反馈不算进「连着两轮」。（K、F）

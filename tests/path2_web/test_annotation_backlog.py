@@ -348,6 +348,23 @@ def test_a_blocked_positive_sample_needs_a_collision_question(env):
     assert not _has(_check(env, R).problems, "collision")
 
 
+SAID = "改了 1 处。\n\n**现在要你做的：刷新页面看新一版。** 别的不急。\n"      # 交得出去的交还那几句
+
+
+def test_handback_must_end_with_what_he_does_next(env):
+    """交还那几句的最后一段要写他现在该做什么:没写、只写在前面(结尾又说别的)都拦下、不存;写在最后一段、或写明不用他
+    做什么,放过。SKILL.md 里教的就是检查认的这两句。"""
+    _setup(env)
+    R, _ = _freeze(env, "2026-12-14-1")
+    buried = "（第 3 步：该你回一句话，回「好」我就改。）现在要你做的：回「好」。\n\n改了 1 处。\n\n页面上的题不用现在答。\n"
+    for text in ("改了 1 处。\n", buried):
+        out = _check(env, R, handback=text)
+        assert _has(out.problems, "最后一段没写要他做什么", "现在要你做的：", "现在不用你做什么") and out.saved is None
+    assert _check(env, R, handback="没有要处理的，现在不用你做什么。\n").saved is not None
+    skill = (Path(__file__).parents[2] / ".claude/skills/annotation-round/SKILL.md").read_text(encoding="utf-8")
+    assert all(f"「{w}」" in skill for w in B.NEXT_ACTION)
+
+
 def test_handback_numbers_and_saving(env):
     """交还那几句里的数:没答几道、牵涉哪几条反馈、做了哪几条待办、会话定的上限新加的;全过时存下交还那几句,已存过的
     不覆盖。"""
@@ -368,9 +385,9 @@ def test_handback_numbers_and_saving(env):
     bad = _check(env, R, handback="照 f-pc-1 改了 1 处，p 里 by_session 记了。\n")      # 票 10:交还那几句查内部词
     assert _has(bad.problems, "交还那几句里查到内部词：「f-pc-1」（反馈编号）、「by_session」（内部字段名）")
     assert bad.saved is None and not R.with_name(R.stem + B.HANDBACK_SUFFIX).exists()
-    out = _check(env, R, handback="改了 1 处。\n")
-    assert out.saved == R.with_name(R.stem + B.HANDBACK_SUFFIX) and out.saved.read_text(encoding="utf-8") == "改了 1 处。\n"
-    assert _has(_check(env, R, handback="又一遍").problems, "已经存过")
+    out = _check(env, R, handback=SAID)
+    assert out.saved == R.with_name(R.stem + B.HANDBACK_SUFFIX) and out.saved.read_text(encoding="utf-8") == SAID
+    assert _has(_check(env, R, handback=SAID).problems, "已经存过")
 
 
 
@@ -384,12 +401,12 @@ def test_handback_saves_how_many_changed_as_version_diff_counts_it(env):
     out = _check(env, R)
     assert out.ok and out.saved is None and out.changed is None, out.problems
     assert not round_step.changed_path(R).exists()
-    out = _check(env, R, handback="改了 2 处。\n")
+    out = _check(env, R, handback=SAID)
     expected = len(VD.feedback_changes(VD.compare(P, R, cfg=env.cfg, registry=env.registry)))
     assert expected == 2 and out.changed == expected and round_step.changed_of(R) == expected
     assert round_step.numbers(_rounds(env), P) == round_step.Numbers(ordinal=2, round="2026-12-14-1", round_ordinal=1,
                                                                      changed=2)
-    assert _has(_check(env, R, handback="又一遍").problems, "已经存过") and round_step.changed_of(R) == 2
+    assert _has(_check(env, R, handback=SAID).problems, "已经存过") and round_step.changed_of(R) == 2
 
 
 def test_handback_of_a_round_without_a_previous_version_saves_no_count(env):
@@ -403,7 +420,7 @@ def test_handback_of_a_round_without_a_previous_version_saves_no_count(env):
     assert json.loads(R.read_text(encoding="utf-8"))["app_id"] is None
     _setup(env)
     L.before_path(R).write_text(_mfile().read_text(encoding="utf-8"), encoding="utf-8")
-    out = _check(env, R, handback="第一版。\n")
+    out = _check(env, R, handback=SAID)
     assert out.ok and out.saved is not None and out.changed is None, out.problems
     assert not round_step.changed_path(R).exists() and round_step.numbers(_rounds(env), P).changed is None
 
