@@ -2,7 +2,7 @@
   <div ref="root" class="ln-list" :data-testid="`${tid}-lines`">
     <div v-for="(line, i) in lines" :key="ids[i] ?? `x${i}`" :class="['ln', { cur: i === cur }]" :data-testid="`${tid}-line`"
          :data-line="i">
-      <span v-if="lines.length > 1" class="ann-sym ln-no" :title="tipText(LINE_NO_TIP)">{{ i + 1 }}</span>
+      <span v-if="lines.length > 1" class="ann-sym ln-no" :title="tipText(pageLineNo(line.text, i) ? LINE_NO_TIP : null)">{{ pageLineNo(line.text, i) }}</span>
       <div class="ln-body">
         <div v-if="line.nodes.length || line.stretch" class="ann-row ln-head" :data-testid="`${tid}-head`"
              :title="tipText(headHint(line))">
@@ -185,7 +185,7 @@
  * - ↑ 在一行开头、↓ 在一行末尾:换到上一行末尾、下一行开头。
  * 粘贴带换行的字按换行拆成几行(光标落在粘贴的字之后;粘进来的都是普通字,原子不随剪贴板走)。
  * Enter、Esc 归装它的一方(反馈面板在 window 捕获阶段截下)。
- * 行号只是显示、不存,只有一行时不显示。focusLine(i, caret) 把光标放进第 i 行(caret 不给为行末)。
+ * 行号只是显示、不存,只有一行时不显示,这一行自己开头打了同一个序号时也不显示(annotate/draftLines.ts 的 pageLineNo)。focusLine(i, caret) 把光标放进第 i 行(caret 不给为行末)。
  * single(副图上起的切法记录那句话):只有一行、只写字——Shift+Enter 不另起行,粘贴、拖进来的换行换成空格,
  * 没有 `to feature`、`to text`,Alt+M 不标原子。
  *
@@ -322,7 +322,7 @@
  * 行下的 `<tid>-foreign`(data-line)与里面的股票 `<tid>-foreign-symbol`。
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
-import type { DraftLine, DraftStretch } from '../annotate/draftLines'
+import { pageLineNo, type DraftLine, type DraftStretch } from '../annotate/draftLines'
 import {
   featureMarks, foreignDates, formerFeature, glossOf, hintQuery, matchParts, nodeHints, reuseOf, seenOf, triggerHints,
   triggerQuery, typedHints,
@@ -437,7 +437,7 @@ const props = withDefaults(defineProps<{
 }>(), { tid: 'lines', placeholder: '', maxLineH: NOTE_MAX_H, historyKey: 0, hints: null, foreign: () => [],
         stretchRedrag: null, single: false })
 
-const LINE_NO_TIP = bi('line number (only shown, not saved)', '行号（只是显示，不存）')
+const LINE_NO_TIP = bi('line number (added by the page, not saved)', '行号（页面加的，不存）')
 /** 主动引用的悬停(该往里放什么) */
 const ATOM_WHAT = bi("Mark as a 特征 what can be seen on the chart; write why it is bad in this place's own words",
   '标成特征的是图上看得见的东西；为什么不好，用这一处自己的话写')

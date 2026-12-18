@@ -315,6 +315,15 @@ describe('FeedbackPanel · 样子', () => {
     expect(fb.panel?.lines.map(l => l.text)).toEqual(['第一行', '第二行'])
     expect(w!.findAll('[data-testid="feedback-note"]').map(t => (t.element as HTMLTextAreaElement).value)).toEqual(['第一行', '第二行'])
     expect(w!.findAll('.ln-no').map(x => x.text())).toEqual(['1', '2'])
+    expect(w!.findAll('.ln-no')[0].attributes('title')).toBe('line number (added by the page, not saved)')
+    // 他自己打了同一个序号的那一行,页面不再写一遍;他的字不动
+    await w!.findAll('[data-testid="feedback-note"]')[0].setValue('1. 第一行')
+    await flushPromises()
+    expect(w!.findAll('.ln-no').map(x => x.text())).toEqual(['', '2'])
+    expect(w!.findAll('.ln-no')[0].attributes('title')).toBeFalsy()
+    expect(noteOf(fb)).toBe('1. 第一行\n第二行')
+    await w!.findAll('[data-testid="feedback-note"]')[0].setValue('第一行')
+    await flushPromises()
     expect(noteOf(fb)).toBe('第一行\n第二行')
   })
 

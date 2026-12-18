@@ -24,7 +24,7 @@
       <div v-if="lineNos.length" class="peek-lines" data-testid="peek-lines">
         <div v-for="k in lineNos" :key="k" class="peek-line" data-testid="peek-line" :data-line="k"
              :title="rawTip(lineText(place.lines[k]))">
-          <span v-if="numbered" class="ann-sym peek-no">{{ k + 1 }}</span>
+          <span v-if="numbered" class="ann-sym peek-no">{{ pageLineNo(lineText(place.lines[k]), k) }}</span>
           <div class="peek-body" data-testid="peek-body"><template v-for="(g, m) in segsOf(k)" :key="m"><span
             v-if="g.kind !== 'text'" :class="segClass(g)" :data-testid="`peek-body-${g.kind}`" :data-atom="g.kind === 'atom' ? g.text : undefined"
             :data-text="g.text" :data-click="String(g.click)" :data-link="g.link ?? ''" :title="tipText(segTitle(g))"
@@ -96,6 +96,7 @@ import { useAnnotationStore } from '../stores/annotation'
 import { useFeedbackStore } from '../stores/feedback'
 import { blindExitsToggled, peekLineNos, peekLineSegs, peekMarks, type PeekKind, type PeekSeg } from '../annotate/atomPeek'
 import { feedbackStatusTip } from '../annotate/feedback'
+import { pageLineNo } from '../annotate/draftLines'
 import { lineText } from '../annotate/model'
 import { bi, biJoin, rawTip, tipText, type Bi } from '../i18n/tipText'
 import { useFloatingPanel, type PanelRect } from './useFloatingPanel'

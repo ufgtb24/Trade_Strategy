@@ -5,13 +5,22 @@
 import { describe, it, expect } from 'vitest'
 import {
   blankLine, draftNodes, draftStretch, draftText, fromNote, fromStored, hasHeads, mergeUp, needsLines, optionalNoteContent,
-  placeStretch, saveable, setStretch, setText, splitLine, storedStretch, toggleNode, toStoredLines, linesToStore,
+  pageLineNo, placeStretch, saveable, setStretch, setText, splitLine, storedStretch, toggleNode, toStoredLines, linesToStore,
   type DraftLine,
 } from '../src/annotate/draftLines'
 import { linesNote, type AnnLine, type AnnLineNode } from '../src/annotate/model'
 
 const block = (node: string): AnnLineNode => ({ node, seen: [['2025-01-02', '2025-01-03']], ver: 'v1', seen_from: 'hit' })
 const line = (text: string, ...nodes: string[]): DraftLine => ({ text, nodes: nodes.map(block) })
+
+describe('行号:页面写的和用户自己打的不叠在一起', () => {
+  it('这一行自己开头打着同一个序号:页面不再写;没打、打的是别的号、只是小数或日期开头:照写', () => {
+    expect(['1. 阶跃终点不对', ' 1、阶跃终点不对', '1)阶跃终点不对'].map(t => pageLineNo(t, 0))).toEqual(['', '', ''])
+    expect(pageLineNo('2. 07-25 到 08-01 阶跃上涨耗时较久', 1)).toBe('')
+    expect(['阶跃终点不对', '1.5 倍都没到', '07-25 到 08-01', '2. 阶跃终点不对', ''].map(t => pageLineNo(t, 0)))
+      .toEqual(['1', '1', '1', '1', '1'])
+  })
+})
 
 describe('挂 node:点 node 按钮(总是当前行,不另起一行)', () => {
   it('当前行还没写字:加到这一行的行首;再点一个也加在同一行', () => {
