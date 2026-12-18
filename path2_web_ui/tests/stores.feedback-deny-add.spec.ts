@@ -357,6 +357,28 @@ describe('这一处当前版已不买时:见到的段的退路', () => {
     expect(fb.panelHeads[0][0]).toMatchObject({ from: 'candidate', groups: 2, group: 1, dialable: true })
   })
 
+  it('recut:换了版、存下的段当前 app 切不出来才算;段还切得出、版本没换(只是改了起止,对不上组)、没有当前版可比都不算', async () => {
+    const at = async (nodes: unknown[], extra: Record<string, unknown> = {}) => {
+      setActivePinia(createPinia())
+      const s = await setup(withCharts([oldFeedback('f-pc-1', '2025-01-08', { note: '一', lines: [{ body: ['一'], nodes }], ...extra })]))
+      s.fb.open({ id: 'f-pc-1' })
+      return s
+    }
+    const step = (seen: [string, string][], ver: string) => ({ node: 'step', seen, ver, ref: REF, seen_from: 'hit' })
+    const gone: [string, string][] = [['2025-01-03', '2025-01-06']]
+    const { fb, view } = await at([step(gone, 'v0'), step(STEP_SEEN, 'v0')])
+    expect(fb.panelHeads[0].map(h => h.recut)).toEqual([true, false])
+    view.setLinkedRun({ ...run(), scan: { end_node: 'plateau.today', app_ver: null } })   // 现算结果没带版本:没得比
+    await settle()
+    if (!fb.panel) fb.open({ id: 'f-pc-1' })                                          // 换了现算结果面板会关:重开
+    expect(fb.panelHeads[0].map(h => h.recut)).toEqual([false, false])
+    // 起止改到只剩一个买点日以外的一段:块里两段照旧,组按新范围重连、对不上;app 没换版,不算
+    const both: [string, string][] = [['2025-01-02', '2025-01-08'], ['2025-01-02', '2025-01-14']]
+    const r = await at([{ node: 'plateau', seen: both, ver: 'v1', seen_from: 'hit' }], { target: 'range' })
+    expect(r.fb.panelHeads[0][0]).toMatchObject({ group: -1, recut: false })
+    expect(r.fb.panelHeads[0][0].groups).toBeGreaterThan(0)
+  })
+
   it('以前那一版取的块,当前版这一处只剩候选:拨的那一下换成相交的候选组(版本、来源跟着换)', async () => {
     const lined = oldFeedback('f-pc-1', '2025-01-14', { note: '一', lines: [{ body: ['一'], nodes: [
       { node: 'step', seen: STEP_SEEN, ver: 'v0', ref: REF, seen_from: 'hit' }] }] })

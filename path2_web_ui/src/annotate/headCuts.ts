@@ -100,7 +100,9 @@ export interface AddView { on: boolean; start: string | null; end: string | null
  * - buy:买点 node(只能挂、不能拨,悬停指向正样本);from:见到的段从哪来(块存下的 seen_from,空白为 null);
  * - deny:对着的是不是否认(没有事件的块、买点 node 不能否认,为 null);add:补认的样子(只给装编辑器的一方能补认的
  *   none 块和已经对着一份补认的块,别的块、买点 node 为 null;stores/lineDraft.ts 的 showsAdd);
- * - editable:否认、补认点不点得了(有这只股票这一次的现算结果、不是买点 node)。
+ * - editable:否认、补认点不点得了(有这只股票这一次的现算结果、不是买点 node);
+ * - recut:块存下的段是以前那一版 app 切的,当前 app 在这只股票上已经切不出其中某一段(stores/lineDraft.ts 的 recutOf);
+ *   没有当前结果可比为 false。和 group 为 -1 不同:他改了反馈的起止,组按新范围重连,app 没换也会对不上组。
  */
 export interface HeadView {
   dialable: boolean
@@ -115,6 +117,7 @@ export interface HeadView {
   deny: boolean | null
   add: AddView | null
   editable: boolean
+  recut: boolean
 }
 
 /** 几段日期的外包络;没有段为 null。 */

@@ -11,13 +11,15 @@
                   :data-from="b.seen_from ?? ''" :data-show="String(b.show !== false)" :title="tipText(blockHint(b, headOf(i, j)))">
               <span>{{ b.node }}</span>
               <template v-if="b.show !== false">
+              <span v-if="byApp(b, headOf(i, j))" class="ln-src" :data-testid="`${tid}-head-src`" :data-node="b.node"
+                    :title="tipText(srcTitle(b))">app</span>
               <span v-if="headOf(i, j)?.start" :class="['ln-dates', { 'is-denied': headOf(i, j)!.deny }]">
                 <template v-for="which in endsOf(i, j)" :key="which">
                   <span v-if="which === 'end'" class="ln-arrow">→</span>
                   <span class="ln-date" :class="`is-${headOf(i, j)![which]!.state}`" :tabindex="headOf(i, j)!.dialable ? 0 : -1"
                         :data-testid="`${tid}-head-date`" :data-node="b.node" :data-end="headOf(i, j)!.point ? 'day' : which"
                         :data-state="headOf(i, j)![which]!.state" :data-day="headOf(i, j)![which]!.day ?? ''"
-                        :title="tipText(dateTitle(headOf(i, j)!, which))"
+                        :title="tipText(dateTitle(b, headOf(i, j)!, which))"
                         @focus="ops.focus(i)" @keydown="onDateKey(i, j, which, $event)" @wheel="onDateWheel(i, j, which, $event)"
                   >{{ dayText(headOf(i, j)![which]!.day) }}<span v-if="headOf(i, j)![which]!.state === 'agree'"
                                                                 class="ln-agree">agree</span></span>
@@ -27,6 +29,8 @@
               <span v-else class="ann-nil">none</span>
               <span v-if="b.seen_from === 'old'" class="ln-old" :data-testid="`${tid}-head-old`" :data-node="b.node"
                     :title="tipText(oldTitle(b))">old</span>
+              <span v-else-if="headOf(i, j)?.recut && byApp(b, headOf(i, j))" class="ln-old" :data-testid="`${tid}-head-old`" :data-node="b.node"
+                    :title="tipText(recutTitle(b))">old</span>
               </template>
               <button v-if="headOps?.show" type="button" class="ln-ctl" :data-testid="`${tid}-head-show`" :data-node="b.node"
                       :data-on="String(b.show !== false)" :title="tipText(b.show === false ? SHOW_OFF_HINT : SHOW_ON_HINT)"
@@ -290,9 +294,11 @@
  * - `deny`(有事件的块,买点 node 没有):否认这一块,日期划掉,再点就点掉;悬停写明「不该单独算一次」怎么说;
  * - `add`(heads 里这一块的 add 不为 null 时:装它的一方能补认的 none 块,或这一块已对着一份补认;买点 node 没有):补认,
  *   点了等你在主图上拖一段(按钮虚线框),拖了日期写在它后面(点日期重新拖),再点就点掉;
- * - 见到的段是写反馈那一版存下的(seen_from old)时块上写 `old`;候选来的只在悬停里写;
+ * - 两头都没拨过(也没认可)的日期是 app 切的、不是用户写的:前面写 `app`(byApp),悬停写是哪一版切的。日期随这一行存下,
+ *   不按当前版重取:app 换了版、已经切不出存下的段时(HeadView 的 recut)后面再写 `old`;
+ * - 见到的段是写反馈那一版存下的(seen_from old)时块上也写 `old`(悬停不同);候选来的只在悬停里写;
  * - `dates`(装它的一方给了 headOps.show 时):只显示 / 收起这一块的日期(块上的 show),别的都不变;收起时日期、`none`、
- *   `old`、补认的日期都不画,悬停写明只是没显示、切法还在。
+ *   `app`、`old`、补认的日期都不画,悬停写明只是没显示、切法还在。
  * 现象时段(这一行的 stretch;只有反馈的行有,存储不许正样本带):行首最后一块写 `stretch` 和起止(单日只写一个日子;
  * 终点到当天写成 `MM-DD→`,后面的 `to_day` 按下)。点起止重新在主图上拖一段(stretchRedrag 是正在重拖的那一行,
  * 起止虚线框),点 `to_day` 切换终点到当天。一行既挂 node 又挂现象时段时,行首的悬停写引用按哪段读(D7)。
@@ -301,7 +307,7 @@
  * (data-node)、一头的日期 `<tid>-head-date`(data-node、data-end 为 start / end,点事件为 day;data-state 为
  * app / agree / moved;data-day 是这一头写的日子,开口又没动为空)、`<tid>-head-groups`(×n,data-group 是绑的第几组)、
  * `<tid>-head-tag`(≠app)、`<tid>-head-deny`(data-on)、`<tid>-head-add`(data-on、data-waiting)、
- * `<tid>-head-add-dates`(data-start、data-end)、`<tid>-head-old`、`<tid>-head-show`(dates,data-on 是日期显示着);
+ * `<tid>-head-add-dates`(data-start、data-end)、`<tid>-head-src`(app)、`<tid>-head-old`、`<tid>-head-show`(dates,data-on 是日期显示着);
  * 块上 data-from 是见到的段从哪来(空白为空)、data-show 是日期显示着;现象时段 `<tid>-head-stretch`
  * (data-start;data-end,到当天时为空;data-to-day)、它的起止 `<tid>-stretch-dates`(data-waiting)、`<tid>-stretch-to-day`
  * (data-on);
@@ -584,16 +590,29 @@ function oldTitle(b: AnnLineNode): Bi {
     + `these are the segments saved with this feedback (app ${b.ver})`,
     `old：当前 app 在这里不买，也没有带 ${b.node} 的候选；这些是这条 feedback 存下的各段（app ${b.ver}）`)
 }
+/** 块上的日期全是 app 切的(两头都没拨过、没认可;装它的一方没给样子时照存下的段显示,也算)。 */
+const byApp = (b: AnnLineNode, h: HeadView | null): boolean =>
+  b.seen.length > 0 && (!h?.start || (h.start.state === 'app' && (h.point || h.end?.state === 'app')))
+/** `app` 的悬停:日期是谁写的(版本号是数据) */
+function srcTitle(b: AnnLineNode): Bi {
+  return bi(`app: the app cut these dates, you did not write them; saved with this line as app ${b.ver} cut them`,
+            `app：这里的日期是 app 切的，不是你写的；随这一行存下的是 app ${b.ver} 的切分`)
+}
+/** 换了切分之后那个 `old` 的悬停 */
+function recutTitle(b: AnnLineNode): Bi {
+  return bi(`old: the app cut it this way when this line was written (app ${b.ver}); the current app no longer cuts ${b.node} this way`,
+            `old：写这一行时 app 是这样切的（app ${b.ver}）；当前 app 已经不这样切 ${b.node}`)
+}
 const spanText = (a: string, b: string): string => (a === b ? a.slice(5) : `${a.slice(5)}→${b.slice(5)}`)
 
 const headOf = (i: number, j: number): HeadView | null => props.heads?.[i]?.[j] ?? null
 /** 一块要画的头:点事件只有一个日子 */
 const endsOf = (i: number, j: number): HeadEnd[] => (headOf(i, j)?.point ? ['start'] : ['start', 'end'])
 const dayText = (d: string | null): string => (d ? d.slice(5) : '…')
-/** 一头日期的悬停:这一头现在怎样、app 那天,和怎么拨 */
+/** 一头日期的悬停:这一头现在怎样、app 那天(没拨过的写是哪一版切的),和怎么拨 */
 const DENIED_HINT = bi('denied: take the deny back to move it', '已 deny：撤回 deny 才能拨')
 const NOT_RUN_HINT = bi('can be moved once the app has run on this symbol', '等 app 在这只股票上跑完才能拨')
-function dateTitle(h: HeadView, which: HeadEnd): Bi {
+function dateTitle(b: AnnLineNode, h: HeadView, which: HeadEnd): Bi {
   const e = h[which]!
   const name = h.point ? 'day' : which
   const now = e.state === 'moved' ? bi(`${name}: yours ${e.day}; the app's day here ${e.app}`,
@@ -602,7 +621,7 @@ function dateTitle(h: HeadView, which: HeadEnd): Bi {
                                `${name}：agree，app 这里切得对（${e.app}）`)
       : e.day === null ? bi(`${name}: the app cuts this end differently across the hits here; the first move starts from ${e.app}`,
                             `${name}：这里几个 hit 里 app 对这一头切得不一样；第一次拨从 ${e.app} 开始`)
-        : bi(`${name}: the app's day here, ${e.app}`, `${name}：app 在这里的那天，${e.app}`)
+        : bi(`${name}: ${e.app}, cut by app ${b.ver}`, `${name}：${e.app}，app ${b.ver} 切的`)
   const how = h.buy ? BUY_HINT : h.deny ? DENIED_HINT : h.dialable ? DIAL_HINT : NOT_RUN_HINT
   return biJoin([now, how], '\n')
 }
@@ -1616,7 +1635,8 @@ defineExpose({ focusLine, growAll, takeEnter })
 .ln-ctl.waiting { border: 1.5px dashed var(--ink); }
 /* 否认着:日期划掉 */
 .ln-dates.is-denied { text-decoration: line-through; }
-/* old:见到的段是写反馈那一版存下的 */
+/* app:日期是 app 切的;old:见到的段是写反馈那一版存下的,或当前 app 已经不这样切 */
+.ln-src { font-size: 0.85em; cursor: help; }
 .ln-old { font-size: 0.85em; text-decoration: underline dotted; cursor: help; }
 /* ≠app:和 app 现在的切法不同,白底黑框的小标签(悬停写差几根) */
 .ln-tag { padding: 0 3px; border: 1.5px solid var(--ink); border-radius: 3px; background: #fff; cursor: help; }
