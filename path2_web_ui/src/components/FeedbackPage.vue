@@ -14,7 +14,9 @@
     </div>
     <span v-if="!rows.length" class="ann-nil" data-testid="feedback-empty">empty</span>
     <!-- data-feedback-keep(页头按钮、各组的小三角):作答面板开着时收起、展开不算「点面板外」,面板不关 -->
-    <div v-else class="ann-hdr">
+    <div v-else class="ann-hdr fb-bar" data-testid="feedback-bar">
+      <span v-for="t in LEGEND" :key="t.tone" :class="['fb-swatch', t.tone]" data-testid="feedback-legend"
+            :data-tone="t.tone" :title="tipText(t.tip)" />
       <span class="ann-grow" />
       <button type="button" class="ann-btn" data-testid="feedback-collapse-all" data-feedback-keep
               :data-all-collapsed="String(allCollapsed)" :title="tipText(allCollapsed ? EXPAND_ALL_TIP : COLLAPSE_ALL_TIP)"
@@ -168,12 +170,14 @@
  * - 排序(annotate/feedback.ts 的 sortFeedbackGroups):有朱红的组在前、其次有 unjudged 或不买了却还挂着原因标签的,其余在后;
  *   同档的组、组内各处都按这三档,再按股票、日期;
  * - 每处一行:股票、日期范围、状态(后端状态接口给的 matched / unjudged / unmatched;还没取到或读不到行情为 null,
- *   悬停写原因;取到了悬停写按天拆开的来由,同图上记号的悬停);行底分三档(annotate/feedback.ts 的 feedbackTone):朱红 = app 还在买你说不该买的日子(接口给的 red)、
- *   浅蓝 = 改好了(不买了且没挂原因标签,或定义改过)、浅黄 = 还没评(unjudged:同一次形状上还在买你没评过的日子,
- *   等你逐天判)或说不准(不买了却挂着原因标签、状态没取到;两者状态文字分开写),一律黑字;
+ *   悬停写原因;取到了悬停写按天拆开的来由,同图上记号的悬停);行底分四档(annotate/feedback.ts 的 feedbackTone):朱红 = app 还在买你说不该买的日子(接口给的 red)、
+ *   浅黄 = 还没评(unjudged:同一次形状上还在买你没评过的日子,等你逐天判)、浅蓝 = 改好了(不买了且没挂原因标签,或
+ *   定义改过)、白底深灰边 = 没有定论(不买了却挂着原因标签、状态没取到),一律黑字;
  *   接口给了会话原因标签 tag 的行照着挂(白底蓝描边,同 unmapped;挂不挂由后端判,悬停逐个取值写意思)——
  *   含 redefined:定义改过的那条 matched 了也不红,标签说明为什么不红;unmatched 而挂着标签的,是那一处
  *   不买了、但会话说原来的毛病还在;
+ * - 列表上面一行(.fb-bar,滚动时停在页签下面):左边四个小色块,各一档行底,不写字,悬停写这一档的含义(LEGEND;四块
+ *   始终都在,不看列表里有没有那一档),右边 collapse all;
  * - 页头:mapping 会话段有形状问题时一行 session ledger: <原因>(悬停写全);状态正在取时 loading;
  * - 点一行(annotate 下也一样,先切进 compare;当前 pattern 没有能用的 app 时只在 annotate 里打开那只股票):在 compare 里打开那只股票,图窗包住那段日期,当前日竖线停在范围起点,选中那条(图上记号描黑粗边、
  *   另有一条贯穿主副图的竖带;落点见 stores/landing.ts);行上 edit 同样落过去,落下后在那条记号旁打开作答面板
@@ -247,6 +251,7 @@ import { RENAME_TIP, RENAME_TWO_TIP } from './renameTips'
 import { trimName } from '../annotate/mentions'
 import { isOwnFeedback, type AnnFeedback } from '../annotate/model'
 import { UNMAPPED_EDGE, VERMILION } from '../render/annotateLanes'
+import { FEEDBACK_EDGE } from '../render/feedbackStrip'
 import { bi, biJoin, rawTip, tipText, type Bi } from '../i18n/tipText'
 
 const ann = useAnnotationStore()
@@ -263,9 +268,11 @@ const rs = useRemarksStore()
 const RED_BG = VERMILION
 // 改好了的行底:冷色,和朱红冷暖相反;比白底深一档,和组头、理由的白 / 浅灰分得开,仍能放黑字(色值待验证)
 const FIXED_BG = '#9DC8E8'
-// 说不准、还没评的行底:中等深度的黄,和朱红同是暖色但亮得多,和浅蓝冷暖相反;不取更淡的奶油黄,那种和理由的
-// 浅灰底深浅相近、分不出来(色值待验证)。两者同一种底色,靠状态文字(unjudged / unmatched、null)分开
-const UNSURE_BG = '#F5D76E'
+// 还没评的行底:中等深度的黄,和朱红同是暖色但亮得多,和浅蓝冷暖相反;不取更淡的奶油黄,那种和理由的
+// 浅灰底深浅相近、分不出来(色值待验证)
+const UNJUDGED_BG = '#F5D76E'
+// 没有定论的行:白底,比另外三种都亮;组里也是白底,靠深灰描边认(同图上常色记号的描边)
+const UNSURE_EDGE = FEEDBACK_EDGE
 const TAG_EDGE = UNMAPPED_EDGE
 
 const rows = computed(() => ann.feedbackOfPattern().filter(r => isOwnFeedback(r.feedback)))
@@ -335,7 +342,20 @@ const sessionProblemTip = computed<Bi | null>(() =>
   appLink.mapping?.session_problem_bi ?? (sessionProblem.value ? biJoin([sessionProblem.value]) : null))
 
 const st = (r: FeedbackRow) => fb.statusById[r.feedback.id]
-/** 行的颜色档:red 朱红、fixed 浅蓝、unjudged 与 unsure 浅黄(见 feedbackTone)。 */
+/** 列表上面的小色块:行底的四档与各自的含义(档怎么分见 feedbackTone;色值和行底是同一条样式)。 */
+const LEGEND: readonly { tone: ReturnType<typeof feedbackTone>; tip: Bi }[] = [
+  { tone: 'red', tip: bi('red (matched): the app still buys on days you said it should not buy',
+                         '红（matched）：app 还在你说不该买的日子买') },
+  { tone: 'unjudged', tip: bi('yellow (unjudged): waiting for you to judge — the app still buys on days of the same shape you have not judged yet',
+                              '黄（unjudged）：等你判——app 在同一次形状上还在买，但那几天你没评过') },
+  { tone: 'fixed', tip: bi('blue: fixed\n· unmatched, no tag: the app no longer buys there\n· matched, tagged redefined: it still buys, '
+    + 'but you changed the 定义, so it is not counted against the app',
+                           '蓝：改好了\n· unmatched、没挂标签：app 不买了\n· matched、挂着 redefined：还在买，但你改过定义，不算 app 的错') },
+  { tone: 'unsure', tip: bi('white, dark gray edge: no conclusion\n· unmatched, with a tag: the app no longer buys there, but the session '
+    + 'marked that the problem is still there\n· null: the status could not be read, or is not read yet',
+                            '白底深灰边：没有定论\n· unmatched、挂着标签：app 不买了，但会话标记说原来的毛病还在\n· null：状态没读到，或还没取到') },
+]
+/** 行的颜色档:red 朱红、unjudged 浅黄、fixed 浅蓝、unsure 白底深灰边(见 feedbackTone)。 */
 const toneOf = (r: FeedbackRow) => feedbackTone(st(r))
 const statusOf = (r: FeedbackRow) => st(r)?.status ?? null
 /** 状态的悬停:没取到、读不到行情的原因,或按天拆开的来由(同图上记号的悬停)。 */
@@ -510,11 +530,20 @@ function edit(r: FeedbackRow): void {
 <style scoped>
 /* 字体与色值见 App.vue 的 :root 变量;文字一律黑,颜色只在行底、描边与标签描边上 */
 .fb-head { margin: 0 0 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: help; }
+/* 色块与 collapse all 那一行:往下滚时停在页签下面(页签的高 --tabs-h 见 AnnotationSidebar.vue);白底盖住滚过去的行,
+   左右各伸出 8px(侧栏内容的边距),选中行描在行外的粗边也盖住 */
+.feedback-page { --fb-bar-h: 28px; }
+.fb-bar {
+  position: sticky; top: var(--tabs-h, 0px); z-index: 1; height: var(--fb-bar-h);
+  margin: -4px -8px 2px; padding: 4px 8px; background: #fff;
+}
+.fb-swatch { width: 16px; height: 16px; border: 1px solid; border-radius: 3px; cursor: help; }
 .fb-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 /* 一组 = 一个特征、一行或一个旧 issue:深色细框圈住,组头在上(白底)、各处一行在下 */
 .fb-group {
   display: flex; flex-direction: column; gap: 3px; padding: 4px;
   border: 1px solid var(--line-strong); border-radius: 5px; background: #fff;
+  scroll-margin-top: calc(var(--tabs-h, 0px) + var(--fb-bar-h) + 4px);   /* 定位滚过来时,组头不被停在顶上的两行盖住 */
 }
 /* 定位过来的那一组:描一圈虚线粗边,闪一下就没(和选中的实线粗边分得开) */
 .fb-group.located { outline: 3px dashed var(--ink); outline-offset: -1.5px; }
@@ -527,9 +556,11 @@ function edit(r: FeedbackRow): void {
   padding: 2px 6px; cursor: pointer;
   border: 1px solid var(--line); border-radius: 4px; background: #fff; color: var(--ink);
 }
-.fb-row.red { background: v-bind(RED_BG); border-color: v-bind(RED_BG); }
-.fb-row.fixed { background: v-bind(FIXED_BG); border-color: v-bind(FIXED_BG); }
-.fb-row.unsure, .fb-row.unjudged { background: v-bind(UNSURE_BG); border-color: v-bind(UNSURE_BG); }
+/* 四档行底;列表上面的小色块用同一条 */
+.fb-row.red, .fb-swatch.red { background: v-bind(RED_BG); border-color: v-bind(RED_BG); }
+.fb-row.unjudged, .fb-swatch.unjudged { background: v-bind(UNJUDGED_BG); border-color: v-bind(UNJUDGED_BG); }
+.fb-row.fixed, .fb-swatch.fixed { background: v-bind(FIXED_BG); border-color: v-bind(FIXED_BG); }
+.fb-row.unsure, .fb-swatch.unsure { background: #fff; border-color: v-bind(UNSURE_EDGE); }
 /* 选中的那一处:黑粗边,粗细同图上选中的反馈记号(render/feedbackStrip.ts 的 FEEDBACK_SELECTED_STROKE_W);
    一半压在行里、一半在行外,不压字、不碰相邻的行 */
 .fb-row.on { outline: 3.5px solid var(--ink); outline-offset: -1.5px; }

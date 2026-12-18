@@ -322,10 +322,9 @@ export function feedbackRank(st: FeedbackStatusOf | null | undefined): 0 | 1 | 2
 /**
  * 侧栏 feedback 页一行的颜色档,只由接口给的 red / status / tag 推出(朱红与否仍只看 red):
  * - red:朱红,app 还在你说不该买的日子买;
- * - unjudged:浅黄、状态写 unjudged——同一次形状上还在买你没评过的日子,等你逐天判(和说不准同一种底色,
- *   状态文字分开写);
+ * - unjudged:浅黄、状态写 unjudged——同一次形状上还在买你没评过的日子,等你逐天判;
  * - fixed:浅蓝,改好了——不买了且会话没挂原因标签,或还在买但定义改过(接口不算红的 matched);
- * - unsure:浅黄,说不准——不买了却挂着会话原因标签(认法变了、毛病还在),或状态还没取到、读不到行情。
+ * - unsure:白底深灰边,没有定论——不买了却挂着会话原因标签(认法变了、毛病还在),或状态还没取到、读不到行情。
  */
 export function feedbackTone(st: FeedbackStatusOf | null | undefined): 'red' | 'unjudged' | 'fixed' | 'unsure' {
   if (!st || st.status === null) return 'unsure'

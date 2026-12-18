@@ -51,11 +51,13 @@ const TABS: readonly SidebarTab[] = ['selection', 'features', 'pattern', 'feedba
 <style scoped>
 /* 字体与色值见 App.vue 的 :root 变量 */
 .annotation-sidebar {
+  --tabs-h: 30px;   /* 页签那一行的高:feedback 页的色块那一行停在它下面 */
   display: flex; flex-direction: column; min-height: 0; overflow: auto;
   background: #fff; color: var(--ink);   /* 和图之间的分隔线由 ColumnEdge 画 */
 }
 .tabs {
   position: sticky; top: 0; z-index: 1; display: flex; gap: 12px; padding: 6px 8px 0;
+  flex: none; height: var(--tabs-h); align-items: flex-end;
   background: #fff; border-bottom: 1px solid var(--line-soft);
 }
 .tab, .empty { font-family: var(--mono); font-size: 12px; }

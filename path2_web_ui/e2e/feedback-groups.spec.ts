@@ -26,6 +26,8 @@ import { REPO, annState, routeTo, startBackend, stopBackend, type Backend } from
  * 4. 收起与展开:初始各组都展开;collapse all 全收、只留组头(字与计数照常);选中一处(它在两个特征组里),两组都不展开、都描粗边;
  *    小三角点开一组,刷新后还开着;开着面板点小三角、页头按钮,面板不关;expand all / collapse all 全展全收,
  *    刷新后照旧。截图 feedback-groups-collapsed.png。
+ * 5. 颜色的小色块:四块的底色、边色和那一档的行相同,四种底两两不同;侧栏往下滚时这一行停在页签下面、悬停得到;
+ *    滚回一组时组头不被它盖住。截图 feedback-legend.png、feedback-legend-scrolled.png(状态在页面里改成四档都有)。
  * 断言里的记录都在刷新后对后端重放出的标注做,并确认没有被拒的批次。
  *
  * 环境变量 PATH2_E2E_SHOTS 给了目录时,截图另复制一份到那里(给人过目)。
@@ -302,6 +304,52 @@ test.describe('侧栏 feedback 页按特征分组(new_step + 手写 mapping,CRNC
     await feedbackTab(page)
     await expect(rows).toHaveCount(6)
     await expect(all).toHaveText('collapse all')
+  })
+
+  test('颜色的小色块:和那一档的行同色;往下滚时停在页签下面;滚回一组时组头不被盖住', async ({ page }, testInfo) => {
+    await openCompare(page, plan.dates[plan.days[0]])
+    await feedbackTab(page)
+    // 四档都要有:只在页面里把状态整份换掉(不改后端;store 里是 shallowRef,改里面的值不触发重画)
+    await page.evaluate(([a, b, c, d]) => {
+      const fb = (window as any).__e2e.fb(), st = fb.statusById
+      fb.statusById = {
+        ...st,
+        [a]: { ...st[a], status: 'matched', red: true, tag: null },
+        [b]: { ...st[b], status: 'unjudged', red: false, tag: null },
+        [c]: { ...st[c], status: 'unmatched', red: false, tag: null },
+        [d]: { ...st[d], status: 'unmatched', red: false, tag: 'unhandled' },
+      }
+    }, [A, B, C, D])
+    for (const [id, tone] of [[A, 'red'], [B, 'unjudged'], [C, 'fixed'], [D, 'unsure']]) {
+      await expect(page.locator(`[data-testid="feedback-row"][data-id="${id}"]`).first()).toHaveAttribute('data-tone', tone)
+    }
+    const look = (sel: string) => page.locator(sel).first().evaluate((el) => {
+      const cs = getComputedStyle(el)
+      return [cs.backgroundColor, cs.borderTopColor]
+    })
+    const bgs: string[] = []
+    for (const tone of ['red', 'unjudged', 'fixed', 'unsure']) {
+      const swatch = await look(`[data-testid="feedback-legend"][data-tone="${tone}"]`)
+      expect(swatch).toEqual(await look(`[data-testid="feedback-row"][data-tone="${tone}"]`))
+      bgs.push(swatch[0])
+    }
+    expect(new Set(bgs).size).toBe(4)
+    await page.mouse.move(10, 10)
+    await shot(page, testInfo, 'feedback-legend.png')
+    // ── 窗口压矮,侧栏滚到底:这一行紧贴页签下沿,色块悬停得到(最上面的就是它) ──
+    await page.setViewportSize({ width: 1400, height: 330 })
+    const side = page.getByTestId('annotation-sidebar')
+    await side.evaluate((el) => { el.scrollTop = el.scrollHeight })
+    expect(await side.evaluate(el => el.scrollTop)).toBeGreaterThan(40)
+    const tabs = (await side.locator('.tabs').boundingBox())!, bar = (await page.getByTestId('feedback-bar').boundingBox())!
+    expect(Math.abs(bar.y - (tabs.y + tabs.height))).toBeLessThan(1)
+    await page.locator('[data-testid="feedback-legend"][data-tone="unsure"]').hover()
+    const path = testInfo.outputPath('feedback-legend-scrolled.png')
+    await side.screenshot({ path, scale: 'device' })
+    // ── 滚回第一组(同 locate 的滚法):组头在这一行下面,不被盖住 ──
+    const first = page.getByTestId('feedback-group').first()
+    await first.evaluate(el => el.scrollIntoView({ block: 'nearest' }))
+    expect((await first.boundingBox())!.y).toBeGreaterThanOrEqual(bar.y + bar.height - 1)
   })
 
   test('组内「各处一起改」:点共享行那组里一处的 edit,改字选 all,两处一批改齐,还是一组、组头的字跟着变', async ({ page }) => {
