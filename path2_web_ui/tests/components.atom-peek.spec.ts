@@ -132,6 +132,16 @@ describe('打开与页头', () => {
     expect(get('peek-meta').attributes()).toMatchObject({ 'data-pattern': 'q', 'data-status': '' })
     expect(get('peek-meta').attributes('title')).toContain('pattern q')
   })
+
+  it('列几行时左边写行号;他自己在那一行开头打了同一个序号的不再写一遍', async () => {
+    const { peek } = await setup((r) => {
+      (r.state.charts[0].feedback as any[])[0].lines = [{ body: ['1. ', { atom: X }] }, { body: ['没提到'] }, { body: [{ atom: X }, '又来'] }]
+    })
+    peek.open(X)
+    await flushPromises()
+    expect(texts('peek-body')).toEqual([`1. ${X}`, `${X}又来`])
+    expect(w!.findAll('.peek-no').map(x => x.text())).toEqual(['', '3'])
+  })
 })
 
 describe('种类:题带出的作答写 asked', () => {

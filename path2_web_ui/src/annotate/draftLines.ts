@@ -27,7 +27,9 @@
  * - 挂现象时段(placeStretch):点 `+stretch`、在主图上拖出一段后,落到当前行(还没写字、也还没有现象时段时)或在它
  *   下面另起的一行;setStretch 改、拿掉一行的现象时段;
  * - 旧形状(note + 点出的 node)打开时按换行拆成没有行首的行(fromNote,严格按 '\n' 拆,空行留着);
- * - toStoredLines:各行 → 存进记录的 lines。
+ * - toStoredLines:各行 → 存进记录的 lines;
+ * - 行号(pageLineNo):页面在原话框外写第几行,只是显示。用户自己在这一行开头打了同一个序号(「1. …」)时页面不再写:
+ *   两个序号叠在一起,他分不清哪个是自己写的。他写的字不动。
  *
  * 退出(exits,见 annotate/atomText.ts 的 ExitSpan;没有退出时不带这个键)和原子一样跟着行走:另起、并回、粘贴拆行、
  * 撤销都带着它。存法按记录分(后端 store.py 模块说明「退出、自动匹配开关、pattern 定义里的引用」):
@@ -44,6 +46,13 @@ import {
 } from './atomText'
 import { exitSpans, noteExitItems, type Span } from './exits'
 import type { LinePick } from './hints'
+
+/** 一行开头用户自己打的序号(「1.」「2、」「3)」);小数(「1.5 倍」)不算。 */
+const OWN_NO = /^\s*(\d{1,2})\s*[.．、)）](?!\d)/
+/** 第 i 行(从 0 起)框外写的行号;这一行自己开头就打着同一个序号时为空串(模块说明「行号」)。 */
+export function pageLineNo(text: string, i: number): string {
+  return Number(OWN_NO.exec(text)?.[1]) === i + 1 ? '' : String(i + 1)
+}
 
 /**
  * 草稿里一行的现象时段:起点 start;toDay 为真时终点「到当天」(存成 {start, to_day: true}),否则终点是 end
