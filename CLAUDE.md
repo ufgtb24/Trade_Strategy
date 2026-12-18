@@ -153,10 +153,7 @@ FastAPI 后端（pattern 发现 / 扫描 / 序列化 / 诊断）+ Vue3 前端（
 - **需求、约束、已排除的方案连同理由都写进正文**，不靠「用户在对话里说过」。别写「去看某某文件就知道了」，要么把关键事实抄进来，要么给出能 grep 的定位。
 - **项目内路径一律相对 repo root**（如 `path2/dag/_solve.py`），禁止硬编码 `/home/yu/PycharmProjects/Trade_Strategy-*/...`——绝对路径会指向源 worktree 造成跨 worktree 污染。计划顶部显式写一句「本 plan 中所有项目内路径均相对 repo root」。**例外**：与 worktree 无关的系统路径（`~/.claude/...`、`/tmp/claude-*/scratchpad`、外部工具、系统级配置）保持绝对反而更清晰。
 
-**研究成果：plan 可以用，实施产出不能沾。** `docs/research/` 是临时目录：实施完成前一直保留，实施完成后随时可能被删。所以两边待遇不同：
-
-- **plan 里可以直接引用研究成果**，按「文件名 + 章节标题」指向即可——这就算上面第二条说的「能 grep 的定位」，不必把内容抄进正文。
-- **实施产出只承载结论本身，与研究目录彻底脱钩**：按 plan 写出的代码、测试、注释 / docstring、skill 与文档，一律不 import、执行、读取或引用 `docs/research/`，也不写研究内部的实验编号和出处标注。算法照 plan 写明的公式从头实现，golden 数字直接写进测试，需要对照研究数据的一次性核对脚本放 scratchpad、不入库。收尾自查：全量里的 `tests/test_no_research_refs.py` 扫代码、测试、脚本、配置与 `.claude/`，出现研究目录的路径就失败；`docs/` 下新写的文档不在它范围里，仍在改动文件里 grep `docs/research`，结果必须为空。
+**研究成果：plan 可以用，实施产出不能沾。** 规矩见用户级 CLAUDE.md（`docs/research/` 是临时的那一条）。plan 里按「文件名 + 章节标题」指向研究成果，就算上面第二条说的「能 grep 的定位」。本项目的检查：全量里的 `tests/test_no_research_refs.py` 扫代码、测试、脚本、配置与 `.claude/`，出现研究目录的路径就失败；`docs/` 下新写的文档不在它范围里，收尾时在改动文件里 grep `docs/research`，结果必须为空。
 
 ## Agent skills
 
