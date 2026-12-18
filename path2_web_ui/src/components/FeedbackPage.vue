@@ -17,7 +17,7 @@
     <div v-else class="ann-hdr fb-bar" data-testid="feedback-bar">
       <span v-for="t in LEGEND" :key="t.tone" :class="['fb-swatch', t.tone]" data-testid="feedback-legend"
             :data-tone="t.tone" :title="tipText(t.tip)" />
-      <span class="ann-k fb-tag" data-testid="feedback-tag-legend" :title="tipText(TAG_LEGEND_TIP)">tag</span>
+      <span class="ann-k ann-tag" data-testid="feedback-tag-legend" :title="tipText(TAG_LEGEND_TIP)">tag</span>
       <span class="ann-grow" />
       <button type="button" class="ann-btn" data-testid="feedback-collapse-all" data-feedback-keep
               :data-all-collapsed="String(allCollapsed)" :title="tipText(allCollapsed ? EXPAND_ALL_TIP : COLLAPSE_ALL_TIP)"
@@ -124,7 +124,7 @@
           <span class="ann-grow" />
           <span :class="statusOf(r) ? 'ann-k' : 'ann-nil'" data-testid="feedback-row-status"
                 :title="tipText(statusTip(r))">{{ statusOf(r) ?? 'null' }}</span>
-          <span v-if="tagOf(r)" class="ann-k fb-tag" data-testid="feedback-row-tag"
+          <span v-if="tagOf(r)" class="ann-k ann-tag" data-testid="feedback-row-tag"
                 :title="tipText(tagHint(tagOf(r)!))">{{ tagOf(r) }}</span>
           <button type="button" class="ann-btn"
                   data-testid="feedback-row-edit" :title="tipText(EDIT_TIP)"
@@ -174,7 +174,7 @@
  *   悬停写原因;取到了悬停写按天拆开的来由,同图上记号的悬停);行底分四档(annotate/feedback.ts 的 feedbackTone):朱红 = app 还在买你说不该买的日子(接口给的 red)、
  *   浅黄 = 还没评(unjudged:同一次形状上还在买你没评过的日子,等你逐天判)、浅蓝 = 改好了(不买了且没挂原因标签,或
  *   定义改过)、中灰 = 没有定论(不买了却挂着原因标签、状态没取到),一律黑字;
- *   接口给了会话原因标签 tag 的行照着挂(白底蓝描边,同 unmapped;挂不挂由后端判,悬停逐个取值写意思)——
+ *   接口给了会话原因标签 tag 的行照着挂(深灰底白字,annotationPanel.css 的 .ann-tag;挂不挂由后端判,悬停逐个取值写意思)——
  *   含 redefined:定义改过的那条 matched 了也不红,标签说明为什么不红;unmatched 而挂着标签的,是那一处
  *   不买了、但会话说原来的毛病还在;
  * - 列表上面一行(.fb-bar,滚动时停在页签下面):左边四个小色块,各一档行底,不写字,悬停写这一档的含义(LEGEND;四块
@@ -252,7 +252,7 @@ import type { DefAnchor } from './definitionPanel'
 import { RENAME_TIP, RENAME_TWO_TIP } from './renameTips'
 import { trimName } from '../annotate/mentions'
 import { isOwnFeedback, type AnnFeedback } from '../annotate/model'
-import { UNMAPPED_EDGE, VERMILION } from '../render/annotateLanes'
+import { VERMILION } from '../render/annotateLanes'
 import { bi, biJoin, rawTip, tipText, type Bi } from '../i18n/tipText'
 
 const ann = useAnnotationStore()
@@ -275,7 +275,6 @@ const UNJUDGED_BG = '#F5D76E'
 // 没有定论的行底:中灰,不冷不暖,比另外三种都深;不用白底(和组头、组的白底分不开),也不用名字底的浅灰
 // (--chip-bg,铺在白底上看不出)。黑字照样清楚(色值待验证)
 const UNSURE_BG = '#969696'
-const TAG_EDGE = UNMAPPED_EDGE
 
 const rows = computed(() => ann.feedbackOfPattern().filter(r => isOwnFeedback(r.feedback)))
 /** 认引用要的特征清单与名字历史(当前显示的,含还没存完的) */
@@ -532,7 +531,7 @@ function edit(r: FeedbackRow): void {
 
 <style src="./annotationPanel.css"></style>
 <style scoped>
-/* 字体与色值见 App.vue 的 :root 变量;文字一律黑,颜色只在行底、描边与标签描边上 */
+/* 字体与色值见 App.vue 的 :root 变量;文字一律黑(会话原因标签除外),颜色只在行底与描边上 */
 .fb-head { margin: 0 0 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: help; }
 /* 色块与 collapse all 那一行:往下滚时停在页签下面(页签的高 --tabs-h 见 AnnotationSidebar.vue);白底盖住滚过去的行,
    左右各伸出 8px(侧栏内容的边距),选中行描在行外的粗边也盖住 */
@@ -568,7 +567,6 @@ function edit(r: FeedbackRow): void {
 /* 选中的那一处:黑粗边,粗细同图上选中的反馈记号(render/feedbackStrip.ts 的 FEEDBACK_SELECTED_STROKE_W);
    一半压在行里、一半在行外,不压字、不碰相邻的行 */
 .fb-row.on { outline: 3.5px solid var(--ink); outline-offset: -1.5px; }
-.fb-tag { padding: 0 4px; border: 1.5px solid v-bind(TAG_EDGE); border-radius: 3px; background: #fff; cursor: help; }
 .fb-node { padding: 0 3px; border: 1px solid var(--line-strong); border-radius: 3px; background: #fff; }
 /* all to text 的确认行:组头下一行,上边一道细线和组头分开;四个计数之间拉开些(同组头的计数) */
 .fb-confirm { padding-top: 3px; border-top: 1px dashed var(--line-strong); column-gap: 8px; }
