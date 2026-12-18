@@ -35,6 +35,7 @@
   allowed 是额外放过的词(node 名等),词表里的词总是放过;
 - glossary_words(仓库根) → frozenset:两份词表的全部词头说法;
 - describe(hits) → 一句给会话看的「查到内部词：…」;
+- without_records(text) → 去掉记录编号的 text(原本写给会话看的句子要显示在页面上时用;只去编号,别的内部词照留);
 - node_names(pattern) → 这个 pattern 的 app 的 node 名(还没有 app 为空);
 - allowed(pattern) → pattern 名加 node 名(给 find 的 allowed)。
 """
@@ -61,12 +62,16 @@ _RECORD_KINDS = {"f": "反馈编号", "s": "样本编号", "w": "特征编号", 
                  "r": "回答记录编号", "q": "题号", "x": "说明编号"}
 _M = MACHINE_PATTERN
 _A = re.ASCII
-_PATTERNS: tuple = (
-    # (正则, 种类;种类为 None 时由 _kind 按记录前缀定)
+_BUG = "毛病或说明编号"
+_RECORD_PATTERNS: tuple = (
+    # (正则, 种类;种类为 None 时按记录前缀定,见 _RECORD_KINDS)
     (re.compile(rf"(?<![\w-]){_M}-\d{{8}}T\d{{6}}(?:\.\d{{3}})?Z-\d+(?:#\d+)?", _A), "标注批次编号"),
-    (re.compile(rf"(?<![\w-]){_M}-\d{{8}}T\d{{6}}\.\d{{3}}Z(?![\w-])", _A), "毛病或说明编号"),
+    (re.compile(rf"(?<![\w-]){_M}-\d{{8}}T\d{{6}}\.\d{{3}}Z(?![\w-])", _A), _BUG),
     (re.compile(rf"(?<![\w-])[fswcbrqx]-{_M}-\d+(?:/\d+)?(?![\w-])", _A), None),
     (re.compile(r"(?<![\w-])t-\d+(?![\w-])", _A), "待办编号"),
+)
+_PATTERNS: tuple = (
+    *_RECORD_PATTERNS,
     (re.compile(r"(?<![\w.-])[\w.\-/]*\w\.(?:py|ya?ml|jsonl?|md|ts|vue|txt|csv|pkl|sh)(?![\w])", _A), FILE),
     (re.compile(r"(?<![\w-])--[a-z][a-z0-9-]*", _A), COMMAND),
     (re.compile(r"\buv run\b|\bpython3?\b", _A), COMMAND),
@@ -130,6 +135,14 @@ def describe(hits: list[Hit]) -> str:
     words = "、".join(f"「{h.word}」（{h.kind}）" for h in hits)
     return (f"查到内部词：{words}。他看不懂这些，改写成他的话再发：用「股票 + 日期」、他的原话、特征现在的名字指代，"
             "词表里的词与 node 名可以照用")
+
+
+def without_records(text: str) -> str:
+    """去掉 text 里的记录编号:毛病编号换成「另一条」(「先前记在 <编号>；」去掉就不成句),其余编号连同两边的空格直接
+    去掉。"""
+    for rx, kind in _RECORD_PATTERNS:
+        text = re.sub(rf"[ \t]*(?:{rx.pattern})[ \t]*", "另一条" if kind == _BUG else "", text, flags=rx.flags)
+    return text.strip()
 
 
 @lru_cache(maxsize=4)

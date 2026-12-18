@@ -6,7 +6,7 @@
 // - changed 为 null 时的悬停:开着的这一轮写还没交还,已经交还的上一轮(含第 2 步还没定格时)写交还时没存、列出几种;
 //   有数时说它是什么;
 // - 点导航(pattern 下拉、questions N 之外)开关面板;steps 节四步的完整说明来自 STEP_TEXT / WAITING_TEXT,末尾是
-//   OTHER_WAYS;answer 那行的 questions 和导航上的一样跳到左栏 questions 页,并收起面板;fixes 节两个数;
+//   OTHER_WAYS;answer 那行的 questions 和导航上的一样跳到左栏 questions 页,并收起面板;fixes 节两个数与各是哪几条;
 // - 中英两版各断言一次。
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
@@ -235,6 +235,39 @@ describe('页头 · 流程面板', () => {
     setTipLang('zh')
     await flushPromises()
     expect(changed.attributes('title')).toMatch(/^changed：null——这一轮交还时没存这个数/)
+  })
+
+  const item = (source: string, text: string, quote: string | null = null, cost: string | null = null) =>
+    ({ source, text, quote, cost })
+  const fixRows = (w: any) => w.findAll('[data-testid="flow-fix-item"]').map((r: any) => r.findAll('td').map((c: any) => c.text()))
+
+  it('fixes:还在修的一条一行(来源、那句话),悬停写代价,没写代价的说没记;中英两版', async () => {
+    const w = await mountIt(atLook, { fixes: { fixing: 2, to_merge: 0 }, fix_items: {
+      fixing: [item('said', '现在我该干啥'), item('spotted', '为啥不一致？', null, '多问一句才知道')], to_merge: [] } })
+    await w.get('[data-testid="flow-caret"]').trigger('click')
+    expect(fixRows(w)).toEqual([['said', '现在我该干啥'], ['spotted', '为啥不一致？']])
+    const tips = () => w.findAll('[data-testid="flow-fix-item"] .word').map((x: any) => x.attributes('title'))
+    expect(tips()).toEqual(['cost: not recorded', 'cost: 多问一句才知道'])
+    const source = w.get('[data-testid="flow-fix-item"][data-source="spotted"] .key')
+    expect(source.attributes('title')).toMatch(/^spotted: you did not call it a problem/)
+    setTipLang('zh')
+    await flushPromises()
+    expect(tips()).toEqual(['代价：没记', '代价：多问一句才知道'])
+    expect(source.attributes('title')).toMatch(/^spotted：你没说它是毛病/)
+  })
+
+  it('fixes:有待合的时行首多写是哪个数里的,待合的悬停先写它说的事;旧后端没带清单时只有两个数', async () => {
+    const w = await mountIt(atLook, { fixes: { fixing: 1, to_merge: 1 }, fix_items: {
+      fixing: [item('counted', '没答的题连着两轮涨')], to_merge: [item('said', '以后会说该谁', '我该干啥', '多问一句')] } })
+    await w.get('[data-testid="flow-caret"]').trigger('click')
+    expect(fixRows(w)).toEqual([['fixing', 'counted', '没答的题连着两轮涨'], ['to_merge', 'said', '以后会说该谁']])
+    expect(w.get('[data-state="to_merge"] .word').attributes('title')).toBe('problem: 我该干啥\ncost: 多问一句')
+    w.unmount()
+    setActivePinia(createPinia())
+    const old = await mountIt()
+    await old.get('[data-testid="flow-caret"]').trigger('click')
+    expect(old.get('[data-testid="flow-fixes"]').text()).toBe('fixing1to_merge0')
+    expect(old.find('[data-testid="flow-fix-items"]').exists()).toBe(false)
   })
 
   it('numbers_round 为 null:只有两轮之间那一行', async () => {

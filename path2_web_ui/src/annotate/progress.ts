@@ -16,8 +16,8 @@
  * - 导航只说当前 pattern(页头下拉里那个)。别的 pattern 有轮在走(不在第 1 步)时由通知区的 other 一块说
  *   (otherRounds),导航不改说别的 pattern:换 pattern 会改新放的 sample 归谁,长度也就固定。
  * - 没答的题数照答题那一块(questions 页)同一个判法(annotate/questions.ts 的 openQuestions),只数当前 pattern 的。
- * - 修工具的两个数(fixing、to_merge)取 /progress 顶层 fixes;导航上为 0 不显示,后端没带也当 0。数不出、读不出的毛病
- *   记录(fixes_problems)不在导航上显示。
+ * - 修工具的两个数(fixing、to_merge)取 /progress 顶层 fixes;导航上为 0 不显示,后端没带也当 0。各是哪几条取顶层
+ *   fix_items,列在面板的 fixes 节(FixItem);数不出、读不出的毛病记录(fixes_problems)不显示。
  * - 每一步的悬停只一句:第几步、该谁、做什么,点一下看完整说明;当前一步的悬停末尾接上后端报的读不出的记录、不止一轮
  *   开着。完整说明(做什么、做完怎么告诉会话,STEP_TEXT、WAITING_TEXT)与几种别的做法(OTHER_WAYS)在流程面板的
  *   steps 节。
@@ -129,10 +129,46 @@ export interface ToolFixes {
   to_merge: number
 }
 
+/** 工具毛病的来源(后端 path2_web/annotation/tool_bugs.py 的 SOURCES)。 */
+export type FixSource = 'said' | 'moved_out' | 'spotted' | 'counted'
+
+/** 面板 fixes 节列的一条工具毛病(形状见后端 tool_fixes.py 的 page_items)。 */
+export interface FixItem {
+  source: FixSource
+  /** 显示的那句:还在修的是它说的事(多为他的原话),待合的是修好后写给他看的那句(没写时同还在修的) */
+  text: string
+  /** text 是修好后写的那句时,它说的事;否则 null */
+  quote: string | null
+  /** 让他多花了什么;没写为 null */
+  cost: string | null
+}
+export interface FixItems {
+  fixing: FixItem[]
+  to_merge: FixItem[]
+}
+export const NO_FIX_ITEMS: FixItems = { fixing: [], to_merge: [] }
+
+/** 每种来源的悬停。 */
+export const FIX_SOURCE_TIP: Record<FixSource, Bi> = {
+  said: bi('said: you pointed it out in the session', 'said：你在会话里指出的'),
+  moved_out: bi('moved_out: a place the session hit the problem at during a round and put off or worked around; the line '
+                + 'says why',
+                'moved_out：一轮里会话碰到毛病、往后挪或绕过去的一处；后面写的是为什么'),
+  spotted: bi('spotted: you did not call it a problem; found afterwards in the session transcript, from what you said',
+              'spotted：你没说它是毛病，是事后翻会话记录、从你的话里找出来的'),
+  counted: bi('counted: found by a count when a round opened', 'counted：开轮时数出来的'),
+}
+
+/** 一条的悬停:待合的先写它说的事,再写让他多花了什么(记的时候没写就说没记:悬停空着像坏了)。 */
+export function fixItemTip(x: FixItem): Bi {
+  const cost = x.cost ? bi(`cost: ${x.cost}`, `代价：${x.cost}`) : bi('cost: not recorded', '代价：没记')
+  return x.quote ? biJoin([bi(`problem: ${x.quote}`, `毛病：${x.quote}`), cost], '\n') : cost
+}
+
 /** 修工具的两个数的悬停(导航与面板 fixes 节共用)。 */
-export const FIXING_TIP = bi('fixing: tool problems you pointed out that are still being fixed (the same count the session '
-                             + 'gives when a round opens)',
-                             'fixing：你指出的工具毛病里还在修的条数（和开轮时会话说的「还在修」同数）')
+export const FIXING_TIP = bi('fixing: tool problems still being fixed, both the ones you pointed out and the ones found in '
+                             + 'the session transcript (the same count the session gives when a round opens)',
+                             'fixing：还在修的工具毛病条数，你指出的、从会话记录里找出来的都算（和开轮时会话说的「还在修」同数）')
 export const TO_MERGE_TIP = bi('to_merge: tool problems already fixed; the session lists them when the next round opens and '
                                + 'merges the fixes after you reply "ok"',
                                'to_merge：已经修好的工具毛病；下一次开轮时会话列给你，你回「好」才合进来')
@@ -141,6 +177,8 @@ export const TO_MERGE_TIP = bi('to_merge: tool problems already fixed; the sessi
 export interface ProgressRead {
   patterns: Record<string, PatternProgress>
   fixes?: ToolFixes
+  /** 两个数各是哪几条;旧后端没有 */
+  fix_items?: FixItems
   fixes_problems?: string[]
   fixes_problems_bi?: Bi[]
 }

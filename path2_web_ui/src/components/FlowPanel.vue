@@ -45,6 +45,13 @@
       <span class="key gap" :title="tipText(TO_MERGE_TIP)">to_merge</span><span class="val" data-testid="flow-fixes-to-merge">{{
         nav.toMerge }}</span>
     </div>
+    <table v-if="fixRows.length" class="fixes" data-testid="flow-fix-items">
+      <tr v-for="(r, i) in fixRows" :key="i" data-testid="flow-fix-item" :data-state="r.state" :data-source="r.item.source">
+        <td v-if="nav.toMerge" class="key">{{ r.state }}</td>
+        <td class="key" :title="tipText(FIX_SOURCE_TIP[r.item.source])">{{ r.item.source }}</td>
+        <td><span class="word" :title="tipText(fixItemTip(r.item))">{{ r.item.text }}</span></td>
+      </tr>
+    </table>
   </div>
 </template>
 
@@ -58,16 +65,24 @@
  *   上一轮);两轮之间摆的题另起一行;更早几轮还没答的题有就再起一行(annotate/progress.ts 的 flowNumbers)。三行的
  *   open 加起来就是导航上 questions N 的 N。changed 为 null 时写 null,悬停按开着的这一轮、已经交还的上一轮分开说
  *   为什么没有(changedTip)。
- * - fixes:修工具的两个数 fixing、to_merge(为 0 也写),悬停写这两个词的意思。
- * 说明句(做什么、做完、别的做法)是显示出来的说明句,同悬停说明一样随 tip 的语言切换;全是程序固定文字,等宽黑字。
+ * - fixes:修工具的两个数 fixing、to_merge(为 0 也写),悬停写这两个词的意思;下面一条一行列出各是哪几条(还在修的在
+ *   前):来源、那句话,悬停写让他多花了什么(annotate/progress.ts 的 FixItem)。有待合的时行首多一格写是哪个数里的。
+ *   只看不操作:合不合、哪条不要在开轮时回会话。
+ * 说明句(做什么、做完、别的做法)是显示出来的说明句,同悬停说明一样随 tip 的语言切换。程序固定文字等宽黑字;fixes 节
+ * 的那句话是业务内容,正常字体加浅灰底。
  */
+import { computed } from 'vue'
 import {
-  DONE_LABEL, FIXING_TIP, OTHER_WAYS, TO_MERGE_TIP, changedTip, type FlowNav, type FlowNumbers, type RoundNumbers,
+  DONE_LABEL, FIXING_TIP, FIX_SOURCE_TIP, OTHER_WAYS, TO_MERGE_TIP, changedTip, fixItemTip, type FixItems, type FlowNav,
+  type FlowNumbers, type RoundNumbers,
 } from '../annotate/progress'
 import { bi, tipText, type Bi } from '../i18n/tipText'
 
-defineProps<{ nav: FlowNav; numbers: FlowNumbers }>()
+const props = defineProps<{ nav: FlowNav; numbers: FlowNumbers; fixItems: FixItems }>()
 const emit = defineEmits<{ jump: [] }>()
+
+const fixRows = computed(() => (['fixing', 'to_merge'] as const).flatMap(
+  state => props.fixItems[state].map(item => ({ state, item }))))
 
 const STEPS_TIP = bi('steps: the four steps of a round — whose turn, what to do, how to tell the session when done',
                      'steps：一轮的四步——该谁、做什么、做完怎么告诉会话')
@@ -86,8 +101,8 @@ const BETWEEN_ASKED_TIP = bi('asked: questions put between rounds', 'asked：两
 const EARLIER_TIP = bi('earlier: questions put in earlier rounds that still wait for your answer; they are counted in '
                        + 'questions N too',
                        'earlier：更早几轮摆的、还没答的题；它们也算在 questions N 里')
-const FIXES_TIP = bi('fixes: tool problems you pointed out; which ones, the session says when the next round opens',
-                     'fixes：你指出的工具毛病；具体是哪几条，下一次开轮时会话会说')
+const FIXES_TIP = bi('fixes: problems of the annotation tool itself; hover a line to see what it cost you',
+                     'fixes：标注工具本身的毛病；停在一条上看它让你多花了什么')
 
 /** 行首 round N 的悬停:开着的这一轮,或没有开着的轮时已经交还的上一轮。 */
 function roundTip(r: RoundNumbers): Bi {
@@ -99,7 +114,8 @@ function roundTip(r: RoundNumbers): Bi {
 </script>
 
 <style scoped>
-/* 字体与色值见 App.vue 的 :root 变量。全是程序固定文字:等宽、黑色。当前一步靠黑框和底部粗线认出,同导航 */
+/* 字体与色值见 App.vue 的 :root 变量。程序固定文字等宽黑色,fixes 节的那句话正常字体加浅灰底。当前一步靠黑框和底部粗线
+   认出,同导航 */
 .flow-panel { display: flex; flex-direction: column; }
 .sec, .key, .val, .say, .qbtn { font-family: var(--mono); font-size: 12px; color: var(--ink); }
 .sec { font-size: 11px; font-weight: 700; padding: 6px 0 3px; margin-bottom: 4px; border-bottom: 1px solid var(--line); }
@@ -120,4 +136,12 @@ function roundTip(r: RoundNumbers): Bi {
 .prow { display: flex; align-items: center; gap: 6px; margin: 4px 0; white-space: nowrap; }
 .lead { min-width: 76px; }
 .gap { margin-left: 8px; }
+/* 清单长了在自己里面滚,不把面板撑出窗口 */
+.fixes { display: block; max-height: 30vh; overflow-y: auto; border-collapse: collapse; }
+.fixes td { padding: 2px 10px 2px 0; vertical-align: baseline; line-height: 1.55; }
+.fixes td.key { white-space: nowrap; }
+.word {
+  font-size: 13px; color: var(--ink); background: var(--chip-bg); padding: 1px 6px; border-radius: 3px;
+  white-space: pre-wrap; overflow-wrap: anywhere; box-decoration-break: clone; -webkit-box-decoration-break: clone;
+}
 </style>

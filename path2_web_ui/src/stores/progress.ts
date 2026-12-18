@@ -1,9 +1,9 @@
 /**
  * 页头流程导航(components/FlowNav.vue)、流程面板(components/FlowPanel.vue)与通知区 other 一块的状态:各 pattern
- * 的一轮现在第几步、第几轮,修工具的两个数,面板里的数。怎么算(步名、该谁、悬停、面板的数)是 annotate/progress.ts 的
+ * 的一轮现在第几步、第几轮,修工具的两个数与各是哪几条,面板里的数。怎么算(步名、该谁、悬停、面板的数)是 annotate/progress.ts 的
  * 纯函数。
  *
- * - 步、第几轮、修工具的两个数:GET /progress(会话侧命令记在轮次目录里的步与毛病记录,后端只读投影)。页面打开时取
+ * - 步、第几轮、修工具的两个数与清单:GET /progress(会话侧命令记在轮次目录里的步与毛病记录,后端只读投影)。页面打开时取
  *   一次,窗口重新拿到焦点时再取(同 stores/questions.ts 取题的时机:会话记完一步,切回浏览器就看得到)。只在页面内存里,
  *   不写浏览器存储。
  * - 导航只说当前 pattern(页头下拉里那个;后端没列的、没选 pattern 是第 1 步、第 1 轮)。别的 pattern 有轮在走时
@@ -17,7 +17,8 @@ import { defineStore } from 'pinia'
 import { computed, onScopeDispose, ref, shallowRef } from 'vue'
 import { getProgress } from '../api'
 import {
-  flowNav, flowNumbers, otherRounds, type FlowNav, type FlowNumbers, type OtherRound, type PatternProgress, type ToolFixes,
+  NO_FIX_ITEMS, flowNav, flowNumbers, otherRounds, type FixItems, type FlowNav, type FlowNumbers, type OtherRound,
+  type PatternProgress, type ToolFixes,
 } from '../annotate/progress'
 import { useAnnotationStore } from './annotation'
 import { useQuestionsStore } from './questions'
@@ -30,10 +31,12 @@ export const useProgressStore = defineStore('progress', () => {
 
   const patterns = shallowRef<Record<string, PatternProgress>>({})
   const fixes = shallowRef<ToolFixes | null>(null)
+  /** 修工具的两个数各是哪几条(流程面板 fixes 节);旧后端没带为空 */
+  const fixItems = shallowRef<FixItems>(NO_FIX_ITEMS)
   const status = ref<ProgressStatus>('idle')
 
   let request = 0
-  /** 取各 pattern 的步与修工具的两个数;连着取时只认最后一次的结果。 */
+  /** 取各 pattern 的步与修工具的两个数、清单;连着取时只认最后一次的结果。 */
   async function refresh(): Promise<void> {
     const mine = ++request
     if (status.value === 'idle') status.value = 'loading'
@@ -42,6 +45,7 @@ export const useProgressStore = defineStore('progress', () => {
       if (mine !== request) return
       patterns.value = r.patterns
       fixes.value = r.fixes ?? null
+      fixItems.value = r.fix_items ?? NO_FIX_ITEMS
       status.value = 'ready'
     } catch {
       if (mine === request) status.value = 'load_failed'
@@ -75,5 +79,5 @@ export const useProgressStore = defineStore('progress', () => {
   const others = computed<OtherRound[]>(() =>
     (status.value === 'ready' ? otherRounds(ann.currentPattern, patterns.value) : []))
 
-  return { patterns, fixes, status, open, nav, numbers, others, refresh }
+  return { patterns, fixes, fixItems, status, open, nav, numbers, others, refresh }
 })

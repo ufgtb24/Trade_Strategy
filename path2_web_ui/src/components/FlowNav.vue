@@ -33,7 +33,7 @@
       </div>
       <!-- mousedown.prevent:点面板里不夺焦点(焦点留在正在打字的输入框里) -->
       <div v-if="open && prog.numbers" ref="panelEl" class="pop" data-testid="flow-pop" @mousedown.prevent>
-        <FlowPanel :nav="prog.nav" :numbers="prog.numbers" @jump="jump" />
+        <FlowPanel :nav="prog.nav" :numbers="prog.numbers" :fix-items="prog.fixItems" @jump="jump" />
       </div>
     </template>
     <!-- 还没取到进度、取失败:四步不画(取失败时那里写 load_failed),questions N 照常(题数不靠进度) -->
