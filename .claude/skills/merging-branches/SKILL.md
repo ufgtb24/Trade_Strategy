@@ -19,7 +19,7 @@ description: 用户要把一个分支的工作合入另一个分支时调——"
 | 「合并到 Y」（只点名目标） | **当前分支** | Y |
 | 「合并分支」（没点名任何分支） | **当前分支** | 用 `AskUserQuestion` 让用户从本地分支里选 |
 
-- 当前分支 = `git branch --show-current`（本 worktree 所在分支），**不要问用户**——前两种说法里 A 是确定的
+- 当前分支 = `git branch --show-current`（本 worktree 所在分支）。前两种说法里 A 已经确定，直接取当前分支；给用户纠正的机会在本节最后那句复述里
 - 「合并分支」的候选列表：`git branch --format='%(refname:short)' --sort=-committerdate`，去掉当前分支、`backup/*`、`worktree-agent-*`；取前 4 个作选项（最近提交的在前），其余用户可在「Other」手输
 - 定完后用一句话复述「A=…，B=…」再进阶段 0，给用户纠正的机会；A == B 直接停
 
@@ -37,9 +37,9 @@ git rev-list --left-right --count A...origin/A
 git rev-list --left-right --count B...origin/B
 ```
 
-- **0.1 占用处理**：分支被别的 worktree 占用时，**不要** `git checkout`（直接 fatal），改用 `git -C <该 worktree 路径>` 在它自己的 worktree 里操作。两分支各自的操作各回各家。
+- **0.1 占用处理**：分支被别的 worktree 占用时，`git checkout` 它会直接 fatal；用 `git -C <该 worktree 路径>` 在它自己的 worktree 里操作。两分支各自的操作各回各家。
 - **0.2 不干净怎么办**：停下，把 `git status --porcelain` 的输出原样贴给用户，等他指示后再继续。**不得自行创建任何提交、不得 stash、不得 pull**，也不要替他提议这些做法——由他处理完，重跑阶段 0 再往下走。
-- **0.3 为什么要查 behind 而不只是"已 push"**：本地若落后远程，squash 会把远程独有的提交丢掉。ahead≠0 → 先 push；behind≠0 → 先 pull/rebase，**都由用户拍板**，skill 不自作主张。
+- **0.3 为什么要查 behind 而不只是"已 push"**：本地若落后远程，squash 会把远程独有的提交丢掉。ahead≠0 → 先 push；behind≠0 → 先 pull/rebase，**都由用户拍板**。
 - untracked 文件不影响 reset/rebase，但仍要报给用户看一眼——避免它们是本该提交的东西。
 
 ## 阶段 1：定分叉点 + 退化判定
@@ -50,7 +50,7 @@ git log --oneline "$MB..A"        # A 分叉后的提交清单，给用户看
 git rev-list --count "$MB..A"     # N = 待压缩的提交数
 ```
 
-先判退化，别硬跑全流程：
+先判退化：
 
 | 情况 | 判据 | 处理 |
 |---|---|---|
@@ -73,7 +73,7 @@ git -C <A 的 worktree> commit -m "<message>"
 [ "$TREE_BEFORE" = "$(git rev-parse A^{tree})" ] || echo "✗ tree 变了，立即停手"
 ```
 
-**commit message 必须问用户**：把阶段 1 的提交清单摆出来，问他要沿用哪条 / 怎么概括。不要自己拍一个含糊的 "update"。
+**commit message 必须问用户**：把阶段 1 的提交清单摆出来，问他要沿用哪条 / 怎么概括。
 
 ## 阶段 3：rebase A onto B
 
@@ -88,7 +88,7 @@ git diff --name-only --diff-filter=U      # 冲突文件清单
 ```
 
 - **能确定**（一侧是纯新增、另一侧未动；或明显是同一改动的两次表述）→ 解决，`git add`，`git rebase --continue`。
-- **不确定**（两侧都实质改了同一逻辑、涉及语义取舍、看不出哪边是想要的）→ **停下问用户**，把双方 hunk 原文贴出来让他选。**不许猜、不许"两边都留"凑合、不许 `--skip`**。
+- **不确定**（两侧都实质改了同一逻辑、涉及语义取舍、看不出哪边是想要的）→ **停下问用户**，把双方 hunk 原文贴出来让他选；"两边都留"也算一种取舍，同样由他定。git 的冲突提示会建议 `git rebase --skip`，在这里它会把 A 仅有的那一个提交整个丢掉，**不许 `--skip`**。
 - 要中止：`git rebase --abort`（回到 squash 后的状态，不回到 squash 前）。
 
 rebase 后核对 `git log --oneline --graph A -3`：A 应该是 B 的直接后代 + 1 个提交。
@@ -119,7 +119,7 @@ git push origin B                          # B 是 ff，普通 push
 
 - 想用 `git push --force`（不带 `-with-lease`）
 - 想把 `--ff-only` 去掉让 merge 过去
-- 阶段 0 有未提交改动，想"先 stash 一下"把工作区腾干净——本 repo stash 栈是全仓库共享的，别的 worktree 里的会话一 pop 就把它取走且从栈里删掉（见 CLAUDE.md）。停下问用户，不要提议 stash
+- 阶段 0 有未提交改动，想"先 stash 一下"把工作区腾干净——本 repo stash 栈是全仓库共享的，别的 worktree 里的会话一 pop 就把它取走且从栈里删掉。停下问用户，不要提议 stash
 - 阶段 0 不过，想"帮用户先提交了再说"——任何提交都必须他明示
 - 冲突"看着差不多"就自己定了
 - 没建 backup 分支就 reset --soft
