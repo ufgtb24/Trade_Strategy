@@ -1,9 +1,10 @@
 # path2_apps/new_step/dag_spec.py
-"""new_step dag 声明:旧平台 → 一串放量大涨、最高价连续抬高的阶跃 → 站上新平台,新平台上逐日买。
+"""new_step dag 声明:旧平台 → 一串放量大涨、不断创新高的阶跃 → 站上新平台,新平台上逐日买。
 
 pattern 的意思(取自标注里 new_step 的定义与样本):像跃迁函数——一根或几根大幅上涨、放量的强势 K 线,
 比左右两侧的波动都高,把股价从旧平台抬到一个更高的新平台;右侧企稳后站上新平台,新平台相对阶跃
-明显缩量。阶跃是一串 K 线:最高价还在抬高就没结束,回落那天完成;停顿后又够猛地创新高算续上;
+明显缩量。阶跃是一串 K 线:最高价还在创新高就没结束,最高价回落了、但收盘还在大涨创新高的也算,两样都没有的
+那天完成(用户第 4 轮试走时定:「最高点」按收盘看);停顿后又够猛地创新高算续上;
 抬高了多少按收盘算(用户第 1 轮交报告后谈定)。买入理由:没追涨、波动小、守住新平台、收阳线、企稳。
 除「旧平台平 / 大涨幅 / 比两侧强 / 平台交界放量 / 阶跃最高点没被前高压制」五条形态条件(读已定型的段,决定这一次算不算)与
 「高位派发作废」(用户明说:冲高后几天之内把阶跃涨幅吃掉大半,这一次就失败)外,其余都只读当天或
@@ -22,7 +23,7 @@ pattern 的意思(取自标注里 new_step 的定义与样本):像跃迁函数�
   买点: plateau.today(eval_meta 的 end_node)
 
 约束归宿(用户的词 → where 名 / 读的字段;阈值全在 params 的 plateau section):
-  旧平台 / 阶跃 / 新平台 / 当天怎么切     -> PlateauDetector(old_window, strong_k, back_k, max_step_bars,
+  旧平台 / 阶跃 / 新平台 / 当天怎么切     -> PlateauDetector(old_window, strong_k, back_k, close_k, max_step_bars,
                                             max_pause, max_days;字段窗口 overhead_window / calm_window /
                                             dump_window)
   旧平台平                               -> where old_flat   : plateau.old_flat_ratio <= old_flat_max

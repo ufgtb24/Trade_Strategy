@@ -37,16 +37,16 @@ def test_nodes_and_children():
 
 
 def test_detector_built_from_params():
-    """PlateauDetector 的九个构造参数取自 plateau section。"""
+    """PlateauDetector 的十个构造参数取自 plateau section。"""
     p = Params.default()
     det = _by()["plateau"].detector
-    assert (det.old_window, det.strong_k, det.back_k, det.max_step_bars, det.max_pause, det.max_days,
+    assert (det.old_window, det.strong_k, det.back_k, det.close_k, det.max_step_bars, det.max_pause, det.max_days,
             det.overhead_window, det.calm_window, det.dump_window) == (
-        p.plateau.old_window, p.plateau.strong_k, p.plateau.back_k, p.plateau.max_step_bars,
+        p.plateau.old_window, p.plateau.strong_k, p.plateau.back_k, p.plateau.close_k, p.plateau.max_step_bars,
         p.plateau.max_pause, p.plateau.max_days, p.plateau.overhead_window, p.plateau.calm_window,
         p.plateau.dump_window)
-    assert p.plateau_kwargs() == {"old_window": 15, "strong_k": 3.0, "back_k": 1.0, "max_step_bars": 30,
-                                  "max_pause": 1, "max_days": 40, "overhead_window": 60,
+    assert p.plateau_kwargs() == {"old_window": 15, "strong_k": 3.0, "back_k": 1.0, "close_k": 1.0,
+                                  "max_step_bars": 30, "max_pause": 1, "max_days": 40, "overhead_window": 60,
                                   "calm_window": 10, "dump_window": 10}
 
 

@@ -34,11 +34,11 @@ def test_head_buffer_tracks_params(field, value, expect):
 
 
 def test_default_yaml_loads():
-    """默认 params.yaml 经 from_yaml 读入不报错,且 plateau section 写全了 24 个值。"""
+    """默认 params.yaml 经 from_yaml 读入不报错,且 plateau section 写全了 26 个值。"""
     p = Params.from_yaml(DEFAULT_YAML_PATH)
     assert isinstance(p.plateau, PlateauParams)
     raw = yaml.safe_load(DEFAULT_YAML_PATH.read_text(encoding="utf-8"))
     assert set(raw) == {"plateau", "edges"}
     assert set(raw["plateau"]) == {f.name for f in fields(PlateauParams)}
-    assert len(raw["plateau"]) == 25
+    assert len(raw["plateau"]) == 26
     assert not raw["edges"]

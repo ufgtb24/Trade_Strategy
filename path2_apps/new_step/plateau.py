@@ -1,4 +1,4 @@
-"""new_step 专用识别器——从 K 线直接找「旧平台 → 一串最高价连续抬高的阶跃 → 新平台」，在新平台上
+"""new_step 专用识别器——从 K 线直接找「旧平台 → 一串最高价或收盘不断创新高的阶跃 → 新平台」，在新平台上
 每天产一个截到当天的复合事件，买点是它的 today 段。
 
 形状偏见只属于 new_step，不进 `path2/atoms`，别拿它去做别的 pattern。
@@ -52,7 +52,8 @@ class OldPlatform(Event):
 
 @dataclass(frozen=True)
 class Step(Event):
-    """阶跃段：一次阶跃在某个版本下的 `[s, e]`（e = 这个版本里最高价最后一次抬高的那根）。
+    """阶跃段：一次阶跃在某个版本下的 `[s, e]`（e = 这个版本里最后一根创新高的：最高价
+    创阶跃新高，或收盘创阶跃新高且不是涨得少的小 K 线，见 PlateauDetector 判据 3）。
 
     confirm_idx = end_idx = e。同一版本只造一个对象，由该版本所有天的 plateau 实例共用。
     停顿后续上的阶跃，段内含停顿的那几根。
@@ -79,7 +80,7 @@ class Step(Event):
 
 @dataclass(frozen=True)
 class NewPlatform(Event):
-    """新平台段：阶跃 [s, e] 之后到当天前一根 `[e+1, t-1]`。阶跃完成当天（t = e+1，最高价回落那天）
+    """新平台段：阶跃 [s, e] 之后到当天前一根 `[e+1, t-1]`。阶跃完成当天（t = e+1，第一根没再创新高的那天）
     新平台还一根都没有，这一天取当天这一根 `[e+1, e+1]`——缩量、波动小这几条那天只能拿当天一根来量
     （用户同意）；它与 t = e+2 那天的新平台是同一段 K 线、同一个对象。
 
@@ -204,7 +205,7 @@ def _sigma(abs_r: np.ndarray) -> float:
 
 
 class PlateauDetector:
-    """new_step 专用——从 K 线直接找「旧平台 → 一串最高价连续抬高的阶跃 → 新平台」，在新平台上
+    """new_step 专用——从 K 线直接找「旧平台 → 一串最高价或收盘不断创新高的阶跃 → 新平台」，在新平台上
     每天产一个截到当天的复合事件，买点是它的 today 段。
 
     只吃 K 线（open / high / close / volume），不消费任何流；单流，产 PlateauEvent。
@@ -212,8 +213,8 @@ class PlateauDetector:
     `path2_apps/new_step/dag_spec.py` 的 where。
 
     记 r_i = ln(close_i / close_{i-1})，L = old_window；「第 b 根抬高」= high_b > high_{b-1}（两根价格
-    都好）。阶跃 = 一串最高价连续抬高的 K 线，最高价一回落就完成；判断阶跃在哪天结束用最高价，
-    阶跃把价位抬了多少用收盘。核心判据：
+    都好）。阶跃 = 一串不断创新高的 K 线：最高价回落了、但收盘还在大涨创新高的几根也算，最高价和收盘
+    都不再创新高才完成（用户定：「最高点」按收盘看）。阶跃把价位抬了多少用收盘。核心判据：
       1. 开段：i 从 L+1 起逐根扫。算 σ_i = median(|r|) over [i-L, i-1]（中位数为 0 时改取同窗
          mean(|r|)）；σ_i > 0 且 r_i ≥ strong_k·σ_i 即在 i 开一次阶跃，记 σ = σ_i。
       2. 起点往前找：i 自己抬高时，沿「抬高」一根根往前，碰到下面任一情形就停，起点 s 是已纳入的
@@ -221,19 +222,24 @@ class PlateauDetector:
          r_b > back_k·σ（σ 是开段那根的 σ_i；涨幅不超过旧平台日常波动的小 K 线归旧平台，它及更早的
          根都不再看；恰好等于也算涨得少）；它的旧平台回看窗干净且波动 > 0（不然旧平台波动为 0，
          「比左侧强」没法算）；且 b ≥ L+1。
-      3. 往后到最高价回落：从 i 起，下一根抬高（且价格、量都好）就并入，第一根没抬高的根即 e+1，
-         阶跃 [s, e] 完成（第一个版本）。
+      3. 往后到不再创新高：从 i 起，下一根 b（价格、量都好）满足下面任一条就并入，第一根都不满足的根
+         即 e+1，阶跃 [s, e] 完成（第一个版本）：
+         - 最高价创新高：high_b 高过 [s, b-1] 的最高价（和整段阶跃比，不是和前一根比：靠收盘并进来的
+           那根，最高价可以低于阶跃最高点）；
+         - 收盘创新高且涨得不少：close_b 高过 [s, b-1] 的最高收盘，且 r_b > close_k·σ（σ 是开段那根的
+           σ_i；涨幅不超过旧平台日常波动的小 K 线不算「还在大涨」，恰好等于也不算）。
       4. 停顿后续上：e+1 起的停顿里（停顿至少 1 根、至多 max_pause 根，即 j ∈ [e+2, e+1+max_pause]），
-         第一根 r_j ≥ strong_k·σ 且 high_j 高过 [s, e] 最高价的 j 就是续上：从 j 起再按判据 3 往后到
-         最高价回落，得到下一个版本 [s, e2]（含停顿那几根）。停顿里有坏根就不再找。重复直到找不到。
+         第一根 r_j ≥ strong_k·σ 且 high_j 高过 [s, e] 最高价的 j 就是续上（停过之后
+         续上只认最高价创新高，不认收盘）：从 j 起再按判据 3 往后到不再创新高，得到下一个版本 [s, e2]
+         （含停顿那几根）。停顿里有坏根就不再找。重复直到找不到。
          同一次阶跃只有一个起点；新版本只往后覆盖：停顿那几天照旧按上一个版本产，从 j 起换版本。
       5. 每个版本：height = ln(max close over [s, e] / old.level)；height ≤ 0 时 emit gate
          `step_not_above_old`，这个版本不产。否则当天 t 从 e+1 到 min(e+max_days, n-1, 下一版本的
          j-1)：每天产一个实例，新平台 = [e+1, t-1]，当天 = [t, t]，plateau 跨度 [s-L, t]。阶跃完成
-         当天（t = e+1，最高价回落那天）也产：那天新平台取当天这一根 [e+1, e+1]（见 NewPlatform）。
+         当天（t = e+1，第一根没再创新高的那天）也产：那天新平台取当天这一根 [e+1, e+1]（见 NewPlatform）。
       6. 版本总跨度 e - s + 1 > max_step_bars：第一个版本超了就 emit gate `step_too_long`、这次阶跃
          整个不产；续上之后超了，这次阶跃从续上那天起不再产（上一个版本只产到续上前一天，与数据只到
-         续上那几天时的结果一致），扫描从这串抬高的末根之后继续。
+         续上那几天时的结果一致），扫描从这串创新高的末根之后继续。
       7. 扫描从最后一个版本的 e + max_pause + 2 继续：停顿窗里的根只当续上的候选，不另开阶跃
          （这条只看停顿窗、不看后来有没有续上，保证因果）。
       8. 对象共用：同一 s 的 OldPlatform、同一版本的 Step、同一根 K 线的 Today 各只造一个对象，
@@ -287,7 +293,7 @@ class PlateauDetector:
     - 数据开头不足 L+1 根不产（最早的阶跃起点是第 L+1 根）。
     - 旧平台成交量全 0 时 vol_ratio 为 None，平台交界放量判不成立。
     - 旧平台 |r| 全为 0（收盘一根都没动过）时 σ 中位数、平均数都是 0，不开段。
-    - 往前找只管开段那根之前：开段那根之后靠「最高价抬高」往后并入的根不看涨多涨少，开段那根自己够猛
+    - 往前找只管开段那根之前：开段那根之后靠「最高价创新高」往后并入的根不看涨多涨少，开段那根自己够猛
       （r ≥ strong_k·σ）就是起点——随后的小 K 线、再随后的更猛的一根都并进同一次阶跃（KULR 2024-11：
       11-20 自己开段，11-21、11-22 两根小阳线往后并入，起点仍是 11-20）。往前找也只看收盘涨幅：涨过
       旧平台日常波动 back_k 倍的根照样纳入，哪怕它离猛涨那根差得远。
@@ -299,7 +305,10 @@ class PlateauDetector:
     - strong_k:        开段与续上的倍数（取机制值，强度交给 where）（结构型）
     - back_k:          往前找起点时，一根的 r 须超过 back_k·σ 才纳入阶跃（结构型：改起点、旧平台随之
                        前后移；取得越大起点只会越靠后，往前找的那串是同一条路上截得更短，但下游字段
-                       全跟着变，每档要重跑本级；取 -inf 即只看最高价抬高的旧切法）
+                       全跟着变，每档要重跑本级；取 -inf 即往前找只看最高价抬高）
+    - close_k:         往后并入时，最高价没创新高、收盘创新高的根，r 须超过 close_k·σ 才算「还在大涨」
+                       （结构型：只挪阶跃末根，不动第一个版本的起点；新平台随之前后移，下游字段全跟着
+                       变，每档要重跑本级；取 +inf 即只看最高价、不看收盘）
     - max_step_bars:   一次阶跃各版本的总跨度上限（防失控的机制值，结构型）
     - max_pause:       停顿最多几根仍可续上（结构型）
     - max_days:        当天距阶跃末根最多几根（t ≤ e + max_days；过滤型）
@@ -317,9 +326,9 @@ class PlateauDetector:
     # 不参与切段、续上与 gate,故成立。on_gate 诊断侧信道同样不受 max_days 影响。
     filter_params: ClassVar[dict[str, tuple[str, str]]] = {"max_days": ("days", "<=")}
 
-    def __init__(self, old_window: int, strong_k: float, back_k: float, max_step_bars: int,
-                 max_pause: int, max_days: int, overhead_window: int, calm_window: int,
-                 dump_window: int):
+    def __init__(self, old_window: int, strong_k: float, back_k: float, close_k: float,
+                 max_step_bars: int, max_pause: int, max_days: int, overhead_window: int,
+                 calm_window: int, dump_window: int):
         for name, v in (("old_window", old_window), ("max_step_bars", max_step_bars),
                         ("overhead_window", overhead_window), ("calm_window", calm_window)):
             if v < 1:
@@ -330,6 +339,7 @@ class PlateauDetector:
         self.old_window = old_window
         self.strong_k = strong_k
         self.back_k = back_k
+        self.close_k = close_k
         self.max_step_bars = max_step_bars
         self.max_pause = max_pause
         self.max_days = max_days
@@ -365,9 +375,17 @@ class PlateauDetector:
         def clean(cum, a: int, b: int) -> bool:   # [a, b] 闭区间内无坏根
             return cum[b + 1] - cum[a] == 0
 
-        def rise_to(b: int) -> int:   # 从 b 起往后并入抬高的根,返回最后一根
-            while b + 1 < n and up[b + 1] and vol_ok[b + 1]:
+        def rise_to(s: int, b: int, sigma: float) -> int:
+            """阶跃 [s, b] 从 b 起往后并入还在创新高的根(判据 3),返回最后一根。"""
+            top_high, top_close = float(high[s:b + 1].max()), float(close[s:b + 1].max())
+            while b + 1 < n and pair_ok[b] and vol_ok[b + 1]:   # pair_ok[b]:b 与 b+1 价格都好
+                higher = high[b + 1] > top_high
+                still_rising = close[b + 1] > top_close and r[b + 1] > self.close_k * sigma
+                if not (higher or still_rising):
+                    break
                 b += 1
+                top_high = max(top_high, float(high[b]))
+                top_close = max(top_close, float(close[b]))
             return b
 
         out: List[PlateauEvent] = []
@@ -393,8 +411,8 @@ class PlateauDetector:
                        and clean(vol_bad_cum, s - 1 - L, s - 1)
                        and _sigma(abs_r[s - 1 - L:s - 1]) > 0):
                     s -= 1
-            # 3. 往后到最高价回落
-            e = rise_to(i)
+            # 3. 往后到最高价、收盘都不再创新高
+            e = rise_to(s, i, sigma)
             if e - s + 1 > self.max_step_bars:
                 self._gate(s, e, "step_too_long", float(e - s + 1), "bars",
                            float(self.max_step_bars), "<=", (s - L, s - 1))
@@ -414,7 +432,7 @@ class PlateauDetector:
                         break
                 if j_hit is None:
                     break
-                e2 = rise_to(j_hit)
+                e2 = rise_to(s, j_hit, sigma)
                 if e2 - s + 1 > self.max_step_bars:
                     tail, e = j_hit - 1, e2
                     break

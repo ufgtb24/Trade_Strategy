@@ -7,7 +7,7 @@
 - `Params.from_yaml`/`load_params`:web 入口统一加载入口,逐 section 校验未知 key。
 
 设计:整个 pattern 只有一个有 detector 的 node `plateau`,它的 section 同时装
-PlateauDetector 的九个构造参数与 plateau where 的阈值(step / today 两个子结构 node
+PlateauDetector 的十个构造参数与 plateau where 的阈值(step / today 两个子结构 node
 的诊断层 where 与父 where 共用同一批阈值,不另设 section)。零边,edges 子 dataclass 留空作格式
 契约/未来扩展占位。
 """
@@ -23,7 +23,7 @@ DEFAULT_YAML_PATH = Path(__file__).parent / "params.yaml"
 
 @dataclass(frozen=True)
 class PlateauParams:
-    """PlateauDetector 构造参数(前九个) + plateau where 阈值(其余)。
+    """PlateauDetector 构造参数(前十个) + plateau where 阈值(其余)。
 
     阈值待验证:初值从用户正样本量出、留余量;由反馈推出的按用户原话的字面意思取。
     """
@@ -31,6 +31,7 @@ class PlateauParams:
     old_window: int = 15          # 旧平台根数,也是开段时回看波动的窗(待验证:初值从用户 10 个正样本量出、留余量)
     strong_k: float = 3.0         # 开段 / 停顿后续上的倍数(待验证:初值从用户 10 个正样本量出、留余量)
     back_k: float = 1.0           # 往前找阶跃起点:一根的涨幅须超过旧平台日常波动的这个倍数才算进阶跃,涨得更少的小 K 线及更早的归旧平台(第 3 轮用户定「小 K 线归旧平台」;1 倍 = 不超过旧平台日常波动,待验证)
+    close_k: float = 1.0          # 阶跃往后:最高价没创新高、但收盘创新高的根,涨幅须超过旧平台日常波动的这个倍数才算「还在大涨」、仍归阶跃(用户 12-14 定「最高点」按收盘看;和往前找的小 K 线同一把尺子,取 2 时 JZ 2023-01 收不到他说的 01-13,待验证)
     max_step_bars: int = 30       # 一次阶跃(含续上)总跨度上限,防失控的机制值(13 只标注股最长 17 根,待验证)
     max_pause: int = 1            # 停顿最多几根仍可续上(用户的例子 KULR 2024-03、2024-11、IXHL 2025-07 都只停 1 根;取 3 会把 KULR 2024-03 往前接到 03-14、往后续到 04-03,待验证)
     max_days: int = 40            # 当天距阶跃末根最多几根(待验证:初值从用户 10 个正样本量出、留余量)
@@ -71,11 +72,12 @@ class Params(ParamsBase):
     edges: EdgesParams = field(default_factory=EdgesParams)
 
     def plateau_kwargs(self) -> dict:
-        """PlateauDetector 构造参数(六个切段参数 + 三个字段窗口)。阈值走 where,不传给 detector。"""
+        """PlateauDetector 构造参数(七个切段参数 + 三个字段窗口)。阈值走 where,不传给 detector。"""
         return {
             'old_window': self.plateau.old_window,
             'strong_k': self.plateau.strong_k,
             'back_k': self.plateau.back_k,
+            'close_k': self.plateau.close_k,
             'max_step_bars': self.plateau.max_step_bars,
             'max_pause': self.plateau.max_pause,
             'max_days': self.plateau.max_days,

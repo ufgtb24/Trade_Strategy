@@ -52,7 +52,7 @@ def test_each_hit_buys_on_a_single_bar_today():
         assert today.start_idx == today.end_idx == today.confirm_idx == plateau.end_idx
         assert (plateau.step.start_idx, plateau.step.end_idx) == STEP
         days.append(today.start_idx)
-    # 阶跃完成当天(最高价回落那天,新平台首根)起到数据末尾每天一个 hit
+    # 阶跃完成当天(第一根没再创新高的那天,新平台首根)起到数据末尾每天一个 hit
     assert sorted(days) == list(range(STEP[1] + 1, N))
 
 

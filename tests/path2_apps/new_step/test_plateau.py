@@ -1,4 +1,4 @@
-"""PlateauDetector:旧平台 → 一串最高价连续抬高的阶跃 → 新平台,逐天产截到当天的复合事件。
+"""PlateauDetector:旧平台 → 一串最高价或收盘不断创新高的阶跃 → 新平台,逐天产截到当天的复合事件。
 
 只直接调用 PlateauDetector(...).detect(df),不经 app 的 dag_spec。期望值按字段定义用纯 Python
 (math / statistics)独立重算,不复用 detector 的 numpy 实现。合成 K 线里旧平台、新平台的最高价
@@ -21,8 +21,8 @@ L = 15
 OVERHEAD_W = 60
 CALM_W = 10
 DUMP_W = 10
-KW = dict(old_window=L, strong_k=3.0, back_k=1.0, max_step_bars=30, max_pause=3, max_days=40,
-          overhead_window=OVERHEAD_W, calm_window=CALM_W, dump_window=DUMP_W)
+KW = dict(old_window=L, strong_k=3.0, back_k=1.0, close_k=1.0, max_step_bars=30, max_pause=3,
+          max_days=40, overhead_window=OVERHEAD_W, calm_window=CALM_W, dump_window=DUMP_W)
 
 
 def make_df(closes, highs=None, lows=None, opens=None, vols=None):
@@ -62,7 +62,7 @@ def base_bars():
 
 def resume_bars():
     """停一下又续上(41 根):0..19 旧平台;20、21 阶跃(最高 12.1、14.5);22、23 停顿(最高 14.2、
-    14.0,没再抬高);24 猛涨到 17.0、最高 17.5(创新高)→ 续上;25 18.0、最高 18.5;26 起最高价回落,
+    14.0,没再抬高);24 猛涨到 17.0、最高 17.5(创新高)→ 续上;25 18.0、最高 18.5;26 起不再创新高,
     26..40 在 17.8 / 17.9 交替,最高 18.0。量:阶跃 5000、8000,停顿 1500,续上 9000、7000,新平台 2000。"""
     closes = old_closes() + [12.0, 14.0, 13.6, 13.7, 17.0, 18.0]
     closes += [17.8 if j % 2 == 0 else 17.9 for j in range(26, 41)]
@@ -77,6 +77,18 @@ def pause_strong_bars():
     closes = old_closes() + [12.0, 14.0, 12.5, 13.9]
     closes += [13.9 if j % 2 == 0 else 14.0 for j in range(24, 41)]
     highs = [10.2] * 20 + [12.1, 14.5, 13.0, 14.2] + [14.1] * 17
+    return dict(closes=closes, opens=list(closes), highs=highs, vols=[1000.0] * len(closes))
+
+
+def close_rise_bars(tail):
+    """旧平台 0..19;20、21 阶跃(收 12.0、14.0,最高 12.1、15.0:21 留了长上影);22 起照 tail 给的
+    [(收盘, 最高价), …],之后在最后一根收盘的 0.98 / 0.985 倍交替、最高价压到最后一根收盘以下,不再创新高。"""
+    closes = old_closes() + [12.0, 14.0] + [c for c, _ in tail]
+    highs = [10.2] * 20 + [12.1, 15.0] + [h for _, h in tail]
+    last = closes[-1]
+    n = len(closes)
+    closes += [last * (0.98 if j % 2 == 0 else 0.985) for j in range(n, 41)]
+    highs += [last * 0.99] * (41 - n)
     return dict(closes=closes, opens=list(closes), highs=highs, vols=[1000.0] * len(closes))
 
 
@@ -198,14 +210,14 @@ def assert_all_fields(bars, evs, lw=L):
 
 def test_one_step_one_family():
     evs = detect(base_bars())
-    # 阶跃 [20, 21]:22 最高价回落、阶跃完成,当天就产;不再按前缀各成一族;35 跌回旧平台价位不收族
+    # 阶跃 [20, 21]:22 不再创新高、阶跃完成,当天就产;不再按前缀各成一族;35 跌回旧平台价位不收族
     assert {key(ev) for ev in evs} == {(20, 21, t) for t in range(22, 42)}
     assert len(evs) == 20
     assert all(type(ev) is PlateauEvent for ev in evs)
 
 
 def test_step_completion_day_is_produced_with_one_bar_new_platform():
-    """阶跃完成当天(22,最高价回落那天)也产:新平台还一根都没有,取当天这一根 [22, 22];
+    """阶跃完成当天(22,第一根没再创新高的那天)也产:新平台还一根都没有,取当天这一根 [22, 22];
     它与第二天(23)的新平台是同一段、同一个对象。"""
     bars = base_bars()
     by_t = {ev.today.start_idx: ev for ev in detect(bars)}
@@ -282,7 +294,7 @@ def test_start_walks_back_over_bars_rising_more_than_old_wobble():
 
 def test_start_walk_back_stops_at_small_bar():
     """18、19 最高价都抬高,但 18 只涨 ln(10.1/10.05) < σ(涨得少):往前找停在 19,18 及更早归旧平台;
-    18、19 都涨得少时起点就是开段那根 20。back_k 取 -inf 即只看最高价抬高的旧切法,吸到 18。"""
+    18、19 都涨得少时起点就是开段那根 20。back_k 取 -inf 即往前找只看最高价抬高,吸到 18。"""
     bars = walk_bars(10.1, 10.3, 10.2, 10.4)
     evs = detect(bars)
     assert {(ev.step.start_idx, ev.step.end_idx) for ev in evs} == {(19, 21)}
@@ -334,6 +346,62 @@ def test_end_by_high_and_height_by_close():
     assert_all_fields(bars, evs)
 
 
+def test_step_goes_on_while_close_makes_big_new_highs_under_the_top():
+    """21 最高 15.0 之后 22、23 最高价都没过它、收盘一根比一根高且都涨得不少:还是阶跃,收在收盘最高的 23
+    (「最高点」按收盘看);24 最高价、收盘都没创新高,阶跃完成。"""
+    bars = close_rise_bars([(14.5, 14.6), (14.9, 14.95)])
+    evs = detect(bars)
+    assert {(ev.step.start_idx, ev.step.end_idx) for ev in evs} == {(20, 23)}
+    ev = evs[0]
+    assert ev.today.start_idx == 24 and ev.days == 1          # 22、23 还在阶跃里,不产
+    assert ev.step.rise == pytest.approx(14.9 / 10.05 - 1)
+    assert ev.overhead == pytest.approx(10.2 / 15.0)          # 阶跃段最高价仍是 21 的上影
+    assert_all_fields(bars, evs)
+
+
+def test_step_goes_on_to_a_later_new_high_after_close_only_bars():
+    """22、23 只有收盘创新高,24 最高价又过了 15.0:一路并进同一次阶跃,不用靠停顿后续上(max_pause = 0)。"""
+    bars = close_rise_bars([(14.5, 14.6), (14.9, 14.95), (17.0, 17.5)])
+    evs = detect(bars, max_pause=0)
+    assert (20, 24) in {(ev.step.start_idx, ev.step.end_idx) for ev in evs}
+    assert min(ev.today.start_idx for ev in evs) == 25
+    assert_all_fields(bars, evs)
+
+
+def test_small_close_rise_ends_the_step():
+    """收盘虽创新高但涨幅不超过旧平台日常波动(σ = ln(10.05/10.0)):小 K 线,不算还在大涨,阶跃收在 21;
+    close_k 调小就并进来。"""
+    bars = close_rise_bars([(14.05, 14.2)])
+    assert {(ev.step.start_idx, ev.step.end_idx) for ev in detect(bars)} == {(20, 21)}
+    assert {(ev.step.start_idx, ev.step.end_idx) for ev in detect(bars, close_k=0.5)} == {(20, 22)}
+
+
+def test_big_rise_without_new_high_close_ends_the_step():
+    """涨得够多但收盘没创新高不算:21 收 14.0、22 冲高到 16.0 收回 13.0(最高价创新高,并入),
+    23 涨回 13.8(涨得不少),没过段内最高收盘 14.0,最高价也没过 16.0 → 阶跃收在 22。"""
+    evs = detect(close_rise_bars([(13.0, 16.0), (13.8, 13.9)]))
+    assert {(ev.step.start_idx, ev.step.end_idx) for ev in evs} == {(20, 22)}
+
+
+def test_higher_high_is_judged_against_the_whole_step_not_the_previous_bar():
+    """22 靠收盘创新高并进来、最高价 14.6 低于阶跃最高点 15.0;23 最高价 14.8 比前一根高、但没过 15.0,
+    收盘也没创新高 → 不算最高价创新高,阶跃收在 22。"""
+    evs = detect(close_rise_bars([(14.5, 14.6), (14.3, 14.8)]))
+    assert {(ev.step.start_idx, ev.step.end_idx) for ev in evs} == {(20, 22)}
+
+
+def test_infinite_close_k_reads_highs_only():
+    """close_k 取 +inf:只看最高价,最高价一回落阶跃就完成。"""
+    evs = detect(close_rise_bars([(14.5, 14.6), (14.9, 14.95)]), close_k=math.inf)
+    assert {(ev.step.start_idx, ev.step.end_idx) for ev in evs} == {(20, 21)}
+
+
+def test_resume_still_needs_a_new_high_not_only_a_new_close():
+    """停顿(22 回落)之后 23 猛涨、收盘 14.6 创新高,最高价 14.7 没过 15.0:续上只认最高价,阶跃仍收在 21。"""
+    evs = detect(close_rise_bars([(13.5, 13.9), (14.6, 14.7)]))
+    assert {(ev.step.start_idx, ev.step.end_idx) for ev in evs} == {(20, 21)}
+
+
 def test_resume_after_pause_overrides_forward_only():
     bars = resume_bars()
     evs = detect(bars)
@@ -368,6 +436,8 @@ def test_pause_longer_than_max_pause_starts_no_resume():
     (resume_bars, {"max_step_bars": 4}),       # 续上之后太长:这次阶跃从续上那天起不再产
     (pause_strong_bars, {}),
     (base_bars, {}),
+    (lambda: close_rise_bars([(14.5, 14.6), (14.9, 14.95)]), {}),
+    (lambda: close_rise_bars([(14.5, 14.6), (14.9, 14.95), (17.0, 17.5)]), {}),
 ])
 def test_causal_truncation(make, over):
     """数据只给到第 T 根时产出的(当天 ≤ T)实例,与给全数据时当天 ≤ T 的实例逐字段相等:
@@ -710,7 +780,7 @@ def test_constructor_rejects_degenerate_windows():
 def small_l_bars():
     """L = 3。旧平台 [1,3] 收盘 10.1 / 10.05 / 10.35,|r| 三根各不相同,中位数 = ln(10.1/10.0)。
     4、5 两根阳线 11.0、11.6,最高价逐根抬高 → 阶跃 [4, 5](4 之前的第 3 根够不着 L+1,不往前找)。
-    阶跃第一根量 9000 大于末根 4000。6..10 是新平台(6 最高价回落)。"""
+    阶跃第一根量 9000 大于末根 4000。6..10 是新平台(6 不再创新高)。"""
     closes = [10.0, 10.1, 10.05, 10.35, 11.0, 11.6, 11.5, 11.7, 11.55, 11.65, 11.6]
     vols = [1000.0] * 4 + [9000.0, 4000.0] + [2000.0] * 5
     return dict(closes=closes, opens=list(closes), highs=[x + 0.1 for x in closes], vols=vols)

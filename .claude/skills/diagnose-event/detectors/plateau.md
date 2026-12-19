@@ -1,11 +1,11 @@
 # node 语义契约 · plateau(new_step · PlateauDetector 站上新平台复合识别器)
 
 > 本文由 **write-detector** 在创建/修改本 detector 时同步维护——诊断"为什么"的语义依据,与代码必须一致;不一致时以代码为准(代码是 SSoT)。
-> 首次沉淀:2026-11-05 new_step 第二版落地。2026-11-16 第 2 轮标注改版换了阶跃认法(最高价判断结束、往前找起点、停顿后续上、不再按前缀成族)并加了派发读数。2026-11-19 第 3 轮:往前找起点碰到涨得少的小 K 线就停(back_k)、阶跃完成当天也产、overhead 改判阶跃本身、加回撤读数 pullback。
+> 首次沉淀:2026-11-05 new_step 第二版落地。2026-11-16 第 2 轮标注改版换了阶跃认法(最高价判断结束、往前找起点、停顿后续上、不再按前缀成族)并加了派发读数。2026-11-19 第 3 轮:往前找起点碰到涨得少的小 K 线就停(back_k)、阶跃完成当天也产、overhead 改判阶跃本身、加回撤读数 pullback。2026-12-18 第 5 轮:最高价回落了、但收盘还在大涨创新高的几根也归阶跃(close_k)。
 
 模块:`path2_apps/new_step/plateau.py`(app 内 detector,不在 `path2/atoms`) · 消费者:new_step 的 `plateau` node(唯一有 detector 的 node;子结构 node `old_plat` / `step` / `new_plat` / `today`;零边;`eval_meta.end_node = 'plateau.today'`)
 
-一句话定位:new_step 专用——从 K 线直接找「旧平台 → 一串最高价连续抬高的阶跃 → 新平台」,在新平台上每天产一个截到当天的复合事件,买点是它的 today 段。阶跃在哪天结束看最高价,抬了多少看收盘。detector 只切段、算字段,够不够格全交 where(`path2_apps/new_step/dag_spec.py`)。
+一句话定位:new_step 专用——从 K 线直接找「旧平台 → 一串最高价或收盘不断创新高的阶跃 → 新平台」,在新平台上每天产一个截到当天的复合事件,买点是它的 today 段。阶跃到最高价、收盘都不再创新高才结束,抬了多少看收盘。detector 只切段、算字段,够不够格全交 where(`path2_apps/new_step/dag_spec.py`)。
 
 ## 事件结构
 
@@ -34,9 +34,9 @@
 ## API 签名
 
 ```python
-PlateauDetector(old_window: int, strong_k: float, back_k: float, max_step_bars: int,
-                max_pause: int, max_days: int, overhead_window: int, calm_window: int,
-                dump_window: int)
+PlateauDetector(old_window: int, strong_k: float, back_k: float, close_k: float,
+                max_step_bars: int, max_pause: int, max_days: int, overhead_window: int,
+                calm_window: int, dump_window: int)
     .detect(df) -> Iterator[PlateauEvent]   # 只吃 K 线(open/high/close/volume),单流,不消费任何流
 # 类级:event_cls = PlateauEvent;on_gate = None(诊断时在实例上挂 collector);
 #       has_debug_hooks = False(无 debug_break 埋点);
@@ -49,10 +49,11 @@ PlateauDetector(old_window: int, strong_k: float, back_k: float, max_step_bars: 
 
 数值一律见 `path2_apps/new_step/params.yaml` 的 `plateau:` section;诊断以 scan 的 `params_snapshot` 为准(reference.md 红线 3)。
 
-**构造参数**(九个,经 `Params.plateau_kwargs()` 传给 detector):
+**构造参数**(十个,经 `Params.plateau_kwargs()` 传给 detector):
 - `old_window` = L:旧平台根数,也是开段时 σ_i 的回看窗。起点往前找之后旧平台随 s 前移,old.sigma 不再等于开段时的 σ_i。
-- `strong_k`:开段与续上的倍数,是切段的机制值,不是「阶跃够不够强」的阈值(那归 where `step_strong`)。并入阶跃不再看它(看最高价抬没抬高)。
-- `back_k`:往前找起点时,一根的 r 须 **>** back_k·σ(σ = 开段那根的 σ_i)才纳入;涨得少(含恰好等于)的根及更早的归旧平台。结构型:取得越大起点只会越靠后(同一条路截得更短),下游字段全跟着变;取 -inf 即只看最高价抬高的旧切法。只管开段那根**之前**,开段那根之后往后并入的根不看涨多涨少。
+- `strong_k`:开段与续上的倍数,是切段的机制值,不是「阶跃够不够强」的阈值(那归 where `step_strong`)。并入阶跃不看它(看最高价、收盘创没创新高)。
+- `back_k`:往前找起点时,一根的 r 须 **>** back_k·σ(σ = 开段那根的 σ_i)才纳入;涨得少(含恰好等于)的根及更早的归旧平台。结构型:取得越大起点只会越靠后(同一条路截得更短),下游字段全跟着变;取 -inf 即往前找只看最高价抬高。只管开段那根**之前**。
+- `close_k`:往后并入时,最高价没创新高、收盘创了阶跃新高的根,r 须 **>** close_k·σ(σ = 开段那根的 σ_i)才算还在大涨、并入;小 K 线(含恰好等于)不并。结构型:只挪阶跃末根与新平台起点,下游字段全跟着变;取 +inf 即只看最高价。最高价创新高的根不看涨多涨少。
 - `max_step_bars`:一次阶跃(含续上)总跨度上限,防失控的机制值;第一个版本就超 → `step_too_long`,续上后超 → 这次阶跃从续上那天起不再产。
 - `max_pause`:停顿最多几根仍可续上;停顿窗 [e+1, e+1+max_pause] 里的根只当续上候选,不另开阶跃。
 - `max_days`:t ≤ e + max_days,只在产出处把关,过滤型;不影响切段、续上与 gate。
@@ -85,13 +86,13 @@ PlateauDetector(old_window: int, strong_k: float, back_k: float, max_step_bars: 
 0. **坏数据标记**(先于一切):价格坏 = 该根 open / high / close 任一非有限或 ≤ 0;量坏 = volume 非有限或 < 0。数据少于 L+2 根直接不产。
 1. **开段**:i 从 L+1 起逐根扫:① 回看窗干净——[i-L-1, i] 价格全好、[i-L, i] 量全好;② σ_i = median(|r|) over [i-L, i-1](中位数为 0 取平均);**σ_i > 0 且 r_i ≥ strong_k·σ_i** 即开段,记 σ = σ_i。
 2. **起点往前找**:i 自己抬高时,沿「抬高」往前,碰到下面任一就停:前一根没抬高、量坏、**r ≤ back_k·σ(涨得少)**、它的旧平台窗不干净或波动为 0、到了 L 根以内。i 自己没抬高 → s = i。
-3. **往后到最高价回落**:下一根抬高(且量好)就并入;第一根没抬高的即 e+1,第一个版本 [s, e] 完成。跨度 > max_step_bars → emit `step_too_long`,这次阶跃不产,扫描从 e + max_pause + 2 继续。
-4. **停顿后续上**:j ∈ [e+2, e+1+max_pause](停顿里有坏根就不再找),第一根 r_j ≥ strong_k·σ 且 high_j 高过 [s, e] 最高价 → 续上,从 j 起按 3 往后到回落得 [s, e2]。跨度超上限 → 这次阶跃只产到 j-1、不再有新版本;否则加一个版本,重复 4。
+3. **往后到不再创新高**:下一根 b(价格、量好)满足任一条就并入——① high_b 高过 [s, b-1] 的最高价(和整段阶跃比,不是和前一根比);② close_b 高过 [s, b-1] 的最高收盘且 r_b > close_k·σ。第一根两条都不满足的即 e+1,第一个版本 [s, e] 完成。跨度 > max_step_bars → emit `step_too_long`,这次阶跃不产,扫描从 e + max_pause + 2 继续。
+4. **停顿后续上**:j ∈ [e+2, e+1+max_pause](停顿里有坏根就不再找),第一根 r_j ≥ strong_k·σ 且 high_j 高过 [s, e] 最高价(只认最高价,不认收盘)→ 续上,从 j 起按 3 往后到不再创新高得 [s, e2]。跨度超上限 → 这次阶跃只产到 j-1、不再有新版本;否则加一个版本,重复 4。
 5. **逐版本**(每个版本是一个 attempt):① height = ln(段内最高收盘 / old.level);**≤ 0 → emit `step_not_above_old`,这个版本不产**;② e+1 越界或价格坏 → 不产;③ 当天 t 从 **e+1**(阶跃完成当天,新平台取当天这一根)到 min(e+max_days, n-1, 下一版本的 j-1 或续上太长时的 j-1) 逐天:t 价格坏 → 止;否则产一个实例。
 6. **扫描**从最后一个版本(或续上太长那串)的末根 + max_pause + 2 继续;全部实例按 (end_idx, start_idx) 排序再 yield。
 
 推论(排查时常用):
-- 阶跃完成那天(e+1,最高价回落那天)就产:那天新平台 = 当天这一根,缩量、波动小、比右侧强都只拿这一根量;low_age 恒 None。
+- 阶跃完成那天(e+1,第一根没再创新高的那天)就产:那天新平台 = 当天这一根,缩量、波动小、比右侧强都只拿这一根量;low_age 恒 None。
 - 续上只往后覆盖:停顿那几天按上一个版本产(含上一版本的完成当天 e+1),续上那天起这次阶跃在长、不产,新版本从 e2+1 起产;数据只给到某天时的产出与给全数据时那天之前的产出逐字段相等。
 - 停顿窗里够猛却没创新高的根:不算续上,也不另开阶跃。
 - t 自己是大阳线、甚至开了下一次阶跃(停顿窗之外),对本版本照样只是新平台上的一天;下一次阶跃另起自己的族。
@@ -113,7 +114,7 @@ window 口径:`failure_event_window=(s, e)`、`start_idx=s`、`gate_idx=anchor_b
 
 - **往前找只管开段那根之前**:涨不过 back_k·σ 的小 K 线归旧平台;但开段那根自己够猛时,它之后往后并入的小 K 线照样在阶跃里(KULR 2024-11:11-20 自己 r/σ_i = 4.76 开段,11-21、11-22 两根 +7% 小阳线往后并入,起点仍是 11-20)。涨过 back_k·σ、不到开段倍数的根照样往前吸。阶跃根数、平均量随之变化;缩量拿阶跃最大量比。旧平台随起点前移。
 - **一次大涨被切成几次**:中间停顿超过 max_pause,或续上那根不够猛 / 没创新高 → 另起阶跃,后一次的旧平台含前一次(level 被抬高、old_flat_ratio 大),常被 old_flat / step_big 挡(LUMN 2024-07～08 型)。
-- **慢涨被整段算成阶跃**:最高价天天抬高的慢涨会整段并入,跨度、rise 变大;超过 max_step_bars 才截断。
+- **慢涨被整段算成阶跃**:最高价天天创新高、或收盘天天创新高且每天都涨过旧平台日常波动的慢涨会整段并入,跨度、rise 变大;超过 max_step_bars 才截断。
 - **派发作废后同一次阶跃再也不买**(no_dump):dump_ratio 只增不减,看到「卡 no_dump」先找哪一天急跌、最近 dump_window 根的最高收盘跌到那天吃掉了阶跃涨幅的几成。慢慢阴跌回去的读数小,不触发;阶跃越大(续上把起点拉得越早)同样的下跌读数越小。
 - **旧平台成交量全 0**(或平均量 ≤ 0):vol_ratio 为 None,step_vol 判不成立——不是「放量不够」。
 - **旧平台收盘几乎不动**:σ 改取平均数,照常开段(KULR 2024-03 型);回看窗收盘一根都没动过(平均数也为 0)不开段,往前找也停在它之前。
@@ -167,7 +168,7 @@ for ev in evs:
                vol_shrink=ev.vol_shrink,
                low_age=ev.low_age, dump_ratio=ev.dump_ratio))
 
-# 3. 逐根 dump:开没开段 / 最高价抬没抬高(阶跃在哪天结束、往前找到哪) / 停顿窗里有没有续上
+# 3. 逐根 dump:开没开段 / 最高价、收盘创没创新高(阶跃在哪天结束、往前找到哪) / 停顿窗里有没有续上
 L, k = p.old_window, p.strong_k
 c, h, v = (df[x].to_numpy(float) for x in ('close', 'high', 'volume'))
 r = np.r_[np.nan, np.log(c[1:] / c[:-1])]
@@ -176,8 +177,8 @@ for i in range(LO, HI + 1):
     sig = (float(np.median(w)) or float(np.mean(w))) if w is not None else float('nan')
     ratio = r[i] / sig if sig > 0 else float('nan')
     print(i, date[i].date(), f"r={r[i]:.4f} sigma_i={sig:.4f} r/sigma_i={ratio:.2f} "
-          f"high={h[i]:.4f} 抬高={h[i] > h[i-1]} vol={v[i]:.0f}")
+          f"high={h[i]:.4f} 抬高={h[i] > h[i-1]} close={c[i]:.4f} vol={v[i]:.0f}")
 # 开段看 r/sigma_i ≥ strong_k;起点 = 开段那根往前连续「抬高」且 r > back_k·σ(σ = 开段那根的 sigma_i)的最早一根;
-# 结束 = 第一根没抬高的前一根;
+# 结束 = 第一根「最高价没过阶跃最高价,且收盘没过阶跃最高收盘或 r ≤ close_k·σ」的前一根;
 # 续上看停顿窗 [e+2, e+1+max_pause] 里 r ≥ strong_k·σ(σ 是开段那根的 sigma_i)且最高价高过阶跃最高价的第一根
 ```
