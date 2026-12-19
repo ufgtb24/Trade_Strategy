@@ -101,11 +101,8 @@ const BETWEEN_ASKED_TIP = bi('asked: questions put between rounds', 'asked：两
 const EARLIER_TIP = bi('earlier: questions put in earlier rounds that still wait for your answer; they are counted in '
                        + 'questions N too',
                        'earlier：更早几轮摆的、还没答的题；它们也算在 questions N 里')
-const FIXES_TIP = bi('fixes: problems of the annotation tool itself; hover a line to see what it cost you. How to fix them is '
-                     + 'not yours to decide: you are asked first only about a change that would change what the tool does for you, '
-                     + 'or whose mistakes would not show; every fix is merged only after you reply "ok"',
-                     'fixes：标注工具本身的毛病；停在一条上看它让你多花了什么。怎么修不用你定，只有会改变工具替你做的事、'
-                     + '或改错了平时看不出的，先问你做不做；修好的都等你回「好」才合进来')
+const FIXES_TIP = bi('fixes: problems of the annotation tool itself; hover a line to see what it cost you',
+                     'fixes：标注工具本身的毛病；停在一条上看它让你多花了什么')
 
 /** 行首 round N 的悬停:开着的这一轮,或没有开着的轮时已经交还的上一轮。 */
 function roundTip(r: RoundNumbers): Bi {

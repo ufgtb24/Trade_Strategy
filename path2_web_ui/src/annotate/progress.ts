@@ -154,9 +154,8 @@ export const FIX_SOURCE_TIP: Record<FixSource, Bi> = {
   moved_out: bi('moved_out: a place the session hit the problem at during a round and put off or worked around; the line '
                 + 'says why',
                 'moved_out：一轮里会话碰到毛病、往后挪或绕过去的一处；后面写的是为什么'),
-  spotted: bi('spotted: you did not call it a problem; found afterwards in the session transcript, from what you said; '
-              + 'listed because it seemed to cost you extra effort, and left as it is if it turns out not to be a problem',
-              'spotted：你没说它是毛病，是事后翻会话记录、从你的话里找出来的；看着让你多花了力气才列进来，查下来不是毛病就不改'),
+  spotted: bi('spotted: you did not call it a problem; found afterwards in the session transcript, from what you said',
+              'spotted：你没说它是毛病，是事后翻会话记录、从你的话里找出来的'),
   counted: bi('counted: found by a count when a round opened', 'counted：开轮时数出来的'),
 }
 
