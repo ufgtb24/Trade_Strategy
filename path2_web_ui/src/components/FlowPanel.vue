@@ -42,18 +42,11 @@
         numbers.earlier }}</span>
     </div>
 
-    <div class="sec" :title="tipText(FIXES_TIP)">fixes</div>
-    <div class="prow" data-testid="flow-fixes">
-      <span class="key" :title="tipText(FIXING_TIP)">fixing</span><span class="val" data-testid="flow-fixes-fixing">{{
-        nav.fixing }}</span>
-      <span class="key gap" :title="tipText(TO_MERGE_TIP)">to_merge</span><span class="val" data-testid="flow-fixes-to-merge">{{
-        nav.toMerge }}</span>
-    </div>
-    <table v-if="fixRows.length" class="fixes" data-testid="flow-fix-items">
-      <tr v-for="(r, i) in fixRows" :key="i" data-testid="flow-fix-item" :data-state="r.state" :data-source="r.item.source">
-        <td v-if="nav.toMerge" class="key">{{ r.state }}</td>
-        <td class="key" :title="tipText(FIX_SOURCE_TIP[r.item.source])">{{ r.item.source }}</td>
-        <td><span class="word" :title="tipText(fixItemTip(r.item))">{{ r.item.text }}</span></td>
+    <div class="sec" data-testid="flow-noted-head" :title="tipText(NOTED_TIP)">noted {{ nav.noted }}</div>
+    <table v-if="fixItems.fixing.length" class="noted" data-testid="flow-noted-items">
+      <tr v-for="(x, i) in fixItems.fixing" :key="i" data-testid="flow-noted-item" :data-source="x.source">
+        <td class="key" :title="tipText(FIX_SOURCE_TIP[x.source])">{{ x.source }}</td>
+        <td><span class="word" :title="tipText(fixItemTip(x))">{{ x.text }}</span></td>
       </tr>
     </table>
   </div>
@@ -70,24 +63,19 @@
  *   上一轮);两轮之间摆的题另起一行;更早几轮还没答的题有就再起一行(annotate/progress.ts 的 flowNumbers)。三行的
  *   open 加起来就是导航上 questions N 的 N。changed 为 null 时写 null,悬停按开着的这一轮、已经交还的上一轮分开说
  *   为什么没有(changedTip)。
- * - fixes:修工具的两个数 fixing、to_merge(为 0 也写),悬停写这两个词的意思;下面一条一行列出各是哪几条(还在修的在
- *   前):来源、那句话,悬停写让他多花了什么(annotate/progress.ts 的 FixItem)。有待合的时行首多一格写是哪个数里的。
- *   只看不操作:合不合、哪条不要在开轮时回会话。
- * 说明句(做什么、做完、别的做法)是显示出来的说明句,同悬停说明一样随 tip 的语言切换。程序固定文字等宽黑字;fixes 节
+ * - noted N:记下、还没处理的工具毛病几条(为 0 也写);下面一条一行列出是哪几条:来源、那句话,悬停写让他多花了什么
+ *   (annotate/progress.ts 的 FixItem)。只看不操作:想改时另开一个会话打 /annotation-fix。
+ * 说明句(做什么、做完、别的做法)是显示出来的说明句,同悬停说明一样随 tip 的语言切换。程序固定文字等宽黑字;noted 节
  * 的那句话是业务内容,正常字体加浅灰底。
  */
-import { computed } from 'vue'
 import {
-  DONE_LABEL, FIXING_TIP, FIX_SOURCE_TIP, OTHER_WAYS, TO_MERGE_TIP, changedTip, fixItemTip, roundLabel, roundLabelTip,
+  DONE_LABEL, FIX_SOURCE_TIP, NOTED_TIP, OTHER_WAYS, changedTip, fixItemTip, roundLabel, roundLabelTip,
   type FixItems, type FlowNav, type FlowNumbers, type RoundNumbers,
 } from '../annotate/progress'
 import { bi, tipText, type Bi } from '../i18n/tipText'
 
-const props = defineProps<{ nav: FlowNav; numbers: FlowNumbers; fixItems: FixItems }>()
+defineProps<{ nav: FlowNav; numbers: FlowNumbers; fixItems: FixItems }>()
 const emit = defineEmits<{ jump: [] }>()
-
-const fixRows = computed(() => (['fixing', 'to_merge'] as const).flatMap(
-  state => props.fixItems[state].map(item => ({ state, item }))))
 
 const BETWEEN_ROUNDS_TIP = bi('between rounds: no round is in progress', 'between rounds：两轮之间，没有轮在走')
 const QUESTIONS_TIP = bi('open the questions page in the left column', '打开左栏 questions 页')
@@ -105,8 +93,6 @@ const BETWEEN_ASKED_TIP = bi('asked: questions put between rounds', 'asked：两
 const EARLIER_TIP = bi('earlier: questions put in earlier rounds that still wait for your answer; they are counted in '
                        + 'questions N too',
                        'earlier：更早几轮摆的、还没答的题；它们也算在 questions N 里')
-const FIXES_TIP = bi('fixes: problems of the annotation tool itself; hover a line to see what it cost you',
-                     'fixes：标注工具本身的毛病；停在一条上看它让你多花了什么')
 
 /** 行首 round N 的悬停:开着的这一轮,或没有开着的轮时已经交还的上一轮。 */
 function roundTip(r: RoundNumbers): Bi {
@@ -118,7 +104,7 @@ function roundTip(r: RoundNumbers): Bi {
 </script>
 
 <style scoped>
-/* 字体与色值见 App.vue 的 :root 变量。程序固定文字等宽黑色,fixes 节的那句话正常字体加浅灰底。当前一步靠黑框和底部粗线
+/* 字体与色值见 App.vue 的 :root 变量。程序固定文字等宽黑色,noted 节的那句话正常字体加浅灰底。当前一步靠黑框和底部粗线
    认出,同导航 */
 .flow-panel { display: flex; flex-direction: column; }
 .sec, .key, .val, .say, .qbtn { font-family: var(--mono); font-size: 12px; color: var(--ink); }
@@ -141,11 +127,10 @@ function roundTip(r: RoundNumbers): Bi {
 .qbtn:focus:not(:focus-visible) { outline: none; }
 .prow { display: flex; align-items: center; gap: 6px; margin: 4px 0; white-space: nowrap; }
 .lead { min-width: 76px; }
-.gap { margin-left: 8px; }
 /* 清单长了在自己里面滚,不把面板撑出窗口 */
-.fixes { display: block; max-height: 30vh; overflow-y: auto; border-collapse: collapse; }
-.fixes td { padding: 2px 10px 2px 0; vertical-align: baseline; line-height: 1.55; }
-.fixes td.key { white-space: nowrap; }
+.noted { display: block; max-height: 30vh; overflow-y: auto; border-collapse: collapse; }
+.noted td { padding: 2px 10px 2px 0; vertical-align: baseline; line-height: 1.55; }
+.noted td.key { white-space: nowrap; }
 .word {
   font-size: 13px; color: var(--ink); background: var(--chip-bg); padding: 1px 6px; border-radius: 3px;
   white-space: pre-wrap; overflow-wrap: anywhere; box-decoration-break: clone; -webkit-box-decoration-break: clone;

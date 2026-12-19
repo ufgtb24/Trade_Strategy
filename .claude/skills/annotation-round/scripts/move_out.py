@@ -94,7 +94,7 @@ def run(a, cfg: dict | None = None) -> tuple[str, int]:
                          category=a.category)
     if a.whole_round:
         if not a.say or a.not_moved:
-            return "没挪：提前结束要带 --say(告诉他的那一句:为什么提前结束、已经开修),不带 --not-moved", 1
+            return "没挪：提前结束要带 --say(告诉他的那一句:为什么提前结束),不带 --not-moved", 1
         e = MO.end_early(R, problem, say=a.say, machine=machine, allowed=internal_words.node_names(R.parent.name),
                          cfg=cfg)
         tail = (f"告诉他的那一句存成了这一轮的交还那几句：{e.saved}" if e.saved is not None

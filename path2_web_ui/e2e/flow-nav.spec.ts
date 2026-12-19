@@ -18,7 +18,7 @@ import { openDisplay } from './displayPopover'
  *    开着时打开流程面板会关掉它们(反过来也一样),作答面板始终不关。
  * 5. 流程面板 answer 那行的 questions:同导航上的 questions N 展开左栏、切到 questions 页、滚到第一道没答的题,收起面板;
  *    作答面板开着时点它,作答面板关(去答题)。
- * 6. 流程面板 fixes 节:毛病记录里还在修的一条一行,长的换行、不撑出面板;条数多时清单在自己里面滚,面板不出窗口。
+ * 6. 流程面板 noted 节:毛病记录里记下、还没处理的一条一行,长的换行、不撑出面板;条数多时清单在自己里面滚,面板不出窗口。
  *
  * 临时后端 + 临时标注目录 + 临时轮次目录(e2e/annotationBackend.py:轮次目录是标注目录旁的 rounds/)。标注用
  * tests/path2_web/fixtures/annotation_grouping_v1 的例子批次(pattern W底、旗形),mapping 手写:W底 → bo_only,
@@ -326,31 +326,31 @@ test.describe('页头流程导航', () => {
     await expect(page.getByTestId('flow-panel')).toHaveCount(0)
   })
 
-  test('流程面板 fixes 节:还在修的一条一行、悬停写代价,长的换行;条数多时清单自己滚,面板不出窗口', async ({ page }, testInfo) => {
-    const rows = page.getByTestId('flow-fix-item')
+  test('流程面板 noted 节:记下、还没处理的一条一行、悬停写代价,长的换行;条数多时清单自己滚,面板不出窗口', async ({ page }, testInfo) => {
+    const rows = page.getByTestId('flow-noted-item')
     const inside = async () => {
       const panel = (await page.getByTestId('flow-pop').boundingBox())!
-      const list = (await page.getByTestId('flow-fix-items').boundingBox())!
+      const list = (await page.getByTestId('flow-noted-items').boundingBox())!
       expect(list.x + list.width).toBeLessThanOrEqual(panel.x + panel.width)
       expect(panel.y + panel.height).toBeLessThanOrEqual(850)
     }
     recordBugs(3)
     await page.goto('/')
     await page.getByTestId('flow-caret').click()
-    await expect(page.getByTestId('flow-fixes')).toHaveText('fixing3to_merge0')
+    await expect(page.getByTestId('flow-noted-head')).toHaveText('noted 3')
     await expect(rows).toHaveCount(3)
     // 他说的排在前面,代理找的在后;长的那条换行
     expect(await rows.evaluateAll(rs => rs.map(r => r.getAttribute('data-source')))).toEqual(['said', 'said', 'spotted'])
     await expect(rows.nth(2).locator('.word')).toHaveAttribute('title', /先打字多问一句，才知道不是他写的$/)
     expect((await rows.nth(1).boundingBox())!.height).toBeGreaterThan((await rows.nth(0).boundingBox())!.height * 1.5)
     await inside()
-    await shot(page, testInfo, 'flow-panel-fixes.png')
+    await shot(page, testInfo, 'flow-panel-noted.png')
 
     recordBugs(20)
     await refocus(page)
     await expect(rows).toHaveCount(23)
     await inside()
-    expect(await page.getByTestId('flow-fix-items').evaluate(e => e.scrollHeight > e.clientHeight)).toBe(true)
-    await shot(page, testInfo, 'flow-panel-fixes-many.png')
+    expect(await page.getByTestId('flow-noted-items').evaluate(e => e.scrollHeight > e.clientHeight)).toBe(true)
+    await shot(page, testInfo, 'flow-panel-noted-many.png')
   })
 })

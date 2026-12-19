@@ -234,7 +234,7 @@ def end_early(round_path, problem: Problem, *, say: str, machine: str, allowed: 
     R = Path(round_path)
     pattern = R.parent.name
     if not say.strip():
-        raise Refused(["告诉他的那一句是空的:一句话说这一轮为什么提前结束、已经开修"])
+        raise Refused(["告诉他的那一句是空的:一句话说这一轮为什么提前结束"])
     words = internal_words.find(say, (pattern, *allowed))
     if words:
         raise Refused([f"告诉他的那一句里{internal_words.describe(words)}"])

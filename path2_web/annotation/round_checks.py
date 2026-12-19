@@ -417,7 +417,7 @@ def resume(round_path, *, cfg=None, registry=None, disk=None) -> Opening:
 
 
 def opening(pattern: Optional[str] = None, *, cfg=None, registry=None, rounds_dir, disk=None,
-            today: Optional[str] = None, repo: Optional[Path] = None) -> Opening:
+            today: Optional[str] = None) -> Opening:
     """开头判断:新开一轮、续跑(带上 resume 的结论)、先修哪一处,或问用户 / 告诉用户什么。依次看:哪个 pattern、
     各轮目录读不读得出、有没有没走完的一轮、mapping 读不读得出、app 注册上没有、几个 app 写同一个 pattern、会话段、
     写不写得进快照(同定格前那道拦:会话段不是最后一个顶层键之类,ledger.snapshot_problem)、
@@ -425,9 +425,8 @@ def opening(pattern: Optional[str] = None, *, cfg=None, registry=None, rounds_di
     pending 的 `<node>.cut` 行(用户选了改切法、还没实施),这一轮只改切法、不看没标过的股票。只读。
     pattern 不给时,标注里只有一个 pattern 就是它。today 缺省今天(只用来起下一轮 round 文件的名字)。
     没走完的一轮 = 开着的轮(还没交还,round_step.closing)。新开的结论照 SKILL.md 第 2 步的
-    先后:先记开轮、办待合的工具修改、记话,再定格,定格后才挑图;记了开轮、还没定格的(round_step 的开轮记号),结论照旧
-    是新开的做法,判断依据多一行(记过的不重做;还在等他对工具修改回话时再多一行)。给了 repo(仓库根)时,判断依据
-    多一行两轮之间待合的工具修改(tool_fixes.status_line:等撤几条、还没回话的说明、还在修几条)。"""
+    先后:先记开轮、记话,再定格,定格后才挑图;记了开轮、还没定格的(round_step 的开轮记号),结论照旧是新开的做法,
+    判断依据多一行(记过的不重做;还在等他对工具修改回话时再多一行)。"""
     import datetime as dt
     cfg, registry = _defaults(cfg, registry)
     rounds_dir = Path(rounds_dir)
@@ -440,7 +439,7 @@ def opening(pattern: Optional[str] = None, *, cfg=None, registry=None, rounds_di
         for i, key in enumerate(("samples", "feedback")):
             for o in c.get(key) or []:
                 counts.setdefault(o.get("pattern"), [0, 0])[i] += 1
-    basis = [_tool_fix_line(repo, rounds_dir)] if repo is not None else []
+    basis: list[str] = []
     # 1. 哪个 pattern
     if pattern is None:
         if len(patterns) != 1:
@@ -549,7 +548,7 @@ def _opened_lines(rounds_dir: Path, pattern: str) -> list[str]:
         return [f"开轮记号 {round_step.OPENED_FILE} 读不出({e}):先弄清是谁写坏的,不要手修"]
     if mark is None:
         return []
-    out = [f"开轮已记({mark['at']},{mark['machine']}),还没定格:这一轮已在第 2 步,合过的修改、记过的话不重做"]
+    out = [f"开轮已记({mark['at']},{mark['machine']}),还没定格:这一轮已在第 2 步,记过的话不重做"]
     try:
         wait = round_step.pending_waiting(rounds_dir, pattern, mark)
     except ValueError as e:
@@ -558,15 +557,6 @@ def _opened_lines(rounds_dir: Path, pattern: str) -> list[str]:
         out.append(f"工具修改的说明 {wait['brief']} 已发给他、在等他回话(页头该他;每条消息开头说该他回话):他回了话"
                    f"跑 apply {wait['brief']};不跑 apply 就往下走时(他没表态,或没合之后他说照旧开)先跑 round_step.py replied {pattern}")
     return out
-
-
-def _tool_fix_line(repo: Path, rounds_dir: Path) -> str:
-    """两轮之间待合的工具修改那一行(tool_fixes.status_line);git 或毛病记录读不出时写原因,不拦开头判断。"""
-    from path2_web.annotation import tool_fixes      # 推迟导入:tool_fixes 经 backlog 引本模块
-    try:
-        return tool_fixes.status_line(Path(repo), Path(rounds_dir))
-    except (OSError, ValueError, RuntimeError) as e:     # git 出错是 RuntimeError(tool_bugs.live_fix_commits)
-        return f"工具修改:读不出({type(e).__name__}: {e})"
 
 
 def _old_name_unfinished(rounds_dir: Path, patterns: list, app: str) -> list[Path]:
@@ -587,8 +577,8 @@ def _old_name_unfinished(rounds_dir: Path, patterns: list, app: str) -> list[Pat
 
 
 def _open_first(pattern: str) -> str:
-    """新开一轮在定格之前要做的(SKILL.md 第 2 步的先后):记开轮,办待合的工具修改,记下对话里还没记的话。"""
-    return f"先记开轮(round_step.py opened {pattern}),办待合的工具修改、记下对话里还没记的话"
+    """新开一轮在定格之前要做的(SKILL.md 第 2 步的先后):记开轮,记下对话里还没记的话。"""
+    return f"先记开轮(round_step.py opened {pattern}),记下对话里还没记的话"
 
 
 def _fresh(rounds_dir: Path, pattern: str, mod, today: str) -> str:

@@ -8,7 +8,7 @@
 uv run python .claude/skills/annotation-round/scripts/round_state.py --pattern <P>
 ```
 
-它照磁盘上记的步给结论：新开一轮、续跑这一轮（从四步里的哪一步接）、先修哪一处、问他或告诉他什么。认法：没有开着的轮是新开（记过开轮、还没定格的，判断依据多一行，记过的话、合过的修改不重做）；定格了、没记过别的是续跑第 2 步（出题中）；记了出题完是停在第 3 步（答题），没有要你做的；记了答题完是续跑第 4 步（改版中），记了改版完是第 4 步只差交还前的检查与交还；交还过（存下了交还那几句）就是新开。判断依据第一行是两轮之间待合的工具修改（等撤几条、还没回话的说明、还在修几条），新开时照第 2 步第 1 条先办。第二行是修的运行（在不在跑、要不要补起）：写着「先补起」就先跑 `uv run python .claude/skills/annotation-round/scripts/fix_run.py resume`（[tool-bugs.md](tool-bugs.md) 第 6 节），再照结论走。他没点名 pattern 时不加 `--pattern`；结论要你问他是哪个 pattern 的，用业务话问。（P）
+它照磁盘上记的步给结论：新开一轮、续跑这一轮（从四步里的哪一步接）、先修哪一处、问他或告诉他什么。认法：没有开着的轮是新开（记过开轮、还没定格的，判断依据多一行，记过的话不重做）；定格了、没记过别的是续跑第 2 步（出题中）；记了出题完是停在第 3 步（答题），没有要你做的；记了答题完是续跑第 4 步（改版中），记了改版完是第 4 步只差交还前的检查与交还；交还过（存下了交还那几句）就是新开。他没点名 pattern 时不加 `--pattern`；结论要你问他是哪个 pattern 的，用业务话问。（P）
 
 ## 记下走到哪
 
@@ -16,15 +16,12 @@ uv run python .claude/skills/annotation-round/scripts/round_state.py --pattern <
 
 ```bash
 S=.claude/skills/annotation-round/scripts/round_step.py
-uv run python $S opened <P>      # 开轮：开头判断给出新开之后、合工具修改之前
+uv run python $S opened <P>      # 开轮：开头判断给出新开之后
 uv run python $S asked <R>       # 出题完：题都摆上页面，接着写开轮那条消息
 uv run python $S answered <R>    # 答题完：他说「答完了」或「先改吧」
 uv run python $S revised <R>     # 改版完：app 改完、账记完，接下来跑交还前的检查
 uv run python $S cancel <P>      # 记了开轮、定格之前他改主意不开了
-uv run python $S replied <P>     # 工具修改的说明发出后不跑 apply 就往下走（他没表态，或没合之后他说照旧开）
 ```
-
-开轮后在等他对工具修改回话（页头第 2 步该他）不用这里记：`tool_fixes.py brief` 存下说明记录时自己记，`apply` 自己去掉；不跑 `apply` 就往下走时用 `replied` 去掉（between-rounds.md 第 8 节）。开头判断的依据里写着在等他回话的，接着等他，不往下定格。
 
 定格时开轮记号自动去掉（这一轮开着，仍是第 2 步）；交还前的检查带 `--text` 存下交还那几句就是交还，不另记；定格没做成、用挪出去的命令提前结束时，开轮记号它自己去掉。重记同一笔什么也不做；往回记它拒，拒了就照开头判断的结论走，不改记录文件。
 

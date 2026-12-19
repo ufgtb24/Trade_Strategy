@@ -9,6 +9,10 @@ path2_web/annotation/round_step.py 的模块说明;这里只是外壳。
     uv run python $P cancel <pattern>   # 记了开轮、他改主意不开了(定格之前):去掉开轮记号 → 回到第 1 步
     uv run python $P replied <pattern>  # 工具修改的说明发出后不跑 apply 就往下走:不再等他 → 第 2 步该你
     uv run python $P show <pattern>     # 这个 pattern 现在第几步(只读)
+    uv run python $P open [--wait]      # 改标注工具的会话用:有没有哪个 pattern 开着一轮(只读)
+
+open 看的是主目录的轮次目录(从哪个 worktree 跑都一样),记了开轮、还没定格的也算;没有开着的以 0 退出,有的逐个列出、
+以 1 退出。--wait 每分钟看一次,等到都交还才返回(放后台跑,它结束就是能合了)。
 
 <R> 是本轮的 round 文件。定格时开轮记号自动去掉(round 文件在,这一轮就开着、仍是第 2 步);交还前的检查带 --text 存下
 交还那几句就是交还(回到第 1 步),不用这条命令记;定格没做成、这一轮提前结束时,挪出去的命令自己去掉开轮记号。
@@ -16,15 +20,19 @@ path2_web/annotation/round_step.py 的模块说明;这里只是外壳。
 自己去掉;不跑 apply 就往下走时(他没表态,或没合之后他说照旧开)用 replied 去掉。
 
 记下打印「记下：…」,已经记过打印「已经记过：…」,都以 0 退出(asked 之后该他,另打印一行提醒:发给他的那条消息
-结尾写他该做什么);不记(round 文件不在、已交还、往回记、有开着的轮等)打印「没记：」加每条原因,以 1 退出,什么也不写。opened、cancel、replied、show 另有 --rounds-dir(轮次目录,试跑用;缺省是本仓库的
-outputs/annotation_rounds)。末行固定一句「规则:重读……」。
+结尾写他该做什么;opened 第一次记时另打印一行:先重新调一次 annotation-round);不记(round 文件不在、已交还、往回记、有开着的轮等)打印「没记：」加每条原因,以 1 退出,什么也不写。opened、cancel、replied、show 另有 --rounds-dir(轮次目录,试跑用;缺省是本仓库的
+outputs/annotation_rounds),open 也有(缺省是主目录的)。除 open 外,末行固定一句「规则:重读……」。
 """
 from __future__ import annotations
 
 import argparse
 import sys
+import time
 from pathlib import Path
 
+RELOAD = ("- 往下走之前先用 Skill 工具重新调一次 annotation-round（这一回合里刚为开这一轮调过的不用）：对话开着时它的正文不会"
+          "自己换新，你手上的可能是旧规矩。调完照新的接着走，不用再记一次开轮")
+POLL = 60          # open --wait 隔多少秒看一次
 REREAD = "规则：上下文压缩过或记不清时，重读 .claude/skills/annotation-round/SKILL.md 与当前这一步标着「先读」的 reference"
 
 
@@ -36,6 +44,9 @@ def _parser() -> argparse.ArgumentParser:
         p = sub.add_parser(cmd, help=what)
         p.add_argument("pattern", help="标注里的 pattern 名")
         p.add_argument("--rounds-dir", help="轮次目录(试跑用;缺省是本仓库的 outputs/annotation_rounds)")
+    p = sub.add_parser("open", help="有没有哪个 pattern 开着一轮(只读)")
+    p.add_argument("--wait", action="store_true", help="每分钟看一次,等到都交还才返回")
+    p.add_argument("--rounds-dir", help="轮次目录(试跑用;缺省是主目录的 outputs/annotation_rounds)")
     for mark, what in (("asked", "出题完:题都摆上页面,接着写开轮那条消息"),
                        ("answered", "答题完:他说「答完了」或「先改吧」"),
                        ("revised", "改版完:app 改完、账记完")):
@@ -44,11 +55,39 @@ def _parser() -> argparse.ArgumentParser:
     return ap
 
 
+def _open_now(rounds: Path) -> list[str]:
+    """开着的轮,连同记了开轮、还没定格的 pattern:每个一句「<pattern> 第几轮文件 / 记了开轮」。"""
+    from path2_web.annotation import round_step as S
+    out = [f"{f.parent.name} {f.stem}" for f in S.open_rounds(rounds)]
+    for f in sorted(rounds.glob(f"*/{S.OPENED_FILE}")):
+        try:
+            if S.pending_opened(rounds, f.parent.name) is not None:
+                out.append(f"{f.parent.name} 记了开轮、还没定格")
+        except ValueError as e:                  # 读不出:说不准就当开着,别在一轮中途合进去
+            out.append(f"{f.parent.name} 开轮记号读不出({e})")
+    return out
+
+
+def _open(a) -> int:
+    """open 子命令(见模块说明)。"""
+    from path2_web.annotation import tool_bugs
+    rounds = (Path(a.rounds_dir).resolve() if a.rounds_dir
+              else tool_bugs.rounds_dir_of(tool_bugs.main_checkout(Path(__file__).resolve().parent)))
+    now = _open_now(rounds)
+    while now and a.wait:
+        time.sleep(POLL)
+        now = _open_now(rounds)
+    print(f"有开着的轮：{'、'.join(now)}" if now else "没有开着的轮")
+    return 1 if now else 0
+
+
 def main(argv=None) -> int:
     root = Path(__file__).resolve().parents[4]
     if str(root) not in sys.path:
         sys.path.insert(0, str(root))
     a = _parser().parse_args(argv)
+    if a.cmd == "open":
+        return _open(a)
     from path2_web.annotation import round_step as S
     from path2_web.config import load_config, machine_name, rounds_dir
 
@@ -73,6 +112,8 @@ def main(argv=None) -> int:
         if a.cmd == "opened":
             doc = S.mark_opened(rounds, a.pattern, machine=machine_name(cfg))
             print(f"{'记下' if doc else '已经记过'}：{a.pattern} 开轮,{words(S.status(rounds, a.pattern))}")
+            if doc:
+                print(RELOAD)
             return 0
         if a.cmd == "cancel":
             gone = S.clear_opened(rounds / a.pattern)

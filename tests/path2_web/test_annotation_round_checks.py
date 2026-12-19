@@ -315,7 +315,7 @@ def test_opening_rule11_new_round(env):
     env.app.buys = {"AAA": _buys({D[9]: [D[10]]})}
     R = _round(env, "2026-11-18-1.json", done=True)
     op = _open(env)
-    assert op.conclusion == ("新开一轮：先记开轮(round_step.py opened p),办待合的工具修改、记下对话里还没记的话,再定格"
+    assert op.conclusion == ("新开一轮：先记开轮(round_step.py opened p),记下对话里还没记的话,再定格"
                              f"(freeze.py p {env.round('p/2026-11-18-2.json')});定格后挑图时看你没标过的股票"
                              "(pool_sample.py p;这一版还没抽)") and R.is_file()
 
@@ -338,7 +338,7 @@ def test_opening_pending_cut_change_opens_a_cut_only_round(env):
     env.write_mapping(session={"conditions": [
         {"where": "bo.cut", "from": ["s-pc-1"], "state": "pending 2026-11-18 切法题：用户定为改切法，下一轮只改切法"}]})
     op = _open(env)
-    assert op.conclusion == ("新开一轮（只改切法）：先记开轮(round_step.py opened p),办待合的工具修改、记下对话里还没记的话,"
+    assert op.conclusion == ("新开一轮（只改切法）：先记开轮(round_step.py opened p),记下对话里还没记的话,"
                              f"再定格(freeze.py p {env.round('p/2026-11-18-2.json')} --single-task cut),不挑图,"
                              "照 SKILL.md「只做一件事的一轮」只改切法")
     assert "账本里有待实施的改切法：待办 t-1" in op.basis
@@ -464,7 +464,7 @@ def test_freeze_clears_the_opening_mark(env):
     round_step.mark_opened(rounds, "p", machine="pc")
     op = _open(env)
     assert op.conclusion.startswith("新开一轮：先记开轮(round_step.py opened p)")
-    assert any(b.startswith("开轮已记(") and b.endswith("合过的修改、记过的话不重做") for b in op.basis)
+    assert any(b.startswith("开轮已记(") and b.endswith("记过的话不重做") for b in op.basis)
     _round(env, "2026-11-18-1.json")
     assert not (rounds / "p" / round_step.OPENED_FILE).exists()
     assert round_step.status(rounds, "p") == round_step.Status(step=2, round="2026-11-18-1")
@@ -535,18 +535,11 @@ def test_opening_follows_recorded_step(frozen):
     assert "各轮:2026-11-18-1" in op.basis
 
 
-def test_opening_without_rounds_opens_and_carries_tool_fix_line(env, tmp_path):
-    """没有开着的轮 → 新开;给了仓库根时判断依据第一行是两轮之间待合的工具修改(读不出也只写一行原因,不拦)。"""
+def test_opening_without_rounds_opens(env):
+    """没有开着的轮 → 新开。"""
     _save(env, _pat(), _sample("s-pc-1", "AAA", D[10]))
     env.write_mapping()
     assert _open(env).conclusion.startswith("新开一轮：")
-    op = rc.opening(None, cfg=env.cfg, registry=_registry({"bo_only": bo_only}), rounds_dir=env.round("x").parent,
-                    disk={}, today="2026-11-18", repo=tmp_path / "not-a-repo")
-    assert op.conclusion.startswith("新开一轮：") and op.basis[0].startswith("工具修改:读不出(RuntimeError")
-    repo = Path(__file__).resolve().parents[2]
-    op = rc.opening(None, cfg=env.cfg, registry=_registry({"bo_only": bo_only}), rounds_dir=env.round("x").parent,
-                    disk={}, today="2026-11-18", repo=repo)
-    assert op.basis[0] == "工具修改:没有等撤的;没有等他回话的说明;还在修 0 条"
 
 
 # ───────────────────────── 命令行外壳 ─────────────────────────
@@ -606,7 +599,7 @@ def test_round_state_cli_prints_conclusion(env, monkeypatch, capsys):
     monkeypatch.setattr(cli, "overview", lambda *a, **k: "总览\n")
     assert cli.main(["--rounds-dir", str(env.round("x").parent)]) == 0
     out = capsys.readouterr().out
-    assert "\n判断依据：\n- 工具修改:" in out and "\n- 标注里只有一个 pattern:p\n" in out and "\n结论：新开一轮：" in out
+    assert "\n判断依据：\n- 标注里只有一个 pattern:p\n" in out and "工具修改" not in out and "\n结论：新开一轮：" in out
     assert out.rstrip().endswith(cli.REREAD)
     assert cli.main([str(env.round("nope.json"))]) == 1
     assert capsys.readouterr().out.startswith("读不出：round 文件不存在")

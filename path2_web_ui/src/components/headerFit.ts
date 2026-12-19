@@ -7,7 +7,7 @@
  * 界线是常数,不量当前的内容。每条界线是「最长的内容这样收起后刚好排成一行」的宽度,实测加约 2px 余量;内容变短只会
  * 留出空白,不会少折一行,反过来也一样。最长的内容(改了这些地方的字、字号、间距,要照它重量界线):
  * - 页头(标注块,扫描块的内容短得多):块页签;流程导航带全所有项——pattern 名截到最长宽度 --name-max、两轮之间(写
- *   next round)且两位数、ask 写 skill、questions 三位数、fixing 与 to_merge 都在且两位数;通知区压到底(小块合成 notices N、撤销那一行只剩
+ *   next round)且两位数、ask 写 skill、questions 三位数、noted 两位数;通知区压到底(小块合成 notices N、撤销那一行只剩
  *   undo ok);tip。
  * - 图头(compare,三种看法里最长的):股票代码取行情里最宽的五个字母;mode 三个按钮;tool 的 box point feedback;
  *   app 名截到最长宽度(约 12 个等宽字符,超出截成省略号,完整的在悬停);运行状态 load_failed;display 按钮上 peaks

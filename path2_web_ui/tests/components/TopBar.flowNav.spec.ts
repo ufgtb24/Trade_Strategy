@@ -6,7 +6,7 @@
 //   (完整说明在流程面板,见 FlowPanel.spec.ts);
 // - questions N 在 answer 那步里,只数当前 pattern 还没答的题;点它展开左栏、切到 questions 页、要求滚一次;走到 answer
 //   那步不自动切页签;
-// - fixing N、to_merge N 取 /progress 顶层 fixes,为 0 不显示,旧后端没带也不显示;
+// - noted N 取 /progress 顶层 fixes.fixing,为 0 不显示,旧后端没带也不显示;
 // - 别的 pattern 有轮在走(不在第 1 步)时通知区出 other 一块:名字浅灰底、写步名,点开列出来并写那句话,不切 pattern;
 //   别的 pattern 在第 1 步时不出;
 // - 还没取到进度:只有 pattern 下拉和 questions N;取失败:各步的位置写 load_failed,questions N 照常;窗口重新拿到焦点时重取;
@@ -146,24 +146,23 @@ describe('页头 · 流程导航', () => {
       .toBe('p\n当前 pattern，管三样：新放的 sample 归它，旁边的 round 和各步说的是它，compare / app 用它的 app')
   })
 
-  it('fixing N、to_merge N 取顶层 fixes,为 0 的不显示;旧后端没带也不显示', async () => {
+  it('noted N 取顶层 fixes.fixing,为 0 的不显示;旧后端没带也不显示;后端照旧带着的 to_merge 不显示', async () => {
     const w = await mountIt({ p: progress(1) }, 'p', { fixes: { fixing: 1, to_merge: 2 } })
-    expect(w.get('[data-testid="flow-fixing"]').text()).toBe('fixing1')
-    expect(w.get('[data-testid="flow-to-merge"]').text()).toBe('to_merge2')
-    expect(w.get('[data-testid="flow-fixing"]').attributes('title')).toMatch(/^fixing: tool problems still being fixed/)
+    const noted = w.get('[data-testid="flow-noted"]')
+    expect(noted.text()).toBe('noted1')
+    expect(w.get('[data-testid="flow-opener"]').text()).not.toContain('to_merge')
+    expect(noted.attributes('title')).toMatch(/^noted: problems of the annotation tool written down/)
     setTipLang('zh')
     await flushPromises()
-    expect(w.get('[data-testid="flow-to-merge"]').attributes('title')).toMatch(/^to_merge：已经修好的工具毛病/)
+    expect(noted.attributes('title')).toBe('noted：记下、还没处理的标注工具毛病。没有在改；想改时另开一个会话打 /annotation-fix')
     setTipLang('en')
     setActivePinia(createPinia())
     const w2 = await mountIt({ p: progress(1) }, 'p', { fixes: { fixing: 0, to_merge: 3 },
                                                         fixes_problems: ['x.bug：读不出'], fixes_problems_bi: [] })
-    expect(w2.find('[data-testid="flow-fixing"]').exists()).toBe(false)
-    expect(w2.get('[data-testid="flow-to-merge"]').text()).toBe('to_merge3')
+    expect(w2.find('[data-testid="flow-noted"]').exists()).toBe(false)
     setActivePinia(createPinia())
     const w3 = await mountIt({ p: progress(1) })
-    expect(w3.find('[data-testid="flow-fixing"]').exists()).toBe(false)
-    expect(w3.find('[data-testid="flow-to-merge"]').exists()).toBe(false)
+    expect(w3.find('[data-testid="flow-noted"]').exists()).toBe(false)
   })
 
   it('点 questions N:左栏收着先展开,切到 questions 页,要求滚一次;再点再滚一次', async () => {
@@ -319,7 +318,7 @@ describe('flowNav、otherRounds', () => {
         expect(s.text).toBe(STEP_TEXT[s.no])
       }
     }
-    expect(flowNav(undefined, 0)).toMatchObject({ step: 1, ordinal: 1, inRound: false, fixing: 0, toMerge: 0 })
+    expect(flowNav(undefined, 0)).toMatchObject({ step: 1, ordinal: 1, inRound: false, noted: 0 })
   })
 
   it('一轮那一段开头的字与悬停:两轮之间写 next、说怎么开;在走的写从哪到哪', () => {
@@ -346,8 +345,8 @@ describe('flowNav、otherRounds', () => {
   })
 
   it('fixes:两个数照搬,没有当 0', () => {
-    expect(flowNav(progress(1) as any, 0, { fixing: 2, to_merge: 1 })).toMatchObject({ fixing: 2, toMerge: 1 })
-    expect(flowNav(progress(1) as any, 0, null)).toMatchObject({ fixing: 0, toMerge: 0 })
+    expect(flowNav(progress(1) as any, 0, { fixing: 2 })).toMatchObject({ noted: 2 })
+    expect(flowNav(progress(1) as any, 0, null)).toMatchObject({ noted: 0 })
   })
 
   it('otherRounds:当前以外、不在第 1 步的,按名字排;等回话的 ask 该 you', () => {

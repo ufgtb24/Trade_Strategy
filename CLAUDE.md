@@ -78,7 +78,7 @@ FastAPI 后端（pattern 发现 / 扫描 / 序列化 / 诊断）+ Vue3 前端（
 ### 共享基础设施
 - `configs/` — YAML 配置（`params/`、`scan_config.yaml`、`path2_web.yaml` 等）
 - `datasets/` — 美股历史数据（Pickle）。所有 worktree 共用主目录这一份：worktree 里的 `datasets` 是准备时建的、指向主目录的软链（见「在 git worktree 里开发」），不要在 worktree 里另建。现在里面只有 `pkls_until_20251231/`（截到训练段末日的副本，网页读它，见 `configs/path2_web.yaml` 的 `view_dataset_dir`）；完整行情 `pkls/` 现在没有，指向它的扫描、下载脚本与配置跑不了，读它的测试缺文件时跳过。
-- `annotations/` — 用户的看图标注文件（配置键 `annotation_dir`）。git 忽略，pc 与 upc 用 Syncthing 同步；worktree 里同样是指向主目录的软链，唯一例外是修标注工具的运行（`annotation-fix`）起的 worktree：那里是起运行时拷的副本。不要改、删里面已有的文件；会话只读不写（例外只有写定义：用户在页面上对起草题点了「好」之后，经 annotation-round 的 `write_definition.py` 写 pattern 定义、经 `write_feature_definition.py` 写特征定义或新建一个用户说过名字的特征，开着的轮里也可以写，这一批带会话代写的标记），读只经 `path2_web/annotation/store.py` 的 `read_annotations`（把各批次文件重放出当前状态；要看某一批写之前、之后的值用同一模块的 `batch_changes`），不自己解析文件。
+- `annotations/` — 用户的看图标注文件（配置键 `annotation_dir`）。git 忽略，pc 与 upc 用 Syncthing 同步；worktree 里同样是指向主目录的软链。不要改、删里面已有的文件；会话只读不写（例外只有写定义：用户在页面上对起草题点了「好」之后，经 annotation-round 的 `write_definition.py` 写 pattern 定义、经 `write_feature_definition.py` 写特征定义或新建一个用户说过名字的特征，开着的轮里也可以写，这一批带会话代写的标记），读只经 `path2_web/annotation/store.py` 的 `read_annotations`（把各批次文件重放出当前状态；要看某一批写之前、之后的值用同一模块的 `batch_changes`），不自己解析文件。
 - `scripts/path2/` — path2 核心入口脚本（`run_path2_web.py` 前后端启动、`path2_eval_scan.py` 评估、`scan-top-miss.py` 漏检扫描；无 argparse。诊断环境探测脚本 `path2_diag_env.py` 随 diagnose-event skill 走、不在本目录）
 
 ## 开发环境
@@ -97,7 +97,7 @@ FastAPI 后端（pattern 发现 / 扫描 / 序列化 / 诊断）+ Vue3 前端（
 
 - **共用数据**：`datasets/` 所有 worktree 读写同一份。`scripts/data/data_download.py` 更新行情会原地改写 pkl（`clear=True` 时整目录删掉重下），`scripts/data/preprocess.py` 会写 `datasets/process_pkls/`；跑这两个时，别在任何 worktree 同时跑扫描、评估或调参。要在固定数据上做的实验，先把数据复制一份快照再跑。`outputs/` 不共用，各 worktree 的扫描结果留在自己目录里。
 - **运行环境**：各 worktree 在自己根目录运行 `uv sync` 建 `.venv`。不要借用主目录的 `.venv`：本项目在里面是指向主目录的可编辑安装，worktree 里跑子目录下的脚本会悄悄导入主目录的代码。前端 `node_modules` 由 `scripts/path2/run_path2_web.py` 首次启动时自动 `npm ci`。
-- **修工具的 worktree**：`annotation-fix` 起的修的运行自己建 worktree，`annotations/` 拷一份副本（不软链，见它的 skill），行情照旧软链。
+- **改标注工具**（标注的规则、脚本、页面）：先看有没有开着的轮（`uv run python .claude/skills/annotation-round/scripts/round_step.py open`），有就在 worktree 里改、等交还再合，正在走的那一轮照常走。用户只说得出标注哪里不顺、说不出要改什么的，请他另开一个对话打 `/annotation-fix`，不自己去读那份说明照做。
 - **删除 worktree**：做法见用户级 CLAUDE.md；本项目的 `datasets`、`annotations` 是软链，也可以先 `rm datasets annotations` 只删这两个链接。
 
 ## 编码规范
@@ -121,8 +121,6 @@ FastAPI 后端（pattern 发现 / 扫描 / 序列化 / 诊断）+ Vue3 前端（
 > 后台 agent = Claude Code 的 background session：由 supervisor 托管、不绑终端的独立完整会话，经 agent view（`claude agents`）、`/bg`、`claude --bg` 或 `←` 创建。与 agent team、subagent 是不同机制。
 
 **后台 agent 交付约定**：**前提——仅当后台 agent 为本任务创建了独立 worktree 时才按此交付**；未创建 worktree（如纯研究/只读任务、或直接在当前 worktree 内工作）则不走此流程。适用时，完成任务后统一如此交付——① 在该 worktree 分支 `commit`；② `push` 该分支到 `origin`；③ 停下并只报告分支名，任务到此为止。**禁止开 PR**：不得用任何方式（`gh` / GitHub API / `curl` 等）创建 PR，合并一律由我手动完成。
-
-**修标注工具的运行例外**：`annotation-fix` 起的修的运行把修的分支推到 `origin`、不开 PR，之后不由我手动合：开轮时、或我说「把修好的合进来」时，annotation-round 把改动说给我，我回「好」后由会话合进工作分支（单条可以不要、生效后能单条撤回）。禁止开 PR 照旧。
 
 **实施票走自己的合并规则**：执行 `.scratch/<effort>-implementation/issues/` 下的实施票时（`/parallel-tickets` 派出的执行者、手动执行的会话都算），交付照 `docs/agents/implementation-tickets.md`「Execution in linked worktrees」和 parallel-tickets 的 `references/ticket-agent.md`：审查通过后由执行者用 `--no-ff` 把票分支合回调度分支（主目录当前检出的工作分支，如 `annotation-path2`）并写完成记录，这一步取代「后台 agent 交付约定」的「推送分支、报分支名、等我合并」。调度分支合进 `master` 仍由我手动完成；禁止开 PR 同样适用。
 

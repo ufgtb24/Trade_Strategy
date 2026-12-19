@@ -361,9 +361,8 @@ def test_resume_reason_counts_open_bugs(env):
     assert fix_run.status_line(env.rounds, "pc").startswith("修的运行:没在跑;没修完的毛病 1 条 → 先补起")
 
 
-def test_opening_brief_and_opening_judgment_get_the_run(env, tmp_path):
-    """开轮说明(tool_fixes.py brief)照运行记录单列改了或没了的那几批,并告诉会话运行前那份在哪;开头判断
-    (round_state.py)的依据里有修的运行那一行。"""
+def test_opening_brief_gets_the_run(env, tmp_path):
+    """开轮说明(tool_fixes.py brief)照运行记录单列改了或没了的那几批,并告诉会话运行前那份在哪。"""
     env.acts(change=[B1])
     rec = _supervise(env, env.plan())
     adir = tmp_path / "empty-annotations"
@@ -376,8 +375,14 @@ def test_opening_brief_and_opening_judgment_get_the_run(env, tmp_path):
     assert "修的时候你的标注里改了或没了这几批" in told and "要不要照运行前的样子恢复由你定" in told
     assert str(fix_run.kept_dir(env.rounds, rec)) in mine
     assert fix_run.restore_notes(env.rounds, [rec], None) == []
-    round_state = _load("round_state")
-    assert round_state._fix_run_line(env.rounds, {"machine": "pc"}).startswith("修的运行:没在跑,没有要补起的")
+
+
+@pytest.mark.parametrize("argv", [["start"], ["start", "--transcript", "/t/a.jsonl"], ["resume"], ["status"], []])
+def test_the_command_is_stopped(env, argv, capsys):
+    """后台自动修停了:拿着旧规矩的会话照旧来跑,只打印已停用和现在怎么办,以 0 退出(不当成工具出错去绕)。"""
+    cli = _load("fix_run")
+    assert cli.main(argv) == 0
+    assert capsys.readouterr().out == cli.STOPPED + "\n" and cli.STOPPED.startswith("已停用：")
 
 
 _SKILL = Path(__file__).resolve().parents[2] / ".claude/skills/annotation-round/scripts"

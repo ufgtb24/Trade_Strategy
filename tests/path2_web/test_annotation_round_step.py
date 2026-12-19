@@ -85,7 +85,7 @@ def test_opening_mark_is_not_an_open_round_and_has_three_exits(rounds, tmp_path)
     # 定格没做成(round 文件不在),这一轮提前结束:记号去掉,回到第 1 步
     gone = rounds / P / "2026-12-14-1.json"
     MO.end_early(gone, MO.Problem(step="第 2 步", reason="定格没做成", errors=("Traceback",)),
-                 say="定格没做成，已经开修。", machine="pc")
+                 say="定格没做成，先停在这里。", machine="pc")
     assert S.status(rounds, P) == S.Status(step=1) and not (rounds / P / S.OPENED_FILE).exists()
     # 他改主意
     S.mark_opened(rounds, P, machine="pc")
@@ -223,13 +223,37 @@ def _script():
     return mod
 
 
+def test_cli_open_lists_every_open_round_and_waits(rounds, monkeypatch, capsys):
+    """open:哪个 pattern 开着一轮都列出(记了开轮、还没定格的也算),以 1 退出;都交还了以 0 退出。--wait 等到都交还
+    才返回。毛病记录的目录不算。"""
+    cli = _script()
+    (rounds / "_tool_bugs").mkdir(parents=True)
+    assert cli.main(["open", "--rounds-dir", str(rounds)]) == 0
+    assert capsys.readouterr().out == "没有开着的轮\n"
+    R = _round(rounds, "2026-12-14-1")
+    S.mark_opened(rounds, "q", machine="pc")
+    assert cli.main(["open", "--rounds-dir", str(rounds)]) == 1
+    assert capsys.readouterr().out == f"有开着的轮：{P} 2026-12-14-1、q 记了开轮、还没定格\n"
+    slept = []
+
+    def sleep(sec):                              # 第一次醒来只交还了一个,第二次都没了
+        slept.append(sec)
+        _hand_back(R) if len(slept) == 1 else S.clear_opened(rounds / "q")
+    monkeypatch.setattr(cli.time, "sleep", sleep)
+    assert cli.main(["open", "--wait", "--rounds-dir", str(rounds)]) == 0
+    assert slept == [cli.POLL] * 2 and capsys.readouterr().out == "没有开着的轮\n"
+
+
 def test_cli_records_and_shows(rounds, monkeypatch, capsys):
     import path2_web.config as config
     cli = _script()
     monkeypatch.setattr(config, "load_config", lambda: {**config.DEFAULT_CONFIG, "machine": "pc",
                                                        "rounds_dir": str(rounds)})
     assert cli.main(["opened", P]) == 0
-    assert capsys.readouterr().out.startswith(f"记下：{P} 开轮,第 2 步,共 4 步(出题中,该你)")
+    out = capsys.readouterr().out
+    assert out.startswith(f"记下：{P} 开轮,第 2 步,共 4 步(出题中,该你)") and cli.RELOAD in out
+    assert cli.main(["opened", P]) == 0              # 已经记过的(重新调过 skill 之后)不再叫它重新调
+    assert cli.RELOAD not in capsys.readouterr().out
     assert cli.main(["show", P]) == 0
     assert capsys.readouterr().out.startswith(f"{P}:记了开轮、还没定格;第 2 步,共 4 步(出题中,该你);这一轮的记号 没有")
     assert cli.main(["cancel", P]) == 0

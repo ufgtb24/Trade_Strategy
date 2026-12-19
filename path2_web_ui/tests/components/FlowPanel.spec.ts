@@ -223,13 +223,13 @@ describe('页头 · 流程面板', () => {
     expect(usePopoverStore().current).toBeNull()
   })
 
-  it('numbers:写第 4 轮的 45 道(答 41、剩 4、changed null)与两轮之间的 13 道(对话里只答了第 4 轮的);fixes 两个数为 0 也写', async () => {
+  it('numbers:写第 4 轮的 45 道(答 41、剩 4、changed null)与两轮之间的 13 道(对话里只答了第 4 轮的);noted 一节写几条', async () => {
     const w = await mountIt()
     await w.get('[data-testid="flow-caret"]').trigger('click')
     expect(w.get('[data-testid="flow-numbers-round"]').text()).toBe('round 4asked45answered41open4changednull')
     expect(w.get('[data-testid="flow-numbers-between"]').text()).toBe('betweenasked13open13')
     expect(w.find('[data-testid="flow-numbers-earlier"]').exists()).toBe(false)
-    expect(w.get('[data-testid="flow-fixes"]').text()).toBe('fixing1to_merge0')
+    expect(w.get('[data-testid="flow-noted-head"]').text()).toBe('noted 1')
     // 剩的加起来是导航上 questions N 的 N
     expect(w.get('[data-testid="next-open"]').text()).toBe('questions 17')
     const changed = w.get('[data-testid="flow-changed"]')
@@ -239,18 +239,17 @@ describe('页头 · 流程面板', () => {
     expect(changed.attributes('title')).toMatch(/^changed：null——这一轮交还时没存这个数/)
   })
 
-  const item = (source: string, text: string, quote: string | null = null, cost: string | null = null) =>
-    ({ source, text, quote, cost })
-  const fixRows = (w: any) => w.findAll('[data-testid="flow-fix-item"]').map((r: any) => r.findAll('td').map((c: any) => c.text()))
+  const item = (source: string, text: string, cost: string | null = null) => ({ source, text, quote: null, cost })
+  const fixRows = (w: any) => w.findAll('[data-testid="flow-noted-item"]').map((r: any) => r.findAll('td').map((c: any) => c.text()))
 
-  it('fixes:还在修的一条一行(来源、那句话),悬停写代价,没写代价的说没记;中英两版', async () => {
+  it('noted:记下、还没处理的一条一行(来源、那句话),悬停写代价,没写代价的说没记;中英两版', async () => {
     const w = await mountIt(atLook, { fixes: { fixing: 2, to_merge: 0 }, fix_items: {
-      fixing: [item('said', '现在我该干啥'), item('spotted', '为啥不一致？', null, '多问一句才知道')], to_merge: [] } })
+      fixing: [item('said', '现在我该干啥'), item('spotted', '为啥不一致？', '多问一句才知道')], to_merge: [] } })
     await w.get('[data-testid="flow-caret"]').trigger('click')
     expect(fixRows(w)).toEqual([['said', '现在我该干啥'], ['spotted', '为啥不一致？']])
-    const tips = () => w.findAll('[data-testid="flow-fix-item"] .word').map((x: any) => x.attributes('title'))
+    const tips = () => w.findAll('[data-testid="flow-noted-item"] .word').map((x: any) => x.attributes('title'))
     expect(tips()).toEqual(['cost: not recorded', 'cost: 多问一句才知道'])
-    const source = w.get('[data-testid="flow-fix-item"][data-source="spotted"] .key')
+    const source = w.get('[data-testid="flow-noted-item"][data-source="spotted"] .key')
     expect(source.attributes('title')).toMatch(/^spotted: you did not call it a problem/)
     setTipLang('zh')
     await flushPromises()
@@ -258,18 +257,20 @@ describe('页头 · 流程面板', () => {
     expect(source.attributes('title')).toMatch(/^spotted：你没说它是毛病/)
   })
 
-  it('fixes:有待合的时行首多写是哪个数里的,待合的悬停先写它说的事;旧后端没带清单时只有两个数', async () => {
+  it('noted:后端照旧带着的修好、等合的那几条不显示;旧后端没带清单时只有条数,悬停说没有在改、想改时怎么做', async () => {
     const w = await mountIt(atLook, { fixes: { fixing: 1, to_merge: 1 }, fix_items: {
-      fixing: [item('counted', '没答的题连着两轮涨')], to_merge: [item('said', '以后会说该谁', '我该干啥', '多问一句')] } })
+      fixing: [item('counted', '没答的题连着两轮涨')], to_merge: [item('said', '以后会说该谁', '多问一句')] } })
     await w.get('[data-testid="flow-caret"]').trigger('click')
-    expect(fixRows(w)).toEqual([['fixing', 'counted', '没答的题连着两轮涨'], ['to_merge', 'said', '以后会说该谁']])
-    expect(w.get('[data-state="to_merge"] .word').attributes('title')).toBe('problem: 我该干啥\ncost: 多问一句')
+    expect(fixRows(w)).toEqual([['counted', '没答的题连着两轮涨']])
+    expect(w.get('[data-testid="flow-panel"]').text()).not.toContain('to_merge')
     w.unmount()
     setActivePinia(createPinia())
     const old = await mountIt()
     await old.get('[data-testid="flow-caret"]').trigger('click')
-    expect(old.get('[data-testid="flow-fixes"]').text()).toBe('fixing1to_merge0')
-    expect(old.find('[data-testid="flow-fix-items"]').exists()).toBe(false)
+    const head = old.get('[data-testid="flow-noted-head"]')
+    expect(head.text()).toBe('noted 1')
+    expect(head.attributes('title')).toMatch(/^noted: .*Nothing is being changed; .*\/annotation-fix in another session$/)
+    expect(old.find('[data-testid="flow-noted-items"]').exists()).toBe(false)
   })
 
   it('numbers_round 为 null:只有两轮之间那一行', async () => {

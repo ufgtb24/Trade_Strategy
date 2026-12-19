@@ -63,7 +63,7 @@ def _moves(env, moved: bool = True) -> list[dict]:
             if e["source"] == tool_bugs.MOVED_OUT and e["moved_out"] is moved]
 
 
-def _end(env, R, say="这一轮工具出了毛病，先停在这里，已经开修。"):
+def _end(env, R, say="这一轮工具出了毛病，先停在这里。"):
     return MO.end_early(R, MO.Problem(step="第 4 步", reason="改过的 app 处处跑崩", errors=("Traceback",)), say=say,
                         machine="pc", cfg=env.cfg, registry=env.registry)
 
@@ -382,7 +382,7 @@ def test_ending_early_records_the_whole_round_and_closes_it(env):
     assert sorted(json.loads(R2.read_text(encoding="utf-8"))["backlog"]["carried"]) == sorted([f"AAA {DAY}",
                                                                                                  f"AAA {D[30]}"])
     gone = R2.with_name("2026-12-14-4.json")
-    e2 = _end(env, gone, say="定格没做成，已经开修。")
+    e2 = _end(env, gone, say="定格没做成，先停在这里。")
     assert e2.saved is None and e2.bug["round"] == f"{P}/2026-12-14-4"
 
 

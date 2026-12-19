@@ -31,8 +31,8 @@
      history: [{at, machine, status, note}]}
 - round、step:哪一轮哪一步(写的人自己写,如「new_step/2026-12-11-1」「第 2 步」「两轮之间」);
 - cost:让他多花了什么(多问一题、多读一段、多懂一个机制);category:像哪一类;
-- summary、tier:修的模块写——给他看的一句话,与档(TIERS:direct 直接修、notice 下一轮开头先告诉他会变什么、
-  question 攒成题问他);
+- summary:给他看的一句话——记他说的那条时是记的哪件事,处理完换成改成了什么;tier:后台修的模块给的档(TIERS:direct
+  直接修、notice 下一轮开头先告诉他会变什么、question 攒成题问他);
 - recommend_later:可有可无,改成问他(asked)的那条修的模块推荐「先不做」时写,值是给他看的一句为什么(spec §5.4、
   D20);没有这个字段就是推荐「做」。每次改成 asked 都重定:带了写上,没带去掉。还没更新代码的那台机器读得出(不认
   多出的字段),只是照旧推荐「做」;
@@ -144,12 +144,14 @@ def bug_dir(rounds_dir: Path) -> Path:
 # ---------------------------------------------------------------- 写
 
 def record_said(rounds_dir: Path, *, rnd: str, step: str, quotes: Iterable[str], machine: str,
-                cost: str | None = None, category: str | None = None, now: dt.datetime | None = None) -> dict:
-    """记一条他说的(照字面,不核原话)。返回写下的条目;缺哪一轮哪一步、没有原话 → Refused。"""
+                cost: str | None = None, category: str | None = None, summary: str | None = None,
+                now: dt.datetime | None = None) -> dict:
+    """记一条他说的(照字面,不核原话);summary 是记的哪件事,一句话。返回写下的条目;缺哪一轮哪一步、没有原话 →
+    Refused。"""
     qs = [{"kind": verbatim.WORDS, "text": q} for q in quotes]
     _require(round=rnd, step=step, quotes=qs)
     return _write_new(rounds_dir, machine, now, source=SAID, round=rnd, step=step, quotes=qs, moved_out=False,
-                      cost=cost, category=category)
+                      cost=cost, category=category, summary=(summary or "").strip() or None)
 
 
 # check: verdict
@@ -396,7 +398,7 @@ def _write_new(rounds_dir: Path, machine: str, now: dt.datetime | None, **fields
                  "round": fields["round"], "step": fields["step"], "quotes": fields["quotes"],
                  "moved_out": fields["moved_out"], "place": fields.get("place"), "reason": fields.get("reason"),
                  "cost": fields.get("cost"), "category": fields.get("category"), "status": RECORDED,
-                 "summary": None, "tier": None,
+                 "summary": fields.get("summary"), "tier": None,
                  "history": [{"at": at, "machine": machine, "status": RECORDED, "note": None}],
                  **({"deferral": True} if fields.get("deferral") else {})}
         path = folder / f"{bug_id}{SUFFIX}"

@@ -1,5 +1,5 @@
 /**
- * 页头流程导航与流程面板的纯函数:当前 pattern 第几轮、现在是两轮之间还是一轮走到哪一步、该谁、还有几道题没答、修工具的两个数,面板里
+ * 页头流程导航与流程面板的纯函数:当前 pattern 第几轮、现在是两轮之间还是一轮走到哪一步、该谁、还有几道题没答、记下几条工具毛病,面板里
  * 每一步的完整说明与这一轮(或上一轮)的数,以及别的 pattern 有轮在走时通知区那一块要说的。不碰网络和界面;状态在
  * stores/progress.ts,界面在 components/FlowNav.vue、components/FlowPanel.vue。
  *
@@ -18,8 +18,9 @@
  * - 导航只说当前 pattern(页头下拉里那个)。别的 pattern 有轮在走(不在第 1 步)时由通知区的 other 一块说
  *   (otherRounds),导航不改说别的 pattern:换 pattern 会改新放的 sample 归谁,长度也就固定。
  * - 没答的题数照答题那一块(questions 页)同一个判法(annotate/questions.ts 的 openQuestions),只数当前 pattern 的。
- * - 修工具的两个数(fixing、to_merge)取 /progress 顶层 fixes;导航上为 0 不显示,后端没带也当 0。各是哪几条取顶层
- *   fix_items,列在面板的 fixes 节(FixItem);数不出、读不出的毛病记录(fixes_problems)不显示。
+ * - 记下、还没处理的工具毛病几条(noted)取 /progress 顶层 fixes.fixing,是哪几条取 fix_items.fixing,列在面板的 noted 节
+ *   (FixItem);导航上为 0 不显示,后端没带也当 0。后端照旧带着的另一个数 to_merge(修好、等合的)不显示:修工具改成在
+ *   另一个会话里商量、谈定再改,没有东西攒着等合。数不出、读不出的毛病记录(fixes_problems)不显示。
  * - 每一步的悬停只一句:步名、该谁、做什么,点一下看完整说明;当前一步的悬停末尾接上后端报的读不出的记录、不止一轮
  *   开着。完整说明(做什么、做完怎么告诉会话,STEP_TEXT、WAITING_TEXT)与几种别的做法(OTHER_WAYS)在流程面板的
  *   steps 节。
@@ -73,9 +74,9 @@ export const STEP_TEXT: Record<StepNo, StepText> = {
                  '在图上看 app 的新一版；还摆着的题随时能在 questions 页答；在图上标是可选的。')],
        done: bi('to start the next round, say so in the session (e.g. "new round")',
                 '想开下一轮，在会话里说一句（如「新一轮」）') },
-  2: { does: [bi('annotation-round is asking — it merges the tool fixes, writes down what you said in the session, freezes '
-                 + 'the round, reads everything in, picks charts and puts the questions on the questions page.',
-                 'annotation-round 在出题——合工具修改、记下你在会话里说的话、定格、读齐、挑图、把题摆到 questions 页。')],
+  2: { does: [bi('annotation-round is asking — it writes down what you said in the session, freezes the round, reads '
+                 + 'everything in, picks charts and puts the questions on the questions page.',
+                 'annotation-round 在出题——记下你在会话里说的话、定格、读齐、挑图、把题摆到 questions 页。')],
        done: bi('it says in the session how many questions there are and about how long they take. Meanwhile you can '
                 + 'look at the charts as usual',
                 '它在会话里说一共几道、大约多久。这时你照常看图') },
@@ -118,35 +119,31 @@ const CLICK_FOR_PANEL = bi('; click to see the whole description', '；点一下
 export const OTHER_WAYS = bi(
   'You can also: you see a problem the skill did not ask about → write feedback on the chart yourself; the app does '
   + 'not buy where you think it should → place a positive sample; you disagree with a day the skill judged → say so in '
-  + 'the session to change it; the tool or the skill gets in your way → say "this is wrong here" in the session and it '
-  + 'is recorded to be fixed',
+  + 'the session to change it; the tool or the skill gets in your way → say so in the session and it is recorded; to '
+  + 'change it, type /annotation-fix in another session',
   '还能做：skill 没问到的毛病你看见了 → 自己在图上写 feedback；app 没买、你觉得该买 → 放 positive sample；'
-  + 'skill 判的某天你不同意 → 在会话里说一句改掉；工具或 skill 不顺手 → 在会话里说「这里不对」，会被记下开修')
+  + 'skill 判的某天你不同意 → 在会话里说一句改掉；工具或 skill 不顺手 → 在会话里说一声，会记下；想改时另开一个会话打 /annotation-fix')
 
-/** 修工具的两个数(/progress 顶层 fixes):还在修的条数、修好了等他回「好」才合的条数。 */
+/** /progress 顶层 fixes:fixing 是记下、还没处理的条数(页面上写 noted)。 */
 export interface ToolFixes {
   fixing: number
-  to_merge: number
 }
 
 /** 工具毛病的来源(后端 path2_web/annotation/tool_bugs.py 的 SOURCES)。 */
 export type FixSource = 'said' | 'moved_out' | 'spotted' | 'counted'
 
-/** 面板 fixes 节列的一条工具毛病(形状见后端 tool_fixes.py 的 page_items)。 */
+/** 面板 noted 节列的一条工具毛病(形状见后端 tool_fixes.py 的 page_items)。 */
 export interface FixItem {
   source: FixSource
-  /** 显示的那句:还在修的是它说的事(多为他的原话),待合的是修好后写给他看的那句(没写时同还在修的) */
+  /** 显示的那句:它说的事(多为他的原话) */
   text: string
-  /** text 是修好后写的那句时,它说的事;否则 null */
-  quote: string | null
   /** 让他多花了什么;没写为 null */
   cost: string | null
 }
 export interface FixItems {
   fixing: FixItem[]
-  to_merge: FixItem[]
 }
-export const NO_FIX_ITEMS: FixItems = { fixing: [], to_merge: [] }
+export const NO_FIX_ITEMS: FixItems = { fixing: [] }
 
 /** 每种来源的悬停。 */
 export const FIX_SOURCE_TIP: Record<FixSource, Bi> = {
@@ -159,27 +156,21 @@ export const FIX_SOURCE_TIP: Record<FixSource, Bi> = {
   counted: bi('counted: found by a count when a round opened', 'counted：开轮时数出来的'),
 }
 
-/** 一条的悬停:待合的先写它说的事,再写让他多花了什么(记的时候没写就说没记:悬停空着像坏了)。 */
+/** 一条的悬停:让他多花了什么(记的时候没写就说没记:悬停空着像坏了)。 */
 export function fixItemTip(x: FixItem): Bi {
-  const cost = x.cost ? bi(`cost: ${x.cost}`, `代价：${x.cost}`) : bi('cost: not recorded', '代价：没记')
-  return x.quote ? biJoin([bi(`problem: ${x.quote}`, `毛病：${x.quote}`), cost], '\n') : cost
+  return x.cost ? bi(`cost: ${x.cost}`, `代价：${x.cost}`) : bi('cost: not recorded', '代价：没记')
 }
 
-/** 修工具的两个数的悬停(导航与面板 fixes 节共用)。 */
-export const FIXING_TIP = bi('fixing: tool problems still being fixed, both the ones you pointed out and the ones found in '
-                             + 'the session transcript (the same count the session gives when a round opens)',
-                             'fixing：还在修的工具毛病条数，你指出的、从会话记录里找出来的都算（和开轮时会话说的「还在修」同数）')
-export const TO_MERGE_TIP = bi('to_merge: tool problems already fixed; say "merge the fixes" in the session and it lists them, '
-                               + 'then merges them after you reply "ok". While a round is in progress only the fixes that '
-                               + 'change nothing but the page can be merged',
-                               'to_merge：已经修好的工具毛病；在会话里说「把修好的合进来」，会话列给你，你回「好」就合。'
-                               + '一轮进行中只合得了只改页面的')
+/** noted 的悬停(导航与面板 noted 节共用)。 */
+export const NOTED_TIP = bi('noted: problems of the annotation tool written down and not handled yet. Nothing is being '
+                            + 'changed; to change them, type /annotation-fix in another session',
+                            'noted：记下、还没处理的标注工具毛病。没有在改；想改时另开一个会话打 /annotation-fix')
 
 /** 后端 GET /progress 的整份(形状见后端 api.py 的 progress_read);旧后端没有 fixes。 */
 export interface ProgressRead {
   patterns: Record<string, PatternProgress>
   fixes?: ToolFixes
-  /** 两个数各是哪几条;旧后端没有 */
+  /** 是哪几条;旧后端没有 */
   fix_items?: FixItems
   fixes_problems?: string[]
   fixes_problems_bi?: Bi[]
@@ -215,9 +206,8 @@ export interface FlowNav {
   steps: FlowStep[]
   /** 当前 pattern 还没答的题数(questions N) */
   open: number
-  /** 为 0 不显示 */
-  fixing: number
-  toMerge: number
+  /** 记下、还没处理的工具毛病几条,为 0 不显示 */
+  noted: number
 }
 
 /** 一步的悬停:一句话说步名、该谁、做什么,提示点一下看完整说明;notes 接在末尾(只给当前一步)。 */
@@ -228,7 +218,7 @@ function stepTip(no: StepNo, waiting: boolean, notes: Bi[]): Bi {
 }
 
 /** 导航:progress 是后端给当前 pattern 的那一项(后端没列、没选 pattern 为 undefined / null:第 1 步、第 1 轮),
- *  open 是它还没答的题数,fixes 是 /progress 顶层的两个数(旧后端没有)。第 2 步在等他回话(waiting)时 ask 写 you、
+ *  open 是它还没答的题数,fixes 是 /progress 顶层那一项(旧后端没有)。第 2 步在等他回话(waiting)时 ask 写 you、
  *  悬停与面板那一行换成等回话的说法。后端报了读不出的记录、不止一轮开着时,原因接在当前一步的悬停末尾。 */
 export function flowNav(progress: PatternProgress | null | undefined, open: number,
                         fixes?: ToolFixes | null): FlowNav {
@@ -241,7 +231,7 @@ export function flowNav(progress: PatternProgress | null | undefined, open: numb
     text: no === 2 && waiting ? WAITING_TEXT : STEP_TEXT[no],
   }))
   const ordinal = progress ? (typeof progress.ordinal === 'number' ? progress.ordinal : null) : 1
-  return { ordinal, inRound: step > 1, step, steps, open, fixing: fixes?.fixing ?? 0, toMerge: fixes?.to_merge ?? 0 }
+  return { ordinal, inRound: step > 1, step, steps, open, noted: fixes?.fixing ?? 0 }
 }
 
 /** 一轮那一段开头的字(导航、面板同):在走的是 round N,两轮之间写即将开的 next round N;没有数字时只写前面的字。 */
