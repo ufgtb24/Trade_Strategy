@@ -53,10 +53,10 @@ uv run python .claude/skills/annotation-round/scripts/move_out.py <R> --step "<�
 
 ## 4. 他说到标注工具
 
-他说到标注工具时，先答他。他希望下次不一样的，用 `tool_bug.py said` 记下，把打印出来的 📝 那行贴进回话；你看出他的疑惑背后是工具没做好、他自己没意识到的，答完用一行 ❓ 问他要不要记；单纯问问的只答。记下不会引出维修，也不在这里改；他说「不算」就撤。说的是记录和维修本身的，不记，请他开普通对话谈。（T、F）
+他说到标注工具时，先答他。他希望下次不一样的，用 `tool_bug.py said` 记下，把打印出来的 📝 那行贴进回话。只是问问的，查一下答案当时写没写在他看得到的地方：写着的只答；没写、写错了地方、写得不清楚的，答完用一行 ❓ 问他要不要记。记下不会引出维修，也不在这里改；他说「不算」就撤。说的是记录和维修本身的，不记，请他开普通对话谈。（T、F）
 
 ```bash
-uv run python .claude/skills/annotation-round/scripts/tool_bug.py said --round <P>/<R 去掉 .json> --step "<第几步，或两轮之间>" --quote "<他的原话>" --summary "<记的是哪件事，一句话>"
+uv run python .claude/skills/annotation-round/scripts/tool_bug.py said --round <P>/<R 去掉 .json> --step "<第几步，或两轮之间>" --quote "<他的原话>" --summary "<记的是哪件事，一句话>" --context "<当时的情况：他在看什么，答案写没写、写在哪>"
 ```
 
 ❓ 那行写成：`❓ **要记吗**：<他碰到的事>，我看是<哪里没做好>。要记就说「记」，不理就不记。`

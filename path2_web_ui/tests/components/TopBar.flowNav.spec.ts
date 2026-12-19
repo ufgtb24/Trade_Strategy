@@ -6,7 +6,7 @@
 //   (完整说明在流程面板,见 FlowPanel.spec.ts);
 // - questions N 在 answer 那步里,只数当前 pattern 还没答的题;点它展开左栏、切到 questions 页、要求滚一次;走到 answer
 //   那步不自动切页签;
-// - noted N 取 /progress 顶层 fixes.fixing,为 0 不显示,旧后端没带也不显示;
+// - tool_noted N 取 /progress 顶层 fixes.fixing,为 0 不显示,旧后端没带也不显示;
 // - 别的 pattern 有轮在走(不在第 1 步)时通知区出 other 一块:名字浅灰底、写步名,点开列出来并写那句话,不切 pattern;
 //   别的 pattern 在第 1 步时不出;
 // - 还没取到进度:只有 pattern 下拉和 questions N;取失败:各步的位置写 load_failed,questions N 照常;窗口重新拿到焦点时重取;
@@ -146,15 +146,15 @@ describe('页头 · 流程导航', () => {
       .toBe('p\n当前 pattern，管三样：新放的 sample 归它，旁边的 round 和各步说的是它，compare / app 用它的 app')
   })
 
-  it('noted N 取顶层 fixes.fixing,为 0 的不显示;旧后端没带也不显示;后端照旧带着的 to_merge 不显示', async () => {
+  it('tool_noted N 取顶层 fixes.fixing,为 0 的不显示;旧后端没带也不显示;后端照旧带着的 to_merge 不显示', async () => {
     const w = await mountIt({ p: progress(1) }, 'p', { fixes: { fixing: 1, to_merge: 2 } })
     const noted = w.get('[data-testid="flow-noted"]')
-    expect(noted.text()).toBe('noted1')
+    expect(noted.text()).toBe('tool_noted1')
     expect(w.get('[data-testid="flow-opener"]').text()).not.toContain('to_merge')
-    expect(noted.attributes('title')).toMatch(/^noted: problems of the annotation tool written down/)
+    expect(noted.attributes('title')).toMatch(/^tool_noted: problems of the annotation tool written down/)
     setTipLang('zh')
     await flushPromises()
-    expect(noted.attributes('title')).toBe('noted：记下、还没处理的标注工具毛病。没有在改；想改时另开一个会话打 /annotation-fix')
+    expect(noted.attributes('title')).toBe('tool_noted：记下、还没处理的标注工具毛病。没有在改，也不等你做什么；想改时另开一个会话打 /annotation-fix')
     setTipLang('en')
     setActivePinia(createPinia())
     const w2 = await mountIt({ p: progress(1) }, 'p', { fixes: { fixing: 0, to_merge: 3 },

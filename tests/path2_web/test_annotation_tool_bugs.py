@@ -395,13 +395,14 @@ def test_cli_said_prints_the_line_for_him_and_how_to_undo(tmp_path, repo, capsys
     cli = _cli()
     base = ["--rounds-dir", str(tmp_path / "rounds"), "--repo", str(repo)]
     assert cli.main(["said", *base, "--round", "r", "--step", "s", "--quote", "为题号增加点击复制", "--summary",
-                     "题号想点一下就复制。"]) == 0
+                     "题号想点一下就复制。", "--context", "他在看 questions 页；题号旁没写能点"]) == 0
     out = capsys.readouterr().out
     line = next(x for x in out.splitlines() if x.startswith("📝"))
     assert line == "📝 **记下了**：题号想点一下就复制。这里不修；不该记就说「不算」。"
     undo = out.splitlines()[-1].split("tool_bug.py ", 1)[1].split()
     assert cli.main([undo[0], *base, *undo[1:]]) == 0 and undo[0] == "update"
     e = json.loads(next((tmp_path / "rounds" / tb.DIR_NAME).glob("*.bug")).read_text())
+    assert e["context"] == "他在看 questions 页；题号旁没写能点" and "questions 页" not in out    # 给修的人,不给他看
     assert (e["status"], e["summary"]) == ("unfounded", "题号想点一下就复制。") and tb.open_entries([e]) == []
     assert cli.main(["said", *base, "--round", "r", "--step", "s", "--quote", " "]) == 1        # 没存成:没有那一行
     assert "📝" not in capsys.readouterr().out

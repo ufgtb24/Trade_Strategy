@@ -19,7 +19,7 @@ import { CHART_ONE_ROW_MIN, PAGE_ONE_ROW_MIN, chartHeaderFit, type ChartFold } f
  * 3. 收窄:页头到 PAGE_ONE_ROW_MIN 以下整条两行、第二行是通知区和 tip;图那一列(左右栏收起,宽度就是图头的宽度)跨过
  *    各条界线时依次收起 app 名、mode / tool 键名、改两行;同一宽度下三种看法收起的一样多、图头一样高;两条头一起按宽度
  *    变,K 线那一块的上沿随之移动;
- * 4. 最长的内容(很长的 pattern 名、round 两位数、questions 三位数、noted 两位数、四种通知;最宽的五个字母的
+ * 4. 最长的内容(很长的 pattern 名、round 两位数、questions 三位数、tool_noted 两位数、四种通知;最宽的五个字母的
  *    股票代码、12 个字符的 app 名、运行状态和 peaks 都是 load_failed)在界线上刚好排成一行,不叠、不出界,undo、ok 露着;
  * 5. 三种看法的图那一列不一样宽(标注侧栏开着、诊断侧栏收着):compare 那一列跨过界线时 app 那一列还宽,三种看法仍收起
  *    一样多、一样高,都按最窄的 compare 那一列算;
@@ -423,7 +423,7 @@ test.describe('两条头的高度只看宽度(标注块)', () => {
     await page.route(u => u.href.startsWith(`${apiBase}/preview?`), r => r.fulfill({ status: 500, body: 'e2e' }))
     await page.route(u => u.href.startsWith(`${apiBase}/peaks?`), r => r.fulfill({ status: 500, body: 'e2e' }))
 
-    // 页头:很长的 pattern 名、next round 12、questions 120、noted 12、四种通知,宽度正好是界线
+    // 页头:很长的 pattern 名、next round 12、questions 120、tool_noted 12、四种通知,宽度正好是界线
     await page.setViewportSize({ width: PAGE_ONE_ROW_MIN, height: 850 })
     await page.goto('/')
     await page.waitForFunction(() => !!(window as any).__e2e)

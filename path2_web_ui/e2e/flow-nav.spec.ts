@@ -18,7 +18,7 @@ import { openDisplay } from './displayPopover'
  *    开着时打开流程面板会关掉它们(反过来也一样),作答面板始终不关。
  * 5. 流程面板 answer 那行的 questions:同导航上的 questions N 展开左栏、切到 questions 页、滚到第一道没答的题,收起面板;
  *    作答面板开着时点它,作答面板关(去答题)。
- * 6. 流程面板 noted 节:毛病记录里记下、还没处理的一条一行,长的换行、不撑出面板;条数多时清单在自己里面滚,面板不出窗口。
+ * 6. 流程面板 tool_noted 节:毛病记录里记下、还没处理的一条一行,长的换行、不撑出面板;条数多时清单在自己里面滚,面板不出窗口。
  *
  * 临时后端 + 临时标注目录 + 临时轮次目录(e2e/annotationBackend.py:轮次目录是标注目录旁的 rounds/)。标注用
  * tests/path2_web/fixtures/annotation_grouping_v1 的例子批次(pattern W底、旗形),mapping 手写:W底 → bo_only,
@@ -326,7 +326,7 @@ test.describe('页头流程导航', () => {
     await expect(page.getByTestId('flow-panel')).toHaveCount(0)
   })
 
-  test('流程面板 noted 节:记下、还没处理的一条一行、悬停写代价,长的换行;条数多时清单自己滚,面板不出窗口', async ({ page }, testInfo) => {
+  test('流程面板 tool_noted 节:记下、还没处理的一条一行、悬停写代价,长的换行;条数多时清单自己滚,面板不出窗口', async ({ page }, testInfo) => {
     const rows = page.getByTestId('flow-noted-item')
     const inside = async () => {
       const panel = (await page.getByTestId('flow-pop').boundingBox())!
@@ -337,7 +337,7 @@ test.describe('页头流程导航', () => {
     recordBugs(3)
     await page.goto('/')
     await page.getByTestId('flow-caret').click()
-    await expect(page.getByTestId('flow-noted-head')).toHaveText('noted 3')
+    await expect(page.getByTestId('flow-noted-head')).toHaveText('tool_noted 3')
     await expect(rows).toHaveCount(3)
     // 他说的排在前面,代理找的在后;长的那条换行
     expect(await rows.evaluateAll(rs => rs.map(r => r.getAttribute('data-source')))).toEqual(['said', 'said', 'spotted'])

@@ -42,7 +42,7 @@
         numbers.earlier }}</span>
     </div>
 
-    <div class="sec" data-testid="flow-noted-head" :title="tipText(NOTED_TIP)">noted {{ nav.noted }}</div>
+    <div class="sec" data-testid="flow-noted-head" :title="tipText(NOTED_TIP)">tool_noted {{ nav.noted }}</div>
     <table v-if="fixItems.fixing.length" class="noted" data-testid="flow-noted-items">
       <tr v-for="(x, i) in fixItems.fixing" :key="i" data-testid="flow-noted-item" :data-source="x.source">
         <td class="key" :title="tipText(FIX_SOURCE_TIP[x.source])">{{ x.source }}</td>
@@ -63,9 +63,9 @@
  *   上一轮);两轮之间摆的题另起一行;更早几轮还没答的题有就再起一行(annotate/progress.ts 的 flowNumbers)。三行的
  *   open 加起来就是导航上 questions N 的 N。changed 为 null 时写 null,悬停按开着的这一轮、已经交还的上一轮分开说
  *   为什么没有(changedTip)。
- * - noted N:记下、还没处理的工具毛病几条(为 0 也写);下面一条一行列出是哪几条:来源、那句话,悬停写让他多花了什么
+ * - tool_noted N:记下、还没处理的工具毛病几条(为 0 也写);下面一条一行列出是哪几条:来源、那句话,悬停写让他多花了什么
  *   (annotate/progress.ts 的 FixItem)。只看不操作:想改时另开一个会话打 /annotation-fix。
- * 说明句(做什么、做完、别的做法)是显示出来的说明句,同悬停说明一样随 tip 的语言切换。程序固定文字等宽黑字;noted 节
+ * 说明句(做什么、做完、别的做法)是显示出来的说明句,同悬停说明一样随 tip 的语言切换。程序固定文字等宽黑字;tool_noted 节
  * 的那句话是业务内容,正常字体加浅灰底。
  */
 import {
@@ -104,7 +104,7 @@ function roundTip(r: RoundNumbers): Bi {
 </script>
 
 <style scoped>
-/* 字体与色值见 App.vue 的 :root 变量。程序固定文字等宽黑色,noted 节的那句话正常字体加浅灰底。当前一步靠黑框和底部粗线
+/* 字体与色值见 App.vue 的 :root 变量。程序固定文字等宽黑色,tool_noted 节的那句话正常字体加浅灰底。当前一步靠黑框和底部粗线
    认出,同导航 */
 .flow-panel { display: flex; flex-direction: column; }
 .sec, .key, .val, .say, .qbtn { font-family: var(--mono); font-size: 12px; color: var(--ink); }

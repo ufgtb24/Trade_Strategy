@@ -15,7 +15,7 @@ disable-model-invocation: true
 
 ## 1. 收齐
 
-- 记下的：`uv run python .claude/skills/annotation-round/scripts/tool_bug.py list --open`，逐条 `show`。
+- 记下的：`uv run python .claude/skills/annotation-round/scripts/tool_bug.py list --open`，逐条 `show`（`context` 是标注对话当时写的情况，只当线索）。
 - 标注时的对话：`grep -lE '"text":"Base directory for this skill: [^"]*/skills/annotation-round\\n' ~/.claude/projects/<主目录路径把 / 和 _ 换成 ->/*.jsonl`，取上次打 `/annotation-fix` 之后动过的（同一条命令换成 `annotation-fix` 找得到上次那个对话；没有就取最近两轮的）。用 `.claude/skills/annotation-round/scripts/transcript.py` 排成时间线从头读，紧要处用 `--full` 看全文；他贴的图在那一行的 JSON 里（base64），取出来看。原因像在别处的（忽然撤掉一轮、停下不说话），看他同一时刻在别的对话里说了什么。
 
 ## 2. 先圈，再找原因

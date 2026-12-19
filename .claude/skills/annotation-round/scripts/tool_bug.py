@@ -2,7 +2,8 @@
 模块说明里;这里只是外壳。从任何 worktree 调用,读写的都是主目录轮次目录里那一份(两台机器经 Syncthing 共用)。
 
     P=.claude/skills/annotation-round/scripts/tool_bug.py
-    uv run python $P said  --round R --step S --quote 他的原话 [--quote …] --summary 记的是哪件事 [--cost C] [--category K]
+    uv run python $P said  --round R --step S --quote 他的原话 [--quote …] --summary 记的是哪件事 --context 当时的情况
+                           [--cost C] [--category K]
     uv run python $P spotted --round R --step S --transcript 对话记录.jsonl [--transcript …]
                            (--quote 原话 | --error 报错)… --cost 让他多花了什么 [--category K]
     uv run python $P update <编号> [--status S [--note 说明]] [--summary 一句话] [--tier 档] [--category K]
@@ -14,7 +15,7 @@
 
 - said:annotation-round 记他说的,照字面、不核原话。存好之后打印一行 📝,原样贴进给他的回话:他看见这一行,就是真的
   存进去了(没存成不打印);另打印他说「不算」时撤掉它的命令(改成不是毛病,之后不再列出)。没带 --summary 的,📝 那行
-  写他的原话。挪出这一轮的那一处不在这里记:用 move_out.py(同时贴页面上的
+  写他的原话。--context 写他当时在看什么、答案写没写、写在哪,给修的人当线索,不打印给他。挪出这一轮的那一处不在这里记:用 move_out.py(同时贴页面上的
   旁注、认第二次,path2_web/annotation/move_out.py)。
 - spotted:找毛病代理记的,过凭据关——每段 --quote 要在 --transcript 的他打的字里逐字找到,每段 --error 要在工具
   输出里逐字找到,还要有 --cost;不过就一条也不写。
@@ -62,6 +63,7 @@ def _parser() -> argparse.ArgumentParser:
     add_where_args(p)
     p.add_argument("--quote", action="append", default=[], required=True, help="他的原话(可给几次)")
     p.add_argument("--summary", help="记的是哪件事,一句话(写进给他看的那一行)")
+    p.add_argument("--context", help="当时的情况:他在看什么、答案写没写、写在哪(给修的人当线索)")
     p = sub.add_parser("spotted", parents=[common], help="记找毛病代理找出来的(过凭据关)")
     add_where_args(p)
     add_text_args(p)
@@ -112,7 +114,7 @@ def run(a, tb, rounds: Path, repo, machine: str) -> int:
     """执行一条子命令;repo() 给认生效看的仓库(用到才找)。拒绝 → tb.Refused 交给 main 打印。"""
     if a.cmd == "said":
         e = tb.record_said(rounds, rnd=a.round, step=a.step, quotes=a.quote, machine=machine, cost=a.cost,
-                           category=a.category, summary=a.summary)
+                           category=a.category, summary=a.summary, context=a.context)
         print(f"记下：{e['id']}")
         print("这一行原样贴进给他的回话，单独成行：")
         print(noted_line(e, tb))

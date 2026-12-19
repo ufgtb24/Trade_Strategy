@@ -18,7 +18,7 @@
  * - 导航只说当前 pattern(页头下拉里那个)。别的 pattern 有轮在走(不在第 1 步)时由通知区的 other 一块说
  *   (otherRounds),导航不改说别的 pattern:换 pattern 会改新放的 sample 归谁,长度也就固定。
  * - 没答的题数照答题那一块(questions 页)同一个判法(annotate/questions.ts 的 openQuestions),只数当前 pattern 的。
- * - 记下、还没处理的工具毛病几条(noted)取 /progress 顶层 fixes.fixing,是哪几条取 fix_items.fixing,列在面板的 noted 节
+ * - 记下、还没处理的工具毛病几条(页面上写 tool_noted)取 /progress 顶层 fixes.fixing,是哪几条取 fix_items.fixing,列在面板的 tool_noted 节
  *   (FixItem);导航上为 0 不显示,后端没带也当 0。后端照旧带着的另一个数 to_merge(修好、等合的)不显示:修工具改成在
  *   另一个会话里商量、谈定再改,没有东西攒着等合。数不出、读不出的毛病记录(fixes_problems)不显示。
  * - 每一步的悬停只一句:步名、该谁、做什么,点一下看完整说明;当前一步的悬停末尾接上后端报的读不出的记录、不止一轮
@@ -119,12 +119,12 @@ const CLICK_FOR_PANEL = bi('; click to see the whole description', '；点一下
 export const OTHER_WAYS = bi(
   'You can also: you see a problem the skill did not ask about → write feedback on the chart yourself; the app does '
   + 'not buy where you think it should → place a positive sample; you disagree with a day the skill judged → say so in '
-  + 'the session to change it; the tool or the skill gets in your way → say so in the session and it is recorded; to '
-  + 'change it, type /annotation-fix in another session',
+  + 'the session to change it; the tool or the skill gets in your way → say so in the session and it is written down; to '
+  + 'have the tool changed, type /annotation-fix in another session',
   '还能做：skill 没问到的毛病你看见了 → 自己在图上写 feedback；app 没买、你觉得该买 → 放 positive sample；'
-  + 'skill 判的某天你不同意 → 在会话里说一句改掉；工具或 skill 不顺手 → 在会话里说一声，会记下；想改时另开一个会话打 /annotation-fix')
+  + 'skill 判的某天你不同意 → 在会话里说一句改掉；工具或 skill 不顺手 → 在会话里说一声，会记下；想改工具时另开一个会话打 /annotation-fix')
 
-/** /progress 顶层 fixes:fixing 是记下、还没处理的条数(页面上写 noted)。 */
+/** /progress 顶层 fixes:fixing 是记下、还没处理的条数(页面上写 tool_noted)。 */
 export interface ToolFixes {
   fixing: number
 }
@@ -132,7 +132,7 @@ export interface ToolFixes {
 /** 工具毛病的来源(后端 path2_web/annotation/tool_bugs.py 的 SOURCES)。 */
 export type FixSource = 'said' | 'moved_out' | 'spotted' | 'counted'
 
-/** 面板 noted 节列的一条工具毛病(形状见后端 tool_fixes.py 的 page_items)。 */
+/** 面板 tool_noted 节列的一条工具毛病(形状见后端 tool_fixes.py 的 page_items)。 */
 export interface FixItem {
   source: FixSource
   /** 显示的那句:它说的事(多为他的原话) */
@@ -161,10 +161,10 @@ export function fixItemTip(x: FixItem): Bi {
   return x.cost ? bi(`cost: ${x.cost}`, `代价：${x.cost}`) : bi('cost: not recorded', '代价：没记')
 }
 
-/** noted 的悬停(导航与面板 noted 节共用)。 */
-export const NOTED_TIP = bi('noted: problems of the annotation tool written down and not handled yet. Nothing is being '
-                            + 'changed; to change them, type /annotation-fix in another session',
-                            'noted：记下、还没处理的标注工具毛病。没有在改；想改时另开一个会话打 /annotation-fix')
+/** tool_noted 的悬停(导航与面板 tool_noted 节共用)。 */
+export const NOTED_TIP = bi('tool_noted: problems of the annotation tool written down and not handled yet. Nothing is being '
+                            + 'changed and nothing waits for you; to have them changed, type /annotation-fix in another session',
+                            'tool_noted：记下、还没处理的标注工具毛病。没有在改，也不等你做什么；想改时另开一个会话打 /annotation-fix')
 
 /** 后端 GET /progress 的整份(形状见后端 api.py 的 progress_read);旧后端没有 fixes。 */
 export interface ProgressRead {

@@ -33,6 +33,8 @@
 - cost:让他多花了什么(多问一题、多读一段、多懂一个机制);category:像哪一类;
 - summary:给他看的一句话——记他说的那条时是记的哪件事,处理完换成改成了什么;tier:后台修的模块给的档(TIERS:direct
   直接修、notice 下一轮开头先告诉他会变什么、question 攒成题问他);
+- context:可有可无,记他说的那条时会话写的当时的情况——他在看什么、答案当时写没写、写在哪:事后从对话记录里看不出他
+  眼前是什么。只给修的人当线索,不给他看;
 - recommend_later:可有可无,改成问他(asked)的那条修的模块推荐「先不做」时写,值是给他看的一句为什么(spec §5.4、
   D20);没有这个字段就是推荐「做」。每次改成 asked 都重定:带了写上,没带去掉。还没更新代码的那台机器读得出(不认
   多出的字段),只是照旧推荐「做」;
@@ -145,13 +147,15 @@ def bug_dir(rounds_dir: Path) -> Path:
 
 def record_said(rounds_dir: Path, *, rnd: str, step: str, quotes: Iterable[str], machine: str,
                 cost: str | None = None, category: str | None = None, summary: str | None = None,
-                now: dt.datetime | None = None) -> dict:
-    """记一条他说的(照字面,不核原话);summary 是记的哪件事,一句话。返回写下的条目;缺哪一轮哪一步、没有原话 →
+                context: str | None = None, now: dt.datetime | None = None) -> dict:
+    """记一条他说的(照字面,不核原话);summary 是记的哪件事,一句话;context 是当时的情况
+    (模块说明)。返回写下的条目;缺哪一轮哪一步、没有原话 →
     Refused。"""
     qs = [{"kind": verbatim.WORDS, "text": q} for q in quotes]
     _require(round=rnd, step=step, quotes=qs)
     return _write_new(rounds_dir, machine, now, source=SAID, round=rnd, step=step, quotes=qs, moved_out=False,
-                      cost=cost, category=category, summary=(summary or "").strip() or None)
+                      cost=cost, category=category, summary=(summary or "").strip() or None,
+                      context=(context or "").strip() or None)
 
 
 # check: verdict
@@ -400,7 +404,8 @@ def _write_new(rounds_dir: Path, machine: str, now: dt.datetime | None, **fields
                  "cost": fields.get("cost"), "category": fields.get("category"), "status": RECORDED,
                  "summary": fields.get("summary"), "tier": None,
                  "history": [{"at": at, "machine": machine, "status": RECORDED, "note": None}],
-                 **({"deferral": True} if fields.get("deferral") else {})}
+                 **({"deferral": True} if fields.get("deferral") else {}),
+                 **({"context": fields["context"]} if fields.get("context") else {})}
         path = folder / f"{bug_id}{SUFFIX}"
         tmp = folder / f".{path.name}.{os.getpid()}.tmp"
         tmp.write_text(_dump(entry), encoding="utf-8")
@@ -477,6 +482,8 @@ def _shape_problems(e, stem: str) -> list[str]:
         out.append("挪出去的条目缺那一处或为什么挪")
     if RECOMMEND_LATER in e and not (isinstance(e[RECOMMEND_LATER], str) and e[RECOMMEND_LATER].strip()):
         out.append("recommend_later 要是一句非空的为什么")
+    if "context" in e and not (isinstance(e["context"], str) and e["context"].strip()):
+        out.append("context 要是一句非空的当时的情况")
     if "deferral" in e and (e["deferral"] is not True or e["moved_out"] is not False):
         out.append("deferral 只在为真、且这一处没挪(moved_out 为 false)时写")
     qs = e["quotes"]
