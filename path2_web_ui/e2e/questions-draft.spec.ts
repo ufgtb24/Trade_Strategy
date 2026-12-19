@@ -11,13 +11,13 @@ import { REPO, routeTo, settled, startBackend, stopBackend, type Backend } from 
  *
  * 临时后端 + 临时标注目录 + 临时轮次目录(e2e/annotationBackend.py:轮次目录是标注目录旁的 rounds/),用现成的 app
  * new_step 加一份手写的 mapping(pattern W底 → new_step;会话段只有一次定格 seen pc 1,即例子批次那一批),标注用
- * tests/path2_web/fixtures/annotation_grouping_v1 的例子批次。起草题与写定义经 .claude/skills/annotation-round/scripts/
+ * tests/path2_web/fixtures/annotation_grouping_v1 的例子批次(给 W底 补上一段原有的定义 OLD_DEF)。起草题与写定义经 .claude/skills/annotation-round/scripts/
  * 下的 questions.py、write_definition.py、write_feature_definition.py(--rounds-dir、--annotation-dir 指临时目录;
  * 不碰主目录的轮次目录与真标注)。他在对话里说的话放在临时目录里一份手写的对话记录里(--transcript)。
  *
  * 覆盖(票 12 的验收:写进的批次带标记;改了什么把它单列、不算他的改动;页面上那条显示会话起草):
- * 1. 摆题:页签上数 1,行上题型 draft、关于哪件事;点开:两处(pattern W底、feature 放量),W底 那一处的新句里「几天之内」
- *    加了底线、出处原话照摆;放量 那一处(旧写法第一次改成四段写法)旧全文一处、新版每一条一处,各带出处;答法 approve(rec,排第一)/ reject、drop / later;截图(答题那一格)。
+ * 1. 摆题:页签上数 1,行上题型 draft、关于哪件事;点开:两处(pattern W底、feature 放量),W底 那一处先摆原有的定义(kept)、
+ *    再摆加的新句,新句里「几天之内」加了底线、出处原话照摆;放量 那一处(旧写法第一次改成四段写法)旧全文一处、新版每一条一处,各带出处;答法 approve(rec,排第一)/ reject、drop / later;截图(答题那一格)。
  * 2. 点 approve → save:题不再摆;会话侧命令读回「好（照这稿写）」。
  * 3. 两个写定义脚本带 --question 写:各新写一批,顶层带 drafted 与这道题的题号。
  * 4. GET /annotations/changes:只有两项 drafted(题号、改了哪个定义),没有 pattern、feature 的改动。
@@ -44,6 +44,8 @@ const MAPPING = [
 ].join('\n')
 const DAY = '2026-12-14'
 const SAID = '双底右边那个底要放量突破颈线才算，回吐过一半的不算'
+/** W底 原有的定义:起草题在它后面加一句,原有的这段要一起摆出来。 */
+const OLD_DEF = '两个差不多深的底，中间一次反弹，右边突破颈线后站稳'
 const NEW_LINE = '右边那个底几天之内放量突破颈线才算'
 const FEATURE_DEF = [
   '成交量明显放大',
@@ -80,7 +82,9 @@ async function putFixture(b: Backend) {
   const local = (await (await fetch(`${b.base}/annotations`)).json()).fingerprint.local
   for (const f of readdirSync(GROUPING)) {
     const doc = JSON.parse(readFileSync(join(GROUPING, f), 'utf8'))
-    writeFileSync(join(b.root, 'annotations', f), JSON.stringify({ ...doc, data_fingerprint: local }))
+    const ops = doc.ops.map((op: any) => (op.kind === 'pattern' && op.id === PATTERN
+      ? { ...op, value: { ...op.value, definition: OLD_DEF } } : op))
+    writeFileSync(join(b.root, 'annotations', f), JSON.stringify({ ...doc, ops, data_fingerprint: local }))
   }
 }
 
@@ -109,7 +113,7 @@ test.describe('起草题(new_step + 手写 mapping)', () => {
     backend = await startBackend(undefined, { [APP]: MAPPING })
     await putFixture(backend)
     const talk = putTranscript(backend)
-    writeFileSync(join(backend.root, 'pattern.txt'), NEW_LINE)
+    writeFileSync(join(backend.root, 'pattern.txt'), `${OLD_DEF}\n${NEW_LINE}`)
     writeFileSync(join(backend.root, 'feature.txt'), FEATURE_DEF)
     const spec = {
       topic: `你 12-14 说的「${SAID}」写进定义`,
@@ -134,18 +138,20 @@ test.describe('起草题(new_step + 手写 mapping)', () => {
     await expect(page.getByTestId('question-type')).toHaveText(['draft'])
     await expect(rows(page).nth(0).getByTestId('question-head-topic')).toHaveText(`你 12-14 说的「${SAID}」写进定义`)
 
-    // ── 1. 点开:两处,新句里会话加的字加底线、出处照摆、旧句;approve 推荐、排第一 ──
+    // ── 1. 点开:两处,原有的定义和新句一起摆,新句里会话加的字加底线、出处照摆、旧句;approve 推荐、排第一 ──
     await rows(page).nth(0).locator('.head').click()
     await expect(card(page)).toBeVisible()
     const parts = card(page).getByTestId('draft-part')
     await expect(parts).toHaveCount(2)
     await expect(parts.nth(0)).toHaveAttribute('data-target', 'pattern')
+    await expect(parts.nth(0).getByTestId('draft-kept')).toHaveText([OLD_DEF])
     await expect(parts.nth(0).getByTestId('draft-new-text')).toHaveText(NEW_LINE)
     await expect(parts.nth(0).getByTestId('draft-added')).toHaveText(['几天之内'])
     await expect(parts.nth(0).getByTestId('draft-source')).toHaveText([`对话 ${DAY}「${SAID}」`])
     await expect(parts.nth(0).getByTestId('draft-old')).toHaveCount(0)
     await expect(parts.nth(1)).toHaveAttribute('data-name', '放量')
     await expect(parts.nth(1).getByTestId('draft-old')).toHaveText(['成交量明显放大'])      // 旧写法:旧全文一处,新版逐条
+    await expect(parts.nth(1).getByTestId('draft-kept')).toHaveCount(0)                        // 改动已经是全文
     await expect(parts.nth(1).getByTestId('draft-at')).toHaveText(['释义', '都要有 1'])
     await expect(parts.nth(1).getByTestId('draft-new-text')).toHaveText(['成交量明显放大', '放量突破颈线'])
     await expect(parts.nth(1).getByTestId('draft-source')).toHaveText(['旧定义「成交量明显放大」', `对话 ${DAY}「${SAID}」`])
@@ -186,8 +192,8 @@ test.describe('起草题(new_step + 手写 mapping)', () => {
     await page.getByTestId('annotation-tab-pattern').click()
     const drafted = page.getByTestId('pattern-page').getByTestId('pattern-drafted-line')
     await expect(drafted).toHaveCount(1)
-    await expect(drafted).toHaveAttribute('data-line', '1')
-    await expect(drafted).toHaveText('1')
+    await expect(drafted).toHaveAttribute('data-line', '2')
+    await expect(drafted).toHaveText('2')
     await page.getByTestId('annotation-tab-features').click()
     const blk = page.getByTestId('feature-放量')
     await expect(blk.getByTestId('definition-line')).toHaveCount(5)
