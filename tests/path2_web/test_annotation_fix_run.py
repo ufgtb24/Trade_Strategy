@@ -385,6 +385,16 @@ def test_the_command_is_stopped(env, argv, capsys):
     assert capsys.readouterr().out == cli.STOPPED + "\n" and cli.STOPPED.startswith("已停用：")
 
 
+@pytest.mark.parametrize("argv", [["brief", "new_step"], ["apply", "x"], ["status"], ["revert"],
+                                  ["decline", "x", "--said", "不要"]])
+def test_the_merge_command_is_stopped_outside_trials(argv, capsys):
+    """念说明、合修好的那条命令同样停了:平时跑(试跑参数没给全)只打印已停用,不说「还在修」、什么也不碰。"""
+    cli = _load("tool_fixes")
+    for extra in ([], ["--rounds-dir", "/nonexistent"]):
+        assert cli.main([*argv, *extra]) == 0
+        assert capsys.readouterr().out == cli.STOPPED + "\n"
+
+
 _SKILL = Path(__file__).resolve().parents[2] / ".claude/skills/annotation-round/scripts"
 
 

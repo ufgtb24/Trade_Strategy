@@ -399,6 +399,8 @@ def test_cli_said_prints_the_line_for_him_and_how_to_undo(tmp_path, repo, capsys
     out = capsys.readouterr().out
     line = next(x for x in out.splitlines() if x.startswith("📝"))
     assert line == "📝 **记下了**：题号想点一下就复制。这里不修；不该记就说「不算」。"
+    assert cli.noted_line({"summary": "这个序号\n是谁写的？", "quotes": []}, tb) == (
+        "📝 **记下了**：这个序号 是谁写的？这里不修；不该记就说「不算」。")                  # 单独一行、标点不叠
     undo = out.splitlines()[-1].split("tool_bug.py ", 1)[1].split()
     assert cli.main([undo[0], *base, *undo[1:]]) == 0 and undo[0] == "update"
     e = json.loads(next((tmp_path / "rounds" / tb.DIR_NAME).glob("*.bug")).read_text())

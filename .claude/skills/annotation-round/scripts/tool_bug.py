@@ -100,8 +100,8 @@ def _line(e: dict, tb) -> str:
 
 def noted_line(e: dict, tb) -> str:
     """记下之后给他看的那一行:记的是哪件事(没写就用他的原话)、这里不修、怎么撤。"""
-    what = (e["summary"] or f"「{tb.clip(e['quotes'][0]['text'])}」").rstrip("。")
-    return f"📝 **记下了**：{what}。这里不修；不该记就说「不算」。"
+    what = " ".join((e["summary"] or f"「{tb.clip(e['quotes'][0]['text'])}」").split()).rstrip("。")
+    return f"📝 **记下了**：{what}{'' if what[-1] in '？！?!' else '。'}这里不修；不该记就说「不算」。"
 
 
 def _located_lines(e: dict, tb) -> list[str]:

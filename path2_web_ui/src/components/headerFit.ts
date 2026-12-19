@@ -43,7 +43,7 @@ import { onBeforeUnmount, onMounted, ref, type Ref } from 'vue'
 import { EDGE_W } from './columnLayout'
 
 /** 页头一行放得下最长内容的最窄宽度(px);窄于它改两行 */
-export const PAGE_ONE_ROW_MIN = 1465
+export const PAGE_ONE_ROW_MIN = 1415
 
 /** 图头收起了哪几样:none 全露;app 收起 app 名;keys 再收起 mode、tool 两个键名 */
 export type ChartFold = 'none' | 'app' | 'keys'

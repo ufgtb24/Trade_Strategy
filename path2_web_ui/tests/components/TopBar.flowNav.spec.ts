@@ -344,7 +344,7 @@ describe('flowNav、otherRounds', () => {
     expect(flowNav(old as any, 0).ordinal).toBeNull()
   })
 
-  it('fixes:两个数照搬,没有当 0', () => {
+  it('noted:照搬后端的 fixing,没有当 0', () => {
     expect(flowNav(progress(1) as any, 0, { fixing: 2 })).toMatchObject({ noted: 2 })
     expect(flowNav(progress(1) as any, 0, null)).toMatchObject({ noted: 0 })
   })

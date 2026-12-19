@@ -71,7 +71,7 @@ export function getQuestions(): Promise<{ questions: Question[]; chat_answers: C
                                          problems_bi: Bi[] }> {
   return getJson('/questions')
 }
-/** 每个 pattern 的一轮现在第几步、第几轮,与顶层修工具的两个数(GET /progress,只读;后端
+/** 每个 pattern 的一轮现在第几步、第几轮,与顶层记下的工具毛病(GET /progress,只读;后端
  *  path2_web/annotation/round_step.py、tool_fixes.py,形状见 annotate/progress.ts):不在 patterns 里的 pattern 是第 1 步。 */
 export function getProgress(): Promise<ProgressRead> {
   return getJson('/progress')

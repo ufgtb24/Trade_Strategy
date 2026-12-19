@@ -97,7 +97,7 @@ FastAPI 后端（pattern 发现 / 扫描 / 序列化 / 诊断）+ Vue3 前端（
 
 - **共用数据**：`datasets/` 所有 worktree 读写同一份。`scripts/data/data_download.py` 更新行情会原地改写 pkl（`clear=True` 时整目录删掉重下），`scripts/data/preprocess.py` 会写 `datasets/process_pkls/`；跑这两个时，别在任何 worktree 同时跑扫描、评估或调参。要在固定数据上做的实验，先把数据复制一份快照再跑。`outputs/` 不共用，各 worktree 的扫描结果留在自己目录里。
 - **运行环境**：各 worktree 在自己根目录运行 `uv sync` 建 `.venv`。不要借用主目录的 `.venv`：本项目在里面是指向主目录的可编辑安装，worktree 里跑子目录下的脚本会悄悄导入主目录的代码。前端 `node_modules` 由 `scripts/path2/run_path2_web.py` 首次启动时自动 `npm ci`。
-- **改标注工具**（标注的规则、脚本、页面）：先看有没有开着的轮（`uv run python .claude/skills/annotation-round/scripts/round_step.py open`），有就在 worktree 里改、等交还再合，正在走的那一轮照常走。用户只说得出标注哪里不顺、说不出要改什么的，请他另开一个对话打 `/annotation-fix`，不自己去读那份说明照做。
+- **改标注工具**（标注的规则、脚本、页面）：先看有没有开着的轮（`uv run python .claude/skills/annotation-round/scripts/round_step.py open`），有就在 worktree 里改，动到规则、脚本的等交还再合，只动页面的随时能合，正在走的那一轮照常走。用户只说得出标注哪里不顺、说不出要改什么的，请他另开一个对话打 `/annotation-fix`，不自己去读那份说明照做。
 - **删除 worktree**：做法见用户级 CLAUDE.md；本项目的 `datasets`、`annotations` 是软链，也可以先 `rm datasets annotations` 只删这两个链接。
 
 ## 编码规范

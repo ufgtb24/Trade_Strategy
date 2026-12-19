@@ -1,4 +1,7 @@
-"""修好的工具修改:开头说明、他回话后合进来、他说不要 / 不对、撤回。怎样认待合、生效、等撤,什么时候拒,全在
+"""已停用:后台修好的工具修改攒着等合的那一套。平时跑只打印一句现在怎么办就退出(拿着旧规矩的会话还会来跑,防它照旧说
+「还在修」);试跑参数 --rounds-dir 与 --repo 都给了才照下面的做,给测试用。
+
+修好的工具修改:开头说明、他回话后合进来、他说不要 / 不对、撤回。怎样认待合、生效、等撤,什么时候拒,全在
 path2_web/annotation/tool_fixes.py 的模块说明里;这里只是外壳。合、撤落在主目录当前检出的分支上(从任何 worktree
 调用都一样),毛病记录与说明记录在主目录的轮次目录里。
 
@@ -26,6 +29,9 @@ from __future__ import annotations
 import argparse
 import sys
 from pathlib import Path
+
+STOPPED = ("已停用：标注工具的毛病不再在后台自动修，没有修好等合的，也没有正在修的；别跟用户说「还在修」。记下的照常记着，"
+           "用户想改时，请他另开一个对话打 /annotation-fix。你手上的规矩是旧的：重新调一次 annotation-round 再往下走。")
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -119,6 +125,9 @@ def main(argv=None) -> int:
     from path2_web.annotation import questions as Q
     from path2_web.config import load_config, machine_name
     a = _parser().parse_args(argv)
+    if not (a.rounds_dir and a.repo):
+        print(STOPPED)
+        return 0
     verb = {"apply": "没合", "revert": "没撤", "decline": "没记", "answer": "没记"}.get(a.cmd, "没出说明")
     try:
         main_dir = None if (a.rounds_dir and a.repo) else tb.main_checkout(here.parent)

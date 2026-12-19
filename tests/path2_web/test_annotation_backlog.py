@@ -629,5 +629,31 @@ def test_handback_printout(capsys):
     assert cmd._print_handback(B.Outcome(numbers={**nums, "todos_done": []})) == 0
     out = capsys.readouterr().out
     assert "交还前的检查：通过" in out and "first-reader" in out and "带 --text" in out     # 存下就是交还:先读再存
-    assert cmd._print_handback(B.Outcome(numbers=nums, saved=Path("x.handback.md"))) == 0
-    assert "first-reader" not in capsys.readouterr().out
+    assert "工具的事" not in out                                    # 没替他记下过就不提
+    assert cmd._print_handback(B.Outcome(numbers=nums, saved=Path("x.handback.md")), noted=2) == 0
+    out = capsys.readouterr().out
+    assert "first-reader" not in out and "工具的事记下 2 处，想改时另开一个对话打 `/annotation-fix`" in out
+
+
+def test_handback_counts_only_what_he_said_this_round(tmp_path):
+    """交还时说的「工具的事记下几处」:只数这一轮照他说的记下、还没撤的;别的轮、两轮之间、脚本数出来的、他说「不算」
+    的都不算。"""
+    from importlib import util
+
+    from path2_web.annotation import tool_bugs as tb
+    spec = util.spec_from_file_location("_ars_check_noted", Path(__file__).resolve().parents[2]
+                                        / ".claude/skills/annotation-round/scripts/check.py")
+    cmd = util.module_from_spec(spec)
+    spec.loader.exec_module(cmd)
+    R = tmp_path / "p" / "2026-12-19-1.json"
+    R.parent.mkdir()
+
+    def said(rnd, q):
+        return tb.record_said(tmp_path, rnd=rnd, step="第 3 步", quotes=[q], machine="pc")
+    assert cmd._noted(R) == 0
+    said("p/2026-12-19-1", "这题看不懂")
+    undone = said("p/2026-12-19-1", "只是问问")
+    said("p/2026-12-18-1", "上一轮的")
+    tb.record_counted(tmp_path, rnd="p/2026-12-19-1", step="第 2 步", place="k", text="没答的题涨了", machine="pc")
+    tb.update(tmp_path, undone["id"], machine="pc", status=tb.UNFOUNDED, note="他说不算")
+    assert cmd._noted(R) == 1

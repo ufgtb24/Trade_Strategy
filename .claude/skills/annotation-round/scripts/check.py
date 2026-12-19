@@ -83,8 +83,16 @@ def _print_outcome(name: str, out) -> int:
     return 1
 
 
-def _print_handback(out) -> int:
-    """交还前的检查的打印:拦下的、要做的、交还那几句里的数、存没存下。"""
+def _noted(R: Path) -> int:
+    """这一轮照他说的记下、还没撤也没处理的工具毛病几条(毛病记录在 round 文件所在的轮次目录里)。"""
+    from path2_web.annotation import tool_bugs as tb
+    R = R.resolve()
+    return sum(e["source"] == tb.SAID and e["status"] == tb.RECORDED and e["round"] == f"{R.parent.name}/{R.stem}"
+               for e in tb.read(R.parent.parent).entries)
+
+
+def _print_handback(out, noted: int = 0) -> int:
+    """交还前的检查的打印:拦下的、要做的、交还那几句里的数、存没存下;noted 是这一轮替他记下的工具毛病几条。"""
     n = out.numbers
     if out.closed:
         print(f"这一版不再买、题自然没了的逐天题 {len(out.closed)} 道：" + "、".join(f"{s} {d}（{q}）" for q, s, d in out.closed))
@@ -111,6 +119,9 @@ def _print_handback(out) -> int:
             f"{c['where']}（{'新加 ' + str(c['value']) if c['was'] is None else str(c['was']) + ' → ' + str(c['value'])}）"
             for c in caps) or "没有"))
         print(f"- 这一轮挪出去 {n['moved_out']} 处")
+        if noted:
+            print(f"- 这一轮替他记下工具的事 {noted} 处：「现在要你做的」前面加一句「工具的事记下 {noted} 处，想改时另开一个对话"
+                  "打 `/annotation-fix`」")
         from path2_web.annotation import skill_days
         rows = n.get("skill_days") or []
         print("- skill 判的逐天（这一版还在买、他没亲口改过的）：" + ("没有" if not rows else ""))
@@ -141,7 +152,7 @@ def run(a) -> int:
     if a.cmd == "handback":
         from path2_web.annotation import backlog
         text = Path(a.text).read_text(encoding="utf-8") if a.text else None
-        return _print_handback(backlog.check(pattern, a.round, handback=text, **kw))
+        return _print_handback(backlog.check(pattern, a.round, handback=text, **kw), _noted(Path(a.round)))
     root = _root()
     out = rc.self_check(pattern, a.round, run_tests=_run_tests(root), run_look=_run_look(root, a.apps_pkg), **kw)
     return _print_outcome(NAMES[a.cmd], out)

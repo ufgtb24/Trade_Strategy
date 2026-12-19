@@ -1,5 +1,5 @@
 """/annotation-fix 的说明(.claude/skills/annotation-fix/SKILL.md)靠 annotation-round 的脚本干活,却不抄它们的内容:
-说明和 CLAUDE.md 里写到的脚本、子命令、选项、毛病状态、参考文件的节号都还在。哪一样改了名,这里不过,照着改说明。
+说明和 CLAUDE.md 里写到的脚本、子命令、选项、毛病状态、指过去的那一节都还在。哪一样改了名,这里不过,照着改说明。
 意思变了、名字没变的,这里看不出来。
 """
 from __future__ import annotations
@@ -50,7 +50,7 @@ def test_only_the_user_can_start_it():
     assert body.strip().split("\n\n")[1].startswith("不是用户打 `/annotation-fix` 进来的")
 
 
-@pytest.mark.parametrize("path, least", [(SKILL, 7), (ROOT / "CLAUDE.md", 1)], ids=["SKILL", "CLAUDE"])
+@pytest.mark.parametrize("path, least", [(SKILL, 6), (ROOT / "CLAUDE.md", 1)], ids=["SKILL", "CLAUDE"])
 def test_every_script_it_names_is_still_there(path, least):
     """least 是至少认出几处:认法失灵、一处都没认出时也要不过。CLAUDE.md 里只看标注的脚本(别的脚本不归这里管)。"""
     text = path.read_text(encoding="utf-8")
@@ -65,9 +65,22 @@ def test_every_script_it_names_is_still_there(path, least):
         assert "--full" in _help(_script("transcript"), None)              # 说明里单独写的选项
 
 
-def test_statuses_and_references_it_names_are_still_there():
+def test_words_it_leans_on_are_still_there():
+    """单独写的子命令、毛病状态、它指过去的那一节,也都还在。"""
     text = SKILL.read_text(encoding="utf-8")
-    for status in re.findall(r"--status (\w+)", text) + ["unfounded"]:
-        assert status in tool_bugs.STATUSES and f"{status}" in text
-    for ref, no in re.findall(r"`(\.claude/[^`]+\.md)` 第 (\d+) 节", text):
-        assert re.search(rf"^## {no}\. ", (ROOT / ref).read_text(encoding="utf-8"), re.M), (ref, no)
+    assert "逐条 `show`" in text and _help(_script("tool_bug"), "show")
+    assert re.findall(r"--status (\w+)", text) == ["fixed"] and "`unfounded " in text
+    assert {"fixed", "unfounded"} <= set(tool_bugs.STATUSES)
+    rounds = ROOT / ".claude/skills/annotation-round/SKILL.md"
+    assert "「他说到标注工具」" in text and "\n## 他说到标注工具\n" in rounds.read_text(encoding="utf-8")
+
+
+def test_section_numbers_in_annotation_round_point_at_something():
+    """annotation-round 各份说明里写的「[x.md](…) 第 N 节」,那份文件里有这一节(删、挪一节时最容易漏改指过来的)。"""
+    folder = ROOT / ".claude/skills/annotation-round"
+    refs = [(doc, m[1], m[2]) for doc in [folder / "SKILL.md", *(folder / "references").glob("*.md")]
+            for m in re.finditer(r"\((?:references/)?([\w-]+\.md)\) 第 (\d+) 节", doc.read_text(encoding="utf-8"))]
+    assert len(refs) >= 8, refs
+    gone = [f"{doc.name}:{name} 第 {no} 节" for doc, name, no in refs
+            if not re.search(rf"^## {no}[.、 ]", (folder / "references" / name).read_text(encoding="utf-8"), re.M)]
+    assert not gone, gone

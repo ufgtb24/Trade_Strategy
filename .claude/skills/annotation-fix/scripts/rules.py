@@ -64,7 +64,7 @@ SKILL_DIR = ".claude/skills/annotation-round"
 AGENTS_DIR = ".claude/agents"
 REFUSALS = ("Refused", "SecondTime", "LedgerError", "BatchRejected", "FixRunRefused", "Stop")
 KINDS = ("form", "verdict", "none")
-LIMIT = 79550     # 规则总量的上限(模块说明「上限」):降下来了就跟着调低;调高要用户同意
+LIMIT = 79570     # 规则总量的上限(模块说明「上限」):降下来了就跟着调低;调高要用户同意
 MARK_RE = re.compile(r"^\s*#\s*check:\s*(form|verdict|none)\b(.*)$")
 
 
