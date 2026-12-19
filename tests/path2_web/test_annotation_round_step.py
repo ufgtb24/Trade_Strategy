@@ -239,11 +239,9 @@ def test_cli_records_and_shows(rounds, monkeypatch, capsys):
     assert cli.main(["asked", str(R)]) == 0
     out = capsys.readouterr().out
     assert out.startswith("记下：2026-12-14-1 asked,第 3 步,共 4 步(答题,该他)") and out.rstrip().endswith(cli.REREAD)
-    assert f"\n{S.HIS_TURN}\n" in out and S.NEXT_ACTION[0] in S.HIS_TURN      # 轮到他:提醒会话在结尾写他该做什么
     assert cli.main(["asked", str(R)]) == 0
     assert capsys.readouterr().out.startswith("已经记过：2026-12-14-1 asked")
-    assert cli.main(["answered", str(R)]) == 0 and S.HIS_TURN not in capsys.readouterr().out      # 该会话:不提醒
-    assert cli.main(["asked", str(R)]) == 1
+    assert cli.main(["answered", str(R)]) == 0 and cli.main(["asked", str(R)]) == 1
     assert "没记：\n- 这一轮已经记到 answered(第 4 步),不往回记 asked" in capsys.readouterr().out
     assert yaml.safe_load(S.steps_path(R).read_text(encoding="utf-8"))["marks"][0]["machine"] == "pc"
     _hand_back(R)

@@ -569,7 +569,6 @@ def test_cli_brief_decline_apply_revert(w, tmp_path):
     assert r.returncode == 0, r.stdout + r.stderr
     told, mine = r.stdout.split("——给你——")
     assert "1. 你上次指出的" in told and not _ID_RE.search(told)
-    assert rs.HIS_TURN in mine and rs.HIS_TURN not in told        # 等他回话:提醒会话在结尾写他该做什么
     rid = re.search(r"apply ((?:pc|upc)-\S+Z)", mine).group(1)
     assert _cli("decline", b, "--said", "第 2 条不要", *common).returncode == 0
     r = _cli("apply", rid, *common)
@@ -594,7 +593,6 @@ def test_cli_brief_reports_internal_words_to_the_session_only(w, tmp_path):
              "--rounds-dir", str(w.rounds))
     told, mine = r.stdout.split("——给你——")
     assert r.returncode == 0 and "没进说明" in mine and "f-pc-3" not in told and "不用 apply" in mine
-    assert rs.HIS_TURN not in mine                                # 没有要他回话的:不提醒
     r = _cli("status", "--repo", str(w.repo), "--rounds-dir", str(w.rounds))
     assert r.returncode == 0 and r.stdout.startswith("工具修改:没有等撤的")
 

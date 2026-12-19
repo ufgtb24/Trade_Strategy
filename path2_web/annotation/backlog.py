@@ -155,7 +155,7 @@ COUNTS = (("open_questions", "没答的题"), ("oldest_question_rounds", "最老
           ("handback_chars", "上一轮交还那几句的字数"), ("notes", "页面上贴的说明"),
           ("moved_out", "上一轮挪出去的处数"), ("stuck_feedback", "连着两轮以上没改好的反馈"))
 HANDBACK_SUFFIX = MO.HANDBACK_SUFFIX
-NEXT_ACTION = round_step.NEXT_ACTION
+NEXT_ACTION = ("现在要你做的：", "现在不用你做什么")      # 给他的话结尾那一段的两种开头(SKILL.md「一轮四步」同样写)
 _FID = re.compile(r"f-[A-Za-z0-9]+-\d+")
 
 

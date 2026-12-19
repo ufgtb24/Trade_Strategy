@@ -15,8 +15,8 @@ path2_web/annotation/round_step.py 的模块说明;这里只是外壳。
 开轮后在等他对工具修改回话(第 2 步该他)也不用这条命令记:tool_fixes.py brief 存下说明记录时自己记,他回话后 apply
 自己去掉;不跑 apply 就往下走时(他没表态,或没合之后他说照旧开)用 replied 去掉。
 
-记下打印「记下：…」,已经记过打印「已经记过：…」,都以 0 退出(asked 之后该他,另打印一行提醒:发给他的那条消息
-结尾写他该做什么);不记(round 文件不在、已交还、往回记、有开着的轮等)打印「没记：」加每条原因,以 1 退出,什么也不写。opened、cancel、replied、show 另有 --rounds-dir(轮次目录,试跑用;缺省是本仓库的
+记下打印「记下：…」,已经记过打印「已经记过：…」,都以 0 退出;不记(round 文件不在、已交还、往回记、有开着的轮等)
+打印「没记：」加每条原因,以 1 退出,什么也不写。opened、cancel、replied、show 另有 --rounds-dir(轮次目录,试跑用;缺省是本仓库的
 outputs/annotation_rounds)。末行固定一句「规则:重读……」。
 """
 from __future__ import annotations
@@ -84,8 +84,6 @@ def main(argv=None) -> int:
         R = Path(a.round)
         entry = S.record(R, a.cmd, machine=machine_name(cfg))
         print(f"{'记下' if entry else '已经记过'}：{R.stem} {a.cmd},{words(S.Status(step=S.STEP_OF[a.cmd]))}")
-        if a.cmd == "asked":
-            print(S.HIS_TURN)
         return 0
     except S.Refused as e:
         print("没记：")
