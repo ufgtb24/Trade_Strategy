@@ -47,7 +47,7 @@
  *   annotation = 标注块:点它回到进扫描前的那种看法(annotate / compare / app),那种看法这时用不了就落在 annotate
  *   (stores/appLink.ts 的 enterAnnotationBlock)。点块页签算换上下文,开着的作答面板照旧关。
  * - 标注块:流程导航(FlowNav.vue)——pattern 下拉(当前 pattern,不写键名;下拉里有 unsorted · n 和 + new)、第几轮、
- *   一轮的四步走到哪、该谁、questions N(点它跳到左栏 questions 页)、修工具的两个数。别的 pattern 有轮在走时由通知区的
+ *   两轮之间还是一轮走到哪一步、该谁、questions N(点它跳到左栏 questions 页)、修工具的两个数。别的 pattern 有轮在走时由通知区的
  *   other 一块说。
  * - 扫描块:active(画哪个 app 的扫描结果,active pattern)与它的参数 chip(ParamsChip;参数抽屉开没开记在
  *   stores/panels.ts,抽屉画在图区)。

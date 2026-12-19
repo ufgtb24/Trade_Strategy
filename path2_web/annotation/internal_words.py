@@ -18,7 +18,7 @@
   命令:`uv run`、`python`、`--参数`;
 - 内部字段名:带下划线的标识符(by_session、option_text)、点连起来的标识符(plateau.no_dump,node 上的 where)、
   驼峰写法(isOwnFeedback);
-- 步骤号:四步之外的步数(「第 5 步」「step 7」;「第 2 步，共 4 步」「step 2/4」是他看得见的四步,放过)、步里的
+- 步骤号:四步之外的步数(「第 5 步」「step 7」;「第 2 步，共 4 步」「step 2/4」是记录里的四步编号,放过)、步里的
   第几条(「第 4 步第 4 条」)、文档的节号(「§4.4」「第 3 节」)、红线编号(「红线 10」)。
 
 不算的
@@ -84,7 +84,7 @@ _STEP_ZH_RE = re.compile(r"第\s*(\d+)\s*步")
 _STEP_EN_RE = re.compile(r"(?<![A-Za-z])step\s*(\d+)(?!\s*/\s*4)(?![\d])", re.IGNORECASE)
 _IDENT_RE = re.compile(r"(?<![\w.-])[A-Za-z][A-Za-z0-9]*(?:[._][A-Za-z0-9]+)+(?![\w-])|(?<![\w.-])[a-z]+[A-Z]\w*", _A)
 _HEAD_RE = re.compile(r"^\*\*(.+?)\*\*\s*[：:]")
-STEPS = 4                       # 他看得见的一轮四步(SKILL.md「一轮四步」):第 1～4 步放过
+STEPS = 4                       # 记录里的四步编号(SKILL.md「一轮四步」):第 1～4 步放过
 
 
 @dataclass(frozen=True)

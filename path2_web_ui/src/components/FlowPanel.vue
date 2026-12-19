@@ -1,16 +1,20 @@
 <template>
   <div class="flow-panel" data-testid="flow-panel">
-    <div class="sec" :title="tipText(STEPS_TIP)">steps</div>
     <table class="steps">
-      <tr v-for="s in nav.steps" :key="s.no" :class="{ cur: s.current }" data-testid="flow-panel-step" :data-name="s.name"
-          :data-current="String(s.current)">
-        <td class="key name">{{ s.name }}</td>
-        <td class="key who">{{ s.who }}</td>
+      <template v-for="s in nav.steps" :key="s.no">
+      <tr v-if="s.name === 'look' || s.name === 'ask'">
+        <td colspan="2"><div v-if="s.name === 'look'" class="sec" data-testid="flow-panel-between"
+                             :title="tipText(BETWEEN_ROUNDS_TIP)">between rounds</div>
+          <div v-else class="sec" data-testid="flow-panel-round" :title="tipText(roundLabelTip(nav))">{{ roundLabel(nav) }}</div></td>
+      </tr>
+      <tr :class="{ cur: s.current }" data-testid="flow-panel-step" :data-name="s.name" :data-current="String(s.current)">
+        <td class="key name">{{ s.name }}({{ s.who }})</td>
         <td class="say"><template v-for="(seg, i) in s.text.does" :key="i"><button
             v-if="i > 0" type="button" class="qbtn" data-testid="flow-panel-questions" data-flow-jump
             :title="tipText(QUESTIONS_TIP)" @click="emit('jump')">questions</button>{{ tipText(seg) }}</template><span
             class="done">{{ tipText(DONE_LABEL) }}</span>{{ tipText(s.text.done) }}</td>
       </tr>
+      </template>
     </table>
     <div class="say ways" data-testid="flow-panel-ways">{{ tipText(OTHER_WAYS) }}</div>
 
@@ -57,8 +61,9 @@
 
 <script setup lang="ts">
 /**
- * 流程面板(点页头流程导航打开,从导航往下展开;开关与弹层规矩在 FlowNav.vue),三节:
- * - steps:四步各一行——步名、该谁、做什么、做完怎么告诉会话(annotate/progress.ts 的 STEP_TEXT、WAITING_TEXT;
+ * 流程面板(点页头流程导航打开,从导航往下展开;开关与弹层规矩在 FlowNav.vue),四节:
+ * - between rounds 与 round N(还没开的写 next round N):前一节只有 look,后一节是一轮的三步 ask、answer、revise,分法同导航;
+ *   各一行——步名与该谁、做什么、做完怎么告诉会话(annotate/progress.ts 的 STEP_TEXT、WAITING_TEXT;
  *   导航上每步的悬停只一句,完整说明在这里);当前一步那行加黑框和底部粗线,同导航;answer 那行的 questions 是跳到左栏 questions
  *   页的按钮,同导航上的 questions N(点它由 FlowNav.vue 关上面板再跳)。末尾是几种别的做法(OTHER_WAYS)。
  * - numbers:numbers_round 那一轮摆了几道、答了几道、还剩几道、改了几处,行首写第几轮(没有开着的轮时是已经交还的
@@ -73,8 +78,8 @@
  */
 import { computed } from 'vue'
 import {
-  DONE_LABEL, FIXING_TIP, FIX_SOURCE_TIP, OTHER_WAYS, TO_MERGE_TIP, changedTip, fixItemTip, type FixItems, type FlowNav,
-  type FlowNumbers, type RoundNumbers,
+  DONE_LABEL, FIXING_TIP, FIX_SOURCE_TIP, OTHER_WAYS, TO_MERGE_TIP, changedTip, fixItemTip, roundLabel, roundLabelTip,
+  type FixItems, type FlowNav, type FlowNumbers, type RoundNumbers,
 } from '../annotate/progress'
 import { bi, tipText, type Bi } from '../i18n/tipText'
 
@@ -84,8 +89,7 @@ const emit = defineEmits<{ jump: [] }>()
 const fixRows = computed(() => (['fixing', 'to_merge'] as const).flatMap(
   state => props.fixItems[state].map(item => ({ state, item }))))
 
-const STEPS_TIP = bi('steps: the four steps of a round — whose turn, what to do, how to tell the session when done',
-                     'steps：一轮的四步——该谁、做什么、做完怎么告诉会话')
+const BETWEEN_ROUNDS_TIP = bi('between rounds: no round is in progress', 'between rounds：两轮之间，没有轮在走')
 const QUESTIONS_TIP = bi('open the questions page in the left column', '打开左栏 questions 页')
 const NUMBERS_TIP = bi('numbers: questions of the round in progress (or of the last round, when none is in progress) and '
                        + 'how many places it changed; questions put between rounds on a line of their own',
@@ -122,7 +126,9 @@ function roundTip(r: RoundNumbers): Bi {
 .sec:first-child { padding-top: 0; }
 .steps { border-collapse: collapse; }
 .steps td { padding: 2px 4px; vertical-align: top; line-height: 1.55; }
-.steps td.name, .steps td.who { white-space: nowrap; padding-right: 12px; }
+.steps td.name { white-space: nowrap; padding-right: 12px; }
+.steps .sec { margin: 0 -4px 2px; }
+.steps tr:first-child .sec { padding-top: 0; }
 .steps tr.cur { outline: 1.5px solid var(--ink); outline-offset: -1px; }
 .steps tr.cur td { box-shadow: inset 0 -2px 0 var(--ink); }
 .say { line-height: 1.55; }

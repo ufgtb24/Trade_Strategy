@@ -77,7 +77,7 @@
 
     <template v-else-if="kind === 'other'">
       <div v-for="o in prog.others" :key="o.pattern" class="dline" data-testid="notice-other-row" :data-name="o.pattern">
-        <span class="biz">{{ o.pattern }}</span><span class="key">{{ o.name }}</span><span class="key">{{ o.who }}</span>
+        <span class="biz">{{ o.pattern }}</span><span class="key">{{ o.name }}({{ o.who }})</span>
       </div>
       <div class="dline say" data-testid="notice-other-say">{{ tipText(OTHER_SAY) }}</div>
     </template>

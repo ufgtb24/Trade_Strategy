@@ -5,7 +5,7 @@
 // - 更早几轮摆的、还没答的题另起一行 earlier;numbers_round 为 null(一轮都没走过、后端没列、旧后端)只有两轮之间那一行;
 // - changed 为 null 时的悬停:开着的这一轮写还没交还,已经交还的上一轮(含第 2 步还没定格时)写交还时没存、列出几种;
 //   有数时说它是什么;
-// - 点导航(pattern 下拉、questions N 之外)开关面板;steps 节四步的完整说明来自 STEP_TEXT / WAITING_TEXT,末尾是
+// - 点导航(pattern 下拉、questions N 之外)开关面板;look 一节、一轮三步一节的完整说明来自 STEP_TEXT / WAITING_TEXT,末尾是
 //   OTHER_WAYS;answer 那行的 questions 和导航上的一样跳到左栏 questions 页,并收起面板;fixes 节两个数与各是哪几条;
 // - 中英两版各断言一次。
 import { describe, it, expect, beforeEach, vi } from 'vitest'
@@ -178,26 +178,28 @@ describe('页头 · 流程面板', () => {
     expect(useFinderStore().tab).toBe('questions')
   })
 
-  it('steps:四步各一行(步名、该谁、完整说明来自 STEP_TEXT),当前一步加框,末尾是 OTHER_WAYS;中英两版', async () => {
+  it('look 单独一节、一轮的三步一节:各一行(步名、该谁、完整说明来自 STEP_TEXT),当前一步加框,末尾是 OTHER_WAYS;中英两版', async () => {
     const w = await mountIt()
     await w.get('[data-testid="flow-caret"]').trigger('click')
     const rows = w.findAll('[data-testid="flow-panel-step"]')
+    expect(w.findAll('.steps tr').map((r: any) => r.attributes('data-name') ?? r.text()))
+      .toEqual(['between rounds', 'look', 'next round 5', 'ask', 'answer', 'revise'])
     expect(rows.map((r: any) => r.attributes('data-name'))).toEqual(['look', 'ask', 'answer', 'revise'])
     expect(rows.map((r: any) => r.attributes('data-current'))).toEqual(['true', 'false', 'false', 'false'])
     for (const lang of ['en', 'zh'] as const) {
       setTipLang(lang)
       await flushPromises()
-      expect(rowText(w, 'look')).toBe(`lookyou${fullText(STEP_TEXT[1])}`)
-      expect(rowText(w, 'ask')).toBe(`askskill${fullText(STEP_TEXT[2])}`)
-      expect(rowText(w, 'answer')).toBe(`answeryou${fullText(STEP_TEXT[3])}`)
-      expect(rowText(w, 'revise')).toBe(`reviseskill${fullText(STEP_TEXT[4])}`)
+      expect(rowText(w, 'look')).toBe(`look(you)${fullText(STEP_TEXT[1])}`)
+      expect(rowText(w, 'ask')).toBe(`ask(skill)${fullText(STEP_TEXT[2])}`)
+      expect(rowText(w, 'answer')).toBe(`answer(you)${fullText(STEP_TEXT[3])}`)
+      expect(rowText(w, 'revise')).toBe(`revise(skill)${fullText(STEP_TEXT[4])}`)
       expect(w.get('[data-testid="flow-panel-ways"]').text()).toBe(tipText(OTHER_WAYS))
     }
-    expect(rowText(w, 'answer')).toBe('answeryou在 questions 页答题，答多少你定。做完：在会话里说一句「答完了」；只答了一部分也可以说「先改吧」')
+    expect(rowText(w, 'answer')).toBe('answer(you)在 questions 页答题，答多少你定。做完：在会话里说一句「答完了」；只答了一部分也可以说「先改吧」')
     expect(w.get('[data-testid="flow-panel-ways"]').text()).toMatch(/^还能做：skill 没问到的毛病你看见了 → 自己在图上写 feedback/)
     setTipLang('en')
     await flushPromises()
-    expect(rowText(w, 'look')).toBe('lookyoulook at the new version of the app on the charts; questions still waiting can be '
+    expect(rowText(w, 'look')).toBe('look(you)look at the new version of the app on the charts; questions still waiting can be '
                                     + 'answered any time on the questions page; marking the charts is optional.'
                                     + ' When done: to start the next round, say so in the session (e.g. "new round")')
   })
@@ -205,7 +207,7 @@ describe('页头 · 流程面板', () => {
   it('第 2 步等他回话:ask 那行写 you,说明换成 WAITING_TEXT', async () => {
     const w = await mountIt({ ...atLook, step: 2, waiting: 'pc-20261214T102100.000Z' })
     await w.get('[data-testid="flow-caret"]').trigger('click')
-    expect(rowText(w, 'ask')).toBe(`askyou${fullText(WAITING_TEXT)}`)
+    expect(rowText(w, 'ask')).toBe(`ask(you)${fullText(WAITING_TEXT)}`)
     expect(w.get('[data-testid="flow-panel-step"][data-name="ask"]').attributes('data-current')).toBe('true')
   })
 

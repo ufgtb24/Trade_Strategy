@@ -11,7 +11,7 @@
  * - 没答的题数:答题那一块还摆着的题(stores/questions.ts 的 shown,同 questions 页签上的判法)里当前 pattern 的。
  * - 流程面板的数(numbers):这一轮(或上一轮)摆了几道、答了几道、还剩几道、改了几处,两轮之间摆的题,更早几轮还没
  *   答的题(annotate/progress.ts 的 flowNumbers)。
- * - 还没取到(idle、loading):导航只有 pattern 下拉;取失败(load_failed):四步的位置写 load_failed(FlowNav.vue)。
+ * - 还没取到(idle、loading):导航只有 pattern 下拉;取失败(load_failed):各步的位置写 load_failed(FlowNav.vue)。
  */
 import { defineStore } from 'pinia'
 import { computed, onScopeDispose, ref, shallowRef } from 'vue'

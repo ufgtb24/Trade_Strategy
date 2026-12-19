@@ -25,7 +25,7 @@ export const DORMANT_TIP = bi('dormant_drafts: Working Copy drafts left from an 
 
 export const OTHER_TIP = bi('other: another pattern has a round going (its name and the step it is at); the round and steps on '
   + 'the left are only about the current pattern. Click to list them; this does not switch pattern',
-                            'other：别的 pattern 有轮在走（写它的名字和走到哪一步）；左边的 round 和四步只说当前 pattern。'
+                            'other：别的 pattern 有轮在走（写它的名字和走到哪一步）；左边的 round 和各步只说当前 pattern。'
   + '点开列出来；不会切 pattern')
 
 const URL_FORMS = bi('url forms: #symbol=<code>&date=<YYYY-MM-DD>, '
