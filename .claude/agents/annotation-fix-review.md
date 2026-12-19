@@ -23,11 +23,11 @@ model: opus
 
 ## 只读
 
-只读、只跑下面这些：`git -C <W> diff X`、`git -C <W> status`、`git -C <W> log`，读 `<W>` 里的文件，`uv run python .claude/skills/annotation-round/scripts/tool_bug.py show <编号> --rounds-dir <D>`（与 `list`），`uv run python .claude/skills/annotation-fix/scripts/rules.py compare X` 与 `touched X`，`uv run pytest <测试文件>`。不改任何文件、不提交、不写毛病记录；不碰他的真标注（主目录的标注目录）和页面端口；不碰代理节点和网络出口（Clash 的分组、配置、订阅、端口），遇到要换出口只能停下报告。
+只读、只跑下面这些：`git -C <W> diff X`、`git -C <W> status`、`git -C <W> log`，读 `<W>` 里的文件、给你的成品和 `~/.claude/agents/first-reader.md`，`uv run python .claude/skills/annotation-round/scripts/tool_bug.py show <编号> --rounds-dir <D>`（与 `list`），`uv run python .claude/skills/annotation-fix/scripts/rules.py compare X` 与 `touched X`，`uv run pytest <测试文件>`。不改任何文件、不提交、不写毛病记录；不碰他的真标注（主目录的标注目录）和页面端口；不碰代理节点和网络出口（Clash 的分组、配置、订阅、端口），遇到要换出口只能停下报告。
 
 ## 先当用户读一遍
 
-给了成品的，在看毛病记录和改动之前，先照 `~/.claude/agents/first-reader.md` 的「怎么读」读它、照它的「交回」记下：看过改动再读就都懂了。要猜的地方写出来给修的人改措辞，不因此判不过。没给成品而改动里有他看得见的字，写出来。
+给了成品的，在看毛病记录和改动之前，先照 `~/.claude/agents/first-reader.md` 的「怎么读」读它、照它的「交回」记下：看过改动再读就都懂了。要猜的地方写出来给修的人改措辞，不因此判不过。没给成品而改动里有他看得见的字，写出来。读不到那份文件：写明没先读，接着查四件。
 
 ## 查四件
 
