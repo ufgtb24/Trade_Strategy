@@ -6,7 +6,8 @@
 // - changed 为 null 时的悬停:开着的这一轮写还没交还,已经交还的上一轮(含第 2 步还没定格时)写交还时没存、列出几种;
 //   有数时说它是什么;
 // - 点导航(pattern 下拉、questions N 之外)开关面板;steps 节四步的完整说明来自 STEP_TEXT / WAITING_TEXT,末尾是
-//   OTHER_WAYS;answer 那行的 questions 和导航上的一样跳到左栏 questions 页,并收起面板;fixes 节两个数与各是哪几条;
+//   OTHER_WAYS;answer 那行的 questions 和导航上的一样跳到左栏 questions 页,并收起面板;fixes 节两个数与各是哪几条,悬停写
+//   收什么进来、哪种改动先问他;
 // - 中英两版各断言一次。
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
@@ -250,10 +251,15 @@ describe('页头 · 流程面板', () => {
     expect(tips()).toEqual(['cost: not recorded', 'cost: 多问一句才知道'])
     const source = w.get('[data-testid="flow-fix-item"][data-source="spotted"] .key')
     expect(source.attributes('title')).toMatch(/^spotted: you did not call it a problem/)
+    // 看到没抱怨过的也列着会问「为什么收进来、修法谁定」:来源写为什么列、不一定改,节名写哪种先问他、都等他回「好」
+    const section = w.findAll('.sec').find((x: any) => x.text() === 'fixes')!
+    expect(source.attributes('title')).toMatch(/seemed to cost you extra effort, and left as it is if it turns out not to be a problem$/)
+    expect(section.attributes('title')).toMatch(/asked first only about a change that would change what the tool does for you.*only after you reply "ok"$/)
     setTipLang('zh')
     await flushPromises()
     expect(tips()).toEqual(['代价：没记', '代价：多问一句才知道'])
-    expect(source.attributes('title')).toMatch(/^spotted：你没说它是毛病/)
+    expect(source.attributes('title')).toMatch(/^spotted：你没说它是毛病.*让你多花了力气才列进来，查下来不是毛病就不改$/)
+    expect(section.attributes('title')).toMatch(/会改变工具替你做的事、或改错了平时看不出的，先问你做不做；修好的都等你回「好」才合进来$/)
   })
 
   it('fixes:有待合的时行首多写是哪个数里的,待合的悬停先写它说的事;旧后端没带清单时只有两个数', async () => {
