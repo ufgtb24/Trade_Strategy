@@ -122,6 +122,9 @@ def _print_handback(out) -> int:
               else "改了几处没存：这一轮比不出上一版（如定格时还没有 app），GET /progress 给这一轮 null")
     if not out.ok:
         print(STOP_HANDBACK)
+    elif out.saved is None:            # 存下就是交还、存过的不覆盖:要读在存之前读
+        from path2_web.annotation.round_step import FIRST_READ
+        print(f"交还那几句：{FIRST_READ}。读完再带 --text 跑这条")
     return 0 if out.ok else 1
 
 

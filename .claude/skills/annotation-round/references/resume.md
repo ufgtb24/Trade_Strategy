@@ -17,7 +17,7 @@ uv run python .claude/skills/annotation-round/scripts/round_state.py --pattern <
 ```bash
 S=.claude/skills/annotation-round/scripts/round_step.py
 uv run python $S opened <P>      # 开轮：开头判断给出新开之后、合工具修改之前
-uv run python $S asked <R>       # 出题完：题都摆上页面、开轮那条消息发出
+uv run python $S asked <R>       # 出题完：题都摆上页面，接着写开轮那条消息
 uv run python $S answered <R>    # 答题完：他说「答完了」或「先改吧」
 uv run python $S revised <R>     # 改版完：app 改完、账记完，接下来跑交还前的检查
 uv run python $S cancel <P>      # 记了开轮、定格之前他改主意不开了

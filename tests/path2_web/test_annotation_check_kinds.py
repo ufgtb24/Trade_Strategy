@@ -42,6 +42,21 @@ def test_marks_sit_on_functions():
     assert not stray, "这几行标记下面不是函数:\n" + "\n".join(stray)
 
 
+def test_rules_stay_under_the_limit():
+    """规则总量有上限,谁改都算:后台修的每条由 compare 管,平时的会话改规则由这条管。怎么办写在提示里。"""
+    over = rules.over_limit(rules.count(rules.Source(ROOT)))
+    assert over is None, over
+
+
+def test_over_limit_says_what_to_do(monkeypatch):
+    c = rules.Count(chars=90, form=5, verdict=5, none=3, unmarked=[], files=[])
+    monkeypatch.setattr(rules, "LIMIT", 100)
+    assert rules.over_limit(c) is None                      # 正好到上限不算超;标 none 的不算进总量
+    monkeypatch.setattr(rules, "LIMIT", 99)
+    text = rules.over_limit(c)
+    assert "超过上限 99 共 1" in text and "用户同意" in text and "replay.py" in text
+
+
 def test_find_checks_by_rule_and_by_mark():
     text = '''
 class Refused(Exception):

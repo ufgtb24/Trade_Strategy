@@ -625,5 +625,9 @@ def test_handback_printout(capsys):
     for words in ("没通过，1 项", "- 反馈 f-pc-2 还在买", "要做的", "还剩 2 道题没答，其中牵涉 1 条反馈", f"AAA {DAY}",
                   "数不了", "bo.days（30 → 40）", "挪出去 1 处", "挪出这一轮"):
         assert words in out, words
+    assert "first-reader" not in out                               # 没通过的先补,还轮不到写那几句
     assert cmd._print_handback(B.Outcome(numbers={**nums, "todos_done": []})) == 0
-    assert "交还前的检查：通过" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "交还前的检查：通过" in out and "first-reader" in out and "带 --text" in out     # 存下就是交还:先读再存
+    assert cmd._print_handback(B.Outcome(numbers=nums, saved=Path("x.handback.md"))) == 0
+    assert "first-reader" not in capsys.readouterr().out

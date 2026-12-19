@@ -36,7 +36,7 @@ def _parser() -> argparse.ArgumentParser:
         p = sub.add_parser(cmd, help=what)
         p.add_argument("pattern", help="标注里的 pattern 名")
         p.add_argument("--rounds-dir", help="轮次目录(试跑用;缺省是本仓库的 outputs/annotation_rounds)")
-    for mark, what in (("asked", "出题完:题都摆上页面、开轮那条消息发出"),
+    for mark, what in (("asked", "出题完:题都摆上页面,接着写开轮那条消息"),
                        ("answered", "答题完:他说「答完了」或「先改吧」"),
                        ("revised", "改版完:app 改完、账记完")):
         p = sub.add_parser(mark, help=what)
@@ -88,6 +88,7 @@ def main(argv=None) -> int:
         print(f"{'记下' if entry else '已经记过'}：{R.stem} {a.cmd},{words(S.Status(step=S.STEP_OF[a.cmd]))}")
         if a.cmd == "asked":
             print(S.HIS_TURN)
+            print(S.FIRST_READ)          # 开轮那条消息:他照它决定先答哪些题
         return 0
     except S.Refused as e:
         print("没记：")

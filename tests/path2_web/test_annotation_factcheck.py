@@ -7,7 +7,7 @@ remarks.write)和命令行(questions.py、remarks.py 的 --hold / --from / post,
 - 指纹:改题排第几、哪一轮摆的不变;改别的任何一个字就变;
 - 闸:没有核对结果拒;结果不在这个 pattern 的核对目录里拒;结果里没有这一份(改过之后)拒;核对报了错、撑不住、
   口径没写清的拒并逐处列出,目录里没交上来的那几份报了问题的同样拒(不能只交说对的那份);核对员写走了样(节里一句
-  结论都没有、顶格行认不出)拒,没交上来的写走了样的不管;只有核过、对的与核不了的放行;
+  结论都没有、顶格行认不出)拒,没交上来的写走了样的不管;只有核过、对的、核不了、要猜的放行;
 - 摆题:该不该买的题与选择题没结果不摆;报了问题的不摆、一个文件也不写;照核对改了、重核之后摆得下;逐天题、
   起草题、修工具转成的题不核;
 - 贴说明:「读成 X」与其余说明没结果不写;挪出去的旁注不核;
@@ -65,8 +65,9 @@ def test_gate_refuses_until_a_clean_result_of_this_very_content(tmp_path):
     assert "一行认得出的结论都没有" in FC.gate("question", P, BUY, [garbled], where=where)[0]
     odd = _result(tmp_path, (s, ["- 核过、对的：日期对", "- 大致对：放量"]), name="odd.md")
     assert "认不出的行" in FC.gate("question", P, BUY, [odd], where=where)[0]
-    ok = _result(tmp_path, (s, ["- 核过、对的：日期对", "- 核不了：前一段没有行情"]), name="ok.md")
-    assert FC.gate("question", P, BUY, [ok], where=where) == []        # 写走了样的那两份没交:重派的路,不拦
+    ok = _result(tmp_path, (s, ["- 核过、对的：日期对", "- 核不了：前一段没有行情",
+                                "- 要猜的：「这样的」——会读成这一天，也可能是这一段"]), name="ok.md")
+    assert FC.gate("question", P, BUY, [ok], where=where) == []        # 写走了样的那两份没交:重派的路,不拦;措辞(要猜的)也不拦
     assert FC.gate("question", P, {**BUY, "rank": 2}, [ok], where=where) == []      # 改排第几不用重核
     bad = _result(tmp_path, (s, ["- 核过、对的：日期对", "- 错：那天不是阶跃，是平台", "  看图：look.py 那一天",
                                  "- 口径没写清：放量按哪段比", "- 核不了：前一段没有行情"]), name="bad.md")

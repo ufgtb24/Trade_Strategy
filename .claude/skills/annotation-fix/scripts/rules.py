@@ -15,6 +15,12 @@
 - 会拦人的检查:标着 form 或 verdict 的函数各算一道(下一节);标 none 的不算。
 修之后的总量比修之前大,就是净增(compare 报「净增」,以 1 退出)。
 
+上限(LIMIT)
+-----------
+compare 只管后台修的每一条;平时的会话改规则也会往上加,所以总量另有一个上限,谁改都算:超过了 count 以 1 退出,全量里的
+tests/path2_web/test_annotation_check_kinds.py 不过,提示里写明怎么办(over_limit)。上限是一批整理做完时的总量、不留余量,
+要加一句就先删并一句;提高它要用户同意。
+
 检查分两种(D26)与标记
 ----------------------
 每道会拦人的检查在代码里标明它管什么:在函数的 def(有装饰器的在第一个装饰器)上一行写一行注释——
@@ -58,6 +64,7 @@ SKILL_DIR = ".claude/skills/annotation-round"
 AGENTS_DIR = ".claude/agents"
 REFUSALS = ("Refused", "SecondTime", "LedgerError", "BatchRejected", "FixRunRefused", "Stop")
 KINDS = ("form", "verdict", "none")
+LIMIT = 82888     # 规则总量的上限(模块说明「上限」):降下来了就跟着调低;调高要用户同意
 MARK_RE = re.compile(r"^\s*#\s*check:\s*(form|verdict|none)\b(.*)$")
 
 
@@ -225,6 +232,18 @@ def count(src: Source) -> Count:
                  unmarked=[f"{c.path}:{c.start} {c.name}" for c in checks if c.kind is None], files=files)
 
 
+def over_limit(c: Count) -> Optional[str]:
+    """总量超过上限时,给改规则的会话看的一段:超了多少、怎么办;没超为 None。"""
+    if c.total <= LIMIT:
+        return None
+    return (f"annotation-round 的规则总量 {c.total},超过上限 {LIMIT} 共 {c.total - LIMIT}(字数加会拦人的检查道数)。照次序:\n"
+            "1. 这次加的能不能改成命令当场打印的提醒或检查:能就改,文字删掉。\n"
+            "2. 删、并意思重复或过时的旧文字,把多出来的抵掉。\n"
+            "3. 抵不掉:把全部规则通盘整理一次(合并重复、删过时的),用 .claude/skills/annotation-round/scripts/replay.py "
+            "拿旧轮次重放,确认行为没变;整理完把 LIMIT 调低到新的总量。\n"
+            "提高 LIMIT 要用户同意:先告诉他要加的是什么、为什么抵不掉,他同意了再改。")
+
+
 # ───────────────────────── 改动碰到哪几道 ─────────────────────────
 _HUNK = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
 
@@ -306,10 +325,13 @@ def main(argv=None) -> int:
     root = repo_root(Path.cwd())
     if a.cmd == "count":
         c = count(Source(root, a.rev))
-        print(_line(c))
+        over = over_limit(c)
+        print(_line(c) + ("" if over else f";上限 {LIMIT},还能加 {LIMIT - c.total}"))
+        if over:
+            print(over)
         for u in c.unmarked:
             print(f"没标分类的检查:{u}")
-        return 1 if c.unmarked else 0
+        return 1 if c.unmarked or over else 0
     if a.cmd == "compare":
         x, y = count(Source(root, a.base)), count(Source(root, a.rev))
         grew = y.total > x.total

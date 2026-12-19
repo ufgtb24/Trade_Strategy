@@ -103,6 +103,8 @@ STEP_WORDS = {1: ("看图", "他"), 2: ("出题中", "你"), 3: ("答题", "他"
 WAITING_WHO = "他回话(工具修改:回「好」或说哪条不要)"                          # 等回话时第 2 步该谁
 NEXT_ACTION = ("现在要你做的：", "现在不用你做什么")      # 给他的每条消息结尾那一段的两种开头(SKILL.md「一轮四步」同样写)
 HIS_TURN = f"轮到他：发给他的那条消息结尾单独一段写「{NEXT_ACTION[0]}」，只写最该做的一件"     # 轮到他时命令提醒会话的一行
+FIRST_READ = ("发之前先派 first-reader 读一遍(认不出这个名字:用 general-purpose,先读 ~/.claude/agents/first-reader.md 照做):只给它"
+              "这条消息和「他在终端里什么时候看到」。会读错的、看完不知道该做什么的改掉,改过的至多再读一次;还有的照发,说明是哪一处")
 ROUND_NAME = re.compile(r"\d{4}-\d{2}-\d{2}-[1-9]\d*")
 _HEAD = "# 只经 annotation-round 的 round_step.py 写(path2_web/annotation/round_step.py)\n"
 _WAITING_HEAD = ("# 只经 annotation-round 的 tool_fixes.py brief 写;apply、round_step.py replied 与去掉开轮记号时去掉"
