@@ -136,7 +136,7 @@
     </div>
 
     <div v-if="fieldsMenu.open" class="field-menu"
-         :style="{ left: fieldsMenu.x + 'px', top: fieldsMenu.y + 'px' }"
+         :style="{ left: fixedPx(fieldsMenu.x), top: fixedPx(fieldsMenu.y) }"
          @click.stop>
       <label>
         <input type="checkbox" data-field="num"
@@ -163,7 +163,7 @@
                          :stats-drawdown="hoveredStatsDrawdown ?? undefined"
                          :first-passage-stats="hoveredFpStats ?? undefined"
                          class="hover-tooltip"
-                         :style="{ left: tooltipX + 'px', top: tooltipY + 'px' }" />
+                         :style="{ left: fixedPx(tooltipX), top: fixedPx(tooltipY) }" />
   </div>
 </template>
 
@@ -172,6 +172,7 @@ import { computed, onMounted, onBeforeUnmount, reactive, ref, watch, nextTick } 
 import { storeToRefs } from 'pinia'
 import { useViewStore, SYMBOL_SORT_KEY } from '../stores/view'
 import PatternStatsTooltip from './PatternStatsTooltip.vue'
+import { fixedPx, zoomOf } from './textScale'
 const view = useViewStore()
 const { scanFile, symbol,
         patternIds, sortedRows, filteredSortedRows, sortByPid, sortDesc,
@@ -221,7 +222,7 @@ function onPatternHover(pid: string, evt: MouseEvent) {
   if (!th) return
   if (!scanFile.value?.per_pattern[pid]?.stats) return  // 无 stats 不挂
   const thRect = th.getBoundingClientRect()
-  const TOOLTIP_W = 140
+  const TOOLTIP_W = 140 * zoomOf(th)
   const MARGIN = 8
   // viewport 坐标(position:fixed)· 溢出右边界则向左翻转对齐 th.right
   let x = thRect.left
@@ -240,8 +241,9 @@ function onPatternLeave() {
 // ── field menu ─────────────────────────────────────────────────────
 const fieldsMenu = reactive({ open: false, x: 0, y: 0 })
 function openFieldsMenu(evt: MouseEvent) {
-  const MENU_W = 100
-  const MENU_H = 90   // num/fr/fd 三项 + 上下 padding
+  const z = zoomOf(listEl.value)
+  const MENU_W = 100 * z
+  const MENU_H = 90 * z   // num/fr/fd 三项 + 上下 padding
   const x = Math.min(evt.clientX, window.innerWidth - MENU_W - 8)
   const y = Math.min(evt.clientY, window.innerHeight - MENU_H - 8)
   fieldsMenu.open = true
@@ -291,7 +293,7 @@ function onGlobalCharKey(e: KeyboardEvent) {
 function scrollRowIntoView(index: number) {
   const wrap = tableWrapEl.value
   if (!wrap) return
-  const stickyH = wrap.querySelector('thead')?.getBoundingClientRect().height ?? 0
+  const stickyH = (wrap.querySelector('thead')?.getBoundingClientRect().height ?? 0) / zoomOf(wrap)
   const rowTopInContent = stickyH + index * rowH.value
   const rowBotInContent = rowTopInContent + rowH.value
   if (wrap.scrollTop > rowTopInContent - stickyH) {
@@ -332,6 +334,7 @@ function onArrowKey(e: KeyboardEvent) {
 // 行高随字体、缩放、边框合并方式变,写死的数一旦和实际差 1 px,补白加真实行的总高就随渲染区间变:
 // 列表被 v-show 藏起时只渲染开头几行,总高缩水,浏览器把滚动位置截短,切回来就往回缩了。
 // 藏起时量出 0,保留上次量到的值;第一次量到之前(还没有数据行)按 ROW_H_FALLBACK 估。
+// 量出来的是视口像素,补白的 px、scrollTop、clientHeight 是栏内像素:栏里的字放大着时都先除以比例(textScale.ts)。
 const ROW_H_FALLBACK = 26
 const OVERSCAN = 8
 const rowH = ref(ROW_H_FALLBACK)
@@ -356,7 +359,7 @@ function measureRowH() {
   const rows = tbodyEl.value?.querySelectorAll('tr:not(.vpad):not(.preview-row)')
   const tr = rows?.[Math.min(1, rows.length - 1)]
   const h = tr ? tr.getBoundingClientRect().height : 0
-  if (h > 0) rowH.value = h
+  if (h > 0) rowH.value = h / zoomOf(tr)
 }
 
 function recalc() {
@@ -367,7 +370,7 @@ function recalc() {
   measureRowH()
   const lr = ct.getBoundingClientRect()
   const tr = tb.getBoundingClientRect()
-  const hiddenAbove = Math.max(0, lr.top - tr.top)
+  const hiddenAbove = Math.max(0, lr.top - tr.top) / zoomOf(ct)
   const viewportH = ct.clientHeight
   const first = Math.floor(hiddenAbove / rowH.value)
   const last  = Math.ceil((hiddenAbove + viewportH) / rowH.value)
@@ -385,7 +388,7 @@ function syncHdrRowH() {
   const el = hdrPatternEl.value
   const host = listEl.value
   if (!el || !host) return
-  const h = Math.floor(el.getBoundingClientRect().height)
+  const h = Math.floor(el.getBoundingClientRect().height / zoomOf(el))
   if (h > 0) host.style.setProperty('--hdr-row-h', h + 'px')
 }
 
@@ -499,7 +502,7 @@ table.multi tr.preview-row td.sym.preview-label { color: #ffffff; font-weight: 6
 }
 
 .search-bar { display: flex; align-items: center; gap: 6px;
-              padding: 6px 10px; border-bottom: 1px solid #e5e7eb;
+              padding: 6px calc(10px + var(--fit-gap, 0px)) 6px 10px; border-bottom: 1px solid #e5e7eb;   /* --fit-gap 见 LeftPanel.vue */
               background: #fff; }
 .search-bar input { flex: 1; min-width: 0; padding: 3px 6px;
                     font-size: 12px; border: 1px solid #cbd5e1;

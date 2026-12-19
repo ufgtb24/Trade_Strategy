@@ -537,7 +537,7 @@ function edit(r: FeedbackRow): void {
    左右各伸出 8px(侧栏内容的边距),选中行描在行外的粗边也盖住 */
 .feedback-page { --fb-bar-h: 28px; }
 .fb-bar {
-  position: sticky; top: var(--tabs-h, 0px); z-index: 1; height: var(--fb-bar-h);
+  position: sticky; top: var(--tabs-h, 0px); z-index: 1; min-height: var(--fb-bar-h);   /* 栏窄、字又放大(textScale.ts)时折行 */
   margin: -4px -8px 2px; padding: 4px 8px; background: #fff;
 }
 .fb-swatch { width: 16px; height: 16px; border: 1px solid; border-radius: 3px; cursor: help; }
@@ -554,7 +554,7 @@ function edit(r: FeedbackRow): void {
 .fb-group.on { outline: 3.5px solid var(--ink); outline-offset: -1.5px; }
 .fb-tri { padding: 0 3px; }
 .fb-ghead { display: flex; flex-direction: column; gap: 2px; padding: 0 2px 2px; }
-.fb-counts { display: inline-flex; gap: 8px; white-space: nowrap; }
+.fb-counts { display: inline-flex; flex-wrap: wrap; gap: 0 8px; white-space: nowrap; }
 .fb-row {
   padding: 2px 6px; cursor: pointer;
   border: 1px solid var(--line); border-radius: 4px; background: #fff; color: var(--ink);

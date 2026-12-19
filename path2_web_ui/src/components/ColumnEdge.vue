@@ -39,7 +39,8 @@ const emit = defineEmits<{
   (e: 'drag', dx: number): void
 }>()
 
-const DRAG_TIP = bi('drag to change the width', '拖动改宽度')
+const DRAG_TIP = bi('drag to change the width; Ctrl+wheel over the column changes its text size, not the width',
+                    '拖动改宽度；鼠标停在栏里按 Ctrl 加滚轮改字的大小，栏宽不变')
 /** 宽度取 columnLayout.ts 的 EDGE_W(图头按图那一列收起时要算右栏的栏边占多宽,两处同一个数) */
 const EDGE_STYLE = { width: `${EDGE_W}px` }
 const dragging = ref(false)

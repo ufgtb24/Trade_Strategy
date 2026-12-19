@@ -394,7 +394,7 @@ const refs = computed<string[]>(() => {
 <style scoped>
 /* 字体与色值见 App.vue 的 :root 变量;按钮、题面的字、输入框用 annotationPanel.css 的共用样式(按下的按钮靠黑边加粗与
    下划线区分,不靠颜色) */
-.question-list { display: flex; flex-direction: column; gap: 2px; padding: 4px 0; font-size: 12px; color: var(--ink); }
+.question-list { display: flex; flex-direction: column; gap: 2px; padding: 4px var(--fit-gap, 0px) 4px 0; font-size: 12px; color: var(--ink); }   /* --fit-gap 见 LeftPanel.vue */
 .status { display: block; padding: 8px 12px; font-family: var(--mono); font-size: 12px; }
 .status.empty { color: var(--ink-empty); }
 .last { display: flex; align-items: center; gap: 6px; padding: 4px 8px; border-bottom: 1px solid var(--line-soft); }

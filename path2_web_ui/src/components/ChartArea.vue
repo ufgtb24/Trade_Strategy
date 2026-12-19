@@ -17,8 +17,10 @@
                 collapsible :collapsed="annotating ? annCollapsed : !showSidebar"
                 :close-tip="annotating ? ANN_CLOSE_TIP : DETAIL_CLOSE_TIP" :open-tip="annotating ? ANN_OPEN_TIP : DETAIL_OPEN_TIP"
                 @toggle="panels.toggleRight(annotating)" @dragstart="onRightDragStart" @drag="onRightDrag" />
-    <AnnotationSidebar v-if="annotating" v-show="!annCollapsed" ref="rightEl" class="sidebar" :style="annStyle" />
-    <DetailSidebar v-else-if="showSidebar" ref="rightEl" :style="detailStyle" />
+    <!-- 两种右栏:Ctrl+滚轮放大栏里的字,栏宽不变(textScale.ts;比例两种共用) -->
+    <AnnotationSidebar v-if="annotating" v-show="!annCollapsed" ref="rightEl" class="sidebar" :style="annStyle"
+                       @wheel="onRightWheel" />
+    <DetailSidebar v-else-if="showSidebar" ref="rightEl" :style="detailStyle" @wheel="onRightWheel" />
     <!-- 扫描块没加载扫描(no_scan):图那一列(连图头)空着,只写 no_scan;左栏照旧是扫描面板与空列表 -->
     <div v-if="noScan" class="no-scan" data-testid="no-scan"
          :title="tipText(NO_SCAN_TIP)">no_scan</div>
@@ -49,6 +51,7 @@ const ANN_OPEN_TIP = bi('open the 标注侧栏 (Shift+R)', '打开标注侧栏�
 const DETAIL_CLOSE_TIP = bi('hide the 诊断侧栏 (Shift+R)', '收起诊断侧栏（Shift+R）')
 const DETAIL_OPEN_TIP = bi('show the 诊断侧栏 (Shift+R)', '打开诊断侧栏（Shift+R）')
 import { ANN_SIZE, DETAIL_SIZE, rightDragged, rightStyle, rightWidth } from './columnLayout'
+import { onTextWheel } from './textScale'
 import { narrowestChartWidth, useElementWidth, useViewportWidth } from './headerFit'
 import { useViewStore } from '../stores/view'
 import { usePanelsStore } from '../stores/panels'
@@ -60,12 +63,13 @@ const view = useViewStore()
 const { annotating, mode, scanView, noScan } = storeToRefs(view)
 const appLink = useAppLinkStore()
 const panels = usePanelsStore()
-const { showTopology, showSidebar, annCollapsed, annWidth, detailWidth, paramsDrawer } = storeToRefs(panels)
+const { showTopology, showSidebar, annCollapsed, annWidth, detailWidth, rightScale, paramsDrawer } = storeToRefs(panels)
 
 // 右栏的宽度(几何见 columnLayout.ts;标注侧栏、诊断侧栏各记一份,stores/panels.ts)
 const rightEl = ref<{ $el: HTMLElement } | null>(null)   // 当前显示的那个右栏
-const annStyle = computed(() => rightStyle(annWidth.value, ANN_SIZE))
-const detailStyle = computed(() => rightStyle(detailWidth.value, DETAIL_SIZE))
+const annStyle = computed(() => rightStyle(annWidth.value, ANN_SIZE, rightScale.value))
+const detailStyle = computed(() => rightStyle(detailWidth.value, DETAIL_SIZE, rightScale.value))
+const onRightWheel = (e: WheelEvent) => onTextWheel(e, rightScale.value, v => { rightScale.value = v })
 
 // 标注块里图头按三种看法的图那一列里最窄的宽度收起(换看法时图头一样高、K 线不跳,理由见 headerFit.ts):整块图区的宽度
 // 三种看法一样,减去栏边和两种右栏里开着时较宽的那个(不在显示的那个按记下的宽度算)。compare、app 都点不了

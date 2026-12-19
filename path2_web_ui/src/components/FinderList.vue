@@ -106,7 +106,7 @@
 
     <!-- 悬停 patterns 一格:列出算进来的样本 -->
     <div v-if="hovered" class="samples-pop" data-testid="finder-samples"
-         :style="{ right: `${hovered.right}px`, top: `${hovered.top}px` }">
+         :style="{ right: fixedPx(hovered.right), top: fixedPx(hovered.top) }">
       <table>
         <tr v-for="s in hovered.samples" :key="s.id" data-testid="finder-sample">
           <td class="num">{{ s.date }}</td>
@@ -145,6 +145,7 @@ import QuestionList from './QuestionList.vue'
 import { useQuestionsStore } from '../stores/questions'
 import { useRemarksStore } from '../stores/remarks'
 import { focusBlocksKeys } from './keyGuard'
+import { fixedPx, zoomOf } from './textScale'
 import type { RallyItem, RandomWindow, ViewWindow } from '../types'
 import { bi, rawTip, tipText, type Bi } from '../i18n/tipText'
 
@@ -273,8 +274,9 @@ function revealRow(page: HTMLElement | null, i: number) {
   const head = page.querySelector('thead')?.getBoundingClientRect().height ?? 0
   const pr = page.getBoundingClientRect()
   const rr = row.getBoundingClientRect()
-  if (rr.top < pr.top + head) page.scrollTop -= pr.top + head - rr.top
-  else if (rr.bottom > pr.bottom) page.scrollTop += rr.bottom - pr.bottom
+  const z = zoomOf(page)   // 量出来的是视口像素,scrollTop 是栏内像素(textScale.ts)
+  if (rr.top < pr.top + head) page.scrollTop -= (pr.top + head - rr.top) / z
+  else if (rr.bottom > pr.bottom) page.scrollTop += (rr.bottom - pr.bottom) / z
 }
 
 // ── 跳到答题:滚到当前 pattern 第一道没答的题 ──
@@ -287,7 +289,7 @@ watch(() => finder.questionsJump, async () => {
   if (i >= qs.visible.length) { qs.unfolded = true; await nextTick() }
   const row = page.querySelectorAll('.question-list > .q')[i] as HTMLElement | undefined   // QuestionList 按 visible 的先后排的行
   if (!row) return
-  page.scrollTop += row.getBoundingClientRect().top - page.getBoundingClientRect().top
+  page.scrollTop += (row.getBoundingClientRect().top - page.getBoundingClientRect().top) / zoomOf(page)
 }, { flush: 'post' })
 
 function onPageKey(e: KeyboardEvent) {
@@ -319,7 +321,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onPageKey))
    悬停底色取比浅灰底深一档的 --hover-bg,白底上看得出、行里的浅灰底也还分得开;当前打开的那行加黑框 */
 .finder-list { display: flex; flex-direction: column; flex: 1; min-height: 0; background: #fff; color: var(--ink); }
 .tabs {
-  display: flex; gap: 12px; padding: 6px 8px 0; flex: none;
+  display: flex; flex-wrap: wrap; gap: 0 12px; padding: 6px calc(8px + var(--fit-gap, 0px)) 0 8px; flex: none;   /* --fit-gap 见 LeftPanel.vue */
   background: #fff; border-bottom: 1px solid var(--line-soft);
 }
 /* 没选上的页签按「没选上的状态」用灰字,选中的加黑色下划线(同侧栏页签) */

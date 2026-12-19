@@ -1,7 +1,7 @@
 <template>
-  <aside class="annotation-sidebar" data-testid="annotation-sidebar">
+  <aside class="annotation-sidebar" data-testid="annotation-sidebar" :style="{ '--tabs-h': `${tabsH}px` }">
     <!-- data-feedback-keep:作答面板开着时翻页签不算「点面板外」,面板不关(写着反馈时去 features 页改名) -->
-    <nav class="tabs" role="tablist">
+    <nav ref="tabsEl" class="tabs" role="tablist">
       <button v-for="t in TABS" :key="t" type="button" role="tab" data-feedback-keep
               :class="['tab', { on: ann.tab === t }]"
               :aria-selected="ann.tab === t"
@@ -31,6 +31,7 @@
  * 页签带 data-feedback-keep:作答面板开着时翻页签面板不关、草稿留着(写着反馈时可以翻到 features 页改名,开着的草稿跟着换,
  * 规格 `.scratch/feature-edit-complete/spec.md` 第一节)。
  */
+import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { useAnnotationStore, type SidebarTab } from '../stores/annotation'
 import { useCompareStore } from '../stores/compare'
 import { useViewStore } from '../stores/view'
@@ -41,23 +42,40 @@ import FocusedSamplePanel from './FocusedSamplePanel.vue'
 import PatternPanel from './PatternPanel.vue'
 import SamplePanel from './SamplePanel.vue'
 import SelectionCard from './SelectionCard.vue'
+import { zoomOf } from './textScale'
 
 const ann = useAnnotationStore()
 const cmp = useCompareStore()
 const view = useViewStore()
 const TABS: readonly SidebarTab[] = ['selection', 'features', 'pattern', 'feedback']
+
+// 页签那一行的高(--tabs-h):平时一行;栏里的字放大到四个页签一行排不下时(textScale.ts)折成两行,feedback 页停在它下面的
+// 那一行跟着往下
+const TABS_H = 30
+const tabsEl = ref<HTMLElement | null>(null)
+const tabsH = ref(TABS_H)
+let ro: ResizeObserver | null = null
+onMounted(() => {
+  if (typeof ResizeObserver === 'undefined' || !tabsEl.value) return
+  ro = new ResizeObserver(() => {
+    const el = tabsEl.value
+    const h = (el?.getBoundingClientRect().height ?? 0) / zoomOf(el)   // 不取整:取整会在两行之间露一条缝
+    if (h > 0) tabsH.value = h   // 0:收起着
+  })
+  ro.observe(tabsEl.value)
+})
+onBeforeUnmount(() => ro?.disconnect())
 </script>
 
 <style scoped>
 /* 字体与色值见 App.vue 的 :root 变量 */
 .annotation-sidebar {
-  --tabs-h: 30px;   /* 页签那一行的高:feedback 页的色块那一行停在它下面 */
   display: flex; flex-direction: column; min-height: 0; overflow: auto;
   background: #fff; color: var(--ink);   /* 和图之间的分隔线由 ColumnEdge 画 */
 }
 .tabs {
-  position: sticky; top: 0; z-index: 1; display: flex; gap: 12px; padding: 6px 8px 0;
-  flex: none; height: var(--tabs-h); align-items: flex-end;
+  position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; gap: 0 12px; padding: 6px 8px 0;
+  flex: none; min-height: 30px; align-items: flex-end; align-content: flex-end;   /* 一行时高 30,同 TABS_H */
   background: #fff; border-bottom: 1px solid var(--line-soft);
 }
 .tab, .empty { font-family: var(--mono); font-size: 12px; }

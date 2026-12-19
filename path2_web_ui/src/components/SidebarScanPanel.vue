@@ -15,11 +15,14 @@
       <span v-else class="sym" :title="tipText(DONE_HIT_STOCKS_TIP)">done: hit_stocks {{ lastDone.hit_stocks }} / errors {{ lastDone.errors }}</span>
     </div>
 
+    <!-- 弹窗盖在整页上,不算栏里的字:左栏的字放大着时反过来缩回 1(textScale.ts),在弹窗上滚轮也不改栏里的字 -->
+    <div class="dialogs" @wheel.stop>
     <ScanConfigDialog v-if="scanDialogOpen" @close="scanDialogOpen = false" />
     <ScanResultDialog v-if="historyDialogOpen" @close="historyDialogOpen = false" />
     <StopScanDialog v-if="stopDialogOpen"
                     :hit-stocks="progress?.hit_stocks ?? 0"
                     @save="onStopSave" @discard="onStopDiscard" @continue="onStopContinue" />
+    </div>
   </div>
 </template>
 
@@ -60,8 +63,9 @@ watch(() => scan.running, (r) => { if (!r && stopDialogOpen.value) stopDialogOpe
 </script>
 
 <style scoped>
-.panel { padding: 8px 10px; border-bottom: 1px solid #e5e7eb; background: #f8fafc; }
-.topbar { display: flex; gap: 6px; }
+.dialogs { zoom: calc(1 / var(--text-scale, 1)); }
+.panel { padding: 8px calc(10px + var(--fit-gap, 0px)) 8px 10px; border-bottom: 1px solid #e5e7eb; background: #f8fafc; }
+.topbar { display: flex; flex-wrap: wrap; gap: 6px; }   /* --fit-gap 见 LeftPanel.vue */
 .topbar button { padding: 4px 10px; font-size: 12px; border: 1px solid #cbd5e1;
                  background: #fff; cursor: pointer; }
 /* 点不了(灰)的样子全界面一种,见 App.vue 的 button:disabled */

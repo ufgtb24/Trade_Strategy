@@ -9,6 +9,7 @@
 import { describe, it, expect, afterEach } from 'vitest'
 import { mount, type VueWrapper } from '@vue/test-utils'
 import DefinitionPanel from '../src/components/DefinitionPanel.vue'
+import { fixedPx } from '../src/components/textScale'
 import { placeBeside } from '../src/components/definitionPanel'
 import type { AnnFeature } from '../src/annotate/model'
 
@@ -67,7 +68,7 @@ describe('DefinitionPanel', () => {
   it('默认贴在锚的右边;页头悬停写怎么拖', () => {
     mountPanel(FEATURES[1])
     const el = w!.element as HTMLElement
-    expect([el.style.left, el.style.top]).toEqual(['104px', '10px'])
+    expect([el.style.left, el.style.top]).toEqual([fixedPx(104), fixedPx(10)])
     expect(w!.get('[data-testid="d-drag"]').attributes('title')).toMatch(/^the 定义 of this 特征, in full\. Drag here/)
   })
   it('只读的(列表里的):没有 ✎、×、可写的格', () => {

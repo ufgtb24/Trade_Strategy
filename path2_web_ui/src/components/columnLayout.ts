@@ -7,9 +7,13 @@
  * - 右栏(annotate / compare 的标注侧栏、app / scan 的诊断侧栏,components/ChartArea.vue)内容跟着宽度重排;
  *   没拖过时用各自的默认宽度,拖宽夹在 [最窄, 半屏] 里。
  * - 拖到最窄就停,不会拖成收起:收起只靠栏边的小箭头和 Shift+L / Shift+R。
+ * - 栏里的字放大(textScale.ts)不改栏宽:这里的宽度都是视口像素,内容全宽指没放大时的。左栏放大后内容比栏宽,
+ *   靠图一侧被遮;要看就把栏边拖出去,拖过内容全宽的那一段另记(leftWide),回到 100% 时不算。
  *
  * 数值是会话默认(spec 第 10 节「左栏抽屉的边界」「右栏拖宽的边界」,detail 类,用起来再调)。
  */
+
+import { textScaleStyle } from './textScale'
 
 /** 左栏内容全宽的下限:内容不足这么宽时按这么宽算。 */
 export const LEFT_FLOOR = 220
@@ -36,6 +40,24 @@ export function leftDragged(w: number, full: number, prev: number | null): numbe
 }
 
 /**
+ * 左栏的字放大着时露出多宽(视口像素):拖出过内容全宽时按拖出的(wide),否则和没放大时一样是
+ * min(记下的宽度, 内容全宽 full)。full 还没量到(0)、也没有记下的宽度时返回 null(不截)。
+ */
+export function leftExposed(dragged: number | null, wide: number | null, full: number): number | null {
+  if (wide !== null) return wide
+  if (full <= 0) return dragged
+  return dragged === null ? full : Math.min(dragged, full)
+}
+
+/**
+ * 左栏的字放大着时拖到 w,拖过内容全宽 full 的那一段:夹在放大后内容的宽度 scaledFull 里,取整;没拖过 full 为 null。
+ * (full 以内的照 leftDragged 记。)
+ */
+export function leftWideDragged(w: number, full: number, scaledFull: number): number | null {
+  return w <= full + 0.5 ? null : Math.round(Math.min(w, scaledFull))
+}
+
+/**
  * 右栏拖到 w 时记下的宽度:夹在 [最窄, 半屏] 里(半屏不足最窄时取最窄)。
  * viewportW:窗口宽度(CSS 像素)。
  */
@@ -43,9 +65,14 @@ export function rightDragged(w: number, size: RightSize, viewportW: number): num
   return Math.round(Math.min(Math.max(size.min, viewportW / 2), Math.max(size.min, w)))
 }
 
-/** 右栏的样式:没拖过用默认宽度;窗口变窄时 CSS 再按半屏截一道,但不窄过最窄。实际占多宽见 rightWidth。 */
-export function rightStyle(dragged: number | null, size: RightSize): Record<string, string> {
-  return { width: `${dragged ?? size.dflt}px`, maxWidth: '50vw', minWidth: `${size.min}px` }
+/**
+ * 右栏的样式:没拖过用默认宽度;窗口变窄时 CSS 再按半屏截一道,但不窄过最窄。实际占多宽见 rightWidth。
+ * scale:栏里的字放大多少(textScale.ts)。zoom 和宽度写在同一个元素上,宽度会跟着放大,所以三个宽度都先除以它,
+ * 画出来的栏宽不变。
+ */
+export function rightStyle(dragged: number | null, size: RightSize, scale = 1): Record<string, string> {
+  return { width: `${(dragged ?? size.dflt) / scale}px`, maxWidth: `${50 / scale}vw`, minWidth: `${size.min / scale}px`,
+           ...textScaleStyle(scale) }
 }
 
 /**

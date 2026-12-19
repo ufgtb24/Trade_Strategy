@@ -96,13 +96,16 @@ export function typesText(el: ElLike | null): boolean {
  * @param y 按下处的纵坐标(视口坐标,同 clientY)
  */
 export function isOnScrollbar(r: { left: number; top: number; right: number; bottom: number },
-                            el: { clientLeft: number; clientTop: number; clientWidth: number; clientHeight: number },
+                            el: { clientLeft: number; clientTop: number; clientWidth: number; clientHeight: number;
+                                  currentCSSZoom?: number },
                             x: number, y: number): boolean {
   if (el.clientWidth <= 0 || el.clientHeight <= 0) return false
   if (x < r.left || x >= r.right || y < r.top || y >= r.bottom) return false
-  const dx = x - r.left - el.clientLeft, dy = y - r.top - el.clientTop
-  const innerW = r.right - r.left - 2 * el.clientLeft, innerH = r.bottom - r.top - 2 * el.clientTop
-  return (dx >= el.clientWidth && dx < innerW) || (dy >= el.clientHeight && dy < innerH)
+  const z = el.currentCSSZoom || 1   // 在放大的栏里(./textScale.ts):外框是视口像素,client* 要乘比例
+  const bl = el.clientLeft * z, bt = el.clientTop * z, cw = el.clientWidth * z, ch = el.clientHeight * z
+  const dx = x - r.left - bl, dy = y - r.top - bt
+  const innerW = r.right - r.left - 2 * bl, innerH = r.bottom - r.top - 2 * bt
+  return (dx >= cw && dx < innerW) || (dy >= ch && dy < innerH)
 }
 
 export interface Pt { x: number; y: number }

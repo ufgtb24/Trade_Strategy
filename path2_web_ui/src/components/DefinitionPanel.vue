@@ -1,7 +1,7 @@
 <template>
   <div ref="root" class="def-panel" data-def-panel :data-testid="tid" :data-feature="name" :data-defined="String(defined)"
        :data-dragged="String(!!dragged)" :data-writable="String(!!writable)"
-       :style="{ left: `${pos.x}px`, top: `${pos.y}px` }" @mousedown="onRootDown">
+       :style="{ left: fixedPx(pos.x), top: fixedPx(pos.y) }" @mousedown="onRootDown">
     <!-- 名字加定义的那一块(./FeatureNameDef.vue):名字那一行就是页头(按住拖动),定义是正文 -->
     <FeatureNameDef ref="block" :name="name" :feature="feature" :rename-by="writable && renamable ? 'name' : undefined" :settle="settle"
                     :row-tid="`${tid}-drag`" :name-tid="`${tid}-name`" :row-tip="DRAG_TIP"
@@ -83,6 +83,7 @@ import { DEF_EDIT_TIP, DEF_PLACEHOLDER, DEF_TIP } from './definitionTips'
 import { placeBeside, type DefAnchor } from './definitionPanel'
 import FeatureNameDef from './FeatureNameDef.vue'
 import { clampToViewport, isComposingKey, keepsKeyInPanel, type Pt, type Size } from './feedbackPanel'
+import { fixedPx, zoomOf } from './textScale'
 
 const props = defineProps<{
   name: string
@@ -211,7 +212,7 @@ watch(() => props.feature?.definition, (d) => { if (!writing) draft.value = d ??
 
 // ── 位置 ──
 const root = ref<HTMLElement | null>(null)
-/** 面板自己的大小(渲染后量;内容一换就重量,定义长短不一) */
+/** 面板自己的大小(视口像素,在放大的栏里要乘比例,见 ./textScale.ts;渲染后量;内容一换就重量,定义长短不一) */
 const size = ref<Size>({ w: 0, h: 0 })
 const viewport = ref<Size>({ w: window.innerWidth, h: window.innerHeight })
 /** 拖到的左上角;没拖过为 null(跟着 anchor) */
@@ -222,10 +223,12 @@ const pos = computed<Pt>(() => (dragged.value ? clampToViewport(dragged.value, s
 function measure() {
   const el = root.value
   if (!el) return
-  if (el.offsetWidth !== size.value.w || el.offsetHeight !== size.value.h) size.value = { w: el.offsetWidth, h: el.offsetHeight }
+  const z = zoomOf(el), w = el.offsetWidth * z, h = el.offsetHeight * z
+  if (w !== size.value.w || h !== size.value.h) size.value = { w, h }
 }
 function onResize() {
   viewport.value = { w: window.innerWidth, h: window.innerHeight }
+  fit()   // 栏里的字放大后也发 resize(./textScale.ts),折行变了
 }
 
 /** 按下面板不取得焦点(D3),写定义的那一格、改名的输入框除外 */

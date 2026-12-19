@@ -28,7 +28,8 @@ describe('panels store', () => {
     expect(raw).not.toBeNull()
     const obj = JSON.parse(raw!)
     expect(obj).toEqual({ topology: true, sidebar: false, slider: false, subHeightOffset: null,
-                          leftCollapsed: false, annCollapsed: false, leftWidth: null, annWidth: null, detailWidth: null })
+                          leftCollapsed: false, annCollapsed: false, leftWidth: null, annWidth: null, detailWidth: null,
+                          leftScale: 1, rightScale: 1, leftWide: null })
   })
 
   it('restores all three bools from localStorage on init', () => {

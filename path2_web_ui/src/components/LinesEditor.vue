@@ -349,6 +349,7 @@ import FeatureSeen from './FeatureSeen.vue'
 import SeenCounts from './SeenCounts.vue'
 import type { DefAnchor } from './definitionPanel'
 import { SEEN_KIND_TIP } from './seenTips'
+import { zoomOf } from './textScale'
 import { SHIFT_STEP, type AddView, type HeadEnd, type HeadView } from '../annotate/headCuts'
 import { isAtomPart, isExitPart, partText, type AnnLineNode } from '../annotate/model'
 import { isComposingKey, NOTE_MAX_H, noteHeight } from './feedbackPanel'
@@ -632,6 +633,7 @@ function onDateKey(i: number, j: number, which: HeadEnd, e: KeyboardEvent) {
 }
 /** 日期上的滚轮:只在它取得焦点时拨(往上滚是往后);按住 Shift 时有的浏览器把它当横向滚动,取 deltaX。 */
 function onDateWheel(i: number, j: number, which: HeadEnd, e: WheelEvent) {
+  if (e.ctrlKey) return   // Ctrl+滚轮是放大栏里的字(./textScale.ts),不拨日期
   if (!props.headOps || document.activeElement !== e.currentTarget) return
   const d = e.deltaY !== 0 ? e.deltaY : e.deltaX
   if (!d) return
@@ -1324,6 +1326,11 @@ function onLayoutShift() {
   if (panelItem.value) anchorPanel()
   if (defWord.value !== null) anchorDef()
 }
+/** 窗口缩放、侧栏里的字放大(./textScale.ts 也发 resize):折行变了,文本区先重新长高,再贴面板 */
+function onResize() {
+  growAll()
+  onLayoutShift()
+}
 /** 鼠标真移到一行上(触发字那一列、能挑的那几条):面板换成这一条 */
 function onHintMove(it: HintItem) {
   if (hint.mode !== 'trigger' || it.seen || mouseNow === mousePrev) return
@@ -1385,7 +1392,8 @@ function refreshHint() {
   const was = hint.items[hint.active]?.key
   if (hint.line !== i) {
     const r = el.getBoundingClientRect()
-    hint.up = r.bottom + HINTS_MAX_H + 4 > window.innerHeight && r.top > HINTS_MAX_H + 4
+    const need = (HINTS_MAX_H + 4) * zoomOf(el)
+    hint.up = r.bottom + need > window.innerHeight && r.top > need
   }
   hint.line = i
   hint.start = start
@@ -1573,14 +1581,14 @@ onMounted(() => {
   window.addEventListener('mouseup', onMouseUp)
   window.addEventListener('mousemove', onWinMove, true)
   window.addEventListener('scroll', onLayoutShift, true)
-  window.addEventListener('resize', onLayoutShift)
+  window.addEventListener('resize', onResize)
 })
 onBeforeUnmount(() => {
   document.removeEventListener('selectionchange', onSelChange)
   window.removeEventListener('mouseup', onMouseUp)
   window.removeEventListener('mousemove', onWinMove, true)
   window.removeEventListener('scroll', onLayoutShift, true)
-  window.removeEventListener('resize', onLayoutShift)
+  window.removeEventListener('resize', onResize)
   closeHint()
   closeDef()
 })

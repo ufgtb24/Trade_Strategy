@@ -31,7 +31,7 @@
  * - 定义上看得出出处(annotate/lineAuthors.ts):会话照他的原话起草、他点了 approve 写进来的那几行,只读显示时一行一块、
  *   行首带 `drafted`(悬停说是哪道起草题);他写的行不标。没有会话起草的行时照旧整段显示。
  */
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useAnnotationStore } from '../stores/annotation'
 import type { AnnFeature } from '../annotate/model'
 import { definitionRows, draftedTip, lineAuthors } from '../annotate/lineAuthors'
@@ -82,6 +82,9 @@ function fit(): void {
   el.style.height = 'auto'
   el.style.height = `${el.scrollHeight + 2}px`
 }
+// 侧栏里的字放大后(./textScale.ts 发 resize)折行变了,重新长高
+onMounted(() => window.addEventListener('resize', fit))
+onBeforeUnmount(() => window.removeEventListener('resize', fit))
 
 async function startEdit(): Promise<void> {
   draft.value = props.feature.definition ?? ''

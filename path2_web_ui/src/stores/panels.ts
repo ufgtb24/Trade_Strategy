@@ -7,10 +7,13 @@
 // - 左右栏的收起与拖宽(几何见 components/columnLayout.ts):左栏、标注侧栏的收起;左栏、标注侧栏、诊断侧栏
 //   各一份拖出的宽度(null = 没拖过:左栏按内容全开,右栏用各自的默认宽度)。换股、切档都保持,刷新后记得。
 //   诊断侧栏收起就是不显示,用上面的 sidebar,不另记收起。
+// - 左右栏里的字放大多少(几何与按法见 components/textScale.ts):左栏一份,两种右栏共用一份;
+//   leftWide 是左栏放大着时拖出内容全宽的宽度(null = 没拖出去),回到 100% 就清掉。
 // - 扫描的参数抽屉(Working Copy)开没开(paramsDrawer):开关在页头扫描块的 ParamsChip 与 Shift+P,抽屉画在图区
 //   (ChartArea.vue);不记,刷新后关着。
 import { defineStore } from 'pinia'
 import { ref, watch } from 'vue'
+import { normalizeTextScale } from '../components/textScale'
 
 const STORAGE_KEY = 'path2_web_ui.panels.v1'
 
@@ -24,11 +27,15 @@ interface PanelsState {
   leftWidth: number | null
   annWidth: number | null
   detailWidth: number | null
+  leftScale: number
+  rightScale: number
+  leftWide: number | null
 }
 
 const DEFAULTS: PanelsState = {
   topology: false, sidebar: false, slider: false, subHeightOffset: null,
   leftCollapsed: false, annCollapsed: false, leftWidth: null, annWidth: null, detailWidth: null,
+  leftScale: 1, rightScale: 1, leftWide: null,
 }
 
 // offset = drag 藏掉的像素数,恒 ≤ 0;正值防御性钳 0,NaN → null(fit)
@@ -61,6 +68,9 @@ function loadState(): PanelsState {
       leftWidth: normalizeWidth(obj.leftWidth),
       annWidth: normalizeWidth(obj.annWidth),
       detailWidth: normalizeWidth(obj.detailWidth),
+      leftScale: normalizeTextScale(obj.leftScale),
+      rightScale: normalizeTextScale(obj.rightScale),
+      leftWide: normalizeWidth(obj.leftWide),
     }
   } catch {
     return { ...DEFAULTS }
@@ -80,6 +90,9 @@ export const usePanelsStore = defineStore('panels', () => {
   const leftWidth = ref<number | null>(init.leftWidth)
   const annWidth = ref<number | null>(init.annWidth)
   const detailWidth = ref<number | null>(init.detailWidth)
+  const leftScale = ref(init.leftScale)
+  const rightScale = ref(init.rightScale)
+  const leftWide = ref<number | null>(init.leftWide)
   const paramsDrawer = ref(false)
 
   function persist() {
@@ -94,11 +107,14 @@ export const usePanelsStore = defineStore('panels', () => {
         leftWidth: leftWidth.value,
         annWidth: annWidth.value,
         detailWidth: detailWidth.value,
+        leftScale: leftScale.value,
+        rightScale: rightScale.value,
+        leftWide: leftWide.value,
       }))
     } catch { /* 配额满/隐私模式:静默吞,不阻塞 UI */ }
   }
   watch([showTopology, showSidebar, showSlider, subHeightOffset,
-         leftCollapsed, annCollapsed, leftWidth, annWidth, detailWidth], persist)
+         leftCollapsed, annCollapsed, leftWidth, annWidth, detailWidth, leftScale, rightScale, leftWide], persist)
 
   function toggle(key: PanelKey) {
     if (key === 'topology') showTopology.value = !showTopology.value
@@ -112,6 +128,11 @@ export const usePanelsStore = defineStore('panels', () => {
     else showSidebar.value = !showSidebar.value
   }
 
+  function setLeftScale(v: number) {
+    leftScale.value = v
+    if (v === 1) leftWide.value = null
+  }
+
   function setSubHeightOffset(v: number | null) {
     subHeightOffset.value = normalizeOffset(v)
   }
@@ -119,5 +140,6 @@ export const usePanelsStore = defineStore('panels', () => {
   return {
     showTopology, showSidebar, showSlider, subHeightOffset, toggle, toggleRight, setSubHeightOffset,
     leftCollapsed, annCollapsed, leftWidth, annWidth, detailWidth, paramsDrawer,
+    leftScale, rightScale, leftWide, setLeftScale,
   }
 })
