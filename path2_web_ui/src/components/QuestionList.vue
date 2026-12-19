@@ -63,23 +63,31 @@
               <span class="key" data-testid="draft-target" :title="tipText(targetTip(part))">{{ targetKey(part) }}</span>
               <span class="chip">{{ part.name }}</span>
             </div>
-            <div v-for="(pc, k) in part.pieces" :key="k" class="piece" data-testid="draft-piece">
-              <span v-if="pc.at" class="ann-biz chip at" data-testid="draft-at" :title="tipText(AT_TIP)">{{ pc.at }}</span>
-              <div v-if="pc.old !== undefined" class="kv">
-                <span class="key" :title="tipText(OLD_TIP)">old</span>
-                <span class="ann-biz say" data-testid="draft-old">{{ pc.old }}</span>
+            <template v-for="(r, k) in draftRows(part)" :key="k">
+              <div v-if="'kept' in r" class="piece">
+                <div class="kv">
+                  <span class="key" :title="tipText(KEPT_TIP)">kept</span>
+                  <span class="ann-biz say" data-testid="draft-kept">{{ r.kept }}</span>
+                </div>
               </div>
-              <div v-if="pc.new !== undefined" class="kv">
-                <span class="key" :title="tipText(NEW_TIP)">new</span>
-                <span class="ann-biz say" data-testid="draft-new-text"><template v-for="(g, j) in addedSegs(pc.new, pc.added ?? part.added)"
-                  :key="j"><span v-if="g.added" class="added" data-testid="draft-added"
-                                 :title="tipText(ADDED_TIP)">{{ g.text }}</span><template v-else>{{ g.text }}</template></template></span>
+              <div v-else class="piece" data-testid="draft-piece">
+                <span v-if="r.piece.at" class="ann-biz chip at" data-testid="draft-at" :title="tipText(AT_TIP)">{{ r.piece.at }}</span>
+                <div v-if="r.piece.old !== undefined" class="kv">
+                  <span class="key" :title="tipText(OLD_TIP)">old</span>
+                  <span class="ann-biz say" data-testid="draft-old">{{ r.piece.old }}</span>
+                </div>
+                <div v-if="r.piece.new !== undefined" class="kv">
+                  <span class="key" :title="tipText(NEW_TIP)">new</span>
+                  <span class="ann-biz say fresh" data-testid="draft-new-text"><template v-for="(g, j) in addedSegs(r.piece.new, r.piece.added ?? part.added)"
+                    :key="j"><span v-if="g.added" class="added" data-testid="draft-added"
+                                   :title="tipText(ADDED_TIP)">{{ g.text }}</span><template v-else>{{ g.text }}</template></template></span>
+                </div>
+                <div v-for="(src, m) in r.piece.sources ?? []" :key="`s${m}`" class="kv">
+                  <span class="key" :title="tipText(SOURCE_TIP)">source</span>
+                  <span class="ann-biz say" data-testid="draft-source">{{ src }}</span>
+                </div>
               </div>
-              <div v-for="(src, m) in pc.sources ?? []" :key="`s${m}`" class="kv">
-                <span class="key" :title="tipText(SOURCE_TIP)">source</span>
-                <span class="ann-biz say" data-testid="draft-source">{{ src }}</span>
-              </div>
-            </div>
+            </template>
             <div v-for="(src, m) in part.sources ?? []" :key="`p${m}`" class="kv">
               <span class="key" :title="tipText(SOURCE_TIP)">source</span>
               <span class="ann-biz say" data-testid="draft-source">{{ src }}</span>
@@ -208,8 +216,9 @@
  *     不标)、drop / later;no、other 再点 point(这一天)/ family(这一族),缺省都不点;
  *   · 选择题:关于哪件事(topic)、题干、两三个选项(会话写的白话,推荐的排第一、标 rec)、drop / later;不看图,
  *     落不了图也答得了;
- *   · 起草题:关于哪件事、每一处改哪个定义(pattern / feature 加名字,要新建的特征是 new_feature)、每条改动的旧句(old)与新句
- *     (new,会话加的字加底线标出)、出处原话(source);approve(推荐、排第一,标 rec)/ reject、drop / later;不看图;
+ *   · 起草题:关于哪件事、每一处改哪个定义(pattern / feature 加名字,要新建的特征是 new_feature)、定义里不动的字(kept)
+ *     和每条改动按先后排(annotate/questions.ts 的 draftRows):旧句(old)、新句(new,左边一道黑线,会话加的字加底线)、出处
+ *     原话(source);approve(推荐、排第一,标 rec)/ reject、drop / later;不看图;
  *   · 逐天题:他标的那几天(feedback)、他的原话一行一个(行首挂的阶段 nodes、现象时段 stretch)、引到的特征与定义原文;
  *     upheld(这天还带着这个毛病)/ cleared(不带),不标推荐(读不出的日子问的是他自己看图的判断)、drop / later;
  *     不看当前 app 买不买;
@@ -223,7 +232,7 @@
 import { computed } from 'vue'
 import { counted, mentions } from '../annotate/mentions'
 import {
-  DAY_CHOICES, DRAFT_CHOICES, addedSegs, chartOf, choiceOrder, isChoice, isDay, isDraft, optionOrder, optionText,
+  DAY_CHOICES, DRAFT_CHOICES, addedSegs, chartOf, choiceOrder, draftRows, isChoice, isDay, isDraft, optionOrder, optionText,
   shownRecommendation, type AnswerProblem, type DraftPart, type Question, type QuestionChoice,
 } from '../annotate/questions'
 import { useAnnotationStore } from '../stores/annotation'
@@ -301,6 +310,7 @@ const DRAFT_NEW_TIP = bi('new_feature: this 特征 does not exist yet; approving
 const targetKey = (p: DraftPart) => (p.target === 'pattern' ? 'pattern' : p.feature ? 'feature' : 'new_feature')
 const targetTip = (p: DraftPart) => ({ pattern: DRAFT_PATTERN_TIP, feature: DRAFT_FEATURE_TIP, new_feature: DRAFT_NEW_TIP })[targetKey(p)]
 const AT_TIP = bi('which entry of the 定义 this change is at', '这条改动在定义里的哪一条')
+const KEPT_TIP = bi('kept: already in the 定义 and not changed by this question', 'kept：定义里原有的字，这道题不动它')
 const OLD_TIP = bi('old: the words being replaced or removed', 'old：被换掉、删掉的旧句')
 const NEW_TIP = bi('new: the words that will be written; underlined words are ones annotation-round added (not in your words)',
                    'new：要写进去的新句；加底线的是 annotation-round 加的字（你原话里没有）')
@@ -422,6 +432,7 @@ const refs = computed<string[]>(() => {
 .part { display: flex; flex-direction: column; gap: 3px; padding: 3px 0; border-top: 1px solid var(--line-soft); }
 .piece { display: flex; flex-direction: column; gap: 2px; padding-left: 8px; }
 .at { align-self: flex-start; }
+.fresh { padding-left: 6px; border-left: 3px solid var(--ink); }   /* 新句和不动的字挨着排,靠这道黑线分开 */
 .added { text-decoration: underline; text-decoration-style: double; text-underline-offset: 3px; }
 /* 行头、刚答那一行里的业务字只露一截,整句在答题那一格里 */
 .clip { max-width: 16em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

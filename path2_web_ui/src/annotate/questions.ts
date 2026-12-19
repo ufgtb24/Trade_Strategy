@@ -214,6 +214,46 @@ export function addedSegs(text: string, added: readonly string[] | undefined): {
   return out
 }
 
+/** 起草题一处摆出来的一行:kept 定义里原有、这次不动的字,或 piece 一条改动(旧句、新句)。 */
+export type DraftRow = { kept: string } | { piece: DraftPiece }
+
+/** 特征定义里挂在某一条下面的「出处:」「会话加:」行(写法见后端 path2_web/annotation/feature_definition.py)。 */
+const ATTR_LINE = /^\s*(出处|会话加)\s*[:：]/
+
+/** 起草题一处按先后摆出的几行,连不动的字一起:只摆改动,他会把要加的几句当成整个定义。
+ *  - pattern 定义:照定义从头到尾,不动的几行(kept)和改动交错着排,kept 与新句合起来就是点 approve 之后的全文。改动对
+ *    不上定义时(不是 draft.py 摆的题)只列改动;
+ *  - 特征定义:改动按条列、每条写着在哪(at),不动的几行放在最前;其中的出处、会话加不列(features 页看得到)。新建的、
+ *    整段改写的(旧全文是一条改动),改动已经是全文,没有不动的。 */
+export function draftRows(part: DraftPart): DraftRow[] {
+  const changes = part.pieces.map(piece => ({ piece }))
+  const base = part.base ? part.base.split('\n') : []
+  const text = part.definition ? part.definition.split('\n') : []
+  if (part.target === 'feature') {
+    if (part.pieces.some(p => p.at === undefined)) return changes
+    const had = new Set(base)
+    const kept = text.filter(t => had.has(t) && !ATTR_LINE.test(t))
+    return kept.length ? [{ kept: kept.join('\n') }, ...changes] : changes
+  }
+  const startsWith = (lines: string[], at: number, want: string[]) => want.every((t, n) => lines[at + n] === t)
+  /** 从旧的第 i 行、新的第 j 行起,把第 k 条及以后的改动安进去;安不下为 null。 */
+  const place = (k: number, i: number, j: number): DraftRow[] | null => {
+    const piece = part.pieces[k]
+    const old = piece?.old?.split('\n') ?? []
+    const fresh = piece?.new?.split('\n') ?? []
+    for (let n = 0; ; n++) {
+      const kept: DraftRow[] = n ? [{ kept: text.slice(j, j + n).join('\n') }] : []
+      if (!piece && i + n === base.length && j + n === text.length) return kept
+      if (piece && startsWith(base, i + n, old) && startsWith(text, j + n, fresh)) {
+        const rest = place(k + 1, i + n + old.length, j + n + fresh.length)
+        if (rest) return [...kept, { piece }, ...rest]
+      }
+      if (i + n >= base.length || j + n >= text.length || base[i + n] !== text[j + n]) return null
+    }
+  }
+  return place(0, 0, 0) ?? changes
+}
+
 /** 选择题里键为 key 的那个选项的原文(题里没有为 null)。 */
 export function optionText(q: ChoiceQuestion, key: OptionKey | null | undefined): string | null {
   const i = key ? OPTION_KEYS.indexOf(key) : -1
