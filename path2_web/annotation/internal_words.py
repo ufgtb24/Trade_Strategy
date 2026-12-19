@@ -11,7 +11,7 @@
 
 算内部词的(spec D29;按种类报)
 ------------------------------
-- 记录编号:反馈 `f-<机器名>-<n>`、样本 `s-…`、特征 `w-…`、切法记录 `c-…`、框 `b-…`、回答记录 `r-…`、题 `q-…`、
+- 记录编号:反馈 `f-<机器名>-<n>`、样本 `s-…`、特征 `w-…`、切法记录 `c-…`、框 `b-…`、回答记录 `r-…`、
   「读成 X」说明 `x-…`,带不带「/<行号>」都算;待办 `t-<n>`;标注批次 `<机器名>-<时刻>-<序号>`;工具的毛病与开头说明
   `<机器名>-<时刻>`(path2_web/annotation/tool_bugs.py、tool_fixes.py);
 - 脚本名、文件名:以 .py / .yaml / .yml / .json / .jsonl / .md / .ts / .vue / .txt / .csv / .pkl / .sh 结尾的词;
@@ -23,6 +23,7 @@
 
 不算的
 ------
+- 题号 `q-<机器名>-<n>`:页面的题头上写着,他和会话用它指同一道题;
 - 词表里的词:path2/GLOSSARY.md、path2_web/GLOSSARY.md 的词头(` / ` 与顿号分开的每个说法都算;_Avoid_ 行里的不算),
   如 off_pattern、pos_sample、bo_only、in_hit;
 - 这个 pattern 的 app 的 node 名(如 new_plat):他在页面上看得到,也在原话里用;
@@ -35,7 +36,7 @@
   allowed 是额外放过的词(node 名等),词表里的词总是放过;
 - glossary_words(仓库根) → frozenset:两份词表的全部词头说法;
 - describe(hits) → 一句给会话看的「查到内部词：…」;
-- without_records(text) → 去掉记录编号的 text(原本写给会话看的句子要显示在页面上时用;只去编号,别的内部词照留);
+- without_records(text) → 去掉记录编号(题号留着)的 text(原本写给会话看的句子要显示在页面上时用;只去编号,别的内部词照留);
 - node_names(pattern) → 这个 pattern 的 app 的 node 名(还没有 app 为空);
 - allowed(pattern) → pattern 名加 node 名(给 find 的 allowed)。
 """
@@ -59,7 +60,7 @@ FIELD = "内部字段名"
 STEP = "步骤号"
 
 _RECORD_KINDS = {"f": "反馈编号", "s": "样本编号", "w": "特征编号", "c": "切法记录编号", "b": "框编号",
-                 "r": "回答记录编号", "q": "题号", "x": "说明编号"}
+                 "r": "回答记录编号", "x": "说明编号"}
 _M = MACHINE_PATTERN
 _A = re.ASCII
 _BUG = "毛病或说明编号"
@@ -67,7 +68,7 @@ _RECORD_PATTERNS: tuple = (
     # (正则, 种类;种类为 None 时按记录前缀定,见 _RECORD_KINDS)
     (re.compile(rf"(?<![\w-]){_M}-\d{{8}}T\d{{6}}(?:\.\d{{3}})?Z-\d+(?:#\d+)?", _A), "标注批次编号"),
     (re.compile(rf"(?<![\w-]){_M}-\d{{8}}T\d{{6}}\.\d{{3}}Z(?![\w-])", _A), _BUG),
-    (re.compile(rf"(?<![\w-])[fswcbrqx]-{_M}-\d+(?:/\d+)?(?![\w-])", _A), None),
+    (re.compile(rf"(?<![\w-])[fswcbrx]-{_M}-\d+(?:/\d+)?(?![\w-])", _A), None),
     (re.compile(r"(?<![\w-])t-\d+(?![\w-])", _A), "待办编号"),
 )
 _PATTERNS: tuple = (

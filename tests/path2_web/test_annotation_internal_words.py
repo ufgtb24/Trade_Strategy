@@ -21,7 +21,6 @@ from path2_web.annotation import internal_words as iw
     ("派发（w-pc-115）的定义", "w-pc-115", "特征编号"),
     ("样本s-upc-33", "s-upc-33", "样本编号"),
     ("切法 c-pc-3 对上了", "c-pc-3", "切法记录编号"),
-    ("题 q-pc-12 还没答", "q-pc-12", "题号"),
     ("待办 t-4 到期", "t-4", "待办编号"),
     ("批次 pc-20261117T092851.171Z-301 写的", "pc-20261117T092851.171Z-301", "标注批次编号"),
     ("毛病 upc-20261214T030405.678Z 修好了", "upc-20261214T030405.678Z", "毛病或说明编号"),
@@ -52,6 +51,7 @@ def test_each_internal_kind_is_caught(text, word, kind):
     "INDO 2024-10-21 该买，涨了 11.8%，比 1.5 倍还多",
     "页面上的 matched、unjudged 两格",
     "e.g. 这样",
+    "q-pc-5（CAPR 那三天算不算派发）还没答",        # 题号写在页面的题头上
 ])
 def test_plain_text_glossary_words_and_node_names_pass(text):
     assert iw.find(text, {"new_plat"}) == []
@@ -88,7 +88,7 @@ def test_glossary_heads_only(tmp_path):
 
 
 def test_without_records_drops_only_the_ids():
-    """去编号:毛病编号换成「另一条」,批次、反馈(带行号)、题、待办的编号去掉;文件名、步骤号、股票与日期照留。"""
+    """去编号:毛病编号换成「另一条」,批次、反馈(带行号)、待办的编号去掉;题号、文件名、步骤号、股票与日期照留。"""
     text = "先前记在 upc-20261218T154328.431Z；反馈 f-pc-92/2 与题 q-upc-7 在 pc-20261214T070809.123Z-5 里，待办 t-3，见 a.py"
-    assert iw.without_records(text) == "先前记在另一条；反馈与题在里，待办，见 a.py"
+    assert iw.without_records(text) == "先前记在另一条；反馈与题 q-upc-7 在里，待办，见 a.py"
     assert iw.without_records("GOVX 2025-08-01 第 3 步") == "GOVX 2025-08-01 第 3 步"

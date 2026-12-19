@@ -15,7 +15,7 @@ import { MACHINE, REPO, routeTo, settled, startBackend, stopBackend, type Backen
  *
  * 覆盖(票 06 的验收):
  * 1. 每种来源各摆一道(rank 依次 1～11;第一道 reading 贴着 CRNC 一天、三个选项、推荐第二个,其余不带图、两个选项、
- *    推荐的轮流是第一个和第二个)→ 页签上数 11、前 5 道摆开、more 展开其余;行上的题型依次是各来源;每道点开:推荐的
+ *    推荐的轮流是第一个和第二个)→ 页签上数 11、前 5 道摆开、more 展开其余;行上的题型依次是各来源、题号是摆题命令给的,点它只复制、不开题;每道点开:推荐的
  *    选项排第一、标 rec,另有 drop / later,没有 yes / no / other,没点选项存不了(need choice)。
  * 2. 第一道(带图):落到 compare、当前日竖线停在那天;点不是推荐的那个选项、附一句带特征名「派发」的话(refs 列出 派发)
  *    → save;截图(答题那一格)。第二道(不带图):图不动、没有落图的毛病,点推荐的选项 → save。第三道 drop 附一句,
@@ -93,7 +93,7 @@ async function open(page: Page, n: number) {
   await expect(card(page)).toBeVisible()
 }
 
-test.use({ viewport: { width: 2560, height: 1440 } })
+test.use({ viewport: { width: 2560, height: 1440 }, permissions: ['clipboard-read', 'clipboard-write'] })
 
 test.describe('选择题(new_step + 手写 mapping)', () => {
   test.setTimeout(600_000)
@@ -124,6 +124,12 @@ test.describe('选择题(new_step + 手写 mapping)', () => {
     await expect.poll(async () => rows(page).evaluateAll(els => els.map(e => e.getAttribute('data-question'))))
       .toEqual(ids)
     await expect(page.getByTestId('question-type')).toHaveText(TYPES)
+    await expect(page.getByTestId('question-id')).toHaveText(ids)
+    // 点题号:复制题号、提示条写出来,不打开那道题
+    await page.getByTestId('question-id').nth(1).click()
+    await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(ids[1])
+    await expect(page.locator('.toast')).toContainText(`copied  ${ids[1]}`)
+    await expect(card(page)).toHaveCount(0)
     await expect(rows(page).nth(0).locator('.head')).toContainText(DAY)
     await expect(rows(page).nth(0).getByTestId('question-head-topic')).toHaveText(FIRST.topic)
 
@@ -175,6 +181,7 @@ test.describe('选择题(new_step + 手写 mapping)', () => {
     expect(await page.evaluate(() => (window as any).__e2e.ann().saveError)).toBeNull()
     await expect(page.getByTestId('questions-count')).toHaveText('10')
     await expect(page.getByTestId('question-last')).toContainText(FIRST.options[0])
+    await expect(page.getByTestId('question-last-id')).toHaveText(ids[0])
 
     // ── 第二道(不带图):图不动、没有落图的毛病;点推荐的那个 → save ──
     const where = () => page.evaluate(() => {

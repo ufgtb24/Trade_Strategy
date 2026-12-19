@@ -10,6 +10,7 @@ import { useViewStore } from './view'
 import { useAnnotationStore } from './annotation'
 import { useFeedbackStore } from './feedback'
 import { useCompareStore } from './compare'
+import { copyText } from '../components/copyText'
 import { copyLine, dateLine, resolveTarget, type CopyTarget } from '../annotate/copyRef'
 
 export const useCopyRefStore = defineStore('copyRef', () => {
@@ -52,10 +53,7 @@ export const useCopyRefStore = defineStore('copyRef', () => {
   /** 把这一行放进剪贴板,并用底部提示条显示它 */
   function toClipboard(text: string): void {
     lastText.value = text
-    const done = (): void => view.showToast(`copied  ${text}`)
-    const p = navigator.clipboard?.writeText(text)
-    if (p) void p.then(done, () => view.showToast(`copy failed  ${text}`))
-    else view.showToast(`copy failed  ${text}`)
+    copyText(text)
   }
 
   /** 复制选中的那一个;返回复制出去的那一行(没有可复制的为 null)。 */

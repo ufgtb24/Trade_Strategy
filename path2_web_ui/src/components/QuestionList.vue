@@ -2,6 +2,7 @@
   <section class="question-list" data-testid="question-list">
     <div v-if="qs.lastAnswer" class="last" data-testid="question-last">
       <span class="key" :title="tipText(LAST_TIP)">answered</span>
+      <QuestionId :id="qs.lastAnswer.question.id" data-testid="question-last-id" />
       <template v-if="lastChart">
         <span class="chip">{{ lastChart.symbol }}</span>
         <span class="num">{{ lastChart.date }}</span>
@@ -21,6 +22,7 @@
     <div v-for="q in qs.visible" :key="`${q.pattern}/${q.id}`" :class="['q', { current: isCurrent(q) }]"
          data-testid="question-row" :data-question="q.id" :data-symbol="chartOf(q)?.symbol" :data-date="chartOf(q)?.date">
       <div class="head" :title="tipText(headTip(q))" @click="onHead(q)">
+        <QuestionId :id="q.id" data-testid="question-id" />
         <button v-if="chartOf(q) && isCurrent(q)" type="button" class="back" data-testid="question-chart" :title="tipText(BACK_TIP)"
                 @click.stop="backTo(q)">{{ chartOf(q)!.symbol }} <span class="num">{{ chartOf(q)!.date }}</span></button>
         <template v-else-if="chartOf(q)">
@@ -210,7 +212,7 @@
 <script setup lang="ts">
 /**
  * 左栏 questions 页:答题那一块(状态在 stores/questions.ts,纯函数在 annotate/questions.ts)。
- * - 一行一道还摆着的题:股票、题问的那天(不带图的选择题没有这两样)、pattern、题型,选择题再跟一句关于哪件事
+ * - 一行一道还摆着的题:题号(点一下复制,components/QuestionId.vue)、股票、题问的那天(不带图的选择题没有这两样)、pattern、题型,选择题再跟一句关于哪件事
  *   (题开着时这句只在答题那一格里显示整句,行头不重复);
  *   按要紧排,前几道摆开、其余折在 more 后面(D3);
  * - 点一行:贴着图的落到那张图(compare、当前日竖线停在那天),行下面摆开答题的那一格。
@@ -247,6 +249,7 @@ import { useViewStore } from '../stores/view'
 import ChartRefText from './ChartRefText.vue'
 import { landTip } from './landTip'
 import PatternNames from './PatternNames.vue'
+import QuestionId from './QuestionId.vue'
 import RemarkItem from './RemarkItem.vue'
 import { bi, biJoin, tipText, type Bi } from '../i18n/tipText'
 

@@ -939,7 +939,7 @@ def test_progress_fixes_equal_what_the_brief_says(w, client):
 
 def test_progress_lists_what_is_being_fixed_and_what_waits(w, client):
     """/progress 的 fix_items:还在修的写它说的事——他说的、代理找的是原话照字面(原话里的编号也不动),挪出来的是为什么
-    挪,数出来的是脚本写的说明;他说的排在前面;cost 去掉记录编号。待合的写修好后给他看的那句、原话放 quote,没写那句
+    挪,数出来的是脚本写的说明;他说的排在前面;cost 去掉记录编号(题号留着,页面上有)。待合的写修好后给他看的那句、原话放 quote,没写那句
     时直接写它说的事。毛病编号、对话记录的位置不给页面。"""
     spotted, counted, moved = w.bug(tb.SPOTTED), w.bug(tb.COUNTED), w.bug(tb.MOVED_OUT)
     said = w.bug(quote="反馈 f-pc-92 那处不对\n怎么回事")
@@ -952,7 +952,7 @@ def test_progress_lists_what_is_being_fixed_and_what_waits(w, client):
     assert r.json()["fix_items"] == {
         "fixing": [
             {"source": "said", "text": "反馈 f-pc-92 那处不对\n怎么回事", "quote": None, "cost": None},
-            {"source": "moved_out", "text": "题的检查判错", "quote": None, "cost": None},
+            {"source": "moved_out", "text": "题 q-pc-3 的检查判错", "quote": None, "cost": None},
             {"source": "spotted", "text": UNJUDGED, "quote": None,
              "cost": "又出现一次（先前记在另一条；这次更早）：多问一句反馈的事"},
             {"source": "counted", "text": "没答的题连着两轮涨", "quote": None, "cost": None}],

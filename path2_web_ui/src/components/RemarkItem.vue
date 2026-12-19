@@ -8,6 +8,7 @@
         <span class="num">{{ chart.date }}</span>
       </template>
       <span class="key" data-testid="remark-pin" :title="tipText(PIN_TIP[pin])">{{ pin }}</span>
+      <QuestionId v-if="remark.question" :id="remark.question" data-testid="remark-question-id" />
       <span v-if="topic" class="ann-biz clip" data-testid="remark-topic">{{ topic }}</span>
     </div>
     <template v-if="withHead && asked">
@@ -56,7 +57,7 @@
  *   旁注(画在题下面时是固定的一格 next_round:这一处这一轮没处理、下一轮处理;单列时小标题已写了,只留行头),没有 wrong;
  * - wrong:点了记一个「不对」(按下的样子),再点撤回;下一轮 annotation-round 照它把这一处改回去,说明就不再贴着;
  * - withHead:说明一览里(答题那一块)带一行头,写它贴着的那张图(股票、日子)、贴在哪(question / feedback / sample /
- *   chart)和那道题关于哪件事,点头落到那张图;贴在题旁的另带题干(text)与他的作答(answer:他点的选项原文,或作答的值;
+ *   chart)、那道题的题号(点一下复制)和它关于哪件事,点头落到那张图;贴在题旁的另带题干(text)与他的作答(answer:他点的选项原文,或作答的值;
  *   还没答为 null),他不必记得那道题问的是什么。画在还摆着的那道题下面、侧栏 feedback 页里贴在那条反馈下面的,不带头。
  * 说明与题干里提到的「股票 + 日期」能点,跳到那张图(components/ChartRefText.vue)。
  * 说明的字是会话写的业务话:正常字体、浅灰底;字段名、按钮是程序固定文字:等宽(界面文字风格)。
@@ -67,6 +68,7 @@ import { useQuestionsStore } from '../stores/questions'
 import { useRemarksStore } from '../stores/remarks'
 import { bi, tipText, type Bi } from '../i18n/tipText'
 import ChartRefText from './ChartRefText.vue'
+import QuestionId from './QuestionId.vue'
 
 const props = withDefaults(defineProps<{ remark: Remark; withHead?: boolean }>(), { withHead: false })
 const rs = useRemarksStore()
