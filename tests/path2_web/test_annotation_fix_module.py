@@ -103,6 +103,26 @@ def test_sync_reverts_the_fix_that_conflicts_with_the_work_branch(env):
     assert list(tool_bugs.live_fix_commits(env.wt, ["fixes"]).values()) == [[b2]]
 
 
+def test_sync_keeps_a_fix_that_only_fits_after_the_one_before_it(env):
+    """后一条修改接在前一条后面:单独拿去和工作分支试会冲突,照先后一条接一条试就合得上,不撤它;真和工作分支冲突的
+    那条照撤,接在它后面的也撤(前一条没了,它合不上)。"""
+    b1, b2, b3, b4 = (_bug(env) for _ in range(4))
+    _fix_commit(env, b1, "一(修过)\n二\n三\n")
+    c2 = _fix_commit(env, b2, "一(修过,又修)\n二\n三\n")
+    c3 = _fix_commit(env, b3, "一(修过,又修)\n二\n三(修过)\n")
+    c4 = _fix_commit(env, b4, "一(修过,又修)\n二\n三(修过,又修)\n")
+    (env.main / "a.txt").write_text("一\n二\n三(他改的)\n", encoding="utf-8")
+    _git(env.main, "commit", "-qam", "工作分支后来的改动")
+    alone = subprocess.run(["git", "-C", str(env.wt), "merge-tree", "--write-tree", f"--merge-base={c2}^", "work", c2],
+                           capture_output=True, text=True)
+    assert alone.returncode == 1                                   # 单独试确实冲突
+    assert fix.conflicting(env.wt, "fixes", "work") == [(c3, [b3]), (c4, [b4])]
+    code, _ = fix.sync(env.wt, env.rounds, RUN, "pc")
+    assert code == 0 and (env.wt / "a.txt").read_text(encoding="utf-8") == "一(修过,又修)\n二\n三(他改的)\n"
+    assert [tool_bugs.get(env.rounds, b)["status"] for b in (b1, b2, b3, b4)] == (
+        [tool_bugs.RECORDED] * 2 + [tool_bugs.UNFIXABLE] * 2)
+
+
 def test_sync_without_new_work_and_push(env):
     b = _bug(env)
     _fix_commit(env, b, "一(修过)\n二\n三\n")

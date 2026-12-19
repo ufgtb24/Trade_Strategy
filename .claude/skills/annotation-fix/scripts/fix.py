@@ -13,7 +13,7 @@ start:核对环境里有修的运行的标记、当前检出的是修的分支(�
   的提交(这一次的起点)、工作分支、交给找毛病代理的 round 文件(轮次目录里最近交还的那一轮,主目录的绝对路径;一轮都
   没交还过的打印「无」)、没修完的条目数。
 sync:把工作分支合进修的分支(交出去之前合进最新的改动再验,spec §5.5)。合进来了新提交的打印「要重验」;合不进的,
-  逐个看修的分支上还没合进工作分支的修改提交,单独挑到工作分支上会冲突的,在修的分支上 git revert 撤掉、毛病记录
+  把修的分支上还没合进工作分支的修改提交照先后一条接一条地往工作分支上试合,合不上的在修的分支上 git revert 撤掉、毛病记录
   记成修不了(说明写合进哪个分支时冲突)、打印出来,再合一次;还合不进就放弃这次合并、以 1 退出(这一批这次不交)。
 push:把修的分支推到远端 origin(不开 PR);推不上打印原因、以 1 退出(下一次运行再推)。
 """
@@ -100,12 +100,18 @@ def stale(repo: Path, branch: str, base: str, open_ids: set) -> list[str]:
 
 
 def conflicting(repo: Path, branch: str, base: str) -> list[tuple[str, list[str]]]:
-    """修的分支上还没合进 base 的修改提交里,单独挑到 base 上会冲突的 [(提交号, 毛病编号)]。"""
-    out = []
+    """修的分支上还没合进 base 的修改提交里,合不进 base 的 [(提交号, 毛病编号)],旧的在前。照合并脚本的先后
+    (tool_fixes.apply)一条接一条地试,试合的结果攒在临时提交上、不动任何分支:后一条常接在前一条后面,单独拿去和 base
+    试会冲突,那不算合不进。合不上的跳过,接在它后面的也就合不上、一起报。"""
+    cur, out = base, []
     for sha, ids in tool_fixes.pending_fixes(repo, [branch], head=base):
-        r = _git(repo, "merge-tree", "--write-tree", f"--merge-base={sha}^", base, sha, check=False)
-        if r.returncode != 0:
+        r = _git(repo, "merge-tree", "--write-tree", f"--merge-base={sha}^", cur, sha, check=False)
+        if r.returncode == 1:
             out.append((sha, ids))
+            continue
+        if r.returncode != 0:                  # 不是冲突,是 git 自己出错:不能当成合不进去撤它
+            raise SystemExit(f"试合 {sha[:12]} 出错:{r.stderr.strip()}")
+        cur = _git(repo, "commit-tree", r.stdout.split()[0], "-p", cur, "-m", f"试合 {sha[:12]}").stdout.strip()
     return out
 
 
