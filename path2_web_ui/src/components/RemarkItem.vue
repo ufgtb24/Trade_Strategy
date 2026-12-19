@@ -13,7 +13,7 @@
     <template v-if="withHead && asked">
       <div v-if="askedText" class="kv">
         <span class="key" :title="tipText(TEXT_TIP)">text</span>
-        <span class="ann-biz say" data-testid="remark-question-text">{{ askedText }}</span>
+        <ChartRefText class="ann-biz say" data-testid="remark-question-text" :text="askedText" :pattern="remark.pattern" :context="words" />
       </div>
       <div class="kv">
         <span class="key" :title="tipText(ANSWER_TIP)">answer</span>
@@ -25,11 +25,11 @@
     <template v-if="remark.kind === 'read_as'">
       <div class="kv">
         <span class="key" :title="tipText(READ_TIP)">read_as</span>
-        <span class="ann-biz say" data-testid="remark-read">{{ remark.read }}</span>
+        <ChartRefText class="ann-biz say" data-testid="remark-read" :text="remark.read" :pattern="remark.pattern" :context="words" />
       </div>
       <div class="kv">
         <span class="key" :title="tipText(CHANGE_TIP)">change</span>
-        <span class="ann-biz say" data-testid="remark-change">{{ remark.change }}</span>
+        <ChartRefText class="ann-biz say" data-testid="remark-change" :text="remark.change" :pattern="remark.pattern" :context="words" />
       </div>
     </template>
     <template v-else-if="remark.kind === 'deferred'">
@@ -39,7 +39,7 @@
     </template>
     <div v-else class="kv">
       <span class="key" :title="tipText(REMARK_TIP)">remark</span>
-      <span class="ann-biz say" data-testid="remark-text">{{ remark.text }}</span>
+      <ChartRefText class="ann-biz say" data-testid="remark-text" :text="remark.text" :pattern="remark.pattern" :context="words" />
     </div>
     <div v-if="canBeWrong(remark)" class="row">
       <button type="button" :class="['ann-btn', { on: !!rs.wrongOf(remark) }]" data-testid="remark-wrong"
@@ -58,6 +58,7 @@
  * - withHead:说明一览里(答题那一块)带一行头,写它贴着的那张图(股票、日子)、贴在哪(question / feedback / sample /
  *   chart)和那道题关于哪件事,点头落到那张图;贴在题旁的另带题干(text)与他的作答(answer:他点的选项原文,或作答的值;
  *   还没答为 null),他不必记得那道题问的是什么。画在还摆着的那道题下面、侧栏 feedback 页里贴在那条反馈下面的,不带头。
+ * 说明与题干里提到的「股票 + 日期」能点,跳到那张图(components/ChartRefText.vue)。
  * 说明的字是会话写的业务话:正常字体、浅灰底;字段名、按钮是程序固定文字:等宽(界面文字风格)。
  */
 import { computed } from 'vue'
@@ -65,6 +66,7 @@ import { canBeWrong, pinOf, type Remark, type RemarkPin } from '../annotate/rema
 import { useQuestionsStore } from '../stores/questions'
 import { useRemarksStore } from '../stores/remarks'
 import { bi, tipText, type Bi } from '../i18n/tipText'
+import ChartRefText from './ChartRefText.vue'
 
 const props = withDefaults(defineProps<{ remark: Remark; withHead?: boolean }>(), { withHead: false })
 const rs = useRemarksStore()
@@ -102,6 +104,11 @@ const askedText = computed(() => {
   return (q && 'text' in q && q.text) || (q && 'about' in q && q.about) || null
 })
 const chart = computed(() => rs.chartOf(props.remark))
+/** 说明与它贴着的那道题的字连起来:省了年份的日期照它补(annotate/chartRefs.ts)。 */
+const words = computed(() => {
+  const r = props.remark
+  return [askedText.value, ...(r.kind === 'read_as' ? [r.read, r.change] : 'text' in r ? [r.text] : [])].filter(Boolean).join('\n')
+})
 /** 贴在题旁的:那道题关于哪件事(选择题、起草题的 topic);其余没有。 */
 const topic = computed(() => {
   const q = props.remark.question ? qs.all.find(x => x.pattern === props.remark.pattern && x.id === props.remark.question)

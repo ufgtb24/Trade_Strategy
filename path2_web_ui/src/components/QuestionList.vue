@@ -20,8 +20,10 @@
 
     <div v-for="q in qs.visible" :key="`${q.pattern}/${q.id}`" :class="['q', { current: isCurrent(q) }]"
          data-testid="question-row" :data-question="q.id" :data-symbol="chartOf(q)?.symbol" :data-date="chartOf(q)?.date">
-      <div class="head" :title="tipText(chartOf(q) ? ROW_TIP : ROW_BARE_TIP)" @click="qs.select(q)">
-        <template v-if="chartOf(q)">
+      <div class="head" :title="tipText(headTip(q))" @click="onHead(q)">
+        <button v-if="chartOf(q) && isCurrent(q)" type="button" class="back" data-testid="question-chart" :title="tipText(BACK_TIP)"
+                @click.stop="backTo(q)">{{ chartOf(q)!.symbol }} <span class="num">{{ chartOf(q)!.date }}</span></button>
+        <template v-else-if="chartOf(q)">
           <span class="chip">{{ chartOf(q)!.symbol }}</span>
           <span class="num">{{ chartOf(q)!.date }}</span>
         </template>
@@ -34,9 +36,9 @@
         <template v-if="isChoice(q)">
           <div class="kv">
             <span class="key" :title="tipText(TOPIC_TIP)">topic</span>
-            <span class="ann-biz say" data-testid="question-topic">{{ q.topic }}</span>
+            <ChartRefText class="ann-biz say" data-testid="question-topic" :text="q.topic" :pattern="q.pattern" :context="wordsOf(q)" />
           </div>
-          <div class="ann-biz say" data-testid="question-text">{{ q.text }}</div>
+          <ChartRefText class="ann-biz say" data-testid="question-text" :text="q.text" :pattern="q.pattern" :context="wordsOf(q)" />
           <div class="opts">
             <button v-for="o in optionOrder(q)" :key="o.key" type="button"
                     :class="['ann-btn', 'word', 'opt', { on: qs.draft.choice === 'option' && qs.draft.option === o.key }]"
@@ -98,7 +100,7 @@
         </template>
 
         <template v-else-if="isDay(q)">
-          <div v-if="q.text" class="ann-biz say" data-testid="question-text">{{ q.text }}</div>
+          <ChartRefText v-if="q.text" class="ann-biz say" data-testid="question-text" :text="q.text" :pattern="q.pattern" :context="wordsOf(q)" />
           <div class="kv">
             <span class="key" :title="tipText(FEEDBACK_TIP)">feedback</span>
             <span class="num" data-testid="day-marked" :title="tipText(MARKED_TIP)">{{ spanOf(q.marked[0], q.marked[1]) }}</span>
@@ -111,7 +113,7 @@
           </div>
           <div v-for="w in q.features ?? []" :key="w.id" class="kv" data-testid="day-feature">
             <span class="chip" :title="tipText(FEATURE_TIP)">{{ w.name }}</span>
-            <span class="ann-biz say" data-testid="day-feature-definition">{{ w.definition || '—' }}</span>
+            <ChartRefText class="ann-biz say" data-testid="day-feature-definition" :text="w.definition || '—'" :pattern="q.pattern" />
           </div>
           <div class="row">
             <button v-for="c in DAY_CHOICES" :key="c" type="button" :class="['ann-btn', { on: qs.draft.choice === c }]"
@@ -125,10 +127,10 @@
         </template>
 
         <template v-else>
-          <div v-if="q.text" class="ann-biz say" data-testid="question-text">{{ q.text }}</div>
+          <ChartRefText v-if="q.text" class="ann-biz say" data-testid="question-text" :text="q.text" :pattern="q.pattern" :context="wordsOf(q)" />
           <div v-if="q.about" class="kv">
             <span class="key" :title="tipText(ABOUT_TIP)">about</span>
-            <span class="ann-biz say" data-testid="question-about">{{ q.about }}</span>
+            <ChartRefText class="ann-biz say" data-testid="question-about" :text="q.about" :pattern="q.pattern" :context="wordsOf(q)" />
           </div>
 
           <div class="row">
@@ -167,7 +169,7 @@
                 :title="tipText(PROBLEM_TIP[p])">{{ p === 'not_bought' || p === 'no_family' ? p : `need ${p}` }}</span>
         </div>
         <div v-if="qs.landProblem" class="row">
-          <span class="key need" data-testid="question-land-problem" :title="tipText(landTip)">compare_unavailable</span>
+          <span class="key need" data-testid="question-land-problem" :title="tipText(landTip(qs.landProblem))">compare_unavailable</span>
         </div>
       </div>
       <RemarkItem v-for="r in rs.onQuestion(q)" :key="`${r.pattern}/${r.id}`" :remark="r" />
@@ -218,6 +220,8 @@
  * - annotation-round 改版时贴在页面上的说明(components/RemarkItem.vue):贴在还摆着的题旁的,画在那道题下面;其余的在题
  *   下面的 remarks 一览(新写的在前),每条带它贴着的那张图与贴在哪,贴在答过的题旁的另带题干与他的作答;读错了点 wrong。
  *   这一轮没处理、下一轮处理的几处(答过的题、样本、图上的某一天)单列成 next_round,不进 remarks;反馈的不列(stores/remarks.ts)。
+ * 题面里提到的「股票 + 日期」能点(components/ChartRefText.vue;起草题不做):跳到那张图,题照开着、已填的不变;开着的题行头的
+ * 股票、日期也能点,回到这道题自己的图。
  * 题面的字(text、about)是会话写的业务话:正常字体、浅灰底;按钮、字段名是程序固定文字:等宽(界面文字风格)。
  */
 import { computed } from 'vue'
@@ -229,6 +233,10 @@ import {
 import { useAnnotationStore } from '../stores/annotation'
 import { useQuestionsStore, type QuestionsStatus } from '../stores/questions'
 import { useRemarksStore } from '../stores/remarks'
+import { useDirectLinkStore } from '../stores/directLinks'
+import { useViewStore } from '../stores/view'
+import ChartRefText from './ChartRefText.vue'
+import { landTip } from './landTip'
 import PatternNames from './PatternNames.vue'
 import RemarkItem from './RemarkItem.vue'
 import { bi, biJoin, tipText, type Bi } from '../i18n/tipText'
@@ -236,6 +244,7 @@ import { bi, biJoin, tipText, type Bi } from '../i18n/tipText'
 const qs = useQuestionsStore()
 const ann = useAnnotationStore()
 const rs = useRemarksStore()
+const view = useViewStore()
 
 const LATER_CHOICES = ['drop', 'later'] as const
 
@@ -253,6 +262,7 @@ const EMPTY_TIP = bi('no question waiting for you: every question annotation-rou
 const ROW_TIP = bi('click to open this chart in compare (the current-day line on the day asked) and answer here; click again to fold',
                    '点开：落到这张图的 compare（当前日竖线停在题问的那天），在这里答；再点收起')
 const ROW_BARE_TIP = bi('click to answer here (this question has no chart); click again to fold', '点开：在这里答（这道题不带图）；再点收起')
+const BACK_TIP = bi('click to go back to the chart of this question; what you filled in here stays', '点开：回到这道题的图；这里已填的不变')
 const TYPE_TIP: Record<Question['type'], Bi> = {
   buy: bi('buy: should this day be bought? (the app buys on this day)', 'buy：这天该不该买？（app 在这天买了）'),
   reading: bi('reading: your words can be read two ways with different results, or do not cover this case: which way should it go?',
@@ -371,14 +381,23 @@ const bought = computed(() => !!qs.ranges?.point)
 function choiceTip(c: 'yes' | 'no' | 'other'): Bi {
   return bought.value ? CHOICE_TIP[c] : biJoin([CHOICE_TIP[c], ' · ', NOT_BOUGHT_TIP])
 }
-const landTip = computed<Bi | null>(() => {
-  const p = qs.landProblem
-  if (!p) return null
-  const head = bi('could not open this chart in compare: ', '没能落到这张图的 compare：')
-  if (p.code === 'compare_unavailable') return biJoin([head, p.reason])
-  if (p.code === 'not_found') return biJoin([head, bi(`${p.kind} not found: `, `找不到 ${p.kind}：`), p.id])
-  return biJoin([head, p.raw])
-})
+/** 一道题的字连起来:题面里省了年份的日期照它补(annotate/chartRefs.ts)。 */
+const wordsOf = (q: Question): string => ['topic', 'text', 'about'].map(k => (q as unknown as Record<string, unknown>)[k] ?? '').join('\n')
+/** 回到开着的那道题自己的图(点题面里的股票日期会换图):题不收起,已填的不变。 */
+async function backTo(q: Question): Promise<void> {
+  const c = chartOf(q)
+  if (!c) return
+  const problem = await useDirectLinkStore().openCompare({ kind: 'compare', symbol: c.symbol, date: c.date, pattern: q.pattern })
+  if (isCurrent(q)) qs.landProblem = problem
+}
+/** 题开着,图却停在别的股票上(落不成的不算)。 */
+const away = (q: Question): boolean => isCurrent(q) && !qs.landProblem && !!chartOf(q) && view.symbol !== chartOf(q)!.symbol
+/** 点题头:没开的打开,开着的收起;开着、但图在别的股票上时先回到它的图(收起会丢掉已填的)。 */
+function onHead(q: Question): void {
+  if (away(q)) void backTo(q)
+  else void qs.select(q)
+}
+const headTip = (q: Question): Bi => (!chartOf(q) ? ROW_BARE_TIP : away(q) ? BACK_TIP : ROW_TIP)
 /** 附的那句里按名字认到的特征(自动匹配,同反馈原话的认法)。 */
 const refs = computed<string[]>(() => {
   const st = ann.state
@@ -406,6 +425,9 @@ const refs = computed<string[]>(() => {
 .row { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
 .kv { display: flex; align-items: baseline; gap: 6px; }
 .gap { width: 10px; }
+/* 开着的题行头的股票、日期:和题面里能点的股票日期一个样子(白底带边) */
+.back { padding: 0 4px; border: 1px solid var(--line-strong); border-radius: 3px; background: #fff; font: inherit; color: var(--ink); cursor: pointer; }
+.back:hover { border-color: var(--ink); }
 .num { font-variant-numeric: tabular-nums; }
 .chip { padding: 0 4px; border-radius: 2px; background: var(--chip-bg); }
 .say { white-space: pre-wrap; max-width: 36em; }

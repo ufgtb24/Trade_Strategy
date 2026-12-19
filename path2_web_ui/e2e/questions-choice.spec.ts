@@ -20,6 +20,7 @@ import { MACHINE, REPO, routeTo, settled, startBackend, stopBackend, type Backen
  * 2. 第一道(带图):落到 compare、当前日竖线停在那天;点不是推荐的那个选项、附一句带特征名「派发」的话(refs 列出 派发)
  *    → save;截图(答题那一格)。第二道(不带图):图不动、没有落图的毛病,点推荐的选项 → save。第三道 drop 附一句,
  *    第四道 later → save;页签上数 7;刚答那一行显示选项原文。
+ *    存之前点题面里的「AAPL 2024-05-10」:图换成那张,题照开着、附的话还在;点题头、点行头的股票日期都回到第一道的图。
  * 3. 会话侧命令读回四条:choice(选项键、选项原文、附话)、choice、drop(附话)、later;时刻到秒、机器名 e2e。
  * 4. 第五道点一个选项存下,undo 撤回,它又摆回来;读回仍是四条。
  *
@@ -41,7 +42,7 @@ const MAPPING = [
 ].join('\n')
 const TYPES = ['reading', 'supersession', 'granularity', 'placement', 'cap', 'collision', 'orphan', 'escalation',
                'deferral', 'fix', 'chat']
-const FIRST = { topic: '你 11-17 说的「上方有前高」', text: '前高按哪段看？',
+const FIRST = { topic: '你 11-17 说的「上方有前高」', text: '前高按哪段看？和 AAPL 2024-05-10 那次比。',
                 options: ['按阶跃冲高时看：这几天不再买', '按之前的下跌横盘里看：照旧买', '两段都看'], rec: 'b' }
 const NOTE = '横盘里那段在派发'
 
@@ -153,6 +154,21 @@ test.describe('选择题(new_step + 手写 mapping)', () => {
     await card(page).getByTestId('question-note').fill(NOTE)
     await expect(card(page).getByTestId('question-refs')).toContainText('派发')
     await expect(card(page).getByTestId('question-save')).toBeEnabled()
+
+    // ── 点题面里的股票日期:换到那张图,题照开着、已填的不变;点题头回到这道题自己的图(不收起),再点行头的股票日期也回 ──
+    const at = () => page.evaluate(() => {
+      const v = (window as any).__e2e.view
+      return [v.mode, v.symbol, v.currentDay === null ? null : v.barDates[v.currentDay]]
+    })
+    for (const back of [rows(page).nth(0).getByTestId('question-type'), rows(page).nth(0).getByTestId('question-chart')]) {
+      await card(page).getByTestId('question-text').getByTestId('chart-ref').click()
+      await expect.poll(at, { timeout: 60_000 }).toEqual(['compare', 'AAPL', '2024-05-10'])
+      await expect(card(page).getByTestId('question-note')).toHaveValue(NOTE)
+      await back.click()
+      await expect.poll(at, { timeout: 60_000 }).toEqual(['compare', SYMBOL, DAY])
+      await expect(card(page).getByTestId('question-note')).toHaveValue(NOTE)
+      await expect(card(page).getByTestId('question-save')).toBeEnabled()
+    }
     await shot(testInfo, page.getByTestId('finder-page-questions'), 'questions-choice-card.png')
     await card(page).getByTestId('question-save').click()
     await settled(page)
