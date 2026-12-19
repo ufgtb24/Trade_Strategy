@@ -65,6 +65,7 @@ def _git(repo: Path, *args: str) -> str:
 
 def _commit(repo: Path, files: dict, subject: str, bug: str | None = None) -> str:
     for name, text in files.items():
+        (repo / name).parent.mkdir(parents=True, exist_ok=True)
         (repo / name).write_text(text, encoding="utf-8")
         _git(repo, "add", name)
     _git(repo, "commit", "-q", "-m", subject, *(["-m", tb.trailer_line(bug)] if bug else []))
@@ -358,6 +359,59 @@ def test_open_round_refuses_merge_and_revert(w):
     assert w.effective() == {a}
 
 
+def test_open_round_still_takes_fixes_that_only_touch_the_page(w):
+    """一轮进行中:说明只列只改页面的,其余一句带过;只合、只撤只改页面的。接在一条要等的后面、单独合不上的只改页面的那条
+    也留下,不记成修不了;要他定的不在这时摆成题。交还之后其余照先后全合进来。"""
+    page = w.fixed(files={"path2_web_ui/a.vue": "a\n", ".test-suite-e2e": "x\n"})
+    both = w.fixed(files={"path2_web_ui/b.vue": "b\n", "skill.md": "第一行\n第二行改了\n第三行\n"})
+    after = w.fixed(files={"path2_web_ui/b.vue": "b2\n"})
+    asked = w.bug()
+    w.mark(asked, tb.ASKED, summary="要不要每轮多问你一题", tier="question")
+    R = _round(w.rounds, "other_p")
+    br = w.brief()
+    assert br.text.startswith("这几处只改页面，这一轮里就能合。") and "没保存的会丢" in br.text
+    assert br.text.endswith("另有 1 条修好了，动到会话的规则或检查，等这一轮交还后再合。\n") and "要你定的" not in br.text
+    assert [it["bug"] for it in br.record["items"]] == [page, after]
+    out = w.apply(br)
+    assert out.done == [page] and out.held == [(after, "单独合不上")] and out.failed == [] and w.effective() == {page}
+    assert out.to_him == ["第 2 条单独合不上，等这一轮交还后再合"]
+    assert tb.get(w.rounds, after)["status"] == tb.FIXED
+    tf.decline(w.repo, w.rounds, page, "不对", machine="pc")
+    assert tf.revert(w.repo, w.rounds, machine="pc").done == [page] and w.effective() == set()
+
+    br = w.brief()                                                  # 剩下那条只改页面的照样先列
+    with pytest.raises(tf.Refused, match="只合得了只改页面的"):
+        tf.apply(w.repo, w.rounds, _rules_only(w, br, both), machine="pc")
+    R.with_name(f"{R.stem}.handback.md").write_text("交还\n", encoding="utf-8")
+    br = w.brief()
+    assert br.text.startswith("工具修好了这些，你回「好」我就合进来；") and "要你定的" in br.text
+    out = w.apply(br)
+    assert out.done == [both, after] and out.held == [] and w.effective() == {both, after}
+
+    tf.decline(w.repo, w.rounds, both, "不对", machine="pc")        # 动到规则的:一轮进行中不撤
+    _round(w.rounds, "other_p", "2026-12-15-1")
+    with pytest.raises(tf.Refused, match="只撤得了只改页面的"):
+        tf.revert(w.repo, w.rounds, machine="pc")
+
+
+def _rules_only(w, br: tf.Brief, bug: str) -> str:
+    """把说明记录改成只列 bug 这一条(两轮之间给过他、他拖到一轮进行中才回话的样子);返回说明编号。"""
+    path = tb.bug_dir(w.rounds) / f"{br.record['id']}{tf.BRIEF_SUFFIX}"
+    rec = json.loads(path.read_text(encoding="utf-8"))
+    sha = next(s for s, ids in tf.pending_fixes(w.repo, tf.source_refs(w.repo)) if ids == [bug])
+    rec["items"] = [{**rec["items"][0], "bug": bug, "commits": [sha]}]
+    path.write_text(json.dumps(rec, ensure_ascii=False), encoding="utf-8")
+    return br.record["id"]
+
+
+def test_brief_says_reopening_only_when_a_round_is_being_opened(w):
+    """记了开轮:合进来再开轮;没记(他说「把修好的合进来」):只说合进来,不提开轮。"""
+    w.fixed()
+    assert w.brief().text.startswith("工具修好了这些，你回「好」我就合进来；")
+    rs.mark_opened(w.rounds, P, machine="pc")
+    assert w.brief().text.startswith("两轮之间工具修好了这些，你回「好」我就合进来再开轮；")
+
+
 # ---------------------------------------------------------------- 开头说明
 
 def test_brief_gives_every_record_a_place_without_internal_words(w):
@@ -396,7 +450,7 @@ def test_brief_gives_every_record_a_place_without_internal_words(w):
               "以前在左栏底下，以后在右栏顶上", "这类毛病要修，就得让工具每轮多问你一题——做（推荐）还是先不做？",
               "按特征名挂话那处还没修好（下次再试）", "切法那处修不了，要另开一件事（不再自动修）",
               "查下来是我判错了", "另修了 1 处内部问题。", "另有 1 处内部问题这次没修好。",
-              "上次记的另外 1 条还在修，修好了下次开轮再说。", "修的时候你的标注里改了或没了这几批", "那一次修的改动不合；要不要照运行前的样子恢复由你定"):
+              "上次记的另外 1 条还在修。", "修的时候你的标注里改了或没了这几批", "那一次修的改动不合；要不要照运行前的样子恢复由你定"):
         assert s in text, s
     assert "对话里的一处说法" not in text and "不要的这条" not in text and "被挡的这条" not in text
     assert re.search(r"pc 上 \d\d-\d\d \d\d:\d\d 存的 2 批", text)
@@ -465,7 +519,7 @@ def test_notice_without_summary_and_said_fallback(w):
 def test_only_still_fixing_says_one_line_and_keeps_no_record(w):
     w.bug()
     br = w.brief()
-    assert br.text == "上次记的 1 条还在修，修好了下次开轮再说。\n" and br.record is None
+    assert br.text == "上次记的 1 条还在修。\n" and br.record is None
 
 
 # ---------------------------------------------------------------- 第三档:成题、他答了怎么记

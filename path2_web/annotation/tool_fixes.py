@@ -30,8 +30,12 @@ status_line 是给续跑的一行事实。他不碰 git。
 - unfixable(每修不了一次)、unfounded:开头说明里一句带过(修的模块写的那句,没写就用它写的原因),同一状态说过一次
   不再说。
 
-只在没有开着的轮时合、时撤(spec §0「一轮进行中不换规矩」)
---------------------------------------------------------
+什么时候合、什么时候撤
+----------------------
+两轮之间随时,不用先开轮。有开着的轮时只合、只撤只改页面的(page_only:提交改的文件全在页面那一边),动到会话的规则、脚本、
+后端的留到交还之后:一轮前后按两套规矩做,题照旧规矩出、交还照新规矩查,改前改后的对比也分不清是 app 变了还是工具变了。
+是不是只改页面照提交改的文件认,不由会话说。brief 这时也只列能合的那几条,其余一句带过、留给之后的说明;只改页面的
+那条接在一条要等的后面、单独合不上时同样留下,不算修不了。
 开着的轮 = 定格到交还。认法(open_rounds)在 path2_web/annotation/round_step.py,开头判断、挪出去、定格与这里共用
 一处:轮次目录里任一 pattern 下有 round 文件(`<YYYY-MM-DD>-<n>.json`),同名的交还记录(.handback.md)与旧流程的报告
 (.report.md)都没有,就算开着。skill 与会话侧代码各 pattern 共用,所以任一 pattern 开着都不合、不撤。
@@ -113,7 +117,7 @@ import json
 import os
 import re
 import subprocess
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Iterable, Mapping, NamedTuple, Optional
 
@@ -124,6 +128,8 @@ SCHEMA = 1
 FIX_BRANCH = "annotation-tool-fixes"     # 修的分支(spec D22 候选名);修的模块在它上面提交、推到 REMOTE
 REMOTE = "origin"
 BRIEF_SUFFIX = ".brief"
+PAGE_DIR = "path2_web_ui/"                # 页面的代码与测试都在它下面(page_only)
+PAGE_TESTS = ".test-suite-e2e"            # 页面测试的清单(scripts/e2e_suite_manifest.py 生成)
 QUESTION_RANK = 5                        # 第三档摆成题时的要紧程度:不挡这一轮改 app,排在 app 的题后面(待验证)
 OPTIONS = ("做：照这样改工具", "先不做：这类毛病先留着，不改工具")   # 第三档的题,a 做、b 先不做;推荐哪个见 _recommend
 FETCH_TIMEOUT = 60
@@ -134,6 +140,7 @@ _SOURCE_LEAD = {tool_bugs.SAID: "你上次指出的", tool_bugs.MOVED_OUT: "上�
 _DEFERRAL_LEAD = "又出了毛病、改成问你的那一处"          # moved_out 里没挪、带 deferral 的
 _UNCLEAN_PLACE = "开头说明里的一句 "                        # 说明里查到内部词记成的那条毛病的键,后接毛病编号
 _UNCLEAN_WORDS = "有一句给你的说明夹了内部用语，没发出来"    # 那条毛病在页面上写的话(记下的原文是写给会话看的)
+_HELD = "动到会话的规则或检查"                              # 有开着的轮时先不合、先不撤的原因(给他看的话)
 _BRIEF_RE = re.compile(rf"(?:{MACHINE_PATTERN})-\d{{8}}T\d{{6}}\.\d{{3}}Z")
 _BATCH_RE = re.compile(rf"({MACHINE_PATTERN})-(\d{{8}}T\d{{6}}\.\d{{3}}Z)-[1-9]\d*")
 _IN_PROGRESS = ("MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "rebase-merge", "rebase-apply")
@@ -168,11 +175,12 @@ class Brief:
 @dataclass
 class Outcome:
     """apply / revert 的结果:done 是合进来(撤掉)的毛病编号,failed 是 [(毛病编号, 原因)],placed 是摆成题的
-    {毛病编号: 题号},to_him 是要转告他的几句。"""
+    {毛病编号: 题号},to_him 是要转告他的几句,held 是有开着的轮、这次先不动的 [(毛病编号, 原因)](状态不变,之后再说)。"""
     done: list[str] = field(default_factory=list)
     failed: list[tuple[str, str]] = field(default_factory=list)
     placed: dict = field(default_factory=dict)
     to_him: list[str] = field(default_factory=list)
+    held: list[tuple[str, str]] = field(default_factory=list)
 
 
 class _Listed(NamedTuple):
@@ -212,7 +220,7 @@ class Standing:
 # ---------------------------------------------------------------- 开着的轮
 
 def open_rounds(rounds_dir: Path) -> list[str]:
-    """开着的轮(模块说明「只在没有开着的轮时合、时撤」):[「<pattern>/<round 文件名>」],按 pattern、文件名排。
+    """开着的轮(模块说明「什么时候合、什么时候撤」):[「<pattern>/<round 文件名>」],按 pattern、文件名排。
     认法在 path2_web/annotation/round_step.py(open_rounds),这里只换成给他看的写法。"""
     return [f"{f.parent.name}/{f.name}" for f in round_step.open_rounds(rounds_dir)]
 
@@ -221,7 +229,13 @@ def open_rounds(rounds_dir: Path) -> list[str]:
 def _refuse_if_open(rounds_dir: Path, what: str) -> None:
     rounds = open_rounds(rounds_dir)
     if rounds:
-        raise Refused([f"有开着的轮({'、'.join(rounds)}):一轮进行中不换规矩,交还之后再{what}"])
+        raise Refused([f"有开着的轮({'、'.join(rounds)}):这时只{what}得了只改页面的,动到规则、检查的交还之后再{what}"])
+
+
+def page_only(repo: Path, shas: Iterable[str]) -> bool:
+    """这几个提交是不是只改了页面(改的文件全在 PAGE_DIR 下;页面测试的清单随页面测试生成,也算)。一个文件也没改的不算。"""
+    files = [f for sha in shas for f in _git(repo, "show", "--name-only", "--format=", "-z", sha).stdout.split("\0") if f.strip()]
+    return bool(files) and all(f.startswith(PAGE_DIR) or f == PAGE_TESTS for f in files)
 
 
 # ---------------------------------------------------------------- 修的分支上的提交
@@ -269,7 +283,8 @@ def pending_fixes(repo: Path, refs: Iterable[str], head: str = "HEAD") -> list[t
 def brief(repo: Path, rounds_dir: Path, pattern: str, *, machine: str, tainted: Iterable[Tainted] = (),
           running_since: Optional[dt.datetime] = None, allowed: Optional[Iterable[str]] = None,
           now: Optional[dt.datetime] = None) -> Brief:
-    """开轮时给他看的那一小段(模块说明「开头说明」)。修的分支取 source_refs(要先取远端的,调用方先调 fetch);
+    """给他看的那一小段(模块说明「开头说明」):开轮时,或他说「把修好的合进来」时。有开着的轮时只列只改页面的(模块说明
+    「什么时候合、什么时候撤」)。修的分支取 source_refs(要先取远端的,调用方先调 fetch);
     tainted 是起修的运行报的批次清单变了的那几批;running_since 是正在跑的修的运行起的时刻(没有在跑的为 None):
     这之后才改成 fixed 的还没比过批次清单,算还在修、这次不合;allowed 是内部词检查额外放过的词(缺省 pattern 名与
     node 名)。有东西要他回话时存一份说明记录(Brief.record),并记下在等他回话(round_step.mark_waiting:开轮之后、
@@ -277,6 +292,16 @@ def brief(repo: Path, rounds_dir: Path, pattern: str, *, machine: str, tainted: 
     列不列、算不算还在修照 standing 认(GET /progress 顶层的两个数用同一个);这里只做写的那几件。"""
     ok_words = tuple(internal_words.allowed(pattern) if allowed is None else allowed)
     s = standing(repo, rounds_dir, tainted=tainted, running_since=running_since, allowed=ok_words)
+    held = 0
+    if open_rounds(rounds_dir):
+        now_ok = [x for x in s.listed if x.kind == tool_bugs.FIXED and page_only(repo, s.commits[x.entry["id"]])]
+        held = s.to_merge - len(now_ok)
+        s = replace(s, listed=now_ok, unclean=[], tainted=[], still=[])
+        head = "这几处只改页面，这一轮里就能合。页面可能会刷新、没保存的会丢，先保存，再回「好」我就合进来"
+    elif _opening(rounds_dir, pattern):
+        head = "两轮之间工具修好了这些，你回「好」我就合进来再开轮"
+    else:
+        head = "工具修好了这些，你回「好」我就合进来"
     lines = list(s.notes)
     if s.unclean:
         lines += [f"没进说明:{b} 给他看的那句{why}" for b, why in s.unclean]
@@ -284,7 +309,9 @@ def brief(repo: Path, rounds_dir: Path, pattern: str, *, machine: str, tainted: 
             tool_bugs.record_counted(rounds_dir, rnd=f"{pattern}/开轮前", step="开头说明", place=f"{_UNCLEAN_PLACE}{b}",
                                      text=f"修的模块写给他看的那句{why}", machine=machine, now=now)
         lines.append("这是修的模块写错了:已从这一次说明里拿掉、记成一条毛病,其余照常发;它留到修好那句之后的说明再说")
-    text, numbered = _compose(s.listed, s.tainted, s.fixing)
+    text, numbered = _compose(s.listed, s.tainted, s.fixing, head)
+    if held:
+        text += f"{'另有' if text else '有'} {held} 条修好了，动到会话的规则或检查，等这一轮交还后再合。\n"
     hits = internal_words.find(text, ok_words)
     if hits:          # 拼出来的固定说法本身不该有内部词;有就是本模块的毛病
         raise RuntimeError(f"开头说明里{internal_words.describe(hits)}")
@@ -305,6 +332,14 @@ def brief(repo: Path, rounds_dir: Path, pattern: str, *, machine: str, tainted: 
         extra = f",提交 {'、'.join(c[:10] for c in s.commits[x.entry['id']])}" if x.kind == tool_bugs.FIXED else ""
         lines.append(f"{where} → {x.entry['id']}({x.kind}{extra})")
     return Brief(text=text, lines=lines, unclean=s.unclean, record=record)
+
+
+def _opening(rounds_dir: Path, pattern: str) -> bool:
+    """是不是正在开轮(记了开轮、还没定格);开轮记号读不出按不是算。"""
+    try:
+        return round_step.pending_opened(rounds_dir, pattern) is not None
+    except ValueError:
+        return False
 
 
 def standing(repo: Path, rounds_dir: Path, *, tainted: Iterable[Tainted] = (),
@@ -413,8 +448,8 @@ def _told_words(e: dict) -> str:
     return "\n".join(words) or internal_words.without_records(e["cost"] or "")
 
 
-def _compose(listed: list[_Listed], tainted: list[Tainted], still: int) -> tuple[str, dict]:
-    """拼给他看的那一段;返回 (正文, {毛病编号: 序号})。"""
+def _compose(listed: list[_Listed], tainted: list[Tainted], still: int, head: str) -> tuple[str, dict]:
+    """拼给他看的那一段;head 是修好的那几条前面的一句(什么时候合)。返回 (正文, {毛病编号: 序号})。"""
     numbered: dict[str, int] = {}
     group: dict[tuple, list[_Listed]] = {}
     for x in listed:
@@ -430,8 +465,7 @@ def _compose(listed: list[_Listed], tainted: list[Tainted], still: int) -> tuple
     each, notice, inner = (group.get((tool_bugs.FIXED, k), []) for k in (_EACH, _NOTICE, _INNER))
     out: list[str] = []
     if each or notice or inner:
-        out.append("两轮之间工具修好了这些，你回「好」我就合进来再开轮"
-                   + ("；哪条不要，说「第几条不要」：" if each or notice else "："))
+        out.append(head + ("；哪条不要，说「第几条不要」：" if each or notice else "："))
         out += [numbered_line(x, f"{lead(x)}：{x.words}") for x in each]
         if notice:
             out.append("会动你已有东西的：")
@@ -456,7 +490,7 @@ def _compose(listed: list[_Listed], tainted: list[Tainted], still: int) -> tuple
         out.append(f"修的时候你的标注里改了或没了这几批：{_batches_said(t.batches)}。"
                    "那一次修的改动不合；要不要照运行前的样子恢复由你定。")
     if still:
-        out.append(f"上次记的{'另外 ' if out else ' '}{still} 条还在修，修好了下次开轮再说。")
+        out.append(f"上次记的{'另外 ' if out else ' '}{still} 条还在修。")
     return "\n".join(out) + ("\n" if out else ""), numbered
 
 
@@ -558,12 +592,12 @@ def status_line(repo: Path, rounds_dir: Path) -> str:
 def apply(repo: Path, rounds_dir: Path, brief_id: str, *, machine: str, now: Optional[dt.datetime] = None) -> Outcome:
     """他对说明 brief_id 回了话之后(不要的已 decline、对话里答了的题已 answer):把说明里列过、现在仍 fixed、还没生效
     的逐条合进来,没答的第三档摆成题,这份说明记成说过了,去掉这个 pattern 的等回话记号(round_step.clear_waiting:页头
-    回到第 2 步该 skill)。开着的轮、检出的分支变了、暂存区不空、要碰的文件不干净 → Refused,什么也不动(仍在等他)。"""
+    回到第 2 步该 skill)。有开着的轮时只合只改页面的,其余进 held、第三档不摆题;一条能合的也没有 → Refused。检出的
+    分支变了、暂存区不空、要碰的文件不干净 → Refused,什么也不动(仍在等他)。"""
     path = _brief_path(rounds_dir, brief_id)
     rec = _load_brief(path)
     if rec["replied"] is not None:
         raise Refused([f"说明 {brief_id} 已经处理过({rec['replied']['at']});要再合,重跑 brief"])
-    _refuse_if_open(rounds_dir, "合")
     branch = _branch(repo)
     if branch != rec["branch"]:
         raise Refused([f"主目录检出的分支从 {rec['branch']} 换成了 {branch}:重跑 brief,让他看这个分支要合什么"])
@@ -571,6 +605,12 @@ def apply(repo: Path, rounds_dir: Path, brief_id: str, *, machine: str, now: Opt
     effective = tool_bugs.effective_ids(repo, "HEAD")
     todo = [(it["bug"], it["commits"]) for it in rec["items"] if it["kind"] == tool_bugs.FIXED
             and entries.get(it["bug"], {}).get("status") == tool_bugs.FIXED and it["bug"] not in effective]
+    out, mid = Outcome(), bool(open_rounds(rounds_dir))
+    if mid:
+        out.held = [(b, _HELD) for b, shas in todo if not page_only(repo, shas)]
+        todo = [(b, shas) for b, shas in todo if page_only(repo, shas)]
+        if not todo:
+            _refuse_if_open(rounds_dir, "合")
     if todo:
         shas = [sha for _, xs in todo for sha in xs]
         _refuse_if_unsafe(repo, shas)
@@ -578,10 +618,11 @@ def apply(repo: Path, rounds_dir: Path, brief_id: str, *, machine: str, now: Opt
         pos = {sha: i for i, sha in enumerate(_git(repo, "rev-list", "--reverse", "--topo-order", "--no-merges",
                                                    *shas, "--not", "HEAD").stdout.split())}
         todo.sort(key=lambda t: min(pos.get(sha, len(pos)) for sha in t[1]))
-    out = Outcome()
     for bug, shas in todo:
         why = _pick(repo, shas)
-        if why:          # 合不进来的不进这一批,交回修的模块照最新的工作分支重修(否则每轮都请他批准一条合不进的)
+        if why and mid:         # 多半是接在一条要等的后面:交还后照先后一起合,不算修不了
+            out.held.append((bug, "单独合不上"))
+        elif why:          # 合不进来的不进这一批,交回修的模块照最新的工作分支重修(否则每轮都请他批准一条合不进的)
             out.failed.append((bug, why))
             tool_bugs.update(rounds_dir, bug, machine=machine, status=tool_bugs.UNFIXABLE, now=now,
                              note=f"合进 {branch} 时{why}:照最新的工作分支重修,重修前先在修的分支上撤掉旧提交")
@@ -591,19 +632,20 @@ def apply(repo: Path, rounds_dir: Path, brief_id: str, *, machine: str, now: Opt
     entries = {e["id"]: e for e in tool_bugs.read(rounds_dir).entries}
     for it in rec["items"]:
         e = entries.get(it["bug"])
-        if it["kind"] == tool_bugs.ASKED and e is not None and e["status"] == tool_bugs.ASKED:
+        if not mid and it["kind"] == tool_bugs.ASKED and e is not None and e["status"] == tool_bugs.ASKED:
             q = questions.place(rounds_dir, rec["pattern"], {
                 "type": "fix", "rank": QUESTION_RANK, "topic": f"{_local_day(now)} 开轮时问你的工具修改",
                 "text": _asked_text(e), "options": list(OPTIONS), "recommendation": _recommend(e)},
                 machine=machine, now=now)
             out.placed[e["id"]] = q["id"]
     rec["replied"] = {"at": _iso(now), "machine": machine, "merged": out.done,
-                      "not_merged": [{"bug": b, "why": w} for b, w in out.failed], "placed": out.placed}
+                      "not_merged": [{"bug": b, "why": w} for b, w in out.failed + out.held], "placed": out.placed}
     _replace(path, rec)
     round_step.clear_waiting(Path(rounds_dir) / rec["pattern"])      # 他回过话了:页头回到第 2 步该 skill
     numbers = {it["bug"]: it["n"] for it in rec["items"]}
     out.to_him = [f"第 {numbers[b]} 条没合进来：{w}" if numbers.get(b) else f"有一处内部问题的修改没合进来：{w}"
                 for b, w in out.failed]
+    out.to_him += [f"{f'第 {numbers[b]} 条' if numbers.get(b) else '有一处内部问题的修改'}{w}，等这一轮交还后再合" for b, w in out.held]
     return out
 
 
@@ -626,8 +668,8 @@ def _pick(repo: Path, shas: list[str]) -> Optional[str]:
 # check: verdict
 def revert(repo: Path, rounds_dir: Path, bug_ids: Optional[Iterable[str]] = None, *, machine: str) -> Outcome:
     """撤他说不对的:bug_ids 给了就撤这几条(每条要生效着、已记成 declined),不给就撤全部「declined、生效」的。
-    开着的轮、暂存区不空、要碰的文件不干净 → Refused,什么也不动;撤不掉的那条退回、报原因,其余照撤。"""
-    _refuse_if_open(rounds_dir, "撤")
+    有开着的轮时只撤只改页面的,其余进 held;一条能撤的也没有 → Refused。暂存区不空、要碰的文件不干净 → Refused,什么也
+    不动;撤不掉的那条退回、报原因,其余照撤。"""
     _branch(repo)
     entries = {e["id"]: e for e in tool_bugs.read(rounds_dir).entries}
     effective = tool_bugs.effective_ids(repo, "HEAD")
@@ -654,8 +696,13 @@ def revert(repo: Path, rounds_dir: Path, bug_ids: Optional[Iterable[str]] = None
     if reasons:
         raise Refused(reasons)
     plan.sort(key=lambda t: min((pos[s] for s in t[1]), default=len(pos)))     # 后合进来的先撤
-    _refuse_if_unsafe(repo, [s for _, shas in plan for s in shas])
     out = Outcome()
+    if open_rounds(rounds_dir):
+        out.held = [(b, _HELD) for b, shas in plan if not page_only(repo, shas)]
+        plan = [(b, shas) for b, shas in plan if page_only(repo, shas)]
+        if not plan:
+            _refuse_if_open(rounds_dir, "撤")
+    _refuse_if_unsafe(repo, [s for _, shas in plan for s in shas])
     for b, shas in plan:
         start = _head(repo)
         for sha in shas:
@@ -673,6 +720,7 @@ def revert(repo: Path, rounds_dir: Path, bug_ids: Optional[Iterable[str]] = None
         words = _summary(entries[b])
         out.to_him.append(f"你说不对的那条已撤掉：{words}" if words else "你说不对的那条修改已撤掉")
     out.to_him += [f"你说不对的那条（{_summary(entries[b]) or '一处修改'}）没撤成：{w}" for b, w in out.failed]
+    out.to_him += [f"你说不对的那条（{_summary(entries[b]) or '一处修改'}）{w}，等这一轮交还后再撤" for b, w in out.held]
     return out
 
 
@@ -681,7 +729,7 @@ def revert(repo: Path, rounds_dir: Path, bug_ids: Optional[Iterable[str]] = None
 # check: verdict
 def decline(repo: Path, rounds_dir: Path, bug_id: str, said: str, *, machine: str) -> str:
     """他说「这条不要」(还没合)或「这条不对」(已生效):记成 declined,说明里带他的原话。返回给会话的一句:还没合的
-    以后不合;生效着的下一次没有开着的轮时撤(revert)。"""
+    以后不合;生效着的接着跑 revert 撤。"""
     if not (said or "").strip():
         raise Refused(["缺他的原话"])
     e = tool_bugs.get(rounds_dir, bug_id)
@@ -690,7 +738,7 @@ def decline(repo: Path, rounds_dir: Path, bug_id: str, said: str, *, machine: st
     on = bug_id in tool_bugs.effective_ids(repo, "HEAD")
     tool_bugs.update(rounds_dir, bug_id, machine=machine, status=tool_bugs.DECLINED,
                      note=f"他说{'这条不对' if on else '不要'}:「{said.strip()}」")
-    return (f"记下:{bug_id} 他说不对,生效着——下一次没有开着的轮时 revert" if on
+    return (f"记下:{bug_id} 他说不对,生效着——跑 revert 撤掉" if on
             else f"记下:{bug_id} 他说不要,不合")
 
 

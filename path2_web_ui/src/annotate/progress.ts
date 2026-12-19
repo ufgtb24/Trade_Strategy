@@ -169,9 +169,11 @@ export function fixItemTip(x: FixItem): Bi {
 export const FIXING_TIP = bi('fixing: tool problems still being fixed, both the ones you pointed out and the ones found in '
                              + 'the session transcript (the same count the session gives when a round opens)',
                              'fixing：还在修的工具毛病条数，你指出的、从会话记录里找出来的都算（和开轮时会话说的「还在修」同数）')
-export const TO_MERGE_TIP = bi('to_merge: tool problems already fixed; the session lists them when the next round opens and '
-                               + 'merges the fixes after you reply "ok"',
-                               'to_merge：已经修好的工具毛病；下一次开轮时会话列给你，你回「好」才合进来')
+export const TO_MERGE_TIP = bi('to_merge: tool problems already fixed; say "merge the fixes" in the session and it lists them, '
+                               + 'then merges them after you reply "ok". While a round is in progress only the fixes that '
+                               + 'change nothing but the page can be merged',
+                               'to_merge：已经修好的工具毛病；在会话里说「把修好的合进来」，会话列给你，你回「好」就合。'
+                               + '一轮进行中只合得了只改页面的')
 
 /** 后端 GET /progress 的整份(形状见后端 api.py 的 progress_read);旧后端没有 fixes。 */
 export interface ProgressRead {

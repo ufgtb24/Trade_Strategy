@@ -80,7 +80,7 @@ uv run python .claude/skills/annotation-round/scripts/fix_run.py start
 - **补起**：每次被调起，开头判断的依据里修的运行那一行写着「先补起」，先跑 `fix_run.py resume`，再照结论走：兜住运行被注销、关机杀掉。（T、P）
 - 它打印一句：起了（在后台跑）、已在跑（这次的对话记录排上了，下次带上）、有开着的轮（交还时再起），或没起来（原因）。给他的话里至多一句「已经开修」，不提命令、编号、worktree。没起来的不另记毛病（找毛病的代理会从对话记录里找到它），下一次被调起时补起。（N、T）
 - 不停它、不杀它的进程、不进它的 worktree 改东西；它跑着时他开新一轮，这一轮照旧版走（第 2 步第 1 条）。记不清它在不在跑：`fix_run.py status`。（O、P）
-- 修好的改动下一轮开头经 `tool_fixes.py brief` 说给他（[between-rounds.md](between-rounds.md) 第 8 节）；你不合、不提交它的东西。（O）
+- 修好的改动经 `tool_fixes.py brief` 说给他（[between-rounds.md](between-rounds.md) 第 8 节）；你不合、不提交它的东西。（O）
 
 ## 7. 你不记的
 

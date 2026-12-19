@@ -3,7 +3,7 @@ path2_web/annotation/tool_fixes.py 的模块说明里;这里只是外壳。合�
 调用都一样),毛病记录与说明记录在主目录的轮次目录里。
 
     P=.claude/skills/annotation-round/scripts/tool_fixes.py
-    uv run python $P brief <pattern>                     # 开轮第 1 件事:打印给他看的一段与给你看的对照
+    uv run python $P brief <pattern>                     # 开轮第 1 件事,或他说「把修好的合进来」时:打印给他看的一段与给你看的对照
     uv run python $P decline <毛病编号> --said 他的原话    # 「这条不要」(还没合)/「这条不对」(已生效)
     uv run python $P answer <毛病编号> do|skip --said 他的原话   # 他在对话里答了要他定的那条:做 / 先不做
     uv run python $P apply <说明编号>                     # 他回话后:合、摆没答的题、记成说过了
@@ -14,7 +14,8 @@ path2_web/annotation/tool_fixes.py 的模块说明里;这里只是外壳。合�
   那几次修的运行、正在跑的那次起的时刻,照 path2_web/annotation/fix_run.py 的运行记录与锁交给说明;「——给他——」
   下面的整段原样发给他,「——给你——」下面的不发,照它做(序号对应哪条、该跑哪个说明编号;「没进说明」的那条它已拿掉、
   记成毛病,你不用再记)。没东西要他回话时不存说明记录,也就不用 apply。
-- apply、revert:有开着的轮、检出的分支变了、暂存区不空、要碰的文件有没提交的改动,一个也不动、以 1 退出,
+- 有开着的轮时 brief、apply、revert 只管只改页面的,动到规则、检查的留到交还之后(它自己分,打印「先不合」「先不撤」)。
+- apply、revert:检出的分支变了、暂存区不空、要碰的文件有没提交的改动、有开着的轮而一条只改页面的也没有,一个也不动、以 1 退出,
   打印「没合：」「没撤：」加原因;某一条合不进来、撤不掉,只那一条退回,其余照做,结果里报出。打印的「给他：」几行
   照着告诉他。
 - --rounds-dir(试跑用):轮次目录,缺省是主目录的 outputs/annotation_rounds。--repo(试跑用):合、撤、认生效的
@@ -91,6 +92,8 @@ def run(a, tf, rounds: Path, repo: Path, machine: str, cfg: dict) -> int:
         print(f"合进来 {len(out.done)} 条:{'、'.join(out.done) or '无'}")
         for bug, why in out.failed:
             print(f"没合进来:{bug}——{why}")
+        for bug, why in out.held:
+            print(f"先不合:{bug}——{why},等交还")
         for bug, qid in out.placed.items():
             print(f"摆成题:{bug} → {qid}")
     else:
@@ -98,6 +101,8 @@ def run(a, tf, rounds: Path, repo: Path, machine: str, cfg: dict) -> int:
         print(f"撤掉 {len(out.done)} 条:{'、'.join(out.done) or '无'}")
         for bug, why in out.failed:
             print(f"没撤掉:{bug}——{why}")
+        for bug, why in out.held:
+            print(f"先不撤:{bug}——{why},等交还")
     for line in out.to_him:
         print(f"给他:{line}")
     return 0
