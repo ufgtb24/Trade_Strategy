@@ -93,7 +93,7 @@ uv run python $P answers <P>       # 已答的题与现在的作答
 
 ## 交还前的检查
 
-第 4 步走完、交还之前跑。它用现在的 app 重跑一遍（一两分钟），先结束这一版不再买那天的逐天题，再核下表；拦下的照做后重跑，全过时带 `--text` 把交还那几句存下。（B、C、P）
+第 4 步走完、交还之前跑。它用现在的 app 重跑一遍（一两分钟），先结束这一版不再买那天的逐天题，再核下表；拦下的照做后重跑，全过时带 `--text` 把交还那几句存下。交还之后发现说错了，在下一条消息里更正，不改存下的。（B、C、P）
 
 ```bash
 uv run python .claude/skills/annotation-round/scripts/check.py handback <R> [--text <交还那几句.md>]

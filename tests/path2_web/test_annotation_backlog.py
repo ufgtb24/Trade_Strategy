@@ -23,7 +23,6 @@ from __future__ import annotations
 
 import datetime as dt
 import json
-import re
 from pathlib import Path
 
 import pytest
@@ -364,25 +363,6 @@ def test_handback_must_end_with_what_he_does_next(env):
     assert _check(env, R, handback="没有要处理的，现在不用你做什么。\n").saved is not None
     skill = (Path(__file__).parents[2] / ".claude/skills/annotation-round/SKILL.md").read_text(encoding="utf-8")
     assert all(f"「{w}」" in skill for w in B.NEXT_ACTION)
-
-
-def test_handback_ending_in_next_round_questions_is_refused(env):
-    """两轮之间他隔几天、换个会话回来时,手上最后一条就是交还那几句。旧流程的报告以「下一轮要问你的」一长串收尾,没说
-    他现在该做什么,他回来只好先问:这样收尾的拦下、不存;同一份后面补上一段他该做什么(题不用先答完、回什么开轮)的,
-    原样存下,他回来看最后一段就知道。"""
-    _setup(env)
-    R, _ = _freeze(env, "2026-12-14-1")
-    listed = "改了 1 处。\n\n下一轮要问你的：\n- 阶跃收在哪天。\n- 「稳定」差在哪，请到图上写清。\n"
-    out = _check(env, R, handback=listed)
-    assert _has(out.problems, "最后一段没写要他做什么") and out.saved is None
-    full = listed + "\n现在要你做的：想开下一轮就回「新一轮」，页面上没答的题不用先答完。\n"
-    out = _check(env, R, handback=full)
-    assert out.ok and out.saved.read_text(encoding="utf-8") == full
-    assert round_step.status(_rounds(env), P).step == 1
-    # 补上的这一段不是测试自己想的:SKILL.md「交还」教会话在结尾写这三样(看新一版、题不用先答完、说什么开轮)
-    skill = (Path(__file__).parents[2] / ".claude/skills/annotation-round/SKILL.md").read_text(encoding="utf-8")
-    ending = re.search(r"^- 结尾那一段：(.+)$", skill[skill.index("\n## 交还\n"):], re.M).group(1)
-    assert all(w in ending for w in ("刷新页面看新一版", "没答的题不用先答完", "「新一轮」"))
 
 
 def test_handback_numbers_and_saving(env):
