@@ -19,6 +19,7 @@ from __future__ import annotations
 import datetime as dt
 import importlib.util
 import json
+import os
 from pathlib import Path
 
 import pytest
@@ -479,3 +480,28 @@ def test_progress_route_gives_round_numbers_and_changed(tmp_path, rounds):
     got = client.get("/progress").json()["patterns"][P]
     assert got["changed"] is None and got["problems"] == [p["zh"] for p in got["problems_bi"]]
     assert got["problems_bi"][0]["en"].startswith("the record 2026-12-14-1.changed.yaml cannot be read")
+
+
+# ───────────────────────── 给他的消息开头怎么写 ─────────────────────────
+
+def test_heading_uses_the_names_on_the_page_header(rounds, monkeypatch, capsys):
+    """两轮之间写 look、不带第几轮;在走的一轮写 round N · 步名(N 同页头);交还后回到 look。命令在倒数第二行打印它。"""
+    import path2_web.config as config
+    monkeypatch.setattr(config, "load_config", lambda: {**config.DEFAULT_CONFIG, "machine": "pc",
+                                                       "rounds_dir": str(rounds)})
+    cli = _script()
+
+    def said(*argv) -> str:
+        cli.main([str(a) for a in argv])
+        return capsys.readouterr().out.rstrip().splitlines()[-2]
+
+    before = _round(rounds, "2026-12-13-1")
+    _hand_back(before)
+    os.utime(S.closing(before), (T0.timestamp(), T0.timestamp()))      # 交还在开轮之前(记到秒)
+    assert said("show", P).startswith("给他的消息开头写「（look：…）」")
+    assert said("opened", P).startswith("给他的消息开头写「（round 2 · ask：…）」")
+    R = _round(rounds, "2026-12-14-1")
+    assert said("asked", R).startswith("给他的消息开头写「（round 2 · answer：…）」")
+    assert said("answered", R).startswith("给他的消息开头写「（round 2 · revise：…）」")
+    _hand_back(R)
+    assert S.heading(rounds, P).startswith("给他的消息开头写「（look：…）」")

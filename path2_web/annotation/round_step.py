@@ -68,7 +68,7 @@ at 是记的时刻(UTC,到秒),machine 是记的机器。
 - numbers(rounds_dir, pattern):第几轮、一轮的数按哪一轮算、那一轮改了几处(Numbers);changed_of(round_path):
   一轮交还时存下的改了几处(没有为 None);
 - marks_of(round_path):一轮记过的记号;opened(rounds_dir, pattern):开轮记号(没有为 None);pending_opened:还作数的开轮
-  记号;waiting / pending_waiting:等回话记号、还作数的等回话记号;words_of(status):给会话看的步名与该谁;
+  记号;waiting / pending_waiting:等回话记号、还作数的等回话记号;words_of(status):给会话看的步名与该谁;heading:给他的消息开头怎么写;
 - mark_opened / clear_opened / record:记开轮、去掉开轮记号、记一轮的记号(只给会话侧命令与定格、提前结束用);
   mark_waiting / clear_waiting:记、去掉等回话记号(只给 tool_fixes 的 brief / apply 与会话侧命令用);
   save_changed:存一轮的改了几处(只给交还前的检查用)。
@@ -96,6 +96,7 @@ REPORT_SUFFIX = ".report.md"        # 旧流程走完的改版报告(只看在�
 CHANGED_SUFFIX = ".changed.yaml"    # 交还时存下的改了几处(模块说明「改了几处」)
 ASKED, ANSWERED, REVISED = "asked", "answered", "revised"
 MARKS = (ASKED, ANSWERED, REVISED)  # 一轮里记的先后
+STEP_NAMES = {1: "look", 2: "ask", 3: "answer", 4: "revise"}    # 页头上的步名(前端 annotate/progress.ts 的 STEPS)
 STEP_OF = {None: 2, ASKED: 3, ANSWERED: 4, REVISED: 4}   # 开着的轮里最后记的那一个 → 四步里的第几步
 TOTAL = 4
 STEP_WORDS = {1: ("看图", "他"), 2: ("出题中", "你"), 3: ("答题", "他"), 4: ("改版中", "你")}   # 给会话看的步名与该谁
@@ -319,6 +320,14 @@ def words_of(st: Status) -> tuple[str, str]:
     """给会话看的步名与该谁(STEP_WORDS;等他回话时第 2 步该他回话)。"""
     name, who = STEP_WORDS[st.step]
     return (name, WAITING_WHO) if st.waiting else (name, who)
+
+
+def heading(rounds_dir: Path, pattern: str) -> str:
+    """给他的每条消息开头怎么写(给会话看的一行):现在到哪照页头的写法,在走的一轮「round N · ask」,两轮之间「look」;
+    不写第几步——页头不数步,look 也不算一轮里的步。"""
+    step = status(rounds_dir, pattern).step
+    at = STEP_NAMES[step] if step == 1 else f"round {numbers(rounds_dir, pattern).ordinal} · {STEP_NAMES[step]}"
+    return f"给他的消息开头写「（{at}：…）」,冒号后一句该谁做什么;不写第几步"
 
 
 def status_of(round_path, several: tuple = ()) -> Status:

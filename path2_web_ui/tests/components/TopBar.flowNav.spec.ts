@@ -1,14 +1,15 @@
 // 页头流程导航(components/FlowNav.vue,推导是 annotate/progress.ts 的 flowNav、otherRounds):
 // - pattern 下拉在最前、不写键名,悬停头一行是完整的名字,接着写它管的三样;
-// - round N:后端的 ordinal;后端没列的 pattern、没选 pattern 按 1;列了却不带 ordinal(旧后端)不显示;
-// - 四步横排,每步写该谁;当前一步 data-current、aria-current;第 2 步在等他对工具修改回话时 ask 写 you;每步的悬停只一句
+// - 两段:look 在外面;一轮那一段从 round N 开始(还没开的写 next round N),现在在哪一段 data-on;N 是后端的 ordinal,后端没列的
+//   pattern、没选 pattern 按 1;列了却不带 ordinal(旧后端)不写数字;
+// - 各步横排,每步括号里写该谁;当前一步 data-current、aria-current;第 2 步在等他对工具修改回话时 ask 写 you;每步的悬停只一句
 //   (完整说明在流程面板,见 FlowPanel.spec.ts);
 // - questions N 在 answer 那步里,只数当前 pattern 还没答的题;点它展开左栏、切到 questions 页、要求滚一次;走到 answer
 //   那步不自动切页签;
 // - fixing N、to_merge N 取 /progress 顶层 fixes,为 0 不显示,旧后端没带也不显示;
 // - 别的 pattern 有轮在走(不在第 1 步)时通知区出 other 一块:名字浅灰底、写步名,点开列出来并写那句话,不切 pattern;
 //   别的 pattern 在第 1 步时不出;
-// - 还没取到进度:只有 pattern 下拉和 questions N;取失败:四步的位置写 load_failed,questions N 照常;窗口重新拿到焦点时重取;
+// - 还没取到进度:只有 pattern 下拉和 questions N;取失败:各步的位置写 load_failed,questions N 照常;窗口重新拿到焦点时重取;
 // - 流程面板开着时重取失败:面板随导航那一段一起没了,弹层开关跟着关上,下一次点击照常落下去、不被当成点外面吞掉;
 // - 悬停中英两版各断言一次。
 import { describe, it, expect, beforeEach, vi } from 'vitest'
@@ -21,7 +22,7 @@ import { useQuestionsStore } from '../../src/stores/questions'
 import { useFinderStore } from '../../src/stores/finder'
 import { usePanelsStore } from '../../src/stores/panels'
 import { setTipLang } from '../../src/i18n/tipText'
-import { flowNav, otherRounds, STEPS, STEP_TEXT, WAITING_TEXT } from '../../src/annotate/progress'
+import { flowNav, otherRounds, roundLabel, roundLabelTip, STEPS, STEP_TEXT, WAITING_TEXT } from '../../src/annotate/progress'
 import { useProgressStore } from '../../src/stores/progress'
 import { installPopoverGuards, usePopoverStore } from '../../src/stores/popovers'
 import type { BuyQuestion } from '../../src/annotate/questions'
@@ -50,7 +51,10 @@ async function mountIt(patterns: Record<string, object>, current: string | null 
   await flushPromises()
   return w
 }
-/** 四步各写的字(步名、该谁,answer 那步连着 questions N) */
+/** 导航的两段:哪一段、现在在不在这一段、写的字 */
+const parts = (w: any) => w.findAll('[data-testid="flow-part"]')
+  .map((p: any): string[] => [p.attributes('data-kind'), p.attributes('data-on'), p.text()])
+/** 各步写的字(步名、该谁,answer 那步连着 questions N) */
 const steps = (w: any) => w.findAll('[data-testid="flow-step"]').map((s: any) => s.text())
 const current = (w: any) => w.findAll('[data-testid="flow-step"]')
   .filter((s: any) => s.attributes('data-current') === 'true').map((s: any) => s.attributes('data-name'))
@@ -64,24 +68,25 @@ describe('页头 · 流程导航', () => {
     const nav = w.get('[data-testid="flow-nav"]')
     expect(nav.find('[data-testid="pattern-group"] .key').exists()).toBe(false)
     expect(w.get('[data-testid="top-pattern-name"]').text()).toBe('p')
-    expect(w.get('[data-testid="flow-round"]').text()).toBe('round5')
-    expect(steps(w)).toEqual(['lookyou', 'askskill', 'answeryouquestions 2', 'reviseskill'])
+    expect(steps(w)).toEqual(['look(you)', 'ask(skill)', 'answer(you)questions 2', 'revise(skill)'])
     expect(current(w)).toEqual(['look'])
     expect(step(w, 'look').attributes('aria-current')).toBe('step')
     expect(step(w, 'ask').attributes('aria-current')).toBeUndefined()
-    expect(w.get('[data-testid="next-group"]').text()).toBe('lookyou→askskill→answeryouquestions 2→reviseskill↻')
+    // look 在一轮外面;一轮那一段从第几轮开始,还没开的写 next
+    expect(parts(w)).toEqual([['look', 'true', 'look(you)'],
+                              ['round', 'false', 'next round 5ask(skill)→answer(you)questions 2→revise(skill)']])
   })
 
-  it('round N:后端没列的 pattern、没选 pattern 按 1;列了却不带 ordinal 不显示', async () => {
+  it('round N:后端没列的 pattern、没选 pattern 按 1;列了却不带 ordinal 不写数字', async () => {
     const w = await mountIt({ other: progress(1) })
-    expect(w.get('[data-testid="flow-round"]').text()).toBe('round1')
+    expect(w.get('[data-testid="flow-round"]').text()).toBe('next round 1')
     setActivePinia(createPinia())
     const w2 = await mountIt({}, null)
-    expect(w2.get('[data-testid="flow-round"]').text()).toBe('round1')
-    expect(steps(w2)[2]).toBe('answeryouquestions 0')
+    expect(w2.get('[data-testid="flow-round"]').text()).toBe('next round 1')
+    expect(steps(w2)[2]).toBe('answer(you)questions 0')
     setActivePinia(createPinia())
     const w3 = await mountIt({ p: progress(3, { ordinal: undefined }) })
-    expect(w3.find('[data-testid="flow-round"]').exists()).toBe(false)
+    expect(w3.get('[data-testid="flow-round"]').text()).toBe('round')
     expect(current(w3)).toEqual(['answer'])
   })
 
@@ -90,7 +95,9 @@ describe('页头 · 流程导航', () => {
       setActivePinia(createPinia())
       const w = await mountIt({ p: progress(n) })
       expect(current(w)).toEqual([name])
-      expect(steps(w)).toEqual(['lookyou', 'askskill', 'answeryouquestions 2', 'reviseskill'])
+      expect(steps(w)).toEqual(['look(you)', 'ask(skill)', 'answer(you)questions 2', 'revise(skill)'])
+      expect(parts(w).map((p: string[]) => p.slice(0, 2))).toEqual([['look', 'false'], ['round', 'true']])
+      expect(w.get('[data-testid="flow-round"]').text()).toBe('round 5')
       expect(w.get('[data-testid="next-group"]').attributes('data-step')).toBe(String(n))
     }
   })
@@ -98,45 +105,45 @@ describe('页头 · 流程导航', () => {
   it('第 2 步在等他对工具修改回话:ask 写 you,悬停一句两版写在等他回话;回了话回到 skill', async () => {
     const w = await mountIt({ p: progress(2, { round: null, waiting: 'pc-20261214T102100.000Z' }) })
     expect(current(w)).toEqual(['ask'])
-    expect(steps(w)[1]).toBe('askyou')
+    expect(steps(w)[1]).toBe('ask(you)')
     const ask = step(w, 'ask')
-    expect(ask.attributes('title')).toBe('step 2 of 4, yours: annotation-round is waiting for your reply in the session '
+    expect(ask.attributes('title')).toBe('ask(you): annotation-round is waiting for your reply in the session '
                                          + 'about the tool fixes; click to see the whole description')
     setTipLang('zh')
     await flushPromises()
-    expect(ask.attributes('title')).toBe('第 2 步，共 4 步，该你：annotation-round 在会话里等你对工具修改回话；点一下看完整说明')
+    expect(ask.attributes('title')).toBe('ask(you)：annotation-round 在会话里等你对工具修改回话；点一下看完整说明')
     vi.mocked(api.getProgress).mockResolvedValue({ patterns: { p: progress(2, { round: null, waiting: null }) } } as any)
     window.dispatchEvent(new Event('focus'))
     await flushPromises()
-    expect(steps(w)[1]).toBe('askskill')
-    expect(ask.attributes('title')).toBe('第 2 步，共 4 步，该 skill：annotation-round 在出题；点一下看完整说明')
+    expect(steps(w)[1]).toBe('ask(skill)')
+    expect(ask.attributes('title')).toBe('ask(skill)：annotation-round 在出题；点一下看完整说明')
   })
 
-  it('每步的悬停只一句(第几步、该谁、做什么),中英两版;后端报的问题只接在当前一步末尾', async () => {
+  it('每步的悬停只一句(步名、该谁、做什么),中英两版;后端报的问题只接在当前一步末尾', async () => {
     const note = { en: 'the step record x cannot be read', zh: '步记录 x 读不出' }
     const w = await mountIt({ p: progress(3, { problems: ['步记录 x 读不出'], problems_bi: [note] }) })
     const answer = step(w, 'answer')
-    expect(answer.attributes('title')).toBe('step 3 of 4, yours: answer the questions on the questions page; click to see '
+    expect(answer.attributes('title')).toBe('answer(you): answer the questions on the questions page; click to see '
                                             + 'the whole description\nNote: the step record x cannot be read')
-    expect(step(w, 'look').attributes('title')).toBe('step 1 of 4, yours: look at the new version of the app on the charts; '
+    expect(step(w, 'look').attributes('title')).toBe('look(you): between rounds; look at the new version of the app on the charts; '
                                                      + 'click to see the whole description')
-    expect(step(w, 'revise').attributes('title')).toBe("step 4 of 4, the skill's: annotation-round is revising; click to "
+    expect(step(w, 'revise').attributes('title')).toBe('revise(skill): annotation-round is revising; click to '
                                                        + 'see the whole description')
     expect(w.get('[data-testid="next-open"]').attributes('title')).toMatch(/^questions of this pattern waiting for your answer; click/)
-    expect(w.get('[data-testid="flow-round"]').attributes('title')).toMatch(/^round: which round of this pattern/)
-    expect(w.get('[data-testid="flow-caret"]').attributes('title')).toMatch(/^click anywhere on the round and steps to open a panel/)
+    expect(w.get('[data-testid="flow-round"]').attributes('title')).toMatch(/^round 5: in progress; a round runs from ask to revise/)
+    expect(w.get('[data-testid="flow-caret"]').attributes('title')).toMatch(/^click anywhere from look to here to open a panel/)
     expect(w.get('[data-testid="top-pattern-button"]').attributes('title'))
       .toBe('p\nthe current pattern; it decides three things: new samples go to it, the round and steps next to it are '
             + 'about it, compare / app use its app')
     setTipLang('zh')
     await flushPromises()
-    expect(answer.attributes('title')).toBe('第 3 步，共 4 步，该你：在 questions 页答题；点一下看完整说明\n注意：步记录 x 读不出')
-    expect(step(w, 'look').attributes('title')).toBe('第 1 步，共 4 步，该你：在图上看 app 的新一版；点一下看完整说明')
+    expect(answer.attributes('title')).toBe('answer(you)：在 questions 页答题；点一下看完整说明\n注意：步记录 x 读不出')
+    expect(step(w, 'look').attributes('title')).toBe('look(you)：两轮之间；在图上看 app 的新一版；点一下看完整说明')
     expect(w.get('[data-testid="next-open"]').attributes('title')).toBe('这个 pattern 还没答的题；点它打开左栏 questions 页')
-    expect(w.get('[data-testid="flow-round"]').attributes('title')).toMatch(/^round：这个 pattern 的第几轮/)
-    expect(w.get('[data-testid="flow-caret"]').attributes('title')).toMatch(/^点 round 和四步这一段的任何地方，往下打开一个面板/)
+    expect(w.get('[data-testid="flow-round"]').attributes('title')).toMatch(/^round 5：正在走；一轮从 ask 到 revise/)
+    expect(w.get('[data-testid="flow-caret"]').attributes('title')).toMatch(/^点 look 到这里这一段的任何地方，往下打开一个面板/)
     expect(w.get('[data-testid="top-pattern-button"]').attributes('title'))
-      .toBe('p\n当前 pattern，管三样：新放的 sample 归它，旁边的 round 和四步说的是它，compare / app 用它的 app')
+      .toBe('p\n当前 pattern，管三样：新放的 sample 归它，旁边的 round 和各步说的是它，compare / app 用它的 app')
   })
 
   it('fixing N、to_merge N 取顶层 fixes,为 0 的不显示;旧后端没带也不显示', async () => {
@@ -196,7 +203,7 @@ describe('页头 · 流程导航', () => {
     expect(w.find('[data-testid="flow-round"]').exists()).toBe(false)
   })
 
-  it('取失败:四步的位置写 load_failed,questions N 照常能点;窗口重新拿到焦点时重取', async () => {
+  it('取失败:各步的位置写 load_failed,questions N 照常能点;窗口重新拿到焦点时重取', async () => {
     vi.mocked(api.getProgress).mockRejectedValue(new Error('boom'))
     useAnnotationStore().currentPattern = 'p'
     useQuestionsStore().all = [q('q-pc-1', 'p')]
@@ -254,7 +261,7 @@ describe('页头 · 通知区 other', () => {
     expect(chip.text()).toBe('other other answer ▾')
     expect(chip.get('.nm-user').text()).toBe('other')
     expect(current(w2)).toEqual(['look'])
-    expect(steps(w2)[2]).toBe('answeryouquestions 2')
+    expect(steps(w2)[2]).toBe('answer(you)questions 2')
     expect(chip.attributes('title')).toMatch(/^other: another pattern has a round going/)
     setTipLang('zh')
     await flushPromises()
@@ -267,7 +274,7 @@ describe('页头 · 通知区 other', () => {
     expect(chip.text()).toBe('other a ask ▾')
     await chip.trigger('click')
     const rows = w.findAll('[data-testid="notice-other-row"]')
-    expect(rows.map(r => r.text())).toEqual(['aaskyou', 'breviseskill'])
+    expect(rows.map(r => r.text())).toEqual(['aask(you)', 'brevise(skill)'])
     expect(w.get('[data-testid="notice-other-say"]').text()).toBe('switch to it to see the whole of it')
     setTipLang('zh')
     await flushPromises()
@@ -283,7 +290,7 @@ describe('页头 · 通知区 other', () => {
                                              head: { kind: 'other', count: null, name: 'other', value: 'revise' } } })
     expect(d.get('.dline .key').text()).toBe('other other revise')
     expect(d.get('.dline .key .nm-user').text()).toBe('other')
-    expect(d.findAll('[data-testid="notice-other-row"]').map(r => r.text())).toEqual(['otherreviseskill'])
+    expect(d.findAll('[data-testid="notice-other-row"]').map(r => r.text())).toEqual(['otherrevise(skill)'])
   })
 
   it('扫描块不出', async () => {
@@ -297,7 +304,7 @@ describe('页头 · 通知区 other', () => {
 })
 
 describe('flowNav、otherRounds', () => {
-  it('四步的名字与该谁;每一步的悬停只一句,完整说明(STEP_TEXT)给面板', () => {
+  it('各步的名字与该谁;每一步的悬停只一句,完整说明(STEP_TEXT)给面板', () => {
     expect(Object.values(STEPS)).toEqual([
       { name: 'look', who: 'you' }, { name: 'ask', who: 'skill' }, { name: 'answer', who: 'you' },
       { name: 'revise', who: 'skill' }])
@@ -307,12 +314,20 @@ describe('flowNav、otherRounds', () => {
       expect(nav.step).toBe(n)
       expect(nav.steps.filter(s => s.current).map(s => s.no)).toEqual([n])
       for (const s of nav.steps) {
-        expect(s.tip.zh).toMatch(new RegExp(`^第 ${s.no} 步，共 4 步，该${s.no % 2 ? '你' : ' skill'}：[^\n。]+；点一下看完整说明$`))
-        expect(s.tip.en).toMatch(new RegExp(`^step ${s.no} of 4, ${s.no % 2 ? 'yours' : "the skill's"}: [^\n]+; click to see the whole description$`))
+        expect(s.tip.zh).toMatch(new RegExp(`^${s.name}\\(${s.who}\\)：[^\n。]+；点一下看完整说明$`))
+        expect(s.tip.en).toMatch(new RegExp(`^${s.name}\\(${s.who}\\): [^\n]+; click to see the whole description$`))
         expect(s.text).toBe(STEP_TEXT[s.no])
       }
     }
-    expect(flowNav(undefined, 0)).toMatchObject({ step: 1, ordinal: 1, fixing: 0, toMerge: 0 })
+    expect(flowNav(undefined, 0)).toMatchObject({ step: 1, ordinal: 1, inRound: false, fixing: 0, toMerge: 0 })
+  })
+
+  it('一轮那一段开头的字与悬停:两轮之间写 next、说怎么开;在走的写从哪到哪', () => {
+    const between = flowNav(progress(1) as any, 0), going = flowNav(progress(2) as any, 0)
+    expect([roundLabel(between), roundLabel(going)]).toEqual(['next round 5', 'round 5'])
+    expect(roundLabelTip(between).en).toMatch(/^next round 5: not started; say "new round" in the session to start it\./)
+    expect(roundLabelTip(between).zh).toMatch(/^next round 5：还没开始；在会话里说一句「新一轮」就开始。/)
+    expect(roundLabelTip(going).zh).toMatch(/^round 5：正在走；/)
   })
 
   it('waiting 只在第 2 步改 ask 的该谁;旧后端没有这个字段按不在等算', () => {

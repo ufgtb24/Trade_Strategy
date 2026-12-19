@@ -56,10 +56,12 @@ def main(argv=None) -> int:
         name, who = S.words_of(st)
         return f"第 {st.step} 步,共 {S.TOTAL} 步({name},该{who})"
 
+    folder = None            # <轮次目录>/<pattern>
     try:
         cfg = load_config()
         rounds = (Path(a.rounds_dir).resolve() if a.rounds_dir else rounds_dir(cfg)) \
             if a.cmd in ("opened", "cancel", "replied", "show") else None
+        folder = rounds / a.pattern if rounds is not None else Path(a.round).parent
         if a.cmd == "show":
             st = S.status(rounds, a.pattern)
             where = st.round or ("记了开轮、还没定格" if st.opened_at else "没有开着的轮")
@@ -91,6 +93,8 @@ def main(argv=None) -> int:
             print(f"- {r}")
         return 1
     finally:
+        if folder is not None:
+            print(S.heading(folder.parent, folder.name))      # 倒数第二行:给他的消息开头现在怎么写
         print(REREAD)
 
 

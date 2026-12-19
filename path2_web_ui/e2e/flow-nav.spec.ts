@@ -237,7 +237,7 @@ test.describe('页头流程导航', () => {
 
     await chip.click()
     await expect(page.getByTestId('notice-other-list')).toBeVisible()
-    await expect(page.getByTestId('notice-other-row')).toHaveText(/旗形\s*answer\s*you/)
+    await expect(page.getByTestId('notice-other-row')).toHaveText(/旗形\s*answer\(you\)/)
     await expect(page.getByTestId('notice-other-say')).toHaveText('switch to it to see the whole of it')
     await shot(page, testInfo, 'flow-nav-other.png')
     expect(await currentPattern(page)).toBe('W底')

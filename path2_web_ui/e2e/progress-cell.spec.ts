@@ -14,11 +14,11 @@ import { REPO, routeTo, startBackend, stopBackend, type Backend } from './annota
  * scripts/round_step.py 写进临时轮次目录,交还手写一份交还记录(.handback.md)。每写一次,窗口重新拿到焦点后页头重取。
  * 不碰主目录的轮次目录与真标注。
  *
- * 覆盖:没开轮 → round 1、look you;记开轮 → round 1、ask skill;定格、摆一道题 → 仍 ask、questions 1;记 asked →
- * answer you;记 answered → revise skill;交还 → round 2、回到 look;每步的悬停(只一句)en / zh 两版;流程面板的
+ * 覆盖:没开轮 → next round 1、look(you);记开轮 → round 1、ask(skill);定格、摆一道题 → 仍 ask、questions 1;记 asked →
+ * answer(you);记 answered → revise(skill);交还 → next round 2、回到 look;每步的悬停(只一句)en / zh 两版;流程面板的
  * numbers 节在答题时说开着的这一轮(changed 为 null,悬停写还没交还),交还后说已经交还的上一轮(悬停写交还时没存)。
  * 开轮后等他对待合的工具修改回话:记了等回话记号 → 仍 ask,该 you,悬停两版写在会话里等他回话;他回了话
- * (会话侧命令 replied 去掉记号)→ 回到 ask skill。等回话记号平时由 tool_fixes.py brief 存下说明
+ * (会话侧命令 replied 去掉记号)→ 回到 ask(skill)。等回话记号平时由 tool_fixes.py brief 存下说明
  * 记录时记(要临时 git 仓库与修的分支,在 tests/path2_web/test_annotation_tool_fixes.py 里测),这里直接调它用的同一个
  * 函数 round_step.mark_waiting 写进临时轮次目录。
  */
@@ -65,7 +65,7 @@ async function expectCell(page: Page, round: string, name: string, who: string, 
   await expect(cur).toHaveAttribute('data-name', name)
   await expect(cur.getByTestId('flow-who')).toHaveText(who)
   await expect(page.getByTestId('next-open')).toHaveText(open)
-  await expect(page.getByTestId('flow-round')).toHaveText(new RegExp(`^round\\s*${round}$`))
+  await expect(page.getByTestId('flow-round')).toHaveText(`${name === 'look' ? 'next round' : 'round'} ${round}`)
 }
 /** 打开流程面板,看 numbers 节那一轮的一行与 changed 的悬停,再按 Esc 关上 */
 async function expectNumbers(page: Page, row: string, changedTip: string | RegExp) {
@@ -102,10 +102,10 @@ test.describe('页头流程导航:会话记一步', () => {
     await refocus(page)
     await expectCell(page, '1', 'ask', 'you', 'questions 0')
     const ask = stepEl(page, 'ask')
-    await expect(ask).toHaveAttribute('title', 'step 2 of 4, yours: annotation-round is waiting for your reply in the '
+    await expect(ask).toHaveAttribute('title', 'ask(you): annotation-round is waiting for your reply in the '
                                       + 'session about the tool fixes; click to see the whole description')
     await page.getByTestId('tip-zh').click()
-    await expect(ask).toHaveAttribute('title', '第 2 步，共 4 步，该你：annotation-round 在会话里等你对工具修改回话；点一下看完整说明')
+    await expect(ask).toHaveAttribute('title', 'ask(you)：annotation-round 在会话里等你对工具修改回话；点一下看完整说明')
     await page.getByTestId('tip-en').click()
     expect(run('round_step.py', 'replied', PATTERN, '--rounds-dir', rounds())).toContain('不再等他回话：')
     await refocus(page)
@@ -115,17 +115,17 @@ test.describe('页头流程导航:会话记一步', () => {
         '--option', '算', '--option', '不算', '--recommendation', 'a', '--round', ROUND, '--rounds-dir', rounds())
     await refocus(page)
     await expectCell(page, '1', 'ask', 'skill', 'questions 1')
-    await expect(ask).toHaveAttribute('title', /^step 2 of 4, the skill's: annotation-round is asking/)
+    await expect(ask).toHaveAttribute('title', /^ask\(skill\): annotation-round is asking/)
 
     // 出题完 → 第 3 步;悬停两版
     expect(run('round_step.py', 'asked', roundFile())).toContain('记下：')
     await refocus(page)
     await expectCell(page, '1', 'answer', 'you', 'questions 1')
     const answer = stepEl(page, 'answer')
-    await expect(answer).toHaveAttribute('title', 'step 3 of 4, yours: answer the questions on the questions page; click to '
+    await expect(answer).toHaveAttribute('title', 'answer(you): answer the questions on the questions page; click to '
                                          + 'see the whole description')
     await page.getByTestId('tip-zh').click()
-    await expect(answer).toHaveAttribute('title', '第 3 步，共 4 步，该你：在 questions 页答题；点一下看完整说明')
+    await expect(answer).toHaveAttribute('title', 'answer(you)：在 questions 页答题；点一下看完整说明')
     await expect(page.getByTestId('next-open')).toHaveAttribute('title', '这个 pattern 还没答的题；点它打开左栏 questions 页')
     await page.getByTestId('tip-en').click()
     // 流程面板说的是开着的这一轮:摆了 1 道、没答;没交还,changed 为 null,悬停写还没交还

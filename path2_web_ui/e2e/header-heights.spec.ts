@@ -408,10 +408,11 @@ test.describe('两条头的高度只看宽度(标注块)', () => {
     await page.addInitScript(([k]) => {
       localStorage.setItem(k, JSON.stringify({ leftCollapsed: true, annCollapsed: true, sidebar: false }))
     }, [PANELS_KEY])
-    const row = (no: number) => ({ step: no, round: '2026-12-14-1', last: 'asked', waiting: null, ordinal: 12,
+    // 两轮之间(look):一轮那一段写 next round 12,比在走时长
+    const row = (no: number) => ({ step: no, round: no > 1 ? '2026-12-14-1' : null, last: no > 1 ? 'asked' : null, waiting: null, ordinal: 12,
       numbers_round: '2026-12-14-1', numbers_ordinal: 12, changed: null, problems: [], problems_bi: [] })
     await page.route(u => u.href === `${apiBase}/progress`,
-                     r => r.fulfill({ json: { patterns: { [LONG]: row(3), 'W底': row(3) }, fixes: { fixing: 12, to_merge: 12 } } }))
+                     r => r.fulfill({ json: { patterns: { [LONG]: row(1), 'W底': row(3) }, fixes: { fixing: 12, to_merge: 12 } } }))
     const questions = Array.from({ length: 120 }, (_, i) => ({
       schema: 1, id: `q-e2e-${i}`, pattern: LONG, created: '20261214T010203.000Z', machine: 'pc', rank: 1,
       round: '2026-12-14-1', type: 'cap', topic: `第 ${i} 题`, text: '算不算？', options: ['算', '不算'], recommendation: 'a' }))
@@ -422,7 +423,7 @@ test.describe('两条头的高度只看宽度(标注块)', () => {
     await page.route(u => u.href.startsWith(`${apiBase}/preview?`), r => r.fulfill({ status: 500, body: 'e2e' }))
     await page.route(u => u.href.startsWith(`${apiBase}/peaks?`), r => r.fulfill({ status: 500, body: 'e2e' }))
 
-    // 页头:很长的 pattern 名、round 12、questions 120、fixing 12、to_merge 12、四种通知,宽度正好是界线
+    // 页头:很长的 pattern 名、next round 12、questions 120、fixing 12、to_merge 12、四种通知,宽度正好是界线
     await page.setViewportSize({ width: PAGE_ONE_ROW_MIN, height: 850 })
     await page.goto('/')
     await page.waitForFunction(() => !!(window as any).__e2e)

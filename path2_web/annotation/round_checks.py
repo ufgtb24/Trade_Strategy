@@ -356,6 +356,7 @@ def resume(round_path, *, cfg=None, registry=None, disk=None) -> Opening:
         return Opening(f"这一轮已经交还（{done.name} 已存下）：跑不带参数的 round_state.py 看下一步", basis)
     st = round_step.status_of(R)
     basis.append(f"这一轮的记号:{st.last or '还没记过'}(第 {st.step} 步,共 {round_step.TOTAL} 步)")
+    basis.append(round_step.heading(R.parent.parent, P))
     basis += st.problems
     waiting, placed, q_line = _question_counts(cfg, R.parent.parent, P, R.stem)
     basis.append(q_line)
@@ -471,6 +472,7 @@ def opening(pattern: Optional[str] = None, *, cfg=None, registry=None, rounds_di
         res = resume(unfinished[0], cfg=cfg, registry=registry, disk=disk)
         return Opening(f"续跑 {_shown(unfinished[0])}——{res.conclusion}", basis + res.basis)
     basis += _opened_lines(rounds_dir, pattern)
+    basis.append(round_step.heading(rounds_dir, pattern))
     # 3. 已注册 app 的 mapping 读不出 pattern
     unreadable = [m for m in mappings if m["pattern"] is None]
     if unreadable:
