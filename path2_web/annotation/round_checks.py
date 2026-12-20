@@ -321,10 +321,23 @@ def _question_counts(cfg, rounds_dir: Path, pattern: str, stem: str) -> tuple[Op
     return len(waiting), placed, line
 
 
+ONE_THING = {"cut": "只改切法", "tuning": "只调参"}     # 只做一件事的一轮:round 文件 backlog.single_task → 结论里的说法
+ONE_THING_RULES = "SKILL.md「只做一件事的一轮」"
+
+
 def _step_conclusion(R: Path, st: "round_step.Status", waiting: Optional[int], placed: Optional[int],
-                     app_note: str) -> str:
-    """开着的一轮照步记录给的续跑结论(四步见 SKILL.md「一轮四步」;app_note 是 app 现在的样子,接在后面)。"""
+                     app_note: str, task: Optional[str] = None) -> str:
+    """开着的一轮照步记录给的续跑结论(四步见 SKILL.md「一轮四步」;app_note 是 app 现在的样子,接在后面)。task 是
+    这一轮只做的那件事(定格时记进 round 文件):有就写明,出题那一步改说不挑图、不加新题,免得续跑的会话照平常的
+    一轮接着挑图。"""
     r = _shown(R)
+    if task:
+        only = f"这是{ONE_THING.get(task, task)}的一轮,照 {ONE_THING_RULES}"
+        if st.step == 2:
+            done = "答题那一块读不出,先弄清楚" if placed is None else f"这一轮已摆 {placed} 道"
+            return (f"续跑第 2 步（出题中）：{only},已定格,从读齐输入接着;不挑图、不加新题({done});开轮那条消息发出后记 "
+                    f"round_step.py asked {r}" + app_note)
+        app_note = f";{only}" + app_note
     if st.step == 2:
         done = "答题那一块读不出,先弄清楚" if placed is None else f"这一轮已摆 {placed} 道"
         return (f"续跑第 2 步（出题中）：已定格,从读齐输入接着挑图、出题({done},摆过的不重摆;还没摆的摆之前"
@@ -361,6 +374,7 @@ def resume(round_path, *, cfg=None, registry=None, disk=None) -> Opening:
     waiting, placed, q_line = _question_counts(cfg, R.parent.parent, P, R.stem)
     basis.append(q_line)
     revising = st.step == 4
+    task = (rnd.get("backlog") or {}).get("single_task")
     mappings = mapping_mod.read_mappings(registry)
     disk = disk_mappings(getattr(registry, "apps_pkg", None)) if disk is None else disk
     mine = [m for m in mappings if m["pattern"] == P]
@@ -386,7 +400,7 @@ def resume(round_path, *, cfg=None, registry=None, disk=None) -> Opening:
                                f"改回这一轮的 {P!r}(只改这一行),再重跑本命令", basis)
             return Opening(f"停下告诉用户：定格时的 app {rnd['app_id']} 现在找不到了(mapping.yaml 删了,或 app 目录"
                            "改了名、挪走了)", basis)
-        return Opening(_step_conclusion(R, st, waiting, placed, ";定格时还没有 app,第一版 app 还没建"), basis)
+        return Opening(_step_conclusion(R, st, waiting, placed, ";定格时还没有 app,第一版 app 还没建", task), basis)
     if len(mine) > 1:
         return Opening(f"停下告诉用户：pattern {P} 被几个 app 的 mapping 写了({'、'.join(m['app'] for m in mine)}),"
                        "由他定留哪个", basis)
@@ -406,14 +420,14 @@ def resume(round_path, *, cfg=None, registry=None, disk=None) -> Opening:
     if rnd["app_id"] is None:
         note = (";第一版 app 已经建出来,对照答了的题、他放的样本和说的定义看建得对不对" if revising else
                 ";注意:还没到改版,第一版 app 却已经建出来了,先弄清是谁建的")
-        return Opening(_step_conclusion(R, st, waiting, placed, note), basis)
+        return Opening(_step_conclusion(R, st, waiting, placed, note, task), basis)
     same_fp = revision.app_ver(mod) == rnd["app_ver"]
     basis.append(f"现在 app {m['app']},指纹{'没变' if same_fp else '变了'}")
     if revising:
         note = ";app 已经改过(指纹变了)" if not same_fp else ";app 还没改过(指纹没变)"
     else:
         note = "" if same_fp else ";注意:还没到改版,app 却已经改过(指纹变了),先弄清是谁改的"
-    return Opening(_step_conclusion(R, st, waiting, placed, note), basis)
+    return Opening(_step_conclusion(R, st, waiting, placed, note, task), basis)
 
 
 def opening(pattern: Optional[str] = None, *, cfg=None, registry=None, rounds_dir, disk=None,
@@ -521,7 +535,7 @@ def opening(pattern: Optional[str] = None, *, cfg=None, registry=None, rounds_di
             basis.append(f"账本里有待实施的改切法：待办 {'、'.join(cut_rows)}")
             R = _shown(_next_round(rounds_dir, pattern, today))
             return Opening(f"新开一轮（只改切法）：{_open_first(pattern)},再定格(freeze.py {pattern} {R} --single-task cut),"
-                           "不挑图,照 SKILL.md「只做一件事的一轮」只改切法", basis)
+                           f"不挑图,照 {ONE_THING_RULES}只改切法", basis)
         return Opening(_fresh(rounds_dir, pattern, registry.get(m["app"]), today), basis)
     # 8~10. 没有 mapping 写这个 pattern
     if n_f > 0:

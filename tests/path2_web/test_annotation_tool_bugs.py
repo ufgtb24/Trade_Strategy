@@ -480,6 +480,17 @@ def test_round_scans_do_not_take_the_bug_record_for_a_renamed_pattern(env):
     assert tb.DIR_NAME not in before[1]
 
 
+def test_overview_skips_dot_directories(env):
+    """轮次目录里同步软件的目录(.stfolder)不是哪个改过名的 pattern,总览不提它;真像旧名字的目录照旧提。"""
+    _save(env, {"kind": "pattern", "id": "p", "base": None, "value": {"name": "p", "definition": "横盘后放量突破"}})
+    rounds = env.round("x").parent
+    (rounds / ".stfolder").mkdir(parents=True)
+    (rounds / "旧名").mkdir()
+    reg = SimpleNamespace(ids=lambda: ["bo_only"], get={"bo_only": bo_only}.get, errors=lambda: {})
+    text = _round_state().overview(env.cfg, "path2_apps", rounds, reg)
+    assert ".stfolder" not in text and "各轮目录里有 旧名" in text
+
+
 def test_a_not_moved_record_may_carry_deferral(tmp_path):
     """挪出去的来源里没挪的那条可以带 deferral(改成问他一题,票 16);挪出去的那条不能带;读回时字段形状照核。"""
     e = _moved(tmp_path, moved=False, deferral=True)

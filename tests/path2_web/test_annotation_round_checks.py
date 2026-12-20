@@ -519,6 +519,24 @@ def test_resume_follows_recorded_step(frozen):
     assert _resume(env, R).conclusion.startswith(f"续跑第 4 步末尾（改版中）：app 已改完、账已记,跑交还前的检查(check.py handback {R})")
 
 
+def test_resume_says_the_round_does_only_one_thing(frozen):
+    """只改切法、只调参的一轮中途续跑:每一步的结论都写明这一轮只做什么;出题那一步说不挑图、不加新题,不像平常的一轮
+    那样叫会话接着挑图。平常的一轮不写。"""
+    env, R = frozen.env, frozen.R
+    plain = json.loads(R.read_text(encoding="utf-8"))
+    for task, word in (("cut", "只改切法"), ("tuning", "只调参")):
+        R.write_text(json.dumps({**plain, "backlog": {**(plain.get("backlog") or {}), "single_task": task}},
+                                ensure_ascii=False), encoding="utf-8")
+        c = _resume(env, R).conclusion
+        assert c.startswith(f"续跑第 2 步（出题中）：这是{word}的一轮,照 ") and "不挑图、不加新题" in c and "接着挑图" not in c
+        assert f"——续跑第 2 步（出题中）：这是{word}的一轮" in _open(env).conclusion
+    for mark in (round_step.ASKED, round_step.ANSWERED, round_step.REVISED):
+        round_step.record(R, mark, machine="pc")
+        assert ";这是只调参的一轮,照 " in _resume(env, R).conclusion, mark
+    R.write_text(json.dumps(plain, ensure_ascii=False), encoding="utf-8")
+    assert "的一轮,照 " not in _resume(env, R).conclusion
+
+
 def test_opening_follows_recorded_step(frozen):
     """开头判断(验收):没有开着的轮 → 新开;定格了、题没摆完 → 续跑出题;题摆好等他答 → 停在答题;改版做到一半 →
     续跑改版;交还过 → 新开。处理清单、报告草稿写坏了也不影响(不读它们)。"""

@@ -93,7 +93,7 @@ description: 照用户在标注工具里的标注、反馈和他在页面上答�
 
 1. **读回回答**（「题与回答」），连同两轮之间答了的题和他自己标的改动。答「不是」附的那句话、对话里的新话，照「他说的一句话落到哪」（[references/sentence-landing.md](references/sentence-landing.md)）定落进定义、跟着那一处、还是进待办，盖不盖旧话；看不出就出题，不替他定。（C）
 2. **写进定义。** 起草题点了「好」的照写（红线 4；细则 between-rounds.md「写进定义」）。
-3. **改 app。** 照下面「改 app」一节，先读 [references/writing-app.md](references/writing-app.md)。改完跑自查：
+3. **改 app。** 先读 [references/writing-app.md](references/writing-app.md) 和 [references/remarks.md](references/remarks.md)；每一处照他的话改之前先跑 remarks.md 的 `check`，它判这处读法不用写、要写说明、还是改成题。照下面「改 app」一节改，改完跑自查：
 
    ```bash
    uv run python .claude/skills/annotation-round/scripts/check.py selfcheck <R>
@@ -101,7 +101,7 @@ description: 照用户在标注工具里的标注、反馈和他在页面上答�
 
    它跑这个 app 的测试、确认 app 注册上了且 mapping 与账本读得出（M）。改了引着某个特征条目的条件，再跑那个特征的例图考题（[references/market-behavior.md](references/market-behavior.md) 第 4 节）。（E2）
 4. **判同一次形状上新挪出来的买点日。** 由你拿他标的那天比着判这天还带不带他说的毛病，记成「skill 判的」（细则见 agents.md 逐天判读那段）。（C）他的正样本日直接按「不算」算，不出题、不写账本（他 2026-11-18 定）。（F）
-5. **「读成 X，所以改成 Y」的说明。** 你多推了一步的读法，贴在那道题或那条反馈旁，他点「不对」下一轮撤回；新读法和他标过的日子对不上、同一条反馈上两句处理互相打架的，改成题（细则见 [references/remarks.md](references/remarks.md)：改之前先判写不写）。（E、C）
+5. **贴说明。** `check` 判要写的，写成稿、核过、贴在那道题或那条反馈旁（remarks.md）。他点「不对」下一轮撤回。（E、C）
 6. **记账**（[references/ledger.md](references/ledger.md)）。（O）这一轮改完还在买的反馈，照旧各挂一个原因标签（还没处理、留给调参、量过不值得加、当天看不出、他说过接受），页面上他看得见为什么还红着（他 2026-11-09 定）。（G）记完账记一笔改版完。（P、G）
 7. **走完时的检查**：`uv run python .claude/skills/annotation-round/scripts/check.py handback <R>`（细则见「题与回答」「交还前的检查」）：每道提过的题要么还摆着没答、要么有一种结束方式带依据；每处挪出去的都进了下一轮要做的事；每条还在买的反馈都有去处（这一轮改了、挂着没答的题、有待办、被挪出去、升级题他现在答的是接受或当天看不出，五样都没有的自动成题；只做一件事的一轮这项不查）。（B、K）
 8. **交还**（见「交还」）。
@@ -193,7 +193,7 @@ description: 照用户在标注工具里的标注、反馈和他在页面上答�
 改切法、调参这类会牵动几乎所有条件的改动单独一轮做，防它和别的改动混在一起、看不清效果（他 2026-12-12 定）。（K、A）
 
 - 这一轮只做这件事：定格时带 `--single-task cut`（改切法）或 `--single-task tuning`（调参）；改切法转 `write-detector`，回来后读到被挪边界的条件全部重量门槛；调参转 `tune-gates-v3`。
-- 页面上已有的题照摆、他照样能答，答了的留到下一轮再改；这一轮不新加题，除非是这件事本身要问的；不挑图。
+- 页面上已有的题照摆、他照样能答，答了的留到下一轮再改；这一轮不新加题，除非是这件事本身要问的、或交还前的检查要的；不挑图。
 - 按设计不碰的反馈不算「又一轮没改好」。
 - 他反对只做一件事：先用一两句讲清代价（材料是改之前那一版，顺带改了就分不清哪个改动起的作用），他坚持就照他。
 - 交还时多一句：他给的切法这一版对上了几处。（D）

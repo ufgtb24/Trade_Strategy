@@ -810,7 +810,7 @@ def _escalation_problems(f: Facts, still: Mapping, touches: Mapping) -> list[str
         n = escalation_streak(f, fid, touches, since=latest)
         if n >= ESCALATE_AFTER:
             out.append(f"反馈 {fid}（{_fb_label(fb)}）连着 {n} 轮改了还在买:摆一道 escalation 题问他差在哪,贴着这条"
-                       "反馈那几天里的一天")
+                       "反馈那几天里的一天(挪出去清不掉这一项,只能摆题)")
     return out
 
 
