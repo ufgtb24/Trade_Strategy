@@ -241,7 +241,7 @@ test.describe('选择题(new_step + 手写 mapping)', () => {
 
     // ── 答过的题:点顶上那一行开着看,点另一个选项当场改,undo 退回 ──
     const dark = (l: Locator) => l.evaluate((e) => { const c = getComputedStyle(e); return [c.backgroundColor, c.color] })
-    const DARK = ['rgb(51, 51, 51)', 'rgb(255, 255, 255)']
+    const DARK = ['rgb(51, 51, 51)', 'rgb(255, 255, 255)'], PLAIN = ['rgb(255, 255, 255)', 'rgb(17, 17, 17)']
     const answered = page.getByTestId('answered-row')
     await expect(page.getByTestId('answered-toggle')).toHaveText('▸ answered 4')
     await expect(answered).toHaveCount(0)
@@ -257,11 +257,11 @@ test.describe('选择题(new_step + 手写 mapping)', () => {
     await expect(answered.nth(0).getByTestId('question-card')).toBeVisible()
     await expect(page.getByTestId('question-last')).toHaveCount(0)
     const [a, b] = ['a', 'b'].map(k => card(page).getByTestId(`question-option-${k}`))
-    expect([await dark(a), (await dark(b))[1]]).toEqual([DARK, 'rgb(17, 17, 17)'])
+    expect([await dark(a), await dark(b)]).toEqual([DARK, PLAIN])                     // 没选的白底,和灰底的题面分得开
     await b.click()
     await settled(page)
     expect(await page.evaluate(() => (window as any).__e2e.ann().saveError)).toBeNull()
-    expect([await dark(b), (await dark(a))[1]]).toEqual([DARK, 'rgb(17, 17, 17)'])
+    expect([await dark(b), await dark(a)]).toEqual([DARK, PLAIN])
     await expect(card(page)).toBeVisible()
     const changed = readBack()[4]
     expect([changed.answer.record, changed.answer.option, changed.answer.also, changed.earlier.map((x: any) => x.option)])

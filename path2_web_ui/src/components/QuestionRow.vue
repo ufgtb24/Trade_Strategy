@@ -428,9 +428,11 @@ const refs = computed<string[]>(() => {
   margin-left: 4px; padding: 0 2px; border: 1px solid currentColor; border-radius: 2px;
   font-family: var(--mono); font-size: 10px;
 }
-/* 选择题的选项:会话写的白话(.ann-btn.word:正常字体、浅灰底),一行一个,长的折行 */
+/* 选择题的选项:会话写的白话(正常字体),一行一个,长的折行;白底带边,和别的能点的一样,不和浅灰底的题面混在一起
+   (用户 2026-12-20 定) */
 .opts { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
 .opt { max-width: 36em; text-align: left; white-space: normal; }
+.card .opt { background: #fff; }
 /* 起草题:每一处一块,每条改动之间留一点空;会话加的字加底线(字仍是黑的,不靠颜色) */
 .part { display: flex; flex-direction: column; gap: 3px; padding: 3px 0; border-top: 1px solid var(--line-soft); }
 .piece { display: flex; flex-direction: column; gap: 2px; padding-left: 8px; }
