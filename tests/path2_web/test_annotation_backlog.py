@@ -376,14 +376,18 @@ def test_handback_ending_in_next_round_questions_is_refused(env):
     listed = "改了 1 处。\n\n下一轮要问你的：\n- 阶跃收在哪天。\n- 「稳定」差在哪，请到图上写清。\n"
     out = _check(env, R, handback=listed)
     assert _has(out.problems, "最后一段没写要他做什么") and out.saved is None
-    full = listed + "\n现在要你做的：想开下一轮就回「新一轮」，页面上没答的题不用先答完。\n"
+    # 补上的这一段照 SKILL.md「交还」教的写:结尾写这三样(看新一版、题不用先答完、说什么开轮),同一段末尾照抄那句他自己
+    # 还能标什么
+    skill = (Path(__file__).parents[2] / ".claude/skills/annotation-round/SKILL.md").read_text(encoding="utf-8")
+    taught = skill[skill.index("\n## 交还\n"):]
+    ending = re.search(r"^- 结尾那一段：(.+)$", taught, re.M).group(1)
+    assert all(w in ending for w in ("刷新页面看新一版", "没答的题不用先答完", "「新一轮」", "同一段末尾"))
+    also = re.search(r"^  > (.+)$", taught, re.M).group(1)
+    assert "任何时候都能" in also and "下次开轮时会读进去" in also
+    full = listed + f"\n现在要你做的：刷新页面看新一版，没答的题不用先答完，想开下一轮就说「新一轮」。{also}\n"
     out = _check(env, R, handback=full)
     assert out.ok and out.saved.read_text(encoding="utf-8") == full
     assert round_step.status(_rounds(env), P).step == 1
-    # 补上的这一段不是测试自己想的:SKILL.md「交还」教会话在结尾写这三样(看新一版、题不用先答完、说什么开轮)
-    skill = (Path(__file__).parents[2] / ".claude/skills/annotation-round/SKILL.md").read_text(encoding="utf-8")
-    ending = re.search(r"^- 结尾那一段：(.+)$", skill[skill.index("\n## 交还\n"):], re.M).group(1)
-    assert all(w in ending for w in ("刷新页面看新一版", "没答的题不用先答完", "「新一轮」"))
 
 
 def test_handback_numbers_and_saving(env):

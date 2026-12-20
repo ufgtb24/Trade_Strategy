@@ -196,11 +196,13 @@ describe('页头 · 流程面板', () => {
       expect(w.get('[data-testid="flow-panel-ways"]').text()).toBe(tipText(OTHER_WAYS))
     }
     expect(rowText(w, 'answer')).toBe('answer(you)在 questions 页答题，答多少你定。做完：在会话里说一句「答完了」；只答了一部分也可以说「先改吧」')
-    expect(w.get('[data-testid="flow-panel-ways"]').text()).toMatch(/^还能做：skill 没问到的毛病你看见了 → 自己在图上写 feedback/)
+    expect(w.get('[data-testid="flow-panel-ways"]').text()).toMatch(
+      /^任何时候都能做：skill 没问到的毛病你看见了 → 自己在图上写 feedback.*下次开轮时读进去。\n在会话里说：/)
     setTipLang('en')
     await flushPromises()
     expect(rowText(w, 'look')).toBe('look(you)look at the new version of the app on the charts; questions still waiting can be '
-                                    + 'answered any time on the questions page; marking the charts is optional.'
+                                    + 'answered any time on the questions page; marking the charts is optional: '
+                                    + 'see "At any time" below.'
                                     + ' When done: to start the next round, say so in the session (e.g. "new round")')
   })
 

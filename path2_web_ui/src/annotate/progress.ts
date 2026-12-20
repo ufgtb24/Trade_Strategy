@@ -70,8 +70,8 @@ export interface StepText {
 /** 每一步做什么、做完怎么告诉会话(面板 steps 节)。 */
 export const STEP_TEXT: Record<StepNo, StepText> = {
   1: { does: [bi('look at the new version of the app on the charts; questions still waiting can be answered any time on '
-                 + 'the questions page; marking the charts is optional.',
-                 '在图上看 app 的新一版；还摆着的题随时能在 questions 页答；在图上标是可选的。')],
+                 + 'the questions page; marking the charts is optional: see "At any time" below.',
+                 '在图上看 app 的新一版；还摆着的题随时能在 questions 页答；在图上标是可选的，见下面「任何时候都能做」。')],
        done: bi('to start the next round, say so in the session (e.g. "new round")',
                 '想开下一轮，在会话里说一句（如「新一轮」）') },
   2: { does: [bi('annotation-round is asking — it writes down what you said in the session, freezes the round, reads '
@@ -85,8 +85,8 @@ export const STEP_TEXT: Record<StepNo, StepText> = {
        done: bi('say "done" in the session, or "revise now" if you answered only part of them',
                 '在会话里说一句「答完了」；只答了一部分也可以说「先改吧」') },
   4: { does: [bi('annotation-round is revising — it changes the app by the questions you answered and the changes you '
-                 + 'marked yourself, then hands back in a few lines in the session.',
-                 'annotation-round 在改版——照你答了的题和你自己标的改动改 app，然后在会话里用几句话交还。')],
+                 + 'marked yourself before the round started, then hands back in a few lines in the session.',
+                 'annotation-round 在改版——照你答了的题和开轮前你自己标的改动改 app，然后在会话里用几句话交还。')],
        done: bi('back to look; refresh the page to see the new version. Meanwhile you can look at the charts as usual; '
                 + 'questions not answered yet can still be answered and are used in the next round',
                 '回到 look，刷新页面看新一版。这时你照常看图；没答的题照样能答，下一轮拿去改') },
@@ -115,14 +115,15 @@ const WAITING_BRIEF = bi('annotation-round is waiting for your reply in the sess
                          'annotation-round 在会话里等你对工具修改回话')
 const CLICK_FOR_PANEL = bi('; click to see the whole description', '；点一下看完整说明')
 
-/** 几种别的做法与各适合什么情况(面板 steps 节末尾)。 */
+/** 几种别的做法与各适合什么情况(面板 steps 节末尾),分两行:在图上标的(下次开轮时读进去)、在会话里说的(当场就办,不等开轮)。 */
 export const OTHER_WAYS = bi(
-  'You can also: you see a problem the skill did not ask about → write feedback on the chart yourself; the app does '
-  + 'not buy where you think it should → place a positive sample; you disagree with a day the skill judged → say so in '
-  + 'the session to change it; the tool or the skill gets in your way → say so in the session and it is written down; to '
-  + 'have the tool changed, type /annotation-fix in another session',
-  '还能做：skill 没问到的毛病你看见了 → 自己在图上写 feedback；app 没买、你觉得该买 → 放 positive sample；'
-  + 'skill 判的某天你不同意 → 在会话里说一句改掉；工具或 skill 不顺手 → 在会话里说一声，会记下；想改工具时另开一个会话打 /annotation-fix')
+  'At any time: you see a problem the skill did not ask about → write feedback on the chart yourself; the app does not '
+  + 'buy where you think it should → place a positive sample. They are read in when the next round starts.\n'
+  + 'In the session: you disagree with a day the skill judged → say so to change it; the tool or the skill gets in your '
+  + 'way → say so and it is written down. To have the tool changed, type /annotation-fix in another session.',
+  '任何时候都能做：skill 没问到的毛病你看见了 → 自己在图上写 feedback；app 没买、你觉得该买 → 放 positive sample。'
+  + '下次开轮时读进去。\n'
+  + '在会话里说：skill 判的某天你不同意 → 说一句改掉；工具或 skill 不顺手 → 说一声，会记下。想改工具时另开一个会话打 /annotation-fix。')
 
 /** /progress 顶层 fixes:fixing 是记下、还没处理的条数(页面上写 tool_noted)。 */
 export interface ToolFixes {

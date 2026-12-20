@@ -119,7 +119,7 @@ function roundTip(r: RoundNumbers): Bi {
 .steps tr.cur td { box-shadow: inset 0 -2px 0 var(--ink); }
 .say { line-height: 1.55; }
 .done { font-weight: 700; }
-.ways { margin-top: 6px; padding: 0 4px; }
+.ways { margin-top: 6px; padding: 0 4px; white-space: pre-line; }
 .qbtn {
   line-height: 16px; padding: 0 5px; border: 1px solid var(--line-strong); border-radius: 3px; background: #fff;
   cursor: pointer;
