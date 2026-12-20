@@ -2,19 +2,18 @@
 
     uv run python .claude/skills/annotation-round/scripts/pool_sample.py <P>            # 抽,或打印这一版已抽的
     uv run python .claude/skills/annotation-round/scripts/pool_sample.py <P> --n 10
-    uv run python .claude/skills/annotation-round/scripts/pool_sample.py <P> --answer <股票> yes|no|unsure [--note "原话"]
-                                                                                       # 记用户对某个买点的回答
 
 做什么
 ------
 1. 找写了 pattern <P> 的 app,算它的版本指纹(app_ver:改任何 .py 或默认参数文件都会变,改 mapping.yaml 不变)。
-2. `outputs/annotation_rounds/<P>/pool/` 下已有这一版指纹的那份 → 不重抽,原样打印(含已记的回答),退出。
+2. `outputs/annotation_rounds/<P>/pool/` 下已有这一版指纹的那份 → 不重抽,原样打印,退出。
    所以压缩、中断后重跑本命令就是续上。
 3. 否则用这一版 app 跑一遍训练段全池(行情只读训练段副本,即配置里的 view_dataset_dir;几分钟),取全部买点日,
    去掉:有这个 pattern 的样本、反馈(任何来源)或切法记录的股票(都算标过:他已经看着 app 在这只股票上的结果
    写过东西)、以前各份抽过的股票。打乱后每只股票最多取一天,取够 n 个。
 4. 每个抽中的日子再用 compare 同一个跑法(run_app + app_buys)核一遍确是买点日,不是的换下一个。
-5. 写一份 `pool/<今天>-<指纹>.yaml`(answer、note 留空,用户每答一个,会话用 --answer 记进去),打印链接。
+5. 写一份 `pool/<今天>-<指纹>.yaml`,打印链接。问他的题由会话挑几个摆到页面上,他的回答在题那边(questions.py),
+   不记在这里。
 
 不写别的文件,不读、不存后续收益(全池扫描算出的收益列直接丢掉)。抽几个是默认值,待验证。
 
@@ -27,14 +26,7 @@ yaml 的形状
     scan: {start, end, stocks, errors, buy_stocks, buy_days}
     excluded: {annotated: 只数, sampled_before: 只数}
     samples:
-      - {symbol: XXX, date: 'YYYY-MM-DD', link: '...', answer: null, note: null}
-
-answer 只取 yes(是你要的样子)/ no(不是)/ unsure(看不准);note 是用户附的原话。
-
-记回答用 --answer,不手改文件:它在这个 pattern 的各份抽样文件里找这只股票的那个买点(每只股票只会被抽到一次),
-经 path2_web/annotation/ledger.py 的 record_pool_answer 只改这个买点的 answer、note(note 不给就清空),先写临时
-文件、读回来核对再换上去;原话里不许有半角双引号(引号用「」括),不许换行——和写账本同一套校验。拒写时打印
-「没写：<原因>」,以 1 退出。旧文件里手写成不加引号的 yes / no(读出来是真假值)照「是」「不是」显示。
+      - {symbol: XXX, date: 'YYYY-MM-DD', link: '...'}
 """
 from __future__ import annotations
 
@@ -48,7 +40,6 @@ from pathlib import Path
 import yaml
 
 REREAD = "规则：上下文压缩过或记不清时，重读 .claude/skills/annotation-round/SKILL.md 与当前这一步标着「先读」的 reference"
-ANSWERS = {"yes": "是", "no": "不是", "unsure": "看不准"}
 
 
 def _pool_files(pool_dir: Path) -> list[tuple[Path, dict]]:
@@ -59,26 +50,6 @@ def _pool_files(pool_dir: Path) -> list[tuple[Path, dict]]:
     return out
 
 
-def _answer(v):
-    """读出的 answer:手写成不加引号的 yes / no 被 YAML 读成真假值,照回答认。"""
-    return {True: "yes", False: "no"}.get(v, v) if isinstance(v, bool) else v
-
-
-# check: verdict
-def answer(pattern: str, symbol: str, ans: str, note, rounds_dir: Path) -> str:
-    """记用户对抽到的某个买点的回答,返回记完后整份的样子(同 _show)。"""
-    from path2_web.annotation.ledger import LedgerError, record_pool_answer
-    hits = [(f, doc) for f, doc in _pool_files(rounds_dir / pattern / "pool")
-            if any(x.get("symbol") == symbol for x in doc.get("samples") or [])]
-    if len(hits) != 1:
-        raise LedgerError(f"{'没有哪份抽样文件抽到过' if not hits else '不止一份抽样文件里有'} {symbol}")
-    msg = record_pool_answer(hits[0][0], symbol, ans, note)
-    f = hits[0][0]
-    with open(f, encoding="utf-8") as fh:
-        doc = yaml.safe_load(fh) or {}
-    return msg + "\n" + _show(f, doc, fresh=False)
-
-
 def _show(path: Path, doc: dict, fresh: bool) -> str:
     s = doc.get("scan") or {}
     ex = doc.get("excluded") or {}
@@ -86,14 +57,7 @@ def _show(path: Path, doc: dict, fresh: bool) -> str:
              f"# app {doc.get('app')} 版本 {doc.get('app_ver')};全池 {s.get('stocks')} 只(读不出 {s.get('errors')} 只),"
              f"有买点的 {s.get('buy_stocks')} 只、买点日 {s.get('buy_days')} 个;"
              f"避开有标注的 {ex.get('annotated')} 只、以前抽过的 {ex.get('sampled_before')} 只"]
-    todo = 0
-    for i, x in enumerate(doc.get("samples") or [], 1):
-        ans = _answer(x.get("answer"))
-        if ans not in ANSWERS:
-            todo += 1
-        said = f"{ANSWERS.get(ans, '还没答')}" + (f"（{x['note']}）" if x.get("note") else "")
-        lines.append(f"{i}. {x['symbol']} {x['date']}  {said}  {x['link']}")
-    lines.append(f"# 还没答 {todo} 个" if todo else "# 都答完了")
+    lines += [f"{i}. {x['symbol']} {x['date']}  {x['link']}" for i, x in enumerate(doc.get("samples") or [], 1)]
     return "\n".join(lines)
 
 
@@ -160,7 +124,7 @@ def sample(pattern: str, n: int, rounds_dir: Path, workers: int) -> str:
         if s in used or not _is_buy_day(mod, cfg, s, d, m["reference"]):
             continue
         used.add(s)
-        picked.append({"symbol": s, "date": d, "link": _link(link_base, pattern, s, d), "answer": None, "note": None})
+        picked.append({"symbol": s, "date": d, "link": _link(link_base, pattern, s, d)})
 
     meta = scan["meta"]
     doc = {"pattern": pattern, "app": m["app"], "app_ver": ver, "made": dt.date.today().isoformat(),
@@ -181,24 +145,11 @@ def main(argv=None) -> int:
     ap.add_argument("--n", type=int, default=10, help="抽几个(默认 10,待验证)")
     ap.add_argument("--rounds-dir", help="各轮文件的目录(试跑用;默认是仓库根下的 outputs/annotation_rounds)")
     ap.add_argument("--workers", type=int, default=max(1, (os.cpu_count() or 2) - 2))
-    ap.add_argument("--answer", nargs=2, metavar=("股票", "回答"), help="记回答:股票代码和 yes / no / unsure")
-    ap.add_argument("--note", help="和 --answer 一起:用户附的原话")
     a = ap.parse_args(argv)
     root = Path(__file__).resolve().parents[4]
     if str(root) not in sys.path:
         sys.path.insert(0, str(root))
     rounds = Path(a.rounds_dir).resolve() if a.rounds_dir else root / "outputs" / "annotation_rounds"
-    if a.answer:
-        try:
-            print(answer(a.pattern, a.answer[0], a.answer[1], a.note, rounds))
-            code = 0
-        except (ValueError, OSError, yaml.YAMLError) as e:     # LedgerError 是 ValueError
-            print(f"没写：{e}")
-            code = 1
-        print(REREAD)
-        return code
-    if a.note is not None:
-        ap.error("--note 只和 --answer 一起用")
     os.chdir(root)      # 配置里的行情目录是相对仓库根的
     print(sample(a.pattern, a.n, rounds, a.workers))
     print(REREAD)

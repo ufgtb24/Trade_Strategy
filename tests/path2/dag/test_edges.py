@@ -3,7 +3,7 @@ import math
 import pytest
 from path2.core import Event
 from path2.dag.edges import (
-    DependencyEdge, TemporalEdge, ContainmentEdge, NegationEdge, OverlapEdge, EqualsEdge,
+    DependencyEdge, TemporalEdge, ContainmentEdge, NegationEdge, OverlapEdge, EqualsEdge, StartContainmentEdge,
 )
 
 
@@ -40,9 +40,16 @@ def test_temporal_default_window_open():
     e = TemporalEdge("a", "b")
     assert e.feasible_window(ev(0, 3)) == (3, math.inf)
 
-def test_temporal_strict_is_keyword_only_and_defaults_false():
-    assert TemporalEdge("a", "b", 1, 20).strict is False     # 位置参数不会误灌 strict
+def test_temporal_strict_defaults_false():
+    assert TemporalEdge("a", "b").strict is False
     assert TemporalEdge("a", "b", strict=True).strict is True
+
+@pytest.mark.parametrize("edge", [TemporalEdge, NegationEdge, ContainmentEdge, StartContainmentEdge, OverlapEdge, EqualsEdge])
+def test_only_endpoints_are_positional(edge):
+    """端点之外按位置传当场报错:不然两个数会落进内部字段,间隔仍是不限。"""
+    assert edge("a", "b").dst == "b"
+    with pytest.raises(TypeError):
+        edge("a", "b", 1, 20)
 
 def test_temporal_illegal_gap():
     with pytest.raises(ValueError):
@@ -94,6 +101,10 @@ def test_equals_satisfies_and_window_pins_start():
 
 
 # ── NegationEdge（satisfies 反转:True=违禁）──
+def test_negation_illegal_gap():
+    with pytest.raises(ValueError):
+        NegationEdge("a", "b", min_gap=5, max_gap=2)     # 窗口是空的,什么都不拦
+
 def test_negation_satisfies_means_violated():
     e = NegationEdge("anchor", "neg", min_gap=0, max_gap=5)
     a = ev(0, 0)

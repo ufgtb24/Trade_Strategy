@@ -1,6 +1,7 @@
 """create_app:组装 FastAPI 实例(registry + config + router + CORS)。"""
 from __future__ import annotations
 
+import logging
 from pathlib import Path
 
 from fastapi import FastAPI
@@ -11,6 +12,7 @@ from path2_web.api import build_router
 from path2_web.config import load_config, save_config, DEFAULT_PATH
 from path2_web.discovery import PatternRegistry
 
+log = logging.getLogger(__name__)
 _DEFAULT_OUTPUTS_ROOT = str(Path(__file__).resolve().parents[1] / "outputs" / "path2_web")  # 锚 repo root
 
 
@@ -31,6 +33,8 @@ class _NoKeepAliveMiddleware(BaseHTTPMiddleware):
 def create_app(*, config_override=None, config_path=DEFAULT_PATH,
                outputs_root=_DEFAULT_OUTPUTS_ROOT, use_thread_pool=False) -> FastAPI:
     registry = PatternRegistry()
+    for pid, said in registry.notes().items():
+        log.warning("pattern %r: %s", pid, "；".join(said))
     state = {"config": config_override if config_override is not None else load_config(config_path)}
 
     def get_config():

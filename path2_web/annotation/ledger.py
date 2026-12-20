@@ -1,5 +1,5 @@
 """会话账本(mapping.yaml 的会话段 session):只存现在的值。annotation-round 的会话写账本只经本模块,skill 脚本
-`ledger.py`、`freeze.py`、`pool_sample.py --answer` 是它的命令行外壳。
+`ledger.py`、`freeze.py` 是它的命令行外壳。
 
 为什么这样存
 ------------
@@ -171,8 +171,7 @@ merge_samples(把它们并进页面样本的 {编号: 样本} 字典、拿掉被
 - 写(都返回一段给会话看的说明;已经是这个值就不写文件,说明里写明):say / unsay(一处的值;days、sample 要给依据,见「规则一」)、add_todo /
   remove_todo、set_condition / remove_condition、rename_node、set_reading / remove_reading、judge / unjudge(skill
   判的逐天)、set_tag / remove_tag、write_snapshot、write_session;
-- 定格:before_path、later_rounds、write_round_snapshot、snapshot_problem、freeze_round;
-- 抽看的回答:record_pool_answer(写进抽样文件,不在 mapping 里)。
+- 定格:before_path、later_rounds、write_round_snapshot、snapshot_problem、freeze_round。
 全部写入函数的第一个参数是 mapping 文件路径(显式传,不查注册表);mod 是这个 app 的模块(给了才做 _read_one 那一项
 校验,命令行总是给)。拒写一律 LedgerError(ValueError),消息是给会话看的一句中文:写明为什么、怎么办。
 """
@@ -208,7 +207,6 @@ SAMPLE_VALUES = ("pos", "neg")                      # 整天判断:正 / 负(同
 SCOPES = ("point", "family", "range")               # 答「不是」的范围(questions.Answer.scope)
 ANSWER_REPLIES = ("drop", "later")                  # 每道题都能答的「不问了」「先放着」
 CITE_USES = tuple(legacy.CITE_USES)                 # block / require
-POOL_ANSWERS = ("yes", "no", "unsure")
 WHEN_NEXT = "next"                                  # 待办:下一轮开头做
 TODO_KEYS = (("id", "what", "quote", "when", "at"), ("question", "feedback", "single_task"))   # 待办的键:必有的、可带的
 SINGLE_TASKS = ("cut",)     # 待办可带的 single_task:只有改切法(切法题他选了改切法;开头判断据此给只改切法的一轮)
@@ -2152,28 +2150,3 @@ def freeze_round(pattern: str, round_path, *, no_app: bool = False, cfg=None, re
         except (backlog_mod.tool_bugs.Refused, OSError, ValueError) as e:
             notes.append(f"连着涨的积压数、过期的待办没记成毛病:{e}")
     return rnd, "\n".join(notes)
-
-
-# ───────────────────────── 抽看的回答 ─────────────────────────
-# check: verdict
-def record_pool_answer(pool_path, symbol: str, answer: str, note: Optional[str] = None) -> str:
-    """抽看(pool_sample.py)的回答记进抽样文件:只改这只股票那个买点的 answer、note(note 不给就清空),
-    其余逐项不变;先写临时文件、读回来核对再换上去。answer 只能是 yes / no / unsure;note 同旧账本的文字校验。"""
-    path = Path(pool_path)
-    if answer not in POOL_ANSWERS:
-        raise LedgerError(f"回答只能是 yes / no / unsure: {answer!r}")
-    note = legacy.check_text(note, "原话") if note is not None else None
-    doc = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
-    hits = [i for i, x in enumerate(doc.get("samples") or []) if x.get("symbol") == symbol]
-    if len(hits) != 1:
-        raise LedgerError(f"{path.name} 里{'没有' if not hits else '不止一个'} {symbol} 的买点")
-    new = copy.deepcopy(doc)
-    new["samples"][hits[0]]["answer"] = answer
-    new["samples"][hits[0]]["note"] = note
-
-    def check(_tmp, back: str) -> list:
-        got = yaml.safe_load(back)
-        return [] if got == new else ["写出来的抽样文件读出来和要写的不一样"]
-    text = yaml.safe_dump(new, allow_unicode=True, sort_keys=False, width=1000)
-    legacy._write_atomic(path, text.encode("utf-8"), check)
-    return f"{symbol} {new['samples'][hits[0]].get('date')} 记了 {answer}" + (f"（{note}）" if note else "")

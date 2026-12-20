@@ -317,7 +317,7 @@ TemporalEdge(src="bo", dst="throwback", min_gap=0, max_gap=10)
 TemporalEdge(src="bo", dst="throwback", min_gap=0, max_gap=10, strict=True)
 ```
 
-> ⚠️ 常见坑：`strict` 是 **keyword-only** 参数（必须写成 `strict=True`，不能按位置传）。这是故意设计的，防止你把它和前面的 `min_gap`/`max_gap` 位置参数搞错位。
+> ⚠️ `strict` 和 `min_gap`、`max_gap` 一样只能按名字传（写成 `strict=True`），按位置传会当场报错。
 > 另外注意：`min_gap` 必须 `>= 0`，否则构造时就报错。
 
 ### ContainmentEdge — 包含边

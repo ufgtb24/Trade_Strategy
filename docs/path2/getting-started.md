@@ -470,7 +470,7 @@ uv run python quickstart.py
 
 ### 9.1 NodeSpec 的字段
 
-字段顺序与 dataclass 定义一致（`node_id` / `detector` 是前两个位置参数，其余有默认值）：
+字段顺序与 dataclass 定义一致（`node_id` / `detector` 是前两个位置参数，其余有默认值、只能按名字传）：
 
 | 字段 | 类型 | 说明 |
 |------|------|------|

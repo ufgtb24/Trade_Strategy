@@ -14,7 +14,8 @@
   算成一行结论(新开一轮 / 续跑第几步 / 先修哪一处 / 问用户什么 / 停下告诉用户什么)和判断依据;SKILL 只写照结论
   怎么办。开着的轮与现在第几步照 path2_web/annotation/round_step.py 认(磁盘上记的步)。只读,不写任何文件。
 - 自查 self_check(改完 app 之后):app 的测试、app 注册上了且 mapping 与会话段没问题、在一只有正样本的股票上跑看图脚本;
-  另照列「还没对到 node 的特征」(feature_checks.unmapped_features,同摘要「定义」一节),不拦:没有记「这一轮
+  另打印 app 声明里两样写错不报错的(discovery.declaration_notes):参数默认值和 yaml 不一样、目录名和 pattern_id 不同,不拦;
+  再照列「还没对到 node 的特征」(feature_checks.unmapped_features,同摘要「定义」一节),不拦:没有记「这一轮
   不对它」的地方,拦下只会逼会话随手对一个 node;会话每轮读摘要时照它说得出这一轮拿它做什么(SKILL 第 2 步「读齐输入」)。
 - 各轮的文件:round_key(按「日期、当天第几轮」排)、load_round、round_files、unreadable_rounds;pending_cuts(账本里待
   实施的改切法,开头判断据此给「新开一轮（只改切法）」)。
@@ -46,6 +47,7 @@ from path2_web.annotation import revision, round_step, store
 from path2_web.annotation.feature_checks import unmapped_features
 from path2_web.annotation.ledger import before_path, snapshot_problem
 from path2_web.annotation.tool_bugs import DIR_NAME as BUGS_DIR
+from path2_web.discovery import declaration_notes
 from path2_web.app_run import AppBuys
 
 
@@ -188,8 +190,9 @@ def self_check(pattern: str, round_path, *, run_tests: Callable, run_look: Optio
                mapping_file=None) -> Outcome:
     """改完 app 的自查,依次:这个 app 的测试(run_tests(app 目录名) → (过没过, 输出));app 注册上了、mapping 与会话段
     都没问题;在一只有正样本的股票上跑看图脚本(run_look(app, 股票, 日期) → (跑没跑通, 输出);None 就不跑:交还前的检查
-    带上自查时不跑它,看图脚本自己坏了会话修不了,不该挡着交还)。另把这一轮标注里「还没
-    对到 node 的特征」(feature_checks.unmapped_features,同摘要)照列进 info,不拦(模块说明「各项」)。"""
+    带上自查时不跑它,看图脚本自己坏了会话修不了,不该挡着交还)。另把这一轮标注里「还没对到 node 的特征」
+    (feature_checks.unmapped_features,同摘要)与声明里写错不报错的两样(discovery.declaration_notes)照列进 info,不拦
+    (模块说明「各项」)。"""
     cfg, registry = _defaults(cfg, registry)
     rnd = load_round(round_path, pattern)
     out = Outcome()
@@ -204,6 +207,7 @@ def self_check(pattern: str, round_path, *, run_tests: Callable, run_look: Optio
         out.info.append(f"app 的测试过了(tests/path2_apps/{app_dir})")
     else:
         out.problems.append(f"app 的测试没过(tests/path2_apps/{app_dir}):\n{_tail(text)}")
+    out.info += declaration_notes(mod, app_dir)
     if m["problem"] is not None:
         out.problems.append(f"mapping.yaml 有问题(compare 用不了):{m['problem']}")
     if m["session_problem"] is not None:
@@ -297,9 +301,7 @@ def _pool_status(rounds_dir: Path, pattern: str, mod) -> str:
         except (OSError, yaml.YAMLError):
             continue
         if doc.get("app_ver") == ver:
-            xs = doc.get("samples") or []
-            done = sum(x.get("answer") is not None for x in xs)
-            return f"这一版已经抽过 {len(xs)} 个、答了 {done} 个"
+            return f"这一版已经抽过 {len(doc.get('samples') or [])} 个"
     return "这一版还没抽"
 
 

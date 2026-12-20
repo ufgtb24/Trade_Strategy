@@ -11,7 +11,7 @@ where 谓词只吃 event 一个参数,无运行时上下文对象:
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import KW_ONLY, dataclass, field
 from typing import Callable, Mapping, Optional, Tuple
 
 from path2.core import Event
@@ -23,6 +23,9 @@ WherePredicate = Callable[[Event], bool]
 @dataclass(frozen=True)
 class NodeSpec:
     """拓扑节点 = 一个 node + 生产者 + 节点级一元谓词。
+
+    node_id 与 detector 之外只能按名字传,按位置多写一个当场 TypeError:否则
+    NodeSpec("x", det, where) 会把 where 当成 event_cls 收下,条件悄悄丢掉。
 
     node_id:          拓扑唯一键(一身多角用不同 node_id,如 down/side 同
                       TrendSegmentDetector 不同 node)。
@@ -52,6 +55,7 @@ class NodeSpec:
     """
     node_id: str
     detector: Optional[object] = None
+    _: KW_ONLY
     event_cls: Optional[type] = None
     produced_by: Optional[str] = None
     children: Mapping[str, str] = field(default_factory=dict)

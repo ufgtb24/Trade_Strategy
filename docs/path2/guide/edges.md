@@ -111,7 +111,7 @@ TemporalEdge("a", "b", min_gap=1, max_gap=1)
 TemporalEdge("a", "b", min_gap=1, max_gap=120)
 ```
 
-> ⚠️ 常见坑一：**`strict` 必须用关键字传**。它被刻意设成 keyword-only，就是为了防止你把它和前面的 `min_gap`/`max_gap` 位置参数顺序搞错。
+> ⚠️ 常见坑一：**端点之外的参数都必须按名字传**（`min_gap`、`max_gap`、`strict` 等）。写成 `TemporalEdge("a", "b", 1, 20)` 会当场报错。
 >
 > ```python
 > TemporalEdge("a", "b", 1, 100, True)                      # ❌ TypeError

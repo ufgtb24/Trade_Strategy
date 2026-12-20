@@ -8,7 +8,7 @@ mapping 原样在测试里现造。不读真实标注,不读行情。
 - 开头判断:SKILL 第 0 步的十一条、续跑表的每一行,各一个最小场景,结论对得上;旧流程留下的清单、报告草稿写坏了
   不影响结论;
 - 摘要给旧反馈的多行 note 标行号,反馈和样本上记的读法所指的那一行改了字时点出「读法过时」(改名换的字不算);
-- 自查:测试、注册与 mapping、看图各一个通过、一个不通过;还没对到 node 的特征照列、不拦;
+- 自查:测试、注册与 mapping、看图各一个通过、一个不通过;还没对到 node 的特征、声明里写错不报错的两样照列、不拦;
 - 命令行:不通过以 1 退出、逐条打印;读不出打印一句话;末行固定「规则:重读……」。
 - round_state 的会话段概况两种格式都数得对(新格式不能按旧键数成 0)。
 """
@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import json
 import importlib.util
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -200,6 +201,25 @@ def test_self_check_says_the_snapshot_is_not_written(one):
     assert out.ok and any("快照还没写进账本" in x and "ledger.py p snapshot" in x for x in out.info)
     env.write_mapping(session={"snapshot": json.loads(R.read_text(encoding="utf-8"))["snapshot"]})
     assert not any("快照" in x for x in check().info)
+
+
+def test_self_check_tells_declarations_that_fail_silently(one, monkeypatch):
+    """参数默认值和 yaml 不一样、目录名和 pattern_id 不同:照实打印是哪几个、各是多少,不拦;都一样时一句不说。"""
+    env, R = one.env, one.R
+
+    def notes():
+        out = rc.self_check("p", R, run_tests=_passing, run_look=_passing, cfg=env.cfg, registry=env.registry)
+        assert out.ok, out.problems
+        return [x for x in out.info if "默认值" in x or "pattern_id" in x]
+    monkeypatch.setattr(bo_only, "load_params", lambda *_: bo_only.Params.default())
+    assert notes() == []
+    other = replace(bo_only.Params.default(), bo=replace(bo_only.Params.default().bo, total_window=99))
+    monkeypatch.setattr(bo_only, "load_params", lambda *_: other)
+    was = bo_only.Params.default().bo.total_window
+    assert len(notes()) == 1 and f"bo.total_window({was} / 99)" in notes()[0] and "exceed_threshold" not in notes()[0]
+    monkeypatch.setattr(bo_only, "load_params", lambda *_: bo_only.Params.default())
+    monkeypatch.setattr(bo_only, "PATTERN_DAG", replace(bo_only.PATTERN_DAG, pattern_id="bo_other"))
+    assert len(notes()) == 1 and "目录名 bo_only 和 pattern_id bo_other" in notes()[0]
 
 
 def test_self_check_mapping_and_registration(one):
