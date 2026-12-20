@@ -1,4 +1,4 @@
-"""实施产出不引用研究目录的检查（规矩见 CLAUDE.md「计划必须自包含」：研究目录实施完成后随时可能被删，
+"""实施产出不引用研究目录的检查（规矩见 docs/agents/plans.md「计划必须自包含」：研究目录实施完成后随时可能被删，
 代码、测试、注释、skill 与文档只承载结论本身，不指向它）。
 
 扫受 git 管理的代码、测试、脚本、配置与 `.claude/`（SCOPE），出现研究目录的路径就失败并列出位置。
@@ -59,4 +59,4 @@ def test_no_research_refs():
     assert len(files) > 100, f'git ls-files 只列出 {len(files)} 个文件，范围不对'
     hits = [h for f in files if f not in ALLOWED for h in _hits(f)]
     assert not hits, ('这些地方引用了研究目录：删掉指向，保留结论（结论离了那份研究看不懂的，'
-                      '把必要的一句结论写进注释）。规矩见 CLAUDE.md「计划必须自包含」\n' + '\n'.join(hits))
+                      '把必要的一句结论写进注释）。规矩见 docs/agents/plans.md「计划必须自包含」\n' + '\n'.join(hits))

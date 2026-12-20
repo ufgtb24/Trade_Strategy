@@ -14,6 +14,7 @@
 | `docs/explain/` | 代码解释文档（面向人类） | `write-user-doc` skill |
 | `docs/tmp/` | 临时计划与设计草稿 | `write-user-doc` skill |
 | `docs/agents/domain.md` | `/grill-with-docs` 的领域文档约定（探索代码库前先读哪些 `GLOSSARY.md`） | 手改 |
+| `docs/agents/plans.md` | 写计划的规矩（必须自包含、默认不拆），写计划文件之前读 | 手改 |
 | `docs/adr/` | 架构决策记录（ADR），三道门槛同时满足才立 | `/grill-with-docs` 懒创建 |
 | `docs/superpowers/specs/`、`docs/superpowers/plans/` | 实现阶段的 spec 与 plan | superpowers（`brainstorming` / `writing-plans`） |
 
