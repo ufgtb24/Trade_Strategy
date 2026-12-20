@@ -6,6 +6,7 @@
 3. callable eval_meta(params=None) -> {"end_node": str, "head_buffer_trading_days": int}
 
 任一缺失 / 报错 → 跳过 + log warning,/patterns 不返回。
+两个目录写了同一个 pattern_id → 后扫到的生效,被盖掉的目录记进 errors() + log warning,不拦。
 """
 from __future__ import annotations
 
@@ -39,7 +40,7 @@ def _validate_eval_meta(mod, name: str) -> str | None:
 
 def _discover(apps_pkg: str):
     """返回 (modules: {pattern_id: module}, errors: {sub_pkg_name: err_str})。"""
-    modules, errors = {}, {}
+    modules, errors, dirs = {}, {}, {}
     try:
         pkg = importlib.import_module(apps_pkg)
     except Exception as e:
@@ -57,7 +58,11 @@ def _discover(apps_pkg: str):
                 errors[m.name] = f"eval_meta gate: {err}"
                 log.warning("pattern %r skipped: %s", m.name, err)
                 continue
-            modules[dag.pattern_id] = mod
+            if dag.pattern_id in dirs:
+                was = dirs[dag.pattern_id]
+                errors[was] = f"pattern_id {dag.pattern_id!r} 和目录 {m.name} 的撞名,被它盖掉:改掉其中一个"
+                log.warning("pattern %r skipped: %s", was, errors[was])
+            modules[dag.pattern_id], dirs[dag.pattern_id] = mod, m.name
         except Exception as e:
             errors[m.name] = f"{type(e).__name__}: {e}"
     return modules, errors

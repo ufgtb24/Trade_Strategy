@@ -292,7 +292,7 @@ TemporalEdge("burst", "tb", min_gap=1, max_gap=1)
 
 `TemporalEdge` 还有一个 keyword-only 的参数 `strict`（默认 `False`）：`strict=True` 表示 **next 语义**——src 与 dst 之间的窗口里，不能有更早的同类 dst 候选（即「紧接着的下一个」，而非「之后任意一个」）。
 
-> ⚠️ 注意 `strict` 是 keyword-only 的：必须写成 `strict=True`，不能当位置参数塞在 `min_gap`/`max_gap` 后面，否则会和它们错位。
+> ⚠️ 边除了 `src`、`dst` 两个端点，其余参数（`min_gap`、`max_gap`、`strict` 等）都只能按名字传：写成 `TemporalEdge("a", "b", 1, 20)` 会当场报错。
 
 **ContainmentEdge —— 包含关系。** 规范方向是「大区间 → 小区间」，表达「dst **整体**落在 src 内部」：
 

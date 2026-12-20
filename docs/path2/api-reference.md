@@ -416,7 +416,7 @@ class TemporalEdge(DependencyEdge):
 |---|---|---|
 | `min_gap` | `0` | gap 下界（含），须 >= 0；填 `1` 就表示 dst 必须在 src 真正结束**之后**才开始 |
 | `max_gap` | `math.inf` | gap 上界（含）；填有限值就约束了"回看窗口"有多长 |
-| `strict` | `False` | `True` 启用 next 语义：src 与 dst 之间不能有更早的同类 dst（**仅限关键字传参**，防位置参数错位） |
+| `strict` | `False` | `True` 启用 next 语义：src 与 dst 之间不能有更早的同类 dst |
 
 > ⚠️ `min_gap < 0` 或 `min_gap > max_gap` 会在构造时直接抛 `ValueError`。
 

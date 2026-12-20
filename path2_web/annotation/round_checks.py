@@ -14,7 +14,8 @@
   算成一行结论(新开一轮 / 续跑第几步 / 先修哪一处 / 问用户什么 / 停下告诉用户什么)和判断依据;SKILL 只写照结论
   怎么办。开着的轮与现在第几步照 path2_web/annotation/round_step.py 认(磁盘上记的步)。只读,不写任何文件。
 - 自查 self_check(改完 app 之后):app 的测试、app 注册上了且 mapping 与会话段没问题、在一只有正样本的股票上跑看图脚本;
-  另照列「还没对到 node 的特征」(feature_checks.unmapped_features,同摘要「定义」一节),不拦:没有记「这一轮
+  另打印 app 声明里两样写错不报错的(_declaration_notes):参数默认值和 yaml 不一样、目录名和 pattern_id 不同,不拦;
+  再照列「还没对到 node 的特征」(feature_checks.unmapped_features,同摘要「定义」一节),不拦:没有记「这一轮
   不对它」的地方,拦下只会逼会话随手对一个 node;会话每轮读摘要时照它说得出这一轮拿它做什么(SKILL 第 2 步「读齐输入」)。
 - 各轮的文件:round_key(按「日期、当天第几轮」排)、load_round、round_files、unreadable_rounds;pending_cuts(账本里待
   实施的改切法,开头判断据此给「新开一轮（只改切法）」)。
@@ -183,12 +184,39 @@ def _tail(text: str, n: int = 8) -> str:
     return "\n".join("    " + l for l in lines[-n:])
 
 
+def _flat(params: Mapping, prefix: str = "") -> dict:
+    out = {}
+    for k, v in params.items():
+        out.update(_flat(v, f"{prefix}{k}.") if isinstance(v, Mapping) else {prefix + str(k): v})
+    return out
+
+
+def _declaration_notes(mod, app_dir: str) -> list[str]:
+    """app 声明里写错不报错的两样,照实说、不拦(为别的用途留着两套值的 app 也有):
+    - 参数默认值(Params.default():PATTERN_DAG、不带参数的 analyze、测试用它)和 params.yaml(load_params():网页、定格、
+      看图脚本用它)不一样:测试测的不是用户看到的那一版;
+    - 目录名和 pattern_id 不是同一个词:网页、mapping、各命令都按 pattern_id 认 app。"""
+    out = []
+    pid = mod.PATTERN_DAG.pattern_id
+    if pid != app_dir:
+        out.append(f"目录名 {app_dir} 和 pattern_id {pid} 不是同一个词:各命令按后者认 app,改成一样")
+    params, load = getattr(mod, "Params", None), getattr(mod, "load_params", None)
+    if hasattr(params, "default") and callable(load):
+        code, file = _flat(params.default().to_dict()), _flat(load().to_dict())
+        diff = [f"{k}({code.get(k)!r} / {file.get(k)!r})" for k in {**code, **file} if code.get(k) != file.get(k)]
+        if diff:
+            out.append("params.py 的默认值和 params.yaml 不一样(默认值 / yaml):" + "、".join(diff)
+                       + ";测试用前者、网页用后者,改成一致")
+    return out
+
+
 # check: verdict
 def self_check(pattern: str, round_path, *, run_tests: Callable, run_look: Callable, cfg=None, registry=None,
                mapping_file=None) -> Outcome:
     """改完 app 的自查,依次:这个 app 的测试(run_tests(app 目录名) → (过没过, 输出));app 注册上了、mapping 与会话段
     都没问题;在一只有正样本的股票上跑看图脚本(run_look(app, 股票, 日期) → (跑没跑通, 输出))。另把这一轮标注里「还没
-    对到 node 的特征」(feature_checks.unmapped_features,同摘要)照列进 info,不拦(模块说明「各项」)。"""
+    对到 node 的特征」(feature_checks.unmapped_features,同摘要)与声明里写错不报错的两样(_declaration_notes)照列进 info,
+    不拦(模块说明「各项」)。"""
     cfg, registry = _defaults(cfg, registry)
     rnd = load_round(round_path, pattern)
     out = Outcome()
@@ -203,6 +231,7 @@ def self_check(pattern: str, round_path, *, run_tests: Callable, run_look: Calla
         out.info.append(f"app 的测试过了(tests/path2_apps/{app_dir})")
     else:
         out.problems.append(f"app 的测试没过(tests/path2_apps/{app_dir}):\n{_tail(text)}")
+    out.info += _declaration_notes(mod, app_dir)
     if m["problem"] is not None:
         out.problems.append(f"mapping.yaml 有问题(compare 用不了):{m['problem']}")
     if m["session_problem"] is not None:

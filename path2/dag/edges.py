@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import math
 from abc import ABC, abstractmethod
-from dataclasses import dataclass, field
+from dataclasses import KW_ONLY, dataclass, field
 from typing import Callable, Optional
 
 from path2.core import Event
@@ -39,6 +39,9 @@ class DependencyEdge(ABC):
     (b) 引擎前沿推进方向(先绑 src,再据 src 收窄 dst 候选域);(c) 面板箭头。
     基类不判定任何关系真假 —— satisfies 留给子类。
 
+    src、dst 之外(子类自己的字段也算)只能按名字传,按位置多写一个当场 TypeError:否则
+    TemporalEdge("a", "b", 1, 20) 的两个数会落进下面的内部字段,间隔仍是不限。
+
     端点参数接受 str（整体）或 Child（投影到子事件）。
     __post_init__ 把 Child 归一化:src/dst 始终为 str(供 spec 校验 + WCC 图构建),
     src_selector/dst_selector 为 None 或 key 字符串(供 endpoint() 提取子事件)。
@@ -49,6 +52,7 @@ class DependencyEdge(ABC):
     """
     src: str                                   # 归一化后始终为 str（node_id）
     dst: str                                   # 归一化后始终为 str（node_id）
+    _: KW_ONLY
     # compare/hash=False: selector 不参与边身份；图结构只看 src/dst（两条仅 selector 不同的边视为同一图边）
     src_selector: Optional[str] = field(default=None, compare=False, hash=False)
     dst_selector: Optional[str] = field(default=None, compare=False, hash=False)
@@ -108,12 +112,12 @@ class DependencyEdge(ABC):
 class TemporalEdge(DependencyEdge):
     """时序边 = DAG 单向依赖 + 自己的 gap(R4 核心)。
     gap = e_dst.start_idx − e_src.end_idx ∈ [min_gap, max_gap]。吸收 Before/After。
-    strict(keyword-only,防与 min_gap/max_gap 位置参数错位,verdict §5):
-      strict=True ⇒ next 语义(src 与 dst 间窗内无更早同类 dst);引擎 bind-time check(Phase 2)。
+    strict=True ⇒ next 语义(src 与 dst 间窗内无更早同类 dst);引擎 bind-time check(Phase 2)。
     """
+    _: KW_ONLY
     min_gap: int = 0
     max_gap: float = math.inf
-    strict: bool = field(default=False, kw_only=True)
+    strict: bool = False
 
     def __post_init__(self) -> None:
         super().__post_init__()  # Child 端点归一化
@@ -217,9 +221,15 @@ class NegationEdge(DependencyEdge):
     dst 不进 node_index/children(是约束,非结构成员)。取代旧 Neg detector 的 forbid。
     satisfies 语义【反转】:返 True 表示该 e_dst 落入禁区(违禁),引擎用全称量词消费(Phase 2)。
     """
+    _: KW_ONLY
     min_gap: int = 0
     max_gap: float = math.inf
     inner_predicate: Optional[Callable[[Event], bool]] = None
+
+    def __post_init__(self) -> None:
+        super().__post_init__()  # Child 端点归一化
+        if self.min_gap > self.max_gap:   # 写反时窗口是空的,这条边什么都不拦
+            raise ValueError(f"非法 gap 区间 [{self.min_gap},{self.max_gap}]")
 
     def satisfies(self, a: Event, b: Event) -> bool:  # True = 违禁
         in_window = self.min_gap <= b.start_idx - a.end_idx <= self.max_gap

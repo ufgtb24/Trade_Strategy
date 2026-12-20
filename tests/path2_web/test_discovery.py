@@ -42,3 +42,22 @@ def test_broken_package_skipped(tmp_path, monkeypatch):
     reg = PatternRegistry(apps_pkg="fake_apps_broken")
     assert "good_pat" in reg.ids()
     assert "bad" in reg.errors()        # 残缺包记录错误、跳过
+
+
+def test_same_pattern_id_twice_is_reported(tmp_path, monkeypatch, caplog):
+    """两个目录写了同一个 pattern_id:照旧只有一个生效,被盖掉的那个目录说得出来。"""
+    import importlib
+    pkg = tmp_path / "fake_apps_twice"
+    for d in ("a_first", "b_second"):
+        (pkg / d).mkdir(parents=True)
+        (pkg / d / "__init__.py").write_text("")
+        (pkg / d / "dag_spec.py").write_text(
+            "class _S:\n    pattern_id='same'\nPATTERN_DAG=_S()\n"
+            "def eval_meta(): return {'end_node': 'bo', 'head_buffer_trading_days': 20}\n")
+    (pkg / "__init__.py").write_text("")
+    monkeypatch.syspath_prepend(str(tmp_path))
+    importlib.invalidate_caches()
+    reg = PatternRegistry(apps_pkg="fake_apps_twice")
+    assert reg.ids() == ["same"] and reg.module_path("same") == "fake_apps_twice.b_second.dag_spec"
+    assert set(reg.errors()) == {"a_first"} and "b_second" in reg.errors()["a_first"]
+    assert any("b_second" in r.message for r in caplog.records)

@@ -57,7 +57,7 @@
 6. **这条条件砍的是整族还是其中几天。** 同一族的 hit（起点相同）共用前面已经定型的段（如同一次阶跃）。读这些段的字段，同族各天的值都一样，条件一加砍掉的是整族；读逐日变化的字段（当天、到当天为止的那一段）才只挡其中几天。`look.py` 的表里一列对同族各行都相同，就是前一种。对照用户标的范围：他标一族说的是整族，标一天或拖一段说的是那几天。砍掉整族、或从某天起砍掉之后各天的写法，还要过第 11 节（能不能回来）。（E、J）
 7. **加一条 where 要一起动的地方**（漏一处的后果在括号里）（M）：
    - `dag_spec.py`：node 的 `where` 加一项；开头的对照表加一行；
-   - `params.py`：对应 section 的 dataclass 加字段和默认值；`params.yaml`：同一个 section 加同名的键（两处的值要一致，见第 8 节）；
+   - `params.py`：对应 section 的 dataclass 加字段和默认值；`params.yaml`：同一个 section 加同名的键；
    - 条件作用在子段上、又想让页面上那一段显示它：子结构 node 的 `where` 挂**同一个条件对象**（第 5 节）；
    - 新参数加长了买点当天的回看：`eval_meta` 里算首部缓冲的式子跟着加（第 8 节）；
    - `mapping.yaml` 的 `notes`：`node.where 名: 用户原话`（键指向不存在的 where 时整个 mapping 判为有问题，`compare` 变灰）；
@@ -79,15 +79,12 @@
 
 几条容易漏的：
 
-- 网页、mapping、本 skill 的命令都按 `PATTERN_DAG.pattern_id` 认 app，不是按目录名。**目录名和 `pattern_id` 取同一个词**；`pattern_id` 全仓唯一，撞名会悄悄盖掉另一个。
+- 网页、mapping、本 skill 的命令都按 `PATTERN_DAG.pattern_id` 认 app，不是按目录名。
 - `pattern_id`、`node_id` 直接显示在页面上，没有另外的显示名字段：起成用户面板上想看到的英文短标签，不用中文、不用 `n1` 这类占位名。
-- `PATTERN_DAG` 和不带参数的 `analyze(df)` 用的是 `params.py` 里 dataclass 的默认值，不是 `params.yaml`；网页、定格、`look.py` 都走 `load_params()` 读 yaml。两处的值要一致（测试用的是前者，用户看到的是后者），默认值本身也必须能在导入时构造成功。
 - 测试放 `tests/path2_apps/<app>/`，照 `tests/path2_apps/new_step/` 的几个文件写（声明、`eval_meta`、参数、合成 K 线上买得到与买不到、mapping 没问题）。
 - 新建的 app 不用自己去重启服务：用户开着的后端随 `.py` 改动自动重启，刷新页面就认得。（O）页面上一直看不到新 app 时，先用开头判断的命令（[resume.md](resume.md)）看它在不在「没注册上的 app」里；不在、页面仍没有，请用户重启一次后端（他在调试模式下开的后端不会自动重启）。
 
 ## 5. node（`path2/dag/nodes.py` 的 `NodeSpec`）（M）
-
-**除 `node_id` 和 detector 外，其余参数一律按名字传。** 第三个位置参数是 `event_cls`：`NodeSpec("x", det, (("w", fn),))` 不报错，where 却被悄悄丢掉。
 
 - 有 detector 的 node 只写 `node_id` + detector（+ `where`、`children`）。事件类型由 detector 决定，自己写的 `event_cls` 会被覆盖。
 - **where** 是 `(名字, 条件)` 的序列，同一个 node 内名字不重复；各条之间恒为「且」。要「或」就写进一条里（`("a_or_b", W.any(A, B))`），拆成两条就变成「且」。
@@ -103,8 +100,6 @@
 
 **分工**：只读一个事件自己的字段 → 这个 node 的 where；读两个事件之间的关系 → 边。两者不混写，跨 node 的约束不进 where。
 
-**`min_gap`、`max_gap` 等一律按名字传。** `TemporalEdge("a", "b", 1, 20)` 构造时不报错：两个数字落进了别的字段，间隔仍是不限，跑到有候选的股票才冒出一个看不出原因的 `KeyError`。
-
 | 要表达 | 用 | 留意 |
 |---|---|---|
 | dst 在 src 之后，间隔在范围内 | `TemporalEdge(src, dst, min_gap=, max_gap=)` | 间隔 = dst 起点 − src 终点，两端都含；`strict=True` 表示「紧跟的下一个」，漏写就是「任意一个」；「下一个」按 dst 的全部候选算，不管它过没过自己的 where |
@@ -112,7 +107,7 @@
 | src 只包住 dst 的起点 | `StartContainmentEdge` | |
 | dst 起于 src 之内、延伸到 src 之后 | `OverlapEdge` | 严格不等，端点重合不算 |
 | 两段起止完全相同 | `EqualsEdge` | |
-| src 之后的窗口里不许出现 dst | `NegationEdge(src, dst, min_gap=, max_gap=, inner_predicate=)` | dst 不出现在命中里；dst node 上挂的 where 对它不起作用，要筛就用 `inner_predicate`；间隔写反（下限大于上限）不报错，这条边就什么都不拦 |
+| src 之后的窗口里不许出现 dst | `NegationEdge(src, dst, min_gap=, max_gap=, inner_predicate=)` | dst 不出现在命中里；dst node 上挂的 where 对它不起作用，要筛就用 `inner_predicate` |
 
 - **端点指向复合事件内部的某个子事件**：把端点写成 `Child("node_id", "键")`，要求那个事件类实现了 `child("键")`。键写错构造时不报，跑到那里才报。
 - **「必须是由这一个触发的」**：只靠间隔不够时（同一簇事件会带出一族起点相同、终点不同的实例），在边上加 `anchor_field="dst 上的字段名"`，要求 dst 的这个字段等于 src 端事件的身份。样例见 `path2_apps/bottom_burst/dag_spec.py`。
