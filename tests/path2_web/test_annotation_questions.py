@@ -381,7 +381,7 @@ def test_cli_open_and_answers_count_answers_said_in_chat(tmp_path, capsys):
     assert cli.main(["answers", "new_step", *base, *led]) == 0
     out = capsys.readouterr().out
     assert f"q-{me}-2  读法  不带图  → 选了 a「按阶跃冲高时看」  附话「还是冲高」  2026-12-14T10:05:09Z pc  记录 r-pc-1" in out
-    assert "改过答案，先前答的是 选了 b「按横盘里看」（2026-12-14T10:00:00Z）：" in out      # 对话里答的、页面上改掉的
+    assert "改过答案，先前答的是 选了 b「按横盘里看」（2026-12-14T10:00:00Z）；" in out      # 对话里答的、页面上改掉的
     mp.write_text("pattern: new_step\nreference: step\nsession: {format: 99}\n", encoding="utf-8")
     assert cli.main(["open", "new_step", "--json", *base, *led]) == 0
     assert [q["id"] for q in json.loads(capsys.readouterr().out)] == [f"q-{me}-1"]   # 页面上的作答照算

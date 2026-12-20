@@ -177,7 +177,7 @@ def _show_answer(q: dict, a, was=()) -> str:
         out += f"  另有 {', '.join(a.also)}（两台机器各答了一次，取晚的）"
     if was:
         before = "、".join(f"{_what(x)}{f'（{_SCOPE[x.scope]}）' if x.scope else ''}（{x.at}）" for x in was)
-        out += f"\n      改过答案，先前答的是 {before}：照先前的答案改过 app 或写过定义的，先撤回，再照现在的改"
+        out += f"\n      改过答案，先前答的是 {before}；哪一轮照它改过 app、还没改回来的，这一轮改回来"
     return out
 
 

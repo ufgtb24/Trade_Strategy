@@ -162,12 +162,19 @@
 
       <div class="row">
         <span v-if="qs.written" class="key need" data-testid="question-written" :title="tipText(WRITTEN_TIP)">written</span>
-        <button v-else type="button" class="ann-btn" data-testid="question-save" :disabled="qs.problems.length > 0 || !qs.revised"
+        <span v-else-if="!qs.revised" class="key" data-testid="question-saved" :title="tipText(SAVED_TIP)">saved</span>
+        <button v-else type="button" class="ann-btn" data-testid="question-save" :disabled="qs.problems.length > 0"
                 :title="tipText(saved ? RESAVE_TIP : SAVE_TIP)" @click="qs.save()">save</button>
-        <button v-if="saved && justSaved" type="button" class="ann-btn" data-testid="question-undo" :title="tipText(UNDO_TIP)"
-                @click="qs.undo()">undo</button>
+        <span v-if="qs.loses" class="key need" data-testid="question-need-save" :title="tipText(LOSES_TIP)">need save</span>
         <span v-for="p in qs.problems" :key="p" class="key need" :data-testid="`question-need-${p}`"
               :title="tipText(PROBLEM_TIP[p])">{{ p === 'not_bought' || p === 'no_family' ? p : `need ${p}` }}</span>
+      </div>
+      <div v-if="saved && changed" class="row" data-testid="question-was">
+        <span class="key" :title="tipText(WAS_TIP)">was</span>
+        <span v-if="!changed.was" class="ann-nil">null</span>
+        <span v-else-if="saidOption(changed.was)" class="ann-biz say">{{ saidOption(changed.was) }}</span>
+        <span v-else class="key">{{ changed.was.choice }}{{ changed.was.scope ? ` ${changed.was.scope}` : '' }}</span>
+        <button type="button" class="ann-btn" data-testid="question-undo" :title="tipText(UNDO_TIP)" @click="qs.undo()">undo</button>
       </div>
       <div v-if="qs.landProblem" class="row">
         <span class="key need" data-testid="question-land-problem" :title="tipText(landTip(qs.landProblem))">compare_unavailable</span>
@@ -195,8 +202,9 @@
  *     upheld(这天还带着这个毛病)/ cleared(不带),不标推荐(读不出的日子问的是他自己看图的判断)、drop / later;
  *     不看当前 app 买不买;
  *   都有一句可附的话(写到特征的名字就算引用它,refs 列出认到的特征);save 存,缺什么在旁边标出;
- * - 选中的那个答法深底白字(用户 2026-12-20 定,是「文字一律黑」的例外)。答过的题点开就是存着的答案,点别的答法当场存、
- *   旁边有 undo;改附的话要点 save;在对话里答的,原话列在 said;起草题已经写进定义的标 written、不让改;
+ * - 选中的那个答法深底白字(用户 2026-12-20 定,是「文字一律黑」的例外)。答过的题点开就是存着的答案,点别的答法当场存,
+ *   下面一行写改之前答的(was)、可 undo;没有没存的改动时标 saved;改附的话要点 save,会丢掉他在侧栏里写的话的改法也要(标 need save);在对话里答的,原话列在 said;起草题
+ *   已经写进定义的标 written、不让改;
  * - 还摆着的题下面画贴在它旁边的说明(components/RemarkItem.vue);答过的题的说明在 remarks 一览里。
  * 题面里提到的「股票 + 日期」能点(components/ChartRefText.vue;起草题不做):跳到那张图,题照开着、已填的不变;开着的题行头的
  * 股票、日期也能点,回到这道题自己的图。
@@ -321,17 +329,23 @@ const NOTE_TIP = bi('note: one line you may add (optional); writing the name of 
 const REFS_TIP = bi('refs: the 特征 this line refers to (by name)', 'refs：这句引用到的特征（按名字认）')
 const RESAVE_TIP = bi('save: save the note you changed here (Enter in note does the same); picking another answer saves at once',
                       'save：存下这里改了的 note（在 note 里按 Enter 也一样）；点别的答法当场就存')
-const UNDO_TIP = bi('undo: take this change back', 'undo：撤回刚才这次改动')
+const SAVED_TIP = bi('saved: what is dark here is your saved answer; click another answer to change it',
+                     'saved：这里深色的就是存着的回答；点别的答法就改')
+const WAS_TIP = bi('was: your answer before this change; null: not answered before', 'was：这次改之前你答的；null：之前没答过')
+const UNDO_TIP = bi('undo: go back to the answer shown as was (null: the question waits for an answer again)',
+                    'undo：回到 was 那个回答（null：这道题又变成没答）')
 const HEAD_ANSWER_TIP = bi('what you answered; click to open the question and change it', '你答的；点开这道题就能改')
 const SAID_TIP = bi('said: what you said in the conversation; annotation-round recorded it as your answer',
                     'said：你在对话里说的话，annotation-round 照它替你记下了这个回答')
 const RANGE_TIP = bi('range: you dragged this feedback to these days on the feedback page', 'range：你在 feedback 页里把这条 feedback 拖成了一段')
-const NOTE_LOCKED_TIP = bi('note: you wrote this feedback line by line on the feedback page; change the words there',
-                           'note：这条 feedback 你在 feedback 页里一行一行写过，要改字到那里改')
+const NOTE_LOCKED_TIP = bi('note: you wrote more on this feedback on the feedback page; change the words there',
+                           'note：这条 feedback 你在 feedback 页里写过，要改字到那里改')
+const LOSES_TIP = bi('not saved yet: with this answer your feedback on this day goes away, with the lines you wrote on the feedback page; click save to go ahead',
+                     '还没存：这样改，你这条 feedback 连同在 feedback 页里写的几行话就没了；确定要改就点 save')
 const WRITTEN_TIP = bi('written: this draft is already in the 定义; changing the answer would not take it out. To change it, edit the 定义',
                        'written：这一稿已经写进定义，改答案撤不掉写进去的字；要改就直接改定义')
-const DAY_IN_CHAT_TIP = bi('you answered this in the conversation; here it can only be changed to upheld or cleared',
-                           '这道题是你在对话里答的，这里只能改成 upheld 或 cleared')
+const DAY_ELSEWHERE_TIP = bi('you said this about the day in the conversation or on the feedback page; here it can only be changed to upheld or cleared',
+                             '这是你在对话里或 feedback 页里对这一天说的，这里只能改成 upheld 或 cleared')
 const SAVE_TIP = bi('save this answer (Enter in note does the same)', '存这个回答（在 note 里按 Enter 也一样）')
 const PROBLEM_TIP: Record<AnswerProblem, Bi> = {
   choice: bi('pick an answer first', '先点一个答法'),
@@ -347,20 +361,21 @@ const bought = computed(() => !!qs.ranges?.point)
 const isBuyChoice = (c: QuestionChoice): boolean => c === 'yes' || c === 'no' || c === 'other'
 /** 这个答法现在点不了:已经写进定义的都点不了;yes / no / other 要 app 在那天买;在对话里答的逐天题没有 drop / later。 */
 const blocked = (c: Exclude<QuestionChoice, 'option'>): boolean =>
-  qs.written || (isBuyChoice(c) ? !bought.value : qs.dayInChat && (c === 'drop' || c === 'later'))
+  qs.written || (isBuyChoice(c) ? !bought.value : qs.dayElsewhere && (c === 'drop' || c === 'later'))
 function choiceTip(c: Exclude<QuestionChoice, 'option'>): Bi {
   if (!blocked(c)) return CHOICE_TIP[c]
-  return biJoin([CHOICE_TIP[c], ' · ', qs.written ? WRITTEN_TIP : isBuyChoice(c) ? NOT_BOUGHT_TIP : DAY_IN_CHAT_TIP])
+  return biJoin([CHOICE_TIP[c], ' · ', qs.written ? WRITTEN_TIP : isBuyChoice(c) ? NOT_BOUGHT_TIP : DAY_ELSEWHERE_TIP])
 }
 /** 附的话在这里改不了:已经写进定义的,和在 feedback 页里一行一行写过的。 */
 const noteLocked = computed(() => qs.written || props.saved?.ownNote === false)
 const noteTip = computed(() => (qs.written ? WRITTEN_TIP : noteLocked.value ? NOTE_LOCKED_TIP : NOTE_TIP))
-/** 答过的选择题点的那个选项的原文;不是选项为 null。 */
-const optionSaid = computed(() => (props.saved && isChoice(q.value) ? optionText(q.value, props.saved.option) : null))
-/** 刚才改的就是这一道:这里摆 undo。 */
-const justSaved = computed(() => {
-  const x = qs.lastAnswer?.question
-  return !!x && x.pattern === q.value.pattern && x.id === q.value.id
+/** 一个作答点的选项的原文;不是选择题的选项为 null。 */
+const saidOption = (a: SavedAnswer): string | null => (isChoice(q.value) ? optionText(q.value, a.option) : null)
+const optionSaid = computed(() => (props.saved ? saidOption(props.saved) : null))
+/** 刚才答的、改的就是这一道:那次之前的作答摆在这里,旁边是 undo。 */
+const changed = computed(() => {
+  const x = qs.lastAnswer
+  return x && x.question.pattern === q.value.pattern && x.question.id === q.value.id ? x : null
 })
 /** 一道题的字连起来:题面里省了年份的日期照它补(annotate/chartRefs.ts)。 */
 const wordsOf = (q: Question): string => ['topic', 'text', 'about'].map(k => (q as unknown as Record<string, unknown>)[k] ?? '').join('\n')

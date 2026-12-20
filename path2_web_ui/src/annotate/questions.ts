@@ -178,8 +178,8 @@ export interface AnswerRecord { kind: 'feedback' | 'reply'; id: string; value: R
 
 /** 一道答过的题现在的作答,翻看、改答案用。via:页面上答的(page)或会话在对话里替他记下的(chat);at 是时刻(UTC,可直接
  *  按字比先后);choice、option 同草稿;scope 答 no / other 时的范围(他后来在侧栏拖成一段的是 range);note 是附的一句,
- *  said 是对话里他的原话(只有 chat 有);records 是页面上答它的全部记录,改答案时换掉它们;ownNote 为假时附的话在侧栏里
- *  一行一行写着(或和别处共享),这里不改。 */
+ *  said 是对话里他的原话(只有 chat 有);records 是页面上答它的全部记录,改答案时换掉它们;ownNote 为假时这条反馈他在侧栏
+ *  里写过(一行一行的话、挂的 node、和别处共享),附的话这里不改。 */
 export interface SavedAnswer {
   via: 'page' | 'chat'; at: string
   choice: QuestionChoice; option: OptionKey | null; scope: QuestionScope | 'range' | null; note: string; said: string | null
@@ -203,7 +203,7 @@ function savedAsked(f: AnnFeedback, symbol: string, at: string): SavedAnswer {
   const neg = f.answer === 'neg'
   return { via: 'page', at, choice: !neg ? 'yes' : f.other ? 'other' : 'no', option: null, scope: neg ? f.target : null,
            note: f.note ?? '', said: null, records: [{ kind: 'feedback', id: f.id, value: feedbackValue(symbol, f) }],
-           ownNote: !f.lines && !f.issue }
+           ownNote: !f.lines && !f.issue && !f.nodes?.length }
 }
 
 function savedChat(c: ChatAnswer): SavedAnswer {
@@ -410,6 +410,10 @@ export function revisionProblems(d: AnswerDraft, a: SavedAnswer, ranges: BuyRang
   if (!a.records.length || !sameAnswer(d, a)) return answerProblems(d, ranges)
   return d.choice === 'other' && !d.note.trim() ? ['note'] : []
 }
+
+/** 这一改会丢掉他在侧栏里写的东西:写过的「不是」改成「是」、drop、later,那条反馈里一行一行的话、挂的 node 就没了。 */
+export const losesWords = (d: AnswerDraft, a: SavedAnswer): boolean =>
+  !a.ownNote && (a.choice === 'no' || a.choice === 'other') && d.choice !== 'no' && d.choice !== 'other'
 
 /** 起草题已经照他点的 approve 写进定义了(状态的 drafted 里有它):改答案撤不回写进去的字,所以不让改。 */
 export function isWritten(q: Question, state: AnnState | null): boolean {

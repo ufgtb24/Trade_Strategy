@@ -25,6 +25,8 @@ import { MACHINE, REPO, routeTo, settled, startBackend, stopBackend, type Backen
  * 5. 轮次目录里一个写坏的题文件(没标过的买点带了推荐)不当题摆,只在页尾记 unreadable 1。
  * 6. 会话在对话里替他记下一道题的作答(写进 mapping 会话段 answer <题号>):切回页面它就不再摆、页签上不再有数;会话侧读回
  *    带上这一道,标成对话里说的(kind chat)。
+ * 7. 答过的题展开能改:「不是」换范围原地改那条反馈、他在侧栏里写的几行留着;改成 yes 要点 save 才存,undo 全回来;对话里
+ *    答的显示原话,在页面上改了就是页面上的作答。截图。
  *
  * 环境变量 PATH2_E2E_SHOTS 给了目录时,截图另复制一份到那里(给人过目、做证据)。
  */
@@ -271,8 +273,8 @@ test.describe('答题那一块(new_step + 手写 mapping,CRNC)', () => {
     expect(withChat.map((x: any) => [x.question.id, x.answer.value, x.answer.kind, x.answer.note]))
       .toEqual([[q1, 'no', 'feedback', `${NOTE}，量也不够`], [q2, 'later', 'reply', null], [q3, 'drop', 'chat', '这道不问了']])
 
-    // ── 改答过的题:第一道的「不是」从这一族改成这一天(同一条反馈,侧栏里改过的附话留着)→ 改成 yes
-    //    (只剩那一天)→ undo 退回「不是 · 这一天」;对话里答的第三道显示原话,改成 yes 就写成页面上的作答 ──
+    // ── 改答过的题:第一道的「不是」从这一族改成这一天(同一条反馈,侧栏里写的几行留着)→ 改成 yes 要点 save
+    //    (那几行就没了)→ undo 退回「不是 · 这一天」连同那几行;对话里答的第三道显示原话,改成 yes 就写成页面上的作答 ──
     const openDone = async (id: string) => {
       await again.locator(`[data-testid="answered-row"][data-question="${id}"] .head`).click({ position: { x: 300, y: 8 } })
       await expect(card(again)).toBeVisible()
@@ -282,17 +284,32 @@ test.describe('答题那一块(new_step + 手写 mapping,CRNC)', () => {
       await settled(again)
       expect(await annOf(again, 'saveError')).toBeNull()
     }
+    // 先替他在那条反馈里分成两行写(侧栏里写过的样子):改范围时这几行要留着,改成 yes 要先点 save
+    const lines = [{ body: ['这一族都在派发'] }, { body: ['量也不够'] }]
+    const now = await (await fetch(`${backend!.base}/annotations`)).json()
+    const { note: _note, ...bare } = await onServer(fid)
+    const put = await fetch(`${backend!.base}/annotations/batch`, {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ ops: [{ kind: 'feedback', id: fid, base: now.revs.feedback[fid],
+                                     value: { ...bare, symbol: SYMBOL, lines, note: '这一族都在派发\n量也不够' } }] }) })
+    expect(put.status, await put.text()).toBe(200)
+    await again.reload()
+    await again.getByTestId('finder-tab-questions').click()
     await again.getByTestId('answered-toggle').click()
     await openDone(q1)
     await expect(card(again).getByTestId('question-choice-no')).toHaveClass(/\bon\b/)
     await expect(card(again).getByTestId('question-scope-family')).toHaveClass(/\bon\b/)
-    await expect(card(again).getByTestId('question-note')).toHaveValue(`${NOTE}，量也不够`)
+    await expect(card(again).getByTestId('question-note')).toBeDisabled()
     await card(again).getByTestId('question-scope-point').click()
     await saved()
     const day = await onServer(fid)
-    expect([day.target, day.start, day.end, day.answer, day.note, day.lines]).toEqual(
-      ['point', plan.a, plan.a, 'neg', `${NOTE}，量也不够`, edited.lines])
+    expect([day.target, day.start, day.end, day.answer, day.lines]).toEqual(['point', plan.a, plan.a, 'neg', lines])
+    await expect(card(again).getByTestId('question-was')).toContainText('no family')
     await card(again).getByTestId('question-choice-yes').click()
+    await saved()
+    expect(await onServer(fid)).toEqual(day)
+    await expect(card(again).getByTestId('question-need-save')).toBeVisible()
+    await card(again).getByTestId('question-save').click()
     await saved()
     const yes = await onServer(fid)
     expect([yes.answer, yes.target, yes.reference, yes.lines]).toEqual(['pos', 'point', day.reference, undefined])

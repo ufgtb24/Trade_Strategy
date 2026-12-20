@@ -15,8 +15,9 @@
  *   起草题的 approve / reject 不看图,落不了图也答得了。存不了的原因见 problems。存了就关上这一格,作答记进 lastAnswer(那一页顶上一行 answered … undo,
  *   撤回 = 退回答之前的样子,没答过的题又摆回来);再答一道就换成新的,刷新就没了。
  * - 答过的题(answered):照样点得开(openAnswered 从顶上那一行开),草稿就是存着的作答;点另一个答法,不缺什么就当场存
- *   (缺范围、缺附话的补上那一样再存),附的话改了要点 save;存了题照开着。起草题已经写进定义的(written)不让改;在对话里
- *   答的逐天题只能在还算 / 不算之间改(那一天的判断记在账本里,drop / later 撤不掉它)。
+ *   (缺范围、缺附话的补上那一样再存),附的话改了要点 save;存了题照开着。「不是」的反馈他在侧栏里写过、这一改会丢掉那些话的
+ *   (loses),不当场存,点 save 才存。起草题已经写进定义的(written)不让改;逐天题的答案是他在对话里说的、或在反馈面板上
+ *   改判的(dayElsewhere),只能在还算 / 不算之间改:那是他对那一天的判断,不是对这道题的,不能当成「不问了 / 先放着」抹掉。
  */
 import { defineStore } from 'pinia'
 import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue'
@@ -26,7 +27,7 @@ import type { Bi } from '../i18n/tipText'
 import type { OptionKey } from '../annotate/model'
 import {
   FIRST_SCREEN, UNSAVED_AT, answerProblems, askedFeedback, buyRanges, chartOf, chatAnsweredKeys, draftOf, isDay, isReplyChoice, isRevised,
-  isWritten, openQuestions, questionKey, replyOf, revisedFeedback, revisionProblems, sameAnswer, savedAnswers,
+  isWritten, losesWords, openQuestions, questionKey, replyOf, revisedFeedback, revisionProblems, sameAnswer, savedAnswers,
   type AnswerDraft, type AnswerProblem, type AnswerRecord, type BuyRanges, type ChatAnswer, type Question, type QuestionChoice,
   type QuestionScope, type SavedAnswer,
 } from '../annotate/questions'
@@ -36,11 +37,11 @@ import { useViewStore } from './view'
 
 export type QuestionsStatus = 'idle' | 'loading' | 'ready' | 'load_failed'
 
-/** 刚答(或刚改)的那一道:写下的那条记录;option 是选择题点的选项键(其余为 null);before 是答之前页面上的记录
- *  (没答过为空),撤回时写回它们。 */
+/** 刚答(或刚改)的那一道:写下的那条记录;option 是选择题点的选项键(其余为 null);was 是答之前的作答(没答过为 null),
+ *  before 是那时页面上的记录(没有为空),撤回时写回它们。 */
 export interface LastAnswer {
   kind: 'feedback' | 'reply'; id: string; question: Question; choice: QuestionChoice; option: OptionKey | null
-  before: AnswerRecord[]
+  was: SavedAnswer | null; before: AnswerRecord[]
 }
 /** 一道答过的题与它现在的作答。 */
 export interface AnsweredQuestion { question: Question; saved: SavedAnswer }
@@ -106,8 +107,11 @@ export const useQuestionsStore = defineStore('questions', () => {
   const saved = computed(() => (current.value ? saves.value.get(keyOf(current.value)) ?? null : null))
   /** 开着的那道起草题已经写进定义,不让改。 */
   const written = computed(() => !!current.value && isWritten(current.value, ann.state))
-  /** 开着的那道是在对话里答的逐天题:只能在还算 / 不算之间改。 */
-  const dayInChat = computed(() => !!current.value && isDay(current.value) && saved.value?.via === 'chat')
+  /** 开着的那道是逐天题,答案是他在对话里说的、或在反馈面板上改判的:只能在还算 / 不算之间改。 */
+  const dayElsewhere = computed(() => !!current.value && isDay(current.value) && !!saved.value
+    && (saved.value.via === 'chat' || saved.value.records[0]?.value.question === null))
+  /** 开着的那道,这一改会丢掉他在侧栏里写的话:要点 save 才存。 */
+  const loses = computed(() => !!saved.value && losesWords(draft.value, saved.value))
   /** 开着的那道,点的、写的和存着的不一样(没答过的题恒为真)。 */
   const revised = computed(() => !saved.value || isRevised(draft.value, saved.value))
   // 存着的作答变了(存好了、撤回了、没存成退回去、别处改了)而这里没有没存的改动:草稿跟着它
@@ -156,11 +160,11 @@ export const useQuestionsStore = defineStore('questions', () => {
   const problems = computed<AnswerProblem[]>(() => (!current.value ? [] : saved.value
     ? revisionProblems(draft.value, saved.value, ranges.value) : answerProblems(draft.value, ranges.value)))
 
-  /** 点了一个答法或范围:答过的题,和存着的不同、又不缺什么,当场存。 */
+  /** 点了一个答法或范围:答过的题,和存着的不同、又不缺什么、不会丢掉他写的话,当场存。 */
   function pick(d: Partial<AnswerDraft>): void {
     if (written.value) return
     draft.value = { ...draft.value, ...d }
-    if (saved.value && !sameAnswer(draft.value, saved.value)) save()
+    if (saved.value && !sameAnswer(draft.value, saved.value) && !loses.value) save()
   }
   function choose(c: Exclude<QuestionChoice, 'option'>): void {
     pick({ choice: c, option: null, scope: c === 'no' || c === 'other' ? draft.value.scope : null })
@@ -191,7 +195,7 @@ export const useQuestionsStore = defineStore('questions', () => {
     }
     if (!id) return false
     lastAnswer.value = { kind: isReplyChoice(d.choice) ? 'reply' : 'feedback', id, question: q, choice: d.choice!,
-                         option: d.option, before }
+                         option: d.option, was, before }
     if (!was) {
       currentKey.value = null
       draft.value = blank()
@@ -210,7 +214,7 @@ export const useQuestionsStore = defineStore('questions', () => {
 
   return {
     all, fileProblems, status, isCurrent, unfolded, shown, visible, folded, current, draft, landProblem, lastAnswer, ranges, problems,
-    answered, answeredOpen, saved, revised, written, dayInChat,
+    answered, answeredOpen, saved, revised, written, dayElsewhere, loses,
     refresh, select, openAnswered, toggleAnswered, choose, chooseOption, setScope, setNote, save, undo, ackLast,
   }
 })

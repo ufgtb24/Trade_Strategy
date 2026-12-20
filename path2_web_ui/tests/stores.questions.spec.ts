@@ -1,7 +1,8 @@
 /**
  * 答题那一块的 store(src/stores/questions.ts)里答过的题:点开就是存着的答案;点别的选项当场原地改那条记录(编号不变、只有
  * 一条);undo 退回改之前;附的话要 save 才存;第一次答的照旧关上那一格、undo 又摆回来;对话里答的在页面上改成页面记录;
- * 没存成的退回存着的答案;写进定义的起草题不让改;改答案不换位置。后端换成内存里的假实现(同 stores.feedback-deny-add.spec.ts)。
+ * 没存成的退回存着的答案;写进定义的起草题不让改;改答案不换位置;「不是」的反馈在侧栏里写过的,改成别的要 save 才存;
+ * 逐天题的答案是在反馈面板上改判的,只能在还算 / 不算之间改。后端换成内存里的假实现(同 stores.feedback-deny-add.spec.ts)。
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { setActivePinia, createPinia } from 'pinia'
@@ -41,9 +42,9 @@ const choice = (n: number): ChoiceQuestion => ({
   topic: `第 ${n} 件事`, text: '该怎样？', options: ['甲', '乙', '丙'], recommendation: 'a' })
 const replies = () => fake.read.state.replies ?? []
 
-async function setup(extra: { replies?: any[]; drafted?: any[]; revs?: AnnRead['revs']; chat?: any[]; questions?: any[] } = {}) {
+async function setup(extra: { replies?: any[]; drafted?: any[]; revs?: AnnRead['revs']; chat?: any[]; questions?: any[]; charts?: any[] } = {}) {
   fake.read = {
-    state: { machine: 'pc', data_fingerprint: null, features: [], patterns: [], charts: [],
+    state: { machine: 'pc', data_fingerprint: null, features: [], patterns: [], charts: extra.charts ?? [],
              ...(extra.replies ? { replies: extra.replies } : {}), ...(extra.drafted ? { drafted: extra.drafted } : {}) },
     conflicts: [], unsynced: [], violations: [], merges: [], ignored_files: [], next_seq: 50, revs: extra.revs ?? {},
     fingerprint: { local: 'x', local_error: null, recorded: [], consistent: true }, membership: { gap: 0, near: 0 },
@@ -144,5 +145,35 @@ describe('答过的题', () => {
     qs.choose('reject')
     await ann.flushed()
     expect([qs.draft.choice, fake.batches.length]).toEqual(['approve', 0])
+  })
+
+  it('「不是」的反馈他在侧栏里一行一行写过:改成 later 不当场存,save 才存;undo 连那几行话一起回来', async () => {
+    const fb = { id: 'f-pc-1', pattern: P, app_id: 'a', app_ver: 'v', start: '2025-01-08', end: '2025-01-08', target: 'point',
+                 source: 'asked', answer: 'neg', note: '派发了', question: 'q-pc-7', lines: [{ body: ['派发了'] }],
+                 reference: { node: 'step', spans: [['2025-01-02', '2025-01-03']] } }
+    const buy = { schema: 1, id: 'q-pc-7', pattern: P, type: 'buy', created: '', machine: 'pc', rank: 1, date: '2025-01-08', unannotated: false }
+    const { ann, qs } = await setup({ questions: [{ ...buy, symbol: 'AAA' }], charts: [{ symbol: 'AAA', boxes: [], samples: [], feedback: [fb] }] })
+    void qs.openAnswered(qs.all[0])                         // 假后端没有图可落:不等它
+    qs.choose('later')
+    await ann.flushed()
+    expect([qs.draft.choice, qs.loses, qs.revised, fake.batches.length]).toEqual(['later', true, true, 0])
+    expect(qs.save()).toBe(true)
+    await ann.flushed()
+    expect([fake.read.state.charts.length, replies()[0].value, qs.loses]).toEqual([0, 'later', false])
+    qs.undo()
+    await ann.flushed()
+    expect([fake.read.state.charts[0].feedback, replies()]).toEqual([[fb], []])
+  })
+
+  it('反馈面板上改判的那一天:答案看得到,标成不能改成 drop / later;改成还算原地改那条记录', async () => {
+    const day = { schema: 1, id: 'q-pc-8', pattern: P, type: 'day', created: '', machine: 'pc', rank: 1, symbol: 'AAA', date: '2025-05-08',
+                  feedback: 'f-pc-92', marked: ['2025-03-18', '2025-03-25'], lines: [{ body: '量不够' }] }
+    const verdict = { id: 'r-pc-8', pattern: P, question: null, value: 'cleared', feedback: 'f-pc-92', date: '2025-05-08' }
+    const { ann, qs } = await setup({ questions: [day], replies: [verdict] })
+    void qs.openAnswered(qs.all[0])
+    expect([qs.draft.choice, qs.dayElsewhere]).toEqual(['cleared', true])
+    qs.choose('upheld')
+    await ann.flushed()
+    expect(replies()).toEqual([{ ...verdict, question: 'q-pc-8', value: 'upheld' }])
   })
 })

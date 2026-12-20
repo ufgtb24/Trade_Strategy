@@ -266,9 +266,12 @@ test.describe('选择题(new_step + 手写 mapping)', () => {
     const changed = readBack()[4]
     expect([changed.answer.record, changed.answer.option, changed.answer.also, changed.earlier.map((x: any) => x.option)])
       .toEqual([record, 'b', [], ['a']])
+    await expect(card(page).getByTestId('question-saved')).toBeVisible()
+    await expect(card(page).getByTestId('question-was')).toContainText(optionsOf(4)[0])
     await card(page).getByTestId('question-undo').click()
     await settled(page)
     expect(await dark(a)).toEqual(DARK)
+    await expect(card(page).getByTestId('question-was')).toHaveCount(0)
     expect(readBack()[4].answer.option).toBe('a')
 
     // ── 刷新:答过的题收着;展开,点第一道:存着的选项与附的话都在 ──
