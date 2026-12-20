@@ -12,7 +12,7 @@
 
 ## 简称约定
 聊天中常用以下简称，遇到时按全称理解：
-- bb → `path2_apps/bottom_burst/`（path2 应用层的主线走势 app）
+- bb → `path2_apps/bottom_burst/`（旧 app）
 - cc -> claude code
 - bs -> BreakoutStrategy
 
@@ -57,7 +57,7 @@
 
 ### path2_apps/<走势>/ — 走势-特异的声明层
 
-一个子包 = 一个 pattern 的完整声明（`dag_spec.py` 拓扑与 where + `params.py` / `params.yaml` 参数），与 `path2/` 顶层平级，不做求解。只为这一个走势服务的 detector 放自己包里（如 `new_step/plateau.py`），走势无关的才进 `path2/atoms/`。现役 app：`bottom_burst`（主线）、`new_step`（照标注在做）、`bb_v1`（另一代回踩实现）、`bo_only`（参照系）。
+一个子包 = 一个 pattern 的完整声明（`dag_spec.py` 拓扑与 where + `params.py` / `params.yaml` 参数），与 `path2/` 顶层平级，不做求解。只为这一个走势服务的 detector 放自己包里（如 `new_step/plateau.py`），走势无关的才进 `path2/atoms/`。主线是 `new_step`，正照标注在做。`bottom_burst`、`bb_v1`、`bo_only` 不再维护，只留作测试、页面测试和截图工具的样例：它们的毛病不追，挡住标注时才提。
 
 - 不变式（铁律）：每个 app 必须导出 `eval_meta()`，声明买点 node 与首部缓冲交易日数；缺了它，web 的 pattern 发现会直接跳过这个 app。
 
