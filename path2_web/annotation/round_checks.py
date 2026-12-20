@@ -316,28 +316,31 @@ def _shown(p: Path) -> str:
         return str(p)
 
 
-def _question_counts(cfg, rounds_dir: Path, pattern: str, stem: str) -> tuple[Optional[int], Optional[int], str]:
-    """答题那一块:(这个 pattern 还摆着没答的道数, 这一轮摆过的道数, 给判断依据的一行)。数法同页面与 questions.py
-    命令(questions.read / answers / unanswered);标注或题读不出时两个道数都为 None、那一行写原因。"""
+def _question_counts(cfg, rounds_dir: Path, pattern: str, stem: str,
+                     session=None) -> tuple[Optional[list], Optional[int], str]:
+    """答题那一块:(这个 pattern 还摆着没答的题, 这一轮摆过的道数, 给判断依据的一行)。数法同 questions.py open:页面上
+    答了的、会话在对话里替他记进账本(session,会话段原样)的都算答过;标注或题读不出时前两样都为 None、那一行写原因。"""
     from path2_web.annotation import questions as Q            # 推迟导入:questions 经 draft 一路引到这里会成环
     try:
         reading = Q.read(rounds_dir, pattern)
-        waiting = Q.unanswered(reading.questions, Q.answers(revision.read_annotations(cfg), reading.questions))
+        waiting = Q.unanswered(reading.questions, Q.current_answers(revision.read_annotations(cfg), session, pattern,
+                                                                    reading.questions))
     except (OSError, ValueError) as e:
         return None, None, f"答题那一块读不出({type(e).__name__}: {e})"
     placed = sum(q.get("round") == stem for q in reading.questions) + sum(q.get("round") == stem for q, _ in reading.ended)
     line = f"答题那一块:这个 pattern 还摆着 {len(waiting)} 道没答;这一轮摆过 {placed} 道"
     if reading.unreadable:
         line += f";读不出的题文件 {len(reading.unreadable)} 个"
-    return len(waiting), placed, line
+    return waiting, placed, line
 
 
 ONE_THING = {"cut": "只改切法", "tuning": "只调参"}     # 只做一件事的一轮:round 文件 backlog.single_task → 结论里的说法
+WAIT_IF_ABOUT_IT = "其中有问这件事本身的,先等他答;都不是才接着往下做"      # 只做一件事的一轮,页面上还有没答的题时
 ONE_THING_RULES = "references/other-rounds.md「只做一件事的一轮」"
 NO_APP_RULES = "references/other-rounds.md「还没有 app 的新 pattern」"
 
 
-def _step_conclusion(R: Path, st: "round_step.Status", waiting: Optional[int], placed: Optional[int],
+def _step_conclusion(R: Path, st: "round_step.Status", waiting: Optional[list], placed: Optional[int],
                      app_note: str, task: Optional[str] = None, no_app: bool = False) -> str:
     """开着的一轮照步记录给的续跑结论(四步见 SKILL.md「一轮四步」;app_note 是 app 现在的样子,接在后面)。task 是
     这一轮只做的那件事(定格时记进 round 文件),no_app 是定格时还没有 app:这两种的出题、改版和平常的一轮不同
@@ -352,11 +355,16 @@ def _step_conclusion(R: Path, st: "round_step.Status", waiting: Optional[int], p
                 f"已定格,从读齐输入接着挑图、出题({done},{again})")
         return (f"续跑第 2 步（出题中）：{what};题摆好先记 round_step.py asked {r},再照它打印的写开轮那条消息"
                 + app_note)
-    if st.step == 3 and placed == 0 and (task or waiting == 0):      # 同 round_step.py asked 打印的
-        return (f"停在第 3 步（答题）：这一轮没有要他先答的题,不用等他:记 round_step.py answered {r} 往下做"
-                + (f";{only},页面上别的题答了留到下一轮改" if task else "") + app_note)
+    if st.step == 3 and waiting == [] and (task or placed == 0):      # 这一步的两种说法同 round_step.py asked 打印的
+        return (f"停在第 3 步（答题）：没有要他先答的题,不用等他:记 round_step.py answered {r} 往下做"
+                + (f";{only}" if task else "") + app_note)
+    if st.step == 3 and waiting and task:
+        from path2_web.annotation import questions as Q        # 推迟导入:同 _question_counts
+        return (f"停在第 3 步（答题）：{only};页面上还有 {len(waiting)} 道没答:{Q.listed(waiting)}。"
+                f"{WAIT_IF_ABOUT_IT};要等他的,开轮那条消息还没发就重跑 round_step.py asked {r}、照它打印的补发;往下做之前记 "
+                f"round_step.py answered {r}" + app_note)
     if st.step == 3:
-        left = "答题那一块读不出,先弄清楚" if waiting is None else f"这个 pattern 还有 {waiting} 道没答"
+        left = "答题那一块读不出,先弄清楚" if waiting is None else f"这个 pattern 还有 {len(waiting)} 道没答"
         return (f"停在第 3 步（答题）：题已摆好,{left};开轮那条消息还没发的,重跑 round_step.py asked {r}、照它打印的"
                 "补发;发过了就没有要你做的,等他说「答完了」「先改吧」,"
                 f"再记 round_step.py answered {r}" + (f";{only}" if task else "") + app_note)
@@ -387,13 +395,13 @@ def resume(round_path, *, cfg=None, registry=None, disk=None) -> Opening:
     basis.append(f"这一轮的记号:{st.last or '还没记过'}(第 {st.step} 步,共 {round_step.TOTAL} 步)")
     basis.append(round_step.heading(R.parent.parent, P))
     basis += st.problems
-    waiting, placed, q_line = _question_counts(cfg, R.parent.parent, P, R.stem)
+    mappings = mapping_mod.read_mappings(registry)
+    mine = [m for m in mappings if m["pattern"] == P]
+    waiting, placed, q_line = _question_counts(cfg, R.parent.parent, P, R.stem, mine[0]["session"] if mine else None)
     basis.append(q_line)
     revising = st.step == 4
     task = (rnd.get("backlog") or {}).get("single_task")
-    mappings = mapping_mod.read_mappings(registry)
     disk = disk_mappings(getattr(registry, "apps_pkg", None)) if disk is None else disk
-    mine = [m for m in mappings if m["pattern"] == P]
     if not mine:
         unreadable = [m for m in mappings if m["pattern"] is None]
         if unreadable:

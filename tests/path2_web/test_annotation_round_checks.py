@@ -27,7 +27,7 @@ import path2_apps.new_step.dag_spec as new_step
 from path2_web import mapping as mapping_mod
 from path2_web.annotation import note_lines, revision, round_step, store
 from path2_web.annotation import round_checks as rc
-from path2_web.annotation.ledger import before_path, snapshot_problem
+from path2_web.annotation.ledger import before_path, say, snapshot_problem
 from tests.path2_web.factcheck_helpers import placed
 from tests.path2_web.test_annotation_revision import (  # noqa: F401  env 是 fixture
     D, _buys, _digest, _fb, _line, _lines_fb, _rev, _sample, _save, _section, _start, env)
@@ -458,7 +458,7 @@ def test_resume_row4_no_app_yet(env):
     assert "不挑图,只问方向题" in c and "接着挑图" not in c      # 没有买点可挑
     round_step.record(R, round_step.ASKED, machine="pc")
     c = _resume(env, R, _registry({})).conclusion
-    assert c.startswith("停在第 3 步（答题）：这一轮没有要他先答的题,不用等他") and c.endswith(NO_APP)
+    assert c.startswith("停在第 3 步（答题）：没有要他先答的题,不用等他") and c.endswith(NO_APP)
     placed(R.parent.parent, "p", {"symbol": "AAA", "date": D[10], "unannotated": False, "round": R.stem}, machine="pc")
     assert "等他说「答完了」「先改吧」" in _resume(env, R, _registry({})).conclusion
     env.write_mapping()                                   # 第一版 app 建好了,快照还没写
@@ -538,8 +538,8 @@ def test_resume_follows_recorded_step(frozen):
 
 def test_resume_says_the_round_does_only_one_thing(frozen):
     """只改切法、只调参的一轮中途续跑:每一步的结论都写明这一轮只做什么;出题那一步说不挑图、不加新题,改版那一步说答了的题
-    留到下一轮,不像平常的一轮那样叫会话接着挑图、照答了的题改 app。这一轮没摆新题的,停在答题那一步也不叫等他。平常的
-    一轮不写。"""
+    留到下一轮,不像平常的一轮那样叫会话接着挑图、照答了的题改 app。停在答题那一步:页面上没有没答的题,不叫等他;有的
+    (两轮之间摆的、没记轮次的也算)列出来,问这件事本身的先等他答。平常的一轮不写。"""
     env, R = frozen.env, frozen.R
     plain = json.loads(R.read_text(encoding="utf-8"))
     for task, word in (("cut", "只改切法"), ("tuning", "只调参")):
@@ -554,6 +554,13 @@ def test_resume_says_the_round_does_only_one_thing(frozen):
         assert "这是只调参的一轮,照 " in c, mark
         if mark == round_step.ASKED:
             assert "没有要他先答的题,不用等他" in c and "等他说" not in c
+            q = placed(R.parent.parent, "p", {"type": "reading", "topic": "阶跃切到哪天", "text": "收在哪天?",
+                                              "options": ["最高价那天", "后一天"], "recommendation": "a"}, machine="pc")
+            c = _resume(env, R).conclusion
+            assert f"页面上还有 1 道没答:{q['id']}（「阶跃切到哪天」）" in c and "先等他答" in c and "不用等他" not in c
+            env.write_mapping(session={"format": 2, "snapshot": frozen.snap})
+            say(_mp(), [f"answer {q['id']}"], "later", "先放着")          # 他在对话里答了、记进账本的不再列
+            assert "没有要他先答的题,不用等他" in _resume(env, R).conclusion
         if mark == round_step.ANSWERED:
             assert "留到下一轮" in c and "从读回回答接着改" not in c
     R.write_text(json.dumps(plain, ensure_ascii=False), encoding="utf-8")

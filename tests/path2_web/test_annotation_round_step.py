@@ -27,10 +27,13 @@ import yaml
 from fastapi.testclient import TestClient
 
 from path2_web.annotation import move_out as MO
+from path2_web.annotation import questions as Q
 from path2_web.annotation import revision
 from path2_web.annotation import round_step as S
+from path2_web.annotation import store
 from path2_web.annotation import tool_fixes as TF
 from path2_web.app import create_app
+from tests.path2_web import draft_helpers as H
 from tests.path2_web.conftest import data_cfg
 from tests.path2_web.factcheck_helpers import placed
 
@@ -254,29 +257,55 @@ def _cli_config(rounds, tmp_path, monkeypatch):
                                                        "rounds_dir": str(rounds), "annotation_dir": str(adir)})
 
 
-def test_asked_says_who_waits_for_whom(rounds, tmp_path, monkeypatch, capsys):
-    """出题完的打印:一道没答的题都没有,不叫等他;只改切法的一轮只数这一轮新摆的,别的题答了留到下一轮——没新摆的也不
-    叫等他。"""
+def _asked(cli, capsys, R, task=None) -> str:
+    """记一笔出题完,返回打印;task 给了就把这一轮改成只做那件事的一轮。"""
+    if task:
+        rnd = json.loads(R.read_text(encoding="utf-8"))
+        R.write_text(json.dumps({**rnd, "backlog": {"single_task": task}}), encoding="utf-8")
+    assert cli.main(["asked", str(R)]) == 0
+    return capsys.readouterr().out
+
+
+def test_asked_without_open_questions_does_not_wait_for_him(rounds, tmp_path, monkeypatch, capsys):
+    """出题完,页面上一道没答的题都没有(平常的一轮、只改切法的一轮都一样):不叫等他。"""
     _cli_config(rounds, tmp_path, monkeypatch)
     cli = _script()
-
-    def asked(name, task=None):
+    for name, task in (("2026-12-14-1", None), ("2026-12-14-2", "cut")):
         R = _round(rounds, name)
-        if task:
-            rnd = json.loads(R.read_text(encoding="utf-8"))
-            R.write_text(json.dumps({**rnd, "backlog": {"single_task": task}}), encoding="utf-8")
-        assert cli.main(["asked", str(R)]) == 0
-        return R, capsys.readouterr().out
-    R, out = asked("2026-12-14-1")
-    assert "\n没有要他先答的题：不用等他，接着记 answered 往下做\n" in out and S.HIS_TURN not in out
-    placed(rounds, P, {"symbol": "AAPL", "date": "2024-03-08", "unannotated": False, "round": R.stem}, machine="pc")
-    _hand_back(R)
-    R, out = asked("2026-12-14-2", "cut")
-    assert "没有要他先答的题；这一轮只改切法，页面上别的 1 道照摆，答了留到下一轮改：不用等他" in out and S.HIS_TURN not in out
-    placed(rounds, P, {"symbol": "AAPL", "date": "2024-03-11", "unannotated": False, "round": R.stem}, machine="pc")
-    assert cli.main(["asked", str(R)]) == 0
-    out = capsys.readouterr().out
-    assert "这一轮新摆 1 道，全答完大约 0.1 小时" in out and "别的 1 道照摆，答了留到下一轮改" in out and S.HIS_TURN in out
+        out = _asked(cli, capsys, R, task)
+        assert "\n没有要他先答的题：不用等他，接着记 answered 往下做\n" in out and S.HIS_TURN not in out
+        _hand_back(R)
+
+
+def test_asked_in_a_cut_round_lists_a_draft_placed_between_rounds(rounds, tmp_path, monkeypatch, capsys):
+    """只改切法的一轮,两轮之间摆的起草题问的正是这次切法(题上没记轮次):逐道列出题号和问的什么,说问这件事本身的先等他
+    答,不说不用等他;逐天题只报道数。"""
+    _cli_config(rounds, tmp_path, monkeypatch)
+    cfg = {"annotation_dir": str(tmp_path / "annotations"), "machine": "pc"}
+    store.append_batch(cfg, [{"kind": "pattern", "id": P, "base": None, "value": {"name": P, "definition": "阶跃后走平"}}])
+    q = H.place(rounds, [H.part(cfg, "pattern", P, "阶跃后走平\n阶跃切到最高价那天", sources=["对话 2026-12-14「按最高价切」"])],
+                pattern=P, topic="你 12-14 说的「按最高价切」写进定义")
+    day = Q.place(rounds, P, {"type": Q.DAY, "rank": 5, "symbol": "AAPL", "date": "2024-03-08", "feedback": "f-pc-1",
+                              "marked": ["2024-03-07", "2024-03-07"], "lines": [{"body": "放量不够"}]}, machine="pc")
+    out = _asked(_script(), capsys, _round(rounds, "2026-12-14-1"), "cut")
+    assert f"页面上还有 2 道没答：{q['id']}（「你 12-14 说的「按最高价切」写进定义」，起草题）、逐天题 1 道" in out
+    assert "其中有问这件事本身的,先等他答;都不是才接着往下做" in out and "不用等他" not in out and day["id"] not in out
+    assert f"\n要等他答时，{S.HIS_TURN}\n" in out
+
+
+def test_asked_in_a_cut_round_lists_a_question_held_before_the_freeze(rounds, tmp_path, monkeypatch, capsys):
+    """只改切法的一轮,定格前写稿、定格后才摆的切法题(稿上没有轮次):同样列出来、叫先等他答;他答了就不用等。"""
+    _cli_config(rounds, tmp_path, monkeypatch)
+    cli = _script()
+    hold = {"type": "reading", "topic": "AAPL 阶跃切到哪天", "text": "这一段收在哪天?", "options": ["最高价那天", "后一天"],
+            "recommendation": "a", "symbol": "AAPL", "date": "2024-03-08"}
+    R = _round(rounds, "2026-12-14-1")
+    q = placed(rounds, P, hold, machine="pc")
+    out = _asked(cli, capsys, R, "cut")
+    assert f"页面上还有 1 道没答：{q['id']}（AAPL 2024-03-08 「AAPL 阶跃切到哪天」）" in out
+    assert "先等他答" in out and "不用等他" not in out
+    H.answer({"annotation_dir": str(tmp_path / "annotations"), "machine": "pc"}, q, "later")
+    assert "没有要他先答的题：不用等他" in _asked(cli, capsys, R)
 
 
 def test_cli_records_and_shows(rounds, tmp_path, monkeypatch, capsys):

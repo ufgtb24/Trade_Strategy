@@ -29,6 +29,7 @@ import argparse
 import sys
 import time
 from pathlib import Path
+from typing import Optional
 
 RELOAD = ("- 往下走之前先用 Skill 工具重新调一次 annotation-round（这一回合里刚为开这一轮调过的不用）：对话开着时它的正文不会"
           "自己换新，你手上的可能是旧规矩。调完照新的接着走，不用再记一次开轮")
@@ -56,13 +57,13 @@ def _parser() -> argparse.ArgumentParser:
     return ap
 
 
-def _how_many(cfg: dict, R: Path) -> tuple[str, bool]:
+def _how_many(cfg: dict, R: Path) -> tuple[str, Optional[str]]:
     """开轮那条消息里说的「一共几道、大约多久」:页面上还摆着没答的(数法同 questions.py open:他在对话里答过、记进账本的
-    不算),其中这一轮新摆几道。返回 (那一句, 有没有要他答的):一道都没有的,和只做一件事的一轮里这一轮没新摆题的(别的题
-    答了也留到下一轮),没有要他先答的。标注或题读不出时说读不出,不挡着记。"""
+    不算),其中这一轮新摆几道。返回 (那一句, 叫他答的那几行提醒前面加什么;没有要他答的为 None)。只做一件事的一轮逐道列出来:问这件事本身的要先等他答,别的答了
+    留到下一轮——哪道是由会话认,两轮之间摆的、没记轮次的也可能就是。标注或题读不出时说读不出,不挡着记。"""
     from path2_web.annotation import draft
     from path2_web.annotation import questions as Q
-    from path2_web.annotation.round_checks import ONE_THING, load_round
+    from path2_web.annotation.round_checks import ONE_THING, WAIT_IF_ABOUT_IT, load_round
     from path2_web.annotation.store import read_annotations
     pattern = R.parent.name
     try:
@@ -75,15 +76,16 @@ def _how_many(cfg: dict, R: Path) -> tuple[str, bool]:
         rows = Q.unanswered(reading.questions, Q.current_answers(read_annotations(cfg), session, pattern,
                                                                  reading.questions))
     except (ValueError, OSError) as e:
-        return f"页面上摆着几道数不出（{e}）：跑 questions.py open {pattern} 看", True
+        return f"页面上摆着几道数不出（{e}）：跑 questions.py open {pattern} 看", ""
     new = sum(q.get("round") == R.stem for q in rows)
-    mine = new if task else len(rows)               # 只做一件事的一轮只等这一轮新摆的
-    kept = (f"；这一轮{ONE_THING.get(task, task)}，页面上别的 {len(rows) - new} 道照摆，答了留到下一轮改" if task else "")
-    if not mine:
-        return f"没有要他先答的题{kept}：不用等他，接着记 answered 往下做", False
-    count = f"这一轮新摆 {new} 道" if task else f"页面上摆着 {len(rows)} 道（这一轮新摆 {new} 道）"
-    return (f"{count}，全答完大约 {mine * MINUTES_PER_QUESTION / 60:.1f} 小时（每道约 {MINUTES_PER_QUESTION} 分钟，待验证）"
-            f"{kept}：开轮那条消息照它说"), True
+    if not rows:
+        return "没有要他先答的题：不用等他，接着记 answered 往下做", None
+    each = f"（每道约 {MINUTES_PER_QUESTION} 分钟，待验证）"
+    if task:
+        return (f"页面上还有 {len(rows)} 道没答：{Q.listed(rows)}。这一轮{ONE_THING.get(task, task)}：{WAIT_IF_ABOUT_IT}（记 "
+                f"answered）。要等的，开轮那条消息只请他答那几道{each}；别的照摆，答了留到下一轮改"), "要等他答时，"
+    return (f"页面上摆着 {len(rows)} 道（这一轮新摆 {new} 道），全答完大约 {len(rows) * MINUTES_PER_QUESTION / 60:.1f} 小时"
+            f"{each}：开轮那条消息照它说"), ""
 
 
 def _open_now(rounds: Path) -> list[str]:
@@ -159,10 +161,10 @@ def main(argv=None) -> int:
         entry = S.record(R, a.cmd, machine=machine_name(cfg))
         print(f"{'记下' if entry else '已经记过'}：{R.stem} {a.cmd},{words(S.Status(step=S.STEP_OF[a.cmd]))}")
         if a.cmd == "asked":
-            said, his_turn = _how_many(cfg, R.resolve())
+            said, when = _how_many(cfg, R.resolve())
             print(said)
-            if his_turn:
-                print(S.HIS_TURN)
+            if when is not None:
+                print(when + S.HIS_TURN)
                 print(S.FIRST_READ)      # 开轮那条消息:他照它决定先答哪些题
         return 0
     except S.Refused as e:

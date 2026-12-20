@@ -641,6 +641,19 @@ def unanswered(questions: list[dict], answered: Mapping) -> list[dict]:
     return [q for q in questions if (q["pattern"], q["id"]) not in answered]
 
 
+def listed(rows: list) -> str:
+    """几道题各是哪道、问的什么,写成一行(给会话认「有没有问这件事本身的」);逐天题只问某一天还带不带毛病,只报道数。"""
+    out = []
+    for q in rows:
+        if q["type"] == DAY:
+            continue
+        where = f"{q['symbol']} {q['date']} " if "symbol" in q else ""
+        what = f"「{q['topic']}」" if "topic" in q else "该不该买" + (f",问「{q['about']}」" if "about" in q else "")
+        out.append(f"{q['id']}（{where}{what}{'，起草题' if q['type'] == DRAFT else ''}）")
+    days = sum(q["type"] == DAY for q in rows)
+    return "、".join(out + ([f"逐天题 {days} 道"] if days else []))
+
+
 # ---------------------------------------------------------------- 题的结束(他答了之外的几种)
 
 # check: verdict

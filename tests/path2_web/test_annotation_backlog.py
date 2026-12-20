@@ -627,8 +627,8 @@ def test_only_round_leaves_other_todos_and_moved_out_places_for_later(env):
     plain = B.opening_lines({**bl, "single_task": None}, todos)
     assert _has(plain, "t-2", "这一轮开头做掉") and _has(plain, f"回来了:AAA {DAY}", "照常做")
     _setup(env)
-    L.add_todo(_mfile(), "改切法", "按最高价切", "next", single_task="cut")
-    L.add_todo(_mfile(), "再问派发", "下轮再说", "next")
+    L.add_todo(_mfile(), "改切法", "按最高价切", "next", at="2026-01-01T00:00:00Z", single_task="cut")
+    L.add_todo(_mfile(), "再问派发", "下轮再说", "next", at="2026-01-01T00:00:00Z")
     R, _ = _freeze(env, "2026-12-14-1", only="freeze")
     todo = _check(env, R).todo
     assert _has(todo, "待办 t-1", "这一轮到期") and not _has(todo, "待办 t-2")

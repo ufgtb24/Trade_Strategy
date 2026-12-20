@@ -137,7 +137,7 @@ def _print_handback(out, noted: int = 0, own=None) -> int:
         print(STOP_HANDBACK)
     elif out.saved is None:            # 存下就是交还、存过的不覆盖:要读在存之前读
         from path2_web.annotation.round_step import FIRST_READ
-        print(f"交还那几句：{FIRST_READ}。读完再带 --text 跑这条")
+        print(f"交还那几句：{FIRST_READ}。读完再带 --text <存着那几句的文件> 跑这条")
     return 1 if problems else 0
 
 
