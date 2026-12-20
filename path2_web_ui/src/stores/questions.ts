@@ -13,18 +13,22 @@
  *   approve / reject,逐天题是 upheld / cleared(存成带反馈编号与日期的回答记录,不看图);都有 drop / later。no、other 再点这一天 / 这一族(缺省都不点,D4),可附一句;save 存。yes / no / other 要当前 app 在
  *   题问的那天买(ranges 由这张图眼下现算的结果取;那天不买、图还没落定时答不了,只能 drop、later);选择题的选项、
  *   起草题的 approve / reject 不看图,落不了图也答得了。存不了的原因见 problems。存了就关上这一格,作答记进 lastAnswer(那一页顶上一行 answered … undo,
- *   撤回 = 删掉那条记录,题又摆回来);再答一道就换成新的,刷新就没了。
+ *   撤回 = 退回答之前的样子,没答过的题又摆回来);再答一道就换成新的,刷新就没了。
+ * - 答过的题(answered):照样点得开(openAnswered 从顶上那一行开),草稿就是存着的作答;点另一个答法,不缺什么就当场存
+ *   (缺范围、缺附话的补上那一样再存),附的话改了要点 save;存了题照开着。起草题已经写进定义的(written)不让改;在对话里
+ *   答的逐天题只能在还算 / 不算之间改(那一天的判断记在账本里,drop / later 撤不掉它)。
  */
 import { defineStore } from 'pinia'
-import { computed, onScopeDispose, ref, shallowRef } from 'vue'
+import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue'
 import { getQuestions } from '../api'
-import { feedbackValue } from '../annotate/model'
+import { feedbackValue, findFeedback } from '../annotate/model'
 import type { Bi } from '../i18n/tipText'
 import type { OptionKey } from '../annotate/model'
 import {
-  FIRST_SCREEN, answerProblems, askedFeedback, buyRanges, chartOf, chatAnsweredKeys, isReplyChoice, openQuestions,
-  questionKey, replyOf,
-  type AnswerDraft, type AnswerProblem, type BuyRanges, type Question, type QuestionChoice, type QuestionScope,
+  FIRST_SCREEN, UNSAVED_AT, answerProblems, askedFeedback, buyRanges, chartOf, chatAnsweredKeys, draftOf, isDay, isReplyChoice, isRevised,
+  isWritten, openQuestions, questionKey, replyOf, revisedFeedback, revisionProblems, sameAnswer, savedAnswers,
+  type AnswerDraft, type AnswerProblem, type AnswerRecord, type BuyRanges, type ChatAnswer, type Question, type QuestionChoice,
+  type QuestionScope, type SavedAnswer,
 } from '../annotate/questions'
 import { useAnnotationStore } from './annotation'
 import { useDirectLinkStore, type LinkProblem } from './directLinks'
@@ -32,10 +36,14 @@ import { useViewStore } from './view'
 
 export type QuestionsStatus = 'idle' | 'loading' | 'ready' | 'load_failed'
 
-/** 刚答的那一道:撤回要删的那条记录;option 是选择题点的选项键(其余为 null)。 */
+/** 刚答(或刚改)的那一道:写下的那条记录;option 是选择题点的选项键(其余为 null);before 是答之前页面上的记录
+ *  (没答过为空),撤回时写回它们。 */
 export interface LastAnswer {
   kind: 'feedback' | 'reply'; id: string; question: Question; choice: QuestionChoice; option: OptionKey | null
+  before: AnswerRecord[]
 }
+/** 一道答过的题与它现在的作答。 */
+export interface AnsweredQuestion { question: Question; saved: SavedAnswer }
 
 const blank = (): AnswerDraft => ({ choice: null, option: null, scope: null, note: '' })
 
@@ -44,14 +52,16 @@ export const useQuestionsStore = defineStore('questions', () => {
   const ann = useAnnotationStore()
 
   const all = shallowRef<Question[]>([])
-  const chatAnswered = shallowRef<Set<string>>(new Set())
+  const chat = shallowRef<ChatAnswer[]>([])
+  const chatAnswered = computed(() => chatAnsweredKeys(chat.value))
   const fileProblems = shallowRef<Bi[]>([])
   const status = ref<QuestionsStatus>('idle')
   const unfolded = ref(false)
+  const answeredOpen = ref(false)
   const currentKey = ref<string | null>(null)
   const draft = ref<AnswerDraft>(blank())
   const landProblem = ref<LinkProblem | null>(null)
-  const lastAnswer = ref<LastAnswer | null>(null)
+  const lastAnswer = shallowRef<LastAnswer | null>(null)
 
   let request = 0
   /** 取全部题;连着取时只认最后一次的结果。 */
@@ -62,7 +72,7 @@ export const useQuestionsStore = defineStore('questions', () => {
       const r = await getQuestions()
       if (mine !== request) return
       all.value = r.questions
-      chatAnswered.value = chatAnsweredKeys(r.chat_answers)
+      chat.value = r.chat_answers ?? []
       fileProblems.value = r.problems_bi
       status.value = 'ready'
     } catch {
@@ -78,23 +88,58 @@ export const useQuestionsStore = defineStore('questions', () => {
   /** 首屏摆开的几道与折起的几道(D3)。 */
   const folded = computed(() => (unfolded.value ? 0 : Math.max(0, shown.value.length - FIRST_SCREEN)))
   const visible = computed(() => (folded.value ? shown.value.slice(0, FIRST_SCREEN) : shown.value))
-  /** 开着的那道(答完、被别处答了就不在了)。 */
-  const current = computed(() => shown.value.find(q => questionKey(q.pattern, q.id) === currentKey.value) ?? null)
+  const keyOf = (q: Question): string => questionKey(q.pattern, q.id)
+  const saves = computed(() => savedAnswers(all.value, ann.state ? { state: ann.state, revs: ann.server?.revs ?? {} } : null, chat.value))
+  /** 这次打开页面以来第一次见到一道题答过时,它那个作答的时刻(刚答、还没存完的取此刻):列表按它排,改答案不换位置。 */
+  const firstAt = new Map<string, string>()
+  /** 答过的题(各 pattern、各轮都在),后答的在前。 */
+  const answered = computed<AnsweredQuestion[]>(() => {
+    for (const k of [...firstAt.keys()]) if (!saves.value.has(k)) firstAt.delete(k)
+    for (const [k, a] of saves.value) if (!firstAt.has(k)) firstAt.set(k, a.at === UNSAVED_AT ? new Date().toISOString() : a.at)
+    const at = (x: AnsweredQuestion) => firstAt.get(keyOf(x.question))!
+    return all.value.filter(q => saves.value.has(keyOf(q))).map(question => ({ question, saved: saves.value.get(keyOf(question))! }))
+      .sort((a, b) => (at(a) < at(b) ? 1 : at(a) > at(b) ? -1 : 0))
+  })
+  /** 开着的那道,没答的、答过的都算(题从后端没了就不在了)。 */
+  const current = computed(() => all.value.find(q => keyOf(q) === currentKey.value) ?? null)
+  /** 开着的那道存着的作答;没答过为 null。 */
+  const saved = computed(() => (current.value ? saves.value.get(keyOf(current.value)) ?? null : null))
+  /** 开着的那道起草题已经写进定义,不让改。 */
+  const written = computed(() => !!current.value && isWritten(current.value, ann.state))
+  /** 开着的那道是在对话里答的逐天题:只能在还算 / 不算之间改。 */
+  const dayInChat = computed(() => !!current.value && isDay(current.value) && saved.value?.via === 'chat')
+  /** 开着的那道,点的、写的和存着的不一样(没答过的题恒为真)。 */
+  const revised = computed(() => !saved.value || isRevised(draft.value, saved.value))
+  // 存着的作答变了(存好了、撤回了、没存成退回去、别处改了)而这里没有没存的改动:草稿跟着它
+  watch(saved, (now, was) => {
+    if (was ? !isRevised(draft.value, was) : draft.value.choice === null && !draft.value.note) draft.value = now ? draftOf(now) : blank()
+  }, { flush: 'sync' })
   /** q 是不是开着的那一道。 */
-  const isCurrent = (q: Question): boolean => current.value !== null && questionKey(q.pattern, q.id) === currentKey.value
+  const isCurrent = (q: Question): boolean => current.value !== null && keyOf(q) === currentKey.value
 
   /** 开一道题:摆开答题的那一格,贴着图的落到它那张图上;再点开着的那道就收起。 */
   async function select(q: Question): Promise<void> {
-    const key = questionKey(q.pattern, q.id)
+    const key = keyOf(q)
     if (currentKey.value === key) { currentKey.value = null; return }
     currentKey.value = key
-    draft.value = blank()
+    draft.value = saved.value ? draftOf(saved.value) : blank()
     landProblem.value = null
     const chart = chartOf(q)
     if (!chart) return
     const problem = await useDirectLinkStore().openCompare({ kind: 'compare', symbol: chart.symbol, date: chart.date,
                                                              pattern: q.pattern })
     if (currentKey.value === key) landProblem.value = problem
+  }
+
+  /** 展开答过的题那一段,开着这一道(已经开着的不收起)。 */
+  async function openAnswered(q: Question): Promise<void> {
+    answeredOpen.value = true
+    if (!isCurrent(q)) await select(q)
+  }
+  /** 展开、收起答过的题那一段;收起时开着的那道一起收。 */
+  function toggleAnswered(): void {
+    answeredOpen.value = !answeredOpen.value
+    if (!answeredOpen.value && saved.value) currentKey.value = null
   }
 
   /** 开着的那道该不该买的题在当前这张图上的范围;不是该不该买的题,或图还没落到它(不在 compare、不是这只股票或
@@ -108,52 +153,64 @@ export const useQuestionsStore = defineStore('questions', () => {
     return buyRanges(a.hits, a.events, view.endNode, view.barDates, q.date, view.referenceNode)
   })
   /** 存不了的原因(那一格里标出来);没开着题为空。 */
-  const problems = computed<AnswerProblem[]>(() => (current.value ? answerProblems(draft.value, ranges.value) : []))
+  const problems = computed<AnswerProblem[]>(() => (!current.value ? [] : saved.value
+    ? revisionProblems(draft.value, saved.value, ranges.value) : answerProblems(draft.value, ranges.value)))
 
+  /** 点了一个答法或范围:答过的题,和存着的不同、又不缺什么,当场存。 */
+  function pick(d: Partial<AnswerDraft>): void {
+    if (written.value) return
+    draft.value = { ...draft.value, ...d }
+    if (saved.value && !sameAnswer(draft.value, saved.value)) save()
+  }
   function choose(c: Exclude<QuestionChoice, 'option'>): void {
-    const scope = c === 'no' || c === 'other' ? draft.value.scope : null
-    draft.value = { ...draft.value, choice: c, option: null, scope }
+    pick({ choice: c, option: null, scope: c === 'no' || c === 'other' ? draft.value.scope : null })
   }
   /** 选择题点一个选项。 */
-  function chooseOption(k: OptionKey): void { draft.value = { ...draft.value, choice: 'option', option: k, scope: null } }
-  function setScope(s: QuestionScope): void { draft.value = { ...draft.value, scope: s } }
+  function chooseOption(k: OptionKey): void { pick({ choice: 'option', option: k, scope: null }) }
+  function setScope(s: QuestionScope): void { pick({ scope: s }) }
   function setNote(note: string): void { draft.value = { ...draft.value, note } }
 
-  /** 存开着的那道题的作答:条件满足才存,存了关上那一格;返回存没存。 */
+  /** 存开着的那道题的作答:条件满足才存;没答过的存了关上那一格,答过的照开着。返回存没存。 */
   function save(): boolean {
     const q = current.value
-    if (!q || problems.value.length) return false
+    if (!q || problems.value.length || !revised.value || written.value) return false
     const d = draft.value
-    let rec: LastAnswer | null = null
+    const was = saved.value
+    const before = was?.records ?? []
+    let id: string | null = null
     if (isReplyChoice(d.choice)) {
-      const id = ann.saveAnswer('reply', id => ({ ...replyOf(q, d, id) }))
-      if (id) rec = { kind: 'reply', id, question: q, choice: d.choice, option: d.option }
+      id = ann.saveAnswer('reply', id => ({ ...replyOf(q, d, id) }), before)
     } else if (q.type === 'buy') {
       const run = view.linkedRun
-      const appVer = run?.scan.app_ver
-      if (!run || !appVer || !ranges.value) return false
-      const id = ann.saveAnswer('feedback', id => feedbackValue(q.symbol, askedFeedback(q, d, ranges.value!,
-                                                                                      { id, app_id: run.app, app_ver: appVer })))
-      if (id) rec = { kind: 'feedback', id, question: q, choice: d.choice!, option: null }
+      const origin = run?.scan.app_ver ? { app_id: run.app, app_ver: run.scan.app_ver } : null
+      const old = before.find(x => x.kind === 'feedback')
+      const had = old && ann.state ? findFeedback(ann.state, old.id)?.feedback ?? null : null
+      if (!(was && had && sameAnswer(d, was)) && (!origin || !ranges.value)) return false
+      id = ann.saveAnswer('feedback', id => feedbackValue(q.symbol, was && had
+        ? revisedFeedback(had, q, d, was, ranges.value, origin) : askedFeedback(q, d, ranges.value!, { id, ...origin! })), before)
     }
-    if (!rec) return false
-    lastAnswer.value = rec
-    currentKey.value = null
-    draft.value = blank()
+    if (!id) return false
+    lastAnswer.value = { kind: isReplyChoice(d.choice) ? 'reply' : 'feedback', id, question: q, choice: d.choice!,
+                         option: d.option, before }
+    if (!was) {
+      currentKey.value = null
+      draft.value = blank()
+    }
     return true
   }
 
-  /** 撤回刚答的那一道(删掉那条记录,题又摆回来)。 */
+  /** 撤回刚答、刚改的那一道:退回答之前的样子(没答过的题又摆回来)。 */
   function undo(): void {
     const rec = lastAnswer.value
     if (!rec) return
     lastAnswer.value = null
-    ann.deleteAnswer(rec.kind, rec.id)
+    ann.swapAnswers([{ kind: rec.kind, id: rec.id }], rec.before)
   }
   function ackLast(): void { lastAnswer.value = null }
 
   return {
     all, fileProblems, status, isCurrent, unfolded, shown, visible, folded, current, draft, landProblem, lastAnswer, ranges, problems,
-    refresh, select, choose, chooseOption, setScope, setNote, save, undo, ackLast,
+    answered, answeredOpen, saved, revised, written, dayInChat,
+    refresh, select, openAnswered, toggleAnswered, choose, chooseOption, setScope, setNote, save, undo, ackLast,
   }
 })

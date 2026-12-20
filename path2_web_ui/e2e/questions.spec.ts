@@ -270,5 +270,42 @@ test.describe('答题那一块(new_step + 手写 mapping,CRNC)', () => {
                                     '--mapping', `${PATTERN}=${mfile}`))
     expect(withChat.map((x: any) => [x.question.id, x.answer.value, x.answer.kind, x.answer.note]))
       .toEqual([[q1, 'no', 'feedback', `${NOTE}，量也不够`], [q2, 'later', 'reply', null], [q3, 'drop', 'chat', '这道不问了']])
+
+    // ── 改答过的题:第一道的「不是」从这一族改成这一天(同一条反馈,侧栏里改过的附话留着)→ 改成 yes
+    //    (只剩那一天)→ undo 退回「不是 · 这一天」;对话里答的第三道显示原话,改成 yes 就写成页面上的作答 ──
+    const openDone = async (id: string) => {
+      await again.locator(`[data-testid="answered-row"][data-question="${id}"] .head`).click({ position: { x: 300, y: 8 } })
+      await expect(card(again)).toBeVisible()
+      await expect(card(again).getByTestId('question-choice-yes')).toBeEnabled({ timeout: 60_000 })
+    }
+    const saved = async () => {
+      await settled(again)
+      expect(await annOf(again, 'saveError')).toBeNull()
+    }
+    await again.getByTestId('answered-toggle').click()
+    await openDone(q1)
+    await expect(card(again).getByTestId('question-choice-no')).toHaveClass(/\bon\b/)
+    await expect(card(again).getByTestId('question-scope-family')).toHaveClass(/\bon\b/)
+    await expect(card(again).getByTestId('question-note')).toHaveValue(`${NOTE}，量也不够`)
+    await card(again).getByTestId('question-scope-point').click()
+    await saved()
+    const day = await onServer(fid)
+    expect([day.target, day.start, day.end, day.answer, day.note, day.lines]).toEqual(
+      ['point', plan.a, plan.a, 'neg', `${NOTE}，量也不够`, edited.lines])
+    await card(again).getByTestId('question-choice-yes').click()
+    await saved()
+    const yes = await onServer(fid)
+    expect([yes.answer, yes.target, yes.reference, yes.lines]).toEqual(['pos', 'point', day.reference, undefined])
+    await card(again).getByTestId('question-undo').click()
+    await saved()
+    expect(await onServer(fid)).toEqual(day)
+    await openDone(q3)
+    await expect(card(again).getByTestId('question-said')).toHaveText('这道不问了')
+    await expect(card(again).getByTestId('question-choice-drop')).toHaveClass(/\bon\b/)
+    await shot(testInfo, again.getByTestId('finder-page-questions'), 'questions-answered-buy.png')
+    await card(again).getByTestId('question-choice-yes').click()
+    await saved()
+    expect(readBack().map(x => [x.question.id, x.answer.value, x.answer.scope])).toEqual(
+      [[q1, 'no', 'point'], [q2, 'later', null], [q3, 'yes', null]])
   })
 })

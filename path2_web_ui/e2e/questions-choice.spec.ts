@@ -23,6 +23,9 @@ import { MACHINE, REPO, routeTo, settled, startBackend, stopBackend, type Backen
  *    存之前点题面里的「AAPL 2024-05-10」:图换成那张,题照开着、附的话还在;点题头、点行头的股票日期都回到第一道的图。
  * 3. 会话侧命令读回四条:choice(选项键、选项原文、附话)、choice、drop(附话)、later;时刻到秒、机器名 e2e。
  * 4. 第五道点一个选项存下,undo 撤回,它又摆回来;读回仍是四条。
+ * 5. 答过的题:第五道再答一次,点顶上那一行 → 下面 answered 5 展开、开着这一道,点的选项深底白字;点另一个选项 → 当场存,
+ *    深底换到它上面,题照开着;读回仍是一条(编号不变),另带先前答的;undo 退回去。刷新后 answered 收着,展开点第一道:
+ *    存着的选项与附的话都在;截图。
  *
  * 环境变量 PATH2_E2E_SHOTS 给了目录时,截图另复制一份到那里(给人过目、做证据)。
  */
@@ -235,5 +238,48 @@ test.describe('选择题(new_step + 手写 mapping)', () => {
     await expect(page.getByTestId('questions-count')).toHaveText('7')
     await expect(rows(page).nth(0)).toHaveAttribute('data-question', ids[4])
     expect(readBack().map(x => x.question.id)).toEqual(ids.slice(0, 4))
+
+    // ── 答过的题:点顶上那一行开着看,点另一个选项当场改,undo 退回 ──
+    const dark = (l: Locator) => l.evaluate((e) => { const c = getComputedStyle(e); return [c.backgroundColor, c.color] })
+    const DARK = ['rgb(51, 51, 51)', 'rgb(255, 255, 255)']
+    const answered = page.getByTestId('answered-row')
+    await expect(page.getByTestId('answered-toggle')).toHaveText('▸ answered 4')
+    await expect(answered).toHaveCount(0)
+    await open(page, 0)
+    await card(page).getByTestId('question-option-a').click()
+    await card(page).getByTestId('question-save').click()
+    await settled(page)
+    const record = readBack()[4].answer.record
+    await page.getByTestId('question-last').click()
+    await expect(page.getByTestId('answered-toggle')).toHaveText('▾ answered 5')
+    await expect(answered).toHaveCount(5)
+    await expect(answered.nth(0)).toHaveAttribute('data-question', ids[4])
+    await expect(answered.nth(0).getByTestId('question-card')).toBeVisible()
+    await expect(page.getByTestId('question-last')).toHaveCount(0)
+    const [a, b] = ['a', 'b'].map(k => card(page).getByTestId(`question-option-${k}`))
+    expect([await dark(a), (await dark(b))[1]]).toEqual([DARK, 'rgb(17, 17, 17)'])
+    await b.click()
+    await settled(page)
+    expect(await page.evaluate(() => (window as any).__e2e.ann().saveError)).toBeNull()
+    expect([await dark(b), (await dark(a))[1]]).toEqual([DARK, 'rgb(17, 17, 17)'])
+    await expect(card(page)).toBeVisible()
+    const changed = readBack()[4]
+    expect([changed.answer.record, changed.answer.option, changed.answer.also, changed.earlier.map((x: any) => x.option)])
+      .toEqual([record, 'b', [], ['a']])
+    await card(page).getByTestId('question-undo').click()
+    await settled(page)
+    expect(await dark(a)).toEqual(DARK)
+    expect(readBack()[4].answer.option).toBe('a')
+
+    // ── 刷新:答过的题收着;展开,点第一道:存着的选项与附的话都在 ──
+    await page.reload()
+    await page.getByTestId('finder-tab-questions').click()
+    await page.getByTestId('answered-toggle').click()
+    const first = page.locator(`[data-testid="answered-row"][data-question="${ids[0]}"]`)
+    await expect(first.getByTestId('question-head-answer')).toHaveText(FIRST.options[0])
+    await first.locator('.head').click({ position: { x: 300, y: 8 } })
+    await expect(card(page).getByTestId('question-note')).toHaveValue(NOTE)
+    expect(await dark(card(page).getByTestId('question-option-a'))).toEqual(DARK)
+    await shot(testInfo, page.getByTestId('finder-page-questions'), 'questions-answered.png')
   })
 })

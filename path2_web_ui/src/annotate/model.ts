@@ -243,6 +243,9 @@ export interface AnnState {
   charts: AnnChart[]
   /** 回答记录,按(pattern、题号、编号)排;一条都没有时不出这个键(同后端) */
   replies?: AnnReply[]
+  /** 会话代写的批次(后端 store.py「会话代写的批次」),按重放先后;没有就不出这个键。这里只用到哪道起草题(标记出现之前
+   *  认出的为 null)写了哪个对象 */
+  drafted?: { question: string | null; kind: 'pattern' | 'feature'; id: string }[]
 }
 export interface AnnEdit { ref: string; machine: string; ts: string }
 export interface AnnConflict { kind: AnnKind; id: string; base: string | null; later: AnnEdit; earlier: AnnEdit | null }

@@ -11,7 +11,7 @@
 - 选择题(票 06):每种来源都摆得出、字段相同,可带图可不带;两三个不重复的选项、推荐必有且是其中一个、图要么带全
   要么不带、没有「该不该买」专有的字段;点了一个选项读回成 choice、带选项键与题里那个选项的原文;
 - 会话侧命令:摆两种题、列没答的、读回作答(会话在对话里替他记下的作答也算答过,和页面上的取晚的);每种题型都有
-  中文名。
+  中文名;他改过答案的,读回时写出先前答的是什么、什么时候答的。
 """
 from __future__ import annotations
 
@@ -218,6 +218,35 @@ def test_two_machines_answering_once_each_keeps_the_later(tmp_path):
     assert (a.value, a.record, a.machine, a.at, a.also) == ("no", "f-upc-2", "upc", "2026-12-14T11:00:00Z", ("r-pc-1",))
 
 
+def test_changed_answers_list_what_was_answered_before(tmp_path):
+    """答过的题改了答案(同一条记录原地改;换成另一种记录时同一批删旧写新):answers 读到现在的,earlier_answers 按时刻
+    列出先前答的几次;只改附话、没改过的不列。"""
+    adir = tmp_path / "annotations"
+    adir.mkdir()
+    cfg = {"annotation_dir": str(adir), "machine": "pc"}
+    rounds = tmp_path / "rounds"
+    a = placed(rounds, "new_step", _choice("cap"), machine="pc", now=_at(9))
+    b = placed(rounds, "new_step", _buy(), machine="pc", now=_at(9))
+    c = placed(rounds, "new_step", _choice("reading"), machine="pc", now=_at(9))
+    write = lambda ops, hh: store.append_batch(cfg, ops, now=_at(hh))   # noqa: E731
+    base = lambda kind, oid: store.read_annotations(cfg)["revs"][kind][oid]   # noqa: E731
+    write([_reply("r-pc-1", a["id"], "choice", option="a"), _reply("r-pc-2", c["id"], "choice", option="a")], 10)
+    write([{**_reply("r-pc-1", a["id"], "choice", option="b"), "base": base("reply", "r-pc-1")}], 11)
+    write([{**_reply("r-pc-2", c["id"], "choice", option="a", note="补一句"), "base": base("reply", "r-pc-2")}], 11)
+    write([_asked("f-pc-3", b["id"])], 12)
+    write([{"kind": "feedback", "id": "f-pc-3", "base": base("feedback", "f-pc-3"), "value": None},
+           _reply("r-pc-4", b["id"], "later")], 13)
+    r = store.read_annotations(cfg)
+    assert r["violations"] == []
+    qs = Q.read(rounds, "new_step").questions
+    now = Q.current_answers(r, None, "new_step", qs)
+    assert {k[1]: (x.value, x.option) for k, x in now.items()} == {
+        a["id"]: ("choice", "b"), b["id"]: ("later", None), c["id"]: ("choice", "a")}
+    was = Q.earlier_answers(store.answer_writes(cfg), None, "new_step", qs, now)
+    assert {k[1]: [(x.value, x.option, x.at) for x in xs] for k, xs in was.items()} == {
+        a["id"]: [("choice", "a", "2026-12-14T10:00:00Z")], b["id"]: [("no", None, "2026-12-14T12:00:00Z")]}
+
+
 # ---------------------------------------------------------------- 会话侧命令(skill 脚本 questions.py)
 
 REPO = Path(__file__).resolve().parents[2]
@@ -350,8 +379,9 @@ def test_cli_open_and_answers_count_answers_said_in_chat(tmp_path, capsys):
     store.append_batch({"annotation_dir": str(adir), "machine": "pc"},
                        [_reply("r-pc-1", f"q-{me}-2", "choice", option="a", note="还是冲高")], now=_at(10, 5, 9))
     assert cli.main(["answers", "new_step", *base, *led]) == 0
-    assert f"q-{me}-2  读法  不带图  → 选了 a「按阶跃冲高时看」  附话「还是冲高」  2026-12-14T10:05:09Z pc  记录 r-pc-1" \
-        in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert f"q-{me}-2  读法  不带图  → 选了 a「按阶跃冲高时看」  附话「还是冲高」  2026-12-14T10:05:09Z pc  记录 r-pc-1" in out
+    assert "改过答案，先前答的是 选了 b「按横盘里看」（2026-12-14T10:00:00Z）：" in out      # 对话里答的、页面上改掉的
     mp.write_text("pattern: new_step\nreference: step\nsession: {format: 99}\n", encoding="utf-8")
     assert cli.main(["open", "new_step", "--json", *base, *led]) == 0
     assert [q["id"] for q in json.loads(capsys.readouterr().out)] == [f"q-{me}-1"]   # 页面上的作答照算

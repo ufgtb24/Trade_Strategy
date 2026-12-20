@@ -380,6 +380,9 @@ function freshOps(r: AnnRead, made: readonly { name: string; id: string }[]): An
     .map(m => ({ kind: 'feature' as const, id: m.id, base: null, value: featureValue({ id: m.id, name: m.name }) }))
 }
 
+/** 答一道题的一条记录(题带出的作答或回答记录)。 */
+type AnswerRef = { kind: 'feedback' | 'reply'; id: string }
+
 /** 题带出的作答改写时要原样带着的几样:来源、答法、题号、「别的毛病」(后端 store.py「题带出的作答」)。 */
 function askedKeys(f: AnnFeedback): Pick<AnnFeedback, 'source' | 'answer' | 'question' | 'other'> {
   const out: Pick<AnnFeedback, 'source' | 'answer' | 'question' | 'other'> = { source: 'asked', answer: f.answer,
@@ -1031,25 +1034,32 @@ export const useAnnotationStore = defineStore('annotation', () => {
 
   /**
    * 写一道题的作答(答题那一块,stores/questions.ts;格式见后端 store.py「题带出的作答」「回答记录」):题带出的作答
-   * (kind feedback,source 为 asked)或回答记录(kind reply)。编号此刻取定,值由调用方照编号拼好(make 给出存进操作的
-   * 值,反馈带 symbol);返回编号,没读到标注、没有机器名时为 null。一道题只留一个作答由后端把关(question_answered):
-   * 另一台机器先答了的,这一批被拒,原因进 saveError、重读标注。
+   * (kind feedback,source 为 asked)或回答记录(kind reply)。值由调用方照编号拼好(make 给出存进操作的值,反馈带
+   * symbol);返回编号,没读到标注、没有机器名时为 null。一道题只留一个作答由后端把关(question_answered):另一台机器先答了
+   * 的,这一批被拒,原因进 saveError、重读标注。
+   * 改答案时 old 是这道题现有的记录:同一种的第一条原地改(编号不变),其余的同一批删掉;没有同一种的才新取编号。
    */
-  function saveAnswer(kind: 'feedback' | 'reply', make: (id: string) => Record<string, unknown>): string | null {
+  function saveAnswer(kind: 'feedback' | 'reply', make: (id: string) => Record<string, unknown>,
+                      old: readonly AnswerRef[] = []): string | null {
     if (!machine.value || !state.value) return null
-    const id = newId(kind === 'feedback' ? 'f' : 'r', machine.value, takeSeqs(1)[0])
-    const value = make(id)
-    commit(() => [{ kind, id, base: null, value }])
+    const id = old.find(x => x.kind === kind)?.id ?? newId(kind === 'feedback' ? 'f' : 'r', machine.value, takeSeqs(1)[0])
+    swapAnswers(old, [{ kind, id, value: make(id) }])
     return id
   }
 
-  /** 撤回一道题的作答(答题那一块刚答完那一行的 undo):删掉那条记录;已经不在了就什么都不做。 */
-  function deleteAnswer(kind: 'feedback' | 'reply', id: string): void {
+  /** 一批里把作答 drop 换成 put:put 里的照值写下(编号已在的原地改、删过的写回来),drop 里其余还在的删掉。 */
+  function swapAnswers(drop: readonly AnswerRef[], put: readonly (AnswerRef & { value: Record<string, unknown> })[]): void {
     commit((r) => {
-      const there = kind === 'feedback' ? !!findFeedback(r.state, id) : (r.state.replies ?? []).some(x => x.id === id)
-      return there ? [{ kind, id, base: baseOf(r, kind, id), value: null }] : []
+      const there = (x: AnswerRef) => (x.kind === 'feedback' ? !!findFeedback(r.state, x.id)
+        : (r.state.replies ?? []).some(y => y.id === x.id))
+      const gone = drop.filter(x => !put.some(p => p.kind === x.kind && p.id === x.id) && there(x))
+      return [...gone.map(x => ({ kind: x.kind, id: x.id, base: baseOf(r, x.kind, x.id), value: null })),
+              ...put.map(x => ({ kind: x.kind, id: x.id, base: baseOf(r, x.kind, x.id), value: x.value }))]
     })
   }
+
+  /** 删掉一道题的作答(一条记录);已经不在了就什么都不做。 */
+  function deleteAnswer(kind: 'feedback' | 'reply', id: string): void { swapAnswers([{ kind, id }], []) }
 
   /** 删一条反馈;不是用户的反馈的(盲看标记、答「是」的作答)删不得,什么都不做。可撤。切法记录不跟着删:这条行首挂的 node
    *  对得上的(同一只股票、这条反馈的 app,annotate/headCuts.ts 的 cutsOfLines;反馈这一处不是一天)有几份记进
@@ -1457,7 +1467,7 @@ export const useAnnotationStore = defineStore('annotation', () => {
     applyMerge, unmerge, selectBox,
     placeSample, toggleMember, setJudgment, saveSampleNote, saveCuts, setSamplePattern, moveSamples, savePatternDefinition,
     deleteSample, setCurrentPattern, saveFeedback, deleteFeedback, setBlindExits, feedbackOf, feedbackOfPattern,
-    saveAnswer, deleteAnswer,
+    saveAnswer, swapAnswers, deleteAnswer,
     lastDeletion, undoDeletion, deleteFeature, lastToText, atomToText, undoToText, lastMerge, undoMerge, toCurrentName, selectSample, openSample, clearSelection, ackConflicts, setDays,
     editDefinition, writeDefinition, toggleDefinitionExit, reopenAutoMatch, sameName, ackSameName,
   }

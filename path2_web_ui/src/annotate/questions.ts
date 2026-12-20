@@ -23,7 +23,8 @@
  *   同种记录),这道题也不再摆(他对那一天说过了);
  * - drop(不问了)/ later(先放着):一条回答记录(kind reply),附的一句存在 note;任何时候都能答;
  * - 一道题只留一个作答:标注里有这道题的作答(题带出的作答或回答记录),它就不再摆着(answeredKeys,和会话读回同一个
- *   判法,后端 questions.answers)。
+ *   判法,后端 questions.answers);答过的题随时能翻看、改答案(savedAnswers 读出现在答的是什么;改是原地改那条记录,
+ *   换成另一种记录时同一批删旧写新)。会话在对话里替他记下的作答也一样翻得到,在页面上改了就是页面上的作答(取晚的)。
  * 排法(D3,待验证):按 rank(1 最要紧)、摆题时刻、题号;前 FIRST_SCREEN 道摆开,其余折起。
  * 他没标过的买点(unannotated)的题、逐天题不显示推荐;其余题带了 recommendation 的,推荐的那个答法排在第一个(选择题
  * 都带);起草题推荐 approve、排第一。
@@ -31,8 +32,8 @@
 import { buyDaysOf } from '../render/fold'
 import { referenceSpans } from './feedback'
 import {
-  OPTION_KEYS, idSeq, isDayReply, type AnnFeedback, type AnnReply, type AnnState, type DayReply, type FeedbackReference,
-  type OptionKey,
+  OPTION_KEYS, feedbackValue, idSeq, isDayReply, type AnnFeedback, type AnnRead, type AnnReply, type AnnState, type DayReply,
+  type FeedbackReference, type OptionKey,
 } from './model'
 import type { EventDict, HitDict } from '../types'
 
@@ -159,12 +160,92 @@ export function saidDays(state: AnnState | null): Set<string> {
   return out
 }
 
-/** 会话在对话里替他记下作答的一道题(GET /questions 的 chat_answers;作答写在账本里,不在标注里)。 */
-export interface ChatAnswer { pattern: string; question: string }
+/** 会话在对话里替他记下作答的一道题(GET /questions 的 chat_answers;作答写在账本里,不在标注里):value 是答法(选择题
+ *  点了选项的是 choice,键在 option),note 是账本里记的他的原话,at 是他说的时刻(UTC;旧账本只到天)。 */
+export interface ChatAnswer {
+  pattern: string; question: string
+  value: 'yes' | 'no' | Exclude<AnnReply['value'], 'wrong'>
+  at?: string; option?: OptionKey; scope?: QuestionScope | 'range'; other?: true; note?: string
+}
 
 /** 对话里答过的题的键(questionKey):后端照账本对好(逐天题对他在对话里说过的那一天),页面不再判。 */
 export function chatAnsweredKeys(chat: readonly ChatAnswer[] | undefined): Set<string> {
   return new Set((chat ?? []).map(c => questionKey(c.pattern, c.question)))
+}
+
+/** 页面上答一道题的一条记录:value 是存进操作的值(反馈带 symbol)。 */
+export interface AnswerRecord { kind: 'feedback' | 'reply'; id: string; value: Record<string, unknown> }
+
+/** 一道答过的题现在的作答,翻看、改答案用。via:页面上答的(page)或会话在对话里替他记下的(chat);at 是时刻(UTC,可直接
+ *  按字比先后);choice、option 同草稿;scope 答 no / other 时的范围(他后来在侧栏拖成一段的是 range);note 是附的一句,
+ *  said 是对话里他的原话(只有 chat 有);records 是页面上答它的全部记录,改答案时换掉它们;ownNote 为假时附的话在侧栏里
+ *  一行一行写着(或和别处共享),这里不改。 */
+export interface SavedAnswer {
+  via: 'page' | 'chat'; at: string
+  choice: QuestionChoice; option: OptionKey | null; scope: QuestionScope | 'range' | null; note: string; said: string | null
+  records: AnswerRecord[]; ownNote: boolean
+}
+
+/** 还没存完的作答的时刻:比哪个时刻都晚。 */
+export const UNSAVED_AT = '9999'
+/** 标注修改引用里的时刻(`<机器名>-<YYYYMMDDTHHMMSS.mmmZ>-<序号>#<第几条>`)写成 ISO;还没存完的(没有引用)为 UNSAVED_AT。 */
+function refAt(ref: string | undefined): string {
+  const m = /-(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2}\.\d{3}Z)-\d+#\d+$/.exec(ref ?? '')
+  return m ? `${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6]}` : UNSAVED_AT
+}
+
+function savedReply(r: AnnReply, at: string): SavedAnswer {
+  return { via: 'page', at, choice: r.value === 'choice' ? 'option' : r.value as QuestionChoice, option: r.option ?? null,
+           scope: null, note: r.note ?? '', said: null, records: [{ kind: 'reply', id: r.id, value: { ...r } }], ownNote: true }
+}
+
+function savedAsked(f: AnnFeedback, symbol: string, at: string): SavedAnswer {
+  const neg = f.answer === 'neg'
+  return { via: 'page', at, choice: !neg ? 'yes' : f.other ? 'other' : 'no', option: null, scope: neg ? f.target : null,
+           note: f.note ?? '', said: null, records: [{ kind: 'feedback', id: f.id, value: feedbackValue(symbol, f) }],
+           ownNote: !f.lines && !f.issue }
+}
+
+function savedChat(c: ChatAnswer): SavedAnswer {
+  const choice = c.value === 'choice' ? 'option' : c.value === 'no' && c.other ? 'other' : c.value
+  return { via: 'chat', at: c.at ?? '', choice, option: c.option ?? null, scope: c.scope ?? null, note: '', said: c.note ?? null,
+           records: [], ownNote: true }
+}
+
+/** 每道答过的题现在的作答 {questionKey: 作答}(判法同后端 ledger.answer_of):页面上答的和对话里答的取晚的;一道题有几条
+ *  页面记录(两台机器各答一次)取晚的,其余也在 records 里;逐天题没有自己的作答时,认他对那一天说过的还算 / 不算。 */
+export function savedAnswers(questions: readonly Question[], read: Pick<AnnRead, 'state' | 'revs'> | null,
+                             chat: readonly ChatAnswer[] = []): Map<string, SavedAnswer> {
+  const own = new Map<string, SavedAnswer[]>()
+  const days = new Map<string, SavedAnswer[]>()
+  const put = (m: Map<string, SavedAnswer[]>, k: string, a: SavedAnswer) => { m.set(k, [...(m.get(k) ?? []), a]) }
+  for (const c of read?.state.charts ?? []) for (const f of c.feedback ?? []) {
+    if (f.source === 'asked' && f.question) put(own, questionKey(f.pattern, f.question), savedAsked(f, c.symbol, refAt(read?.revs.feedback?.[f.id])))
+  }
+  for (const r of read?.state.replies ?? []) {
+    if (r.value === 'wrong') continue
+    const a = savedReply(r, refAt(read?.revs.reply?.[r.id]))
+    if (r.question !== null) put(own, questionKey(r.pattern, r.question), a)
+    if (isDayReply(r) && r.feedback && r.date) put(days, dayKey(r.pattern, r.feedback, r.date), a)
+  }
+  const said = new Map(chat.map(c => [questionKey(c.pattern, c.question), savedChat(c)]))
+  const out = new Map<string, SavedAnswer>()
+  for (const q of questions) {
+    const key = questionKey(q.pattern, q.id)
+    const mine = own.get(key) ?? []
+    const day = isDay(q) ? days.get(dayKey(q.pattern, q.feedback, q.date)) ?? [] : []
+    const page = (mine.length ? mine : day).reduce<SavedAnswer | null>((a, b) => (a && a.at > b.at ? a : b), null)
+    const inChat = said.get(key) ?? null
+    // 逐天题在对话里说的还算 / 不算记在那一天上,不是记在题上:题自己在页面上有作答的,以题的为准
+    const onDay = isDay(q) && (inChat?.choice === 'upheld' || inChat?.choice === 'cleared')
+    const best = !page ? inChat : inChat && inChat.at > page.at && !(onDay && mine.length) ? inChat : page
+    if (!best) continue
+    const records = [...mine, ...day].flatMap(a => a.records).filter((r, i, all) => all.findIndex(x => x.id === r.id) === i)
+    // 要原地改的那条排第一
+    out.set(key, { ...best, records: [...records.filter(r => r.id === best.records[0]?.id),
+                                      ...records.filter(r => r.id !== best.records[0]?.id)] })
+  }
+  return out
 }
 
 /** 还摆着的题:没有作答的(逐天题另要他没在页面上对那一天说过;会话在对话里替他记下作答的也算答过,见 chat),
@@ -311,6 +392,55 @@ export function answerProblems(d: AnswerDraft, ranges: BuyRanges | null): Answer
   }
   if (d.choice === 'other' && !d.note.trim()) out.push('note')
   return out
+}
+
+/** 答过的题打开时的草稿:就是现在的作答(范围是一段的,point / family 都不点)。 */
+export function draftOf(a: SavedAnswer): AnswerDraft {
+  return { choice: a.choice, option: a.option, scope: a.scope === 'range' ? null : a.scope, note: a.note }
+}
+/** 草稿里答的和存着的是不是同一个答案(附的话不算)。 */
+export function sameAnswer(d: AnswerDraft, a: SavedAnswer): boolean {
+  const was = draftOf(a)
+  return d.choice === was.choice && d.option === was.option && d.scope === was.scope
+}
+/** 答过的题,草稿和存着的有没有不一样(答案或附的话)。 */
+export const isRevised = (d: AnswerDraft, a: SavedAnswer): boolean => !sameAnswer(d, a) || d.note.trim() !== a.note.trim()
+/** 改答过的题时存不了的原因:答案没变、只改附的话的不看图;其余同 answerProblems。 */
+export function revisionProblems(d: AnswerDraft, a: SavedAnswer, ranges: BuyRanges | null): AnswerProblem[] {
+  if (!a.records.length || !sameAnswer(d, a)) return answerProblems(d, ranges)
+  return d.choice === 'other' && !d.note.trim() ? ['note'] : []
+}
+
+/** 起草题已经照他点的 approve 写进定义了(状态的 drafted 里有它):改答案撤不回写进去的字,所以不让改。 */
+export function isWritten(q: Question, state: AnnState | null): boolean {
+  return isDraft(q) && (state?.drafted ?? []).some(d => d.question === q.id && q.parts.some(p =>
+    p.target === d.kind && (p.target === 'pattern' ? p.name === d.id : !p.feature || p.feature === d.id)))
+}
+
+/** 题带出的作答改了之后的值:old 是存着的那条。只改附的话的,其余原样;改了答案的照新答案重写,范围没动的基准 event
+ *  起止照旧(后端不许按当前这一版重算),还是「不是」的,他在侧栏里一行一行写的话、挂的 node、共享标识都留着。
+ *  ranges、origin 只在改了答案时用到。 */
+export function revisedFeedback(old: AnnFeedback, q: BuyQuestion, d: AnswerDraft, saved: SavedAnswer, ranges: BuyRanges | null,
+                                origin: { app_id: string; app_ver: string } | null): AnnFeedback {
+  const note = d.note.trim()
+  if (sameAnswer(d, saved)) {
+    if (!saved.ownNote) return old
+    const { note: _n, note_exits: _x, ...rest } = old
+    return note === saved.note.trim() ? old : note ? { ...rest, note } : rest
+  }
+  const next = askedFeedback(q, d, ranges!, { ...origin!, id: old.id })
+  if (old.reference && next.start === old.start && next.end === old.end && next.target === old.target) {
+    next.reference = old.reference
+    next.app_id = old.app_id
+    next.app_ver = old.app_ver
+  }
+  if (next.answer === 'neg' && old.answer === 'neg' && !saved.ownNote) {
+    for (const k of ['note', 'nodes', 'issue', 'lines', 'note_exits'] as const) {
+      if (old[k] === undefined) delete next[k]
+      else (next as unknown as Record<string, unknown>)[k] = old[k]
+    }
+  }
+  return next
 }
 
 /** 题带出的作答(yes / no / other;条件已满足时调用):状态里的反馈形状(不带 symbol,存时经 feedbackValue 带上)。
