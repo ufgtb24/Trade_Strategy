@@ -648,7 +648,6 @@ def test_changes_fold_the_standardize_batch_into_one_item(snapshot, adir, mappin
     """定格之后写进的旧反馈标准化那一批(配置 standardized_batches 点名的标注批次):归成一项排在最前,那一批的结构改动
     不逐条报;之后新加的样本照常报。配置没点名这一批时照常逐条报(对照);账本里记的那句不再算数;配置点名的批次不在
     标注目录里(换了一份标注)时照常逐条报、不出错。"""
-    from path2_web.annotation.ledger_legacy import standardize_sentence
     pc = {"annotation_dir": str(adir), "machine": "pc"}
     store.append_batch(pc, [_fb("f-pc-1", "AAA", "2025-12-08", "2025-12-08", target="point", note="放量太久",
                                 issue="i-pc-1", reference=_ref("2025-12-08"))])
@@ -659,7 +658,7 @@ def test_changes_fold_the_standardize_batch_into_one_item(snapshot, adir, mappin
     batch = store.append_batch(pc, [{"kind": "feedback", "id": "f-pc-1",
                                      "base": store.read_annotations(pc)["revs"]["feedback"]["f-pc-1"], "value": v}])
     store.append_batch(pc, [_pos("s-pc-2", "2025-12-10")])
-    row = '{where: none, from: [f-pc-1], state: "noted 2026-12-01 ' + standardize_sentence(batch[:-5], "t.json") + '"}'
+    row = f'{{where: none, from: [f-pc-1], state: "noted 2026-12-01 旧反馈换成新写法：批次 {batch[:-5]}；表 t.json"}}'
     client = _client(snapshot, adir, standardized_batches=[{"batch": batch[:-5], "table": "t.json", "date": "2026-12-01"}])
     mapping_file("bo_only", "pattern: p\nfeatures: {w-pc-1: bo}\nsession: {snapshot: {seen: {pc: 1}, samples: []}}\n")
     body = client.get("/annotations/changes", params={"pattern": "p"}).json()

@@ -351,12 +351,12 @@ def test_legacy_ledger_is_never_written_in_the_new_format(old):
     assert _sess(old)["format"] == 2 and not L.load(old).legacy and L.load(old).session == conv
 
 
-def test_legacy_writers_refuse_a_new_format_file(mp):
+def test_legacy_snapshot_writer_refuses_a_new_format_file(mp):
     from path2_web.annotation import ledger_legacy as G
     L.say(mp, ["counts f-pc-1"], "no", "不作数", at=T1)
     data = mp.read_bytes()
     with pytest.raises(G.LedgerError, match="新格式"):
-        G.add_condition(mp, "bo.x", ["f-pc-1"], "noted", "x")
+        G.write_snapshot(mp, {"seen": {"pc": 3}, "samples": [], "at": "2026-12-14"})
     assert mp.read_bytes() == data
 
 
@@ -404,6 +404,12 @@ def test_session_with_a_comment_or_not_last_is_refused(mp):
     mp.write_text(text.replace("  user:", "  # 手加的注释\n  user:"), encoding="utf-8")
     with pytest.raises(L.LedgerError, match="注释"):
         L.say(mp, ["counts f-pc-2"], "no", "x")
+    mp.write_text(text.replace("  user:", "  user:   # 行尾注释"), encoding="utf-8")
+    with pytest.raises(L.LedgerError, match="注释"):
+        L.say(mp, ["counts f-pc-2"], "no", "x")
+    mp.write_text(text, encoding="utf-8")
+    L.say(mp, ["counts f-pc-2"], "no", "第 3 句 #2 不作数")           # 原话里的 # 不是注释
+    L.say(mp, ["counts f-pc-3"], "no", "x")
     mp.write_text(text + "late: 1\n", encoding="utf-8")
     with pytest.raises(L.LedgerError, match="最后一个顶层键"):
         L.say(mp, ["counts f-pc-2"], "no", "x")
@@ -481,9 +487,6 @@ def test_cli_writes_refuses_and_shows(mp, old, tmp_path, capsys):
     assert cli.main(["p", "--mapping", str(old), "say", "counts", "f-pc-1", "--value", "no", "--quote", "x"],
                     cfg=cfg) == 1
     assert "旧格式" in capsys.readouterr().out and old.read_bytes() == data
-    assert cli.main(["p", "--mapping", str(old), "convert"], cfg=cfg) == 0
-    out = capsys.readouterr().out
-    assert "→" in out and "待迁移" in out and old.read_bytes() == data
 
 
 def test_unsay_the_last_place_keeps_the_session_writable(mp):

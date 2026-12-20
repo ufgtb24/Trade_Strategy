@@ -315,9 +315,7 @@ def _pool_status(rounds_dir: Path, pattern: str, mod) -> str:
         except (OSError, yaml.YAMLError):
             continue
         if doc.get("app_ver") == ver:
-            xs = doc.get("samples") or []
-            done = sum(x.get("answer") is not None for x in xs)
-            return f"这一版已经抽过 {len(xs)} 个、答了 {done} 个"
+            return f"这一版已经抽过 {len(doc.get('samples') or [])} 个"
     return "这一版还没抽"
 
 

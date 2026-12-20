@@ -9,7 +9,6 @@ path2_web/annotation/ledger.py(模块说明写了每一块存什么),这里只�
     show                                     账本现在的值:skill 的条件、读法、判的逐天、原因标签;他说的每一处(和页面上
                                              的作答取晚的,标出取的是哪边)、待办。旧格式的账本打印转成新形状之后的样子,
                                              另列「待迁移」那一组(他的话,多半属于定义)的条数
-    convert [--json]                         旧格式账本逐句的去处(去了哪、为什么不搬)与待迁移那一组;新格式的账本没有
 
   他说的(user:只管一处的值、待办;都要带他的原话)
     say <种类> <对象…> --value V --quote Q [--at T] [--charts C] [--scope S] [--other] [--feature 特征]…
@@ -81,8 +80,6 @@ def _parser() -> argparse.ArgumentParser:
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     sub.add_parser("show", help="账本现在的值")
-    p = sub.add_parser("convert", help="旧格式账本逐句的去处与待迁移那一组")
-    p.add_argument("--json", action="store_true", help="打印成 JSON")
 
     p = sub.add_parser("say", help="记他说的一处的值")
     p.add_argument("kind", help="days / cut / segment / counts / escalation / answer / sample")
@@ -246,8 +243,7 @@ def _show(L, led, page, said=None) -> str:
     out = []
     if led.legacy:
         conv = led.conversion
-        out.append(f"账本是旧格式(只读;下面是转成新形状之后的样子)。待迁移那一组 {len(conv.to_migrate)} 句,"
-                   "逐句去处见 convert")
+        out.append(f"账本是旧格式(只读;下面是转成新形状之后的样子)。待迁移那一组 {len(conv.to_migrate)} 句")
     sk, us = led.by_session, led.user
     for w, c in (sk.get("conditions") or {}).items():
         out.append(f"条件 {w}: " + json.dumps(c, ensure_ascii=False))
@@ -276,30 +272,13 @@ def _show(L, led, page, said=None) -> str:
     return "\n".join(out) or "账本是空的"
 
 
-def _convert(led, as_json: bool) -> str:
-    """convert 的打印:旧格式账本逐句去了哪、待迁移那一组有几句(as_json 打印成 JSON,连同转出的新形状)。"""
-    if not led.legacy:
-        return "账本是新格式:没有要转的"
-    conv = led.conversion
-    if as_json:
-        import dataclasses
-        return json.dumps({"sentences": [dataclasses.asdict(s) for s in conv.sentences], "to_migrate": conv.to_migrate,
-                           "notes": conv.notes, "session": conv.session}, ensure_ascii=False, indent=1)
-    out = [f"第 {s.row} 行 {s.where}({s.head})第 {s.k} 句 {s.date or ''} → {'、'.join(s.to)}"
-           + (f" [{s.place}]" if s.place else "") + f":{s.why}" for s in conv.sentences]
-    out.append(f"待迁移 {len(conv.to_migrate)} 句;别的说明:{';'.join(conv.notes) or '无'}")
-    return "\n".join(out)
-
-
 def run(a, cfg: dict | None = None) -> str:
     """照子命令读或写账本,返回要打印的说明;拒写抛 ValueError(LedgerError)。cfg 给要读标注的子命令用。"""
     from path2_web.annotation import ledger as L
     path, mod = _mapping(a)
     kw = {"mod": mod}
-    if a.cmd in ("show", "convert"):
+    if a.cmd == "show":
         led = L.load(path)
-        if a.cmd == "convert":
-            return _convert(led, a.json)
         try:
             read = _read(_cfg(a, cfg), a)
             page = L.page_values(read, a.pattern)

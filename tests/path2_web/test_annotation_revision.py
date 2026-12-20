@@ -380,8 +380,8 @@ def test_round_file_records_code_version_and_files_without_it_still_read(env):
 
 def _consent(*fids) -> dict:
     """旧账本里他同意这几条反馈「不再作数」的那一行(redefined 只在他现在还说着不再作数时作数,ledger.tags_now)。"""
-    from path2_web.annotation import ledger_legacy as LL
-    return {"where": "none", "from": list(fids), "state": "noted 2026-11-17 " + LL.consent_sentence(fids, "这条不算了")}
+    return {"where": "none", "from": list(fids),
+            "state": f"noted 2026-11-17 用户同意不再作数（{'、'.join(fids)}）：「这条不算了」"}
 
 
 def test_feedback_status_changes_lost_and_in_range_count(env):
@@ -1468,7 +1468,6 @@ def _std_fixture(env):
     """上一轮定格({pc: 1})时三条旧写法的反馈:f-pc-1、f-pc-2 共享旧 issue i-pc-1,f-pc-3 两行、不点 node;f-pc-1 带
     逐天判断。之后写一批旧反馈标准化(第 2 批:三条换成新写法,原话不变),标准化之后用户又在页面上把 f-pc-3 第 2 行
     改了字(第 3 批)。返回那一批的批次名与账本里记它的那一行。"""
-    from path2_web.annotation import ledger_legacy as L
     _save(env, _fb("f-pc-1", "AAA", D[20], note="放量太久", nodes=["bo"], issue="i-pc-1"),
           _fb("f-pc-2", "AAA", D[30], note="放量太久", nodes=["bo"], issue="i-pc-1"),
           _fb("f-pc-3", "AAA", D[40], note="阴跌\n回吐太多"))
@@ -1486,7 +1485,7 @@ def _std_fixture(env):
     _save(env, {"kind": "feedback", "id": "f-pc-3", "base": _rev(env, "feedback", "f-pc-3"),
                 "value": {**f3, "symbol": "AAA", "note": "阴跌\n回吐太多了", "lines": [_line("阴跌"), _line("回吐太多了")]}})
     row = {"where": "none", "from": ["f-pc-1", "f-pc-2", "f-pc-3"],
-           "state": "noted 2026-12-01 " + L.standardize_sentence(batch, "t.json", "没有题")}
+           "state": f"noted 2026-12-01 旧反馈换成新写法：批次 {batch}；表 t.json；用户答题：「没有题」"}
     return batch, row
 
 
