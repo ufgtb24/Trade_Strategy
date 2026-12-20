@@ -301,7 +301,9 @@ def _pool_status(rounds_dir: Path, pattern: str, mod) -> str:
         except (OSError, yaml.YAMLError):
             continue
         if doc.get("app_ver") == ver:
-            return f"这一版已经抽过 {len(doc.get('samples') or [])} 个"
+            xs = doc.get("samples") or []
+            done = sum(x.get("answer") is not None for x in xs)      # 只有旧的抽样文件里记着他的回答
+            return f"这一版已经抽过 {len(xs)} 个" + (f"、答了 {done} 个" if done else "")
     return "这一版还没抽"
 
 

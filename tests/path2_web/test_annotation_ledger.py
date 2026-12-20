@@ -306,6 +306,23 @@ def test_rename_replaces_old_names_in_place(mp):
     assert "没有引 zzz" in L.rename_node(mp, "zzz", "yyy")
 
 
+def test_node_names_are_checked_against_the_app(mp):
+    """给了 app 模块:条件读的段只能是它现在有的 node(含子结构 node);改名要新名在、旧名不在。拒写时文件不动。"""
+    assert set(mapping_mod._dag_index(mapping_mod._spec(bo_only))) == {"bo", "pk"}
+    L.set_condition(mp, "bo.kept", segment=["bo", "pk"], why="x", mod=bo_only)
+    L.set_condition(mp, "old.calm", segment=["old"], why="x")
+    data = mp.read_bytes()
+    with pytest.raises(L.LedgerError, match="没有这几个 node: gone, zzz$"):
+        L.set_condition(mp, "bo.kept", segment=["bo", "zzz", "gone"], why="x", mod=bo_only)
+    with pytest.raises(L.LedgerError, match="没有新名 zzz"):
+        L.rename_node(mp, "old", "zzz", mod=bo_only)
+    with pytest.raises(L.LedgerError, match="还有旧名 bo"):
+        L.rename_node(mp, "bo", "pk", mod=bo_only)
+    assert mp.read_bytes() == data
+    L.rename_node(mp, "old", "bo", mod=bo_only)
+    assert "old" not in str(_sess(mp))
+
+
 # ───────────────────────── 旧格式照读 ─────────────────────────
 
 def test_legacy_ledger_is_read_as_current_values_without_touching_the_file(old):
