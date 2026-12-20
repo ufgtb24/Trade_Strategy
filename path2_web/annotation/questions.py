@@ -115,6 +115,7 @@ D14,接口):
   store.read_annotations 的结果;给了 questions(read 读出的题)时,选择题的作答带上选项原文;
 - current_answers(read_result, session, pattern, questions):每道题现在的作答,页面上的与会话在对话里替他记下的(账本)
   取晚的(列没答的、读回已答的用它);answer_from_value(题, 一处的值):账本或页面上一处的值读成 Answer;
+- earlier_answers(writes, session, pattern, questions, now):改过答案的题先前答的是什么(他在页面上随时能改答案);
 - unanswered(questions, answers):还没答的题(页面上摆着的就是它们);
 - find(rounds_dir, 题号):按题号找一道题;unapproved(read_result, 题):起草题还不能照着写的原因(他点了「好」为 None);draft_part:写定义脚本
   要写的那一处(起草题里改这个定义的,且他点了「好」);
@@ -545,25 +546,34 @@ def answers(read_result: Mapping, questions: Optional[list] = None) -> dict:
         for fb in chart.get("feedback", []):
             if fb["source"] != "asked":
                 continue
-            at, machine = written(revs["feedback"][fb["id"]])
-            found.setdefault((fb["pattern"], fb["question"]), []).append(Answer(
-                value="yes" if fb["answer"] == "pos" else "no", record=fb["id"], kind="feedback", at=at,
-                machine=machine, note=fb.get("note") or None, scope=fb["target"] if fb["answer"] == "neg" else None,
-                other=fb.get("other") is True, symbol=chart["symbol"], start=fb["start"], end=fb["end"]))
+            found.setdefault((fb["pattern"], fb["question"]), []).append(
+                _asked_answer(fb, chart["symbol"], revs["feedback"][fb["id"]]))
     for r in state.get("replies", []):
         if r["value"] == WRONG or r["question"] is None:   # 说明上的「不对」、反馈面板上的改判,不是哪道题的作答
             continue
-        at, machine = written(revs["reply"][r["id"]])
         key = (r["pattern"], r["question"])
-        found.setdefault(key, []).append(Answer(
-            value=r["value"], record=r["id"], kind="reply", at=at, machine=machine, note=r.get("note"),
-            option=r.get("option"), option_text=option_text(by_key.get(key, {}), r.get("option"))))
+        found.setdefault(key, []).append(_reply_answer(r, by_key.get(key, {}), revs["reply"][r["id"]]))
     out = {}
     for key, xs in found.items():
         xs.sort(key=lambda a: (a.at, a.record))
         last = xs[-1]
         out[key] = Answer(**{**last.__dict__, "also": tuple(a.record for a in xs[:-1])})
     return out
+
+
+def _asked_answer(fb: Mapping, symbol: str, ref: str) -> Answer:
+    """题带出的作答(一条反馈,在 symbol 这只股票上)读成 Answer;ref 是写它的那条修改。"""
+    at, machine = written(ref)
+    return Answer(value="yes" if fb["answer"] == "pos" else "no", record=fb["id"], kind="feedback", at=at,
+                  machine=machine, note=fb.get("note") or None, scope=fb["target"] if fb["answer"] == "neg" else None,
+                  other=fb.get("other") is True, symbol=symbol, start=fb["start"], end=fb["end"])
+
+
+def _reply_answer(r: Mapping, q: Mapping, ref: str) -> Answer:
+    """一条回答记录读成 Answer:q 是它答的那道题(没有给 {},选项原文就为 None);ref 是写它的那条修改。"""
+    at, machine = written(ref)
+    return Answer(value=r["value"], record=r["id"], kind="reply", at=at, machine=machine, note=r.get("note"),
+                  option=r.get("option"), option_text=option_text(q, r.get("option")))
 
 
 def current_answers(read_result: Mapping, session, pattern: str, questions: list) -> dict:
@@ -581,6 +591,29 @@ def current_answers(read_result: Mapping, session, pattern: str, questions: list
     return out
 
 
+def earlier_answers(writes: Mapping, session, pattern: str, questions: list, now: Mapping) -> dict:
+    """改过答案的题先前答的是什么 {(pattern, 题号): [Answer, …]},按时刻先后;没改过的题不列。writes 是
+    store.answer_writes 的结果,session 是 mapping 会话段原样(他在对话里答过、后来在页面上改掉的也算),questions 只给
+    pattern 的题,now 是 current_answers 的结果。只看答的是什么(取值、选项、范围、别的毛病):只改附的话不算改答案;
+    连着几次一样的取最后那次。"""
+    from path2_web.annotation import ledger as L
+    said = L.question_answers(session, None, pattern, questions)
+    what = lambda a: (a.value, a.option, a.scope, a.other)   # noqa: E731
+    out = {}
+    for q in questions:
+        key = (q["pattern"], q["id"])
+        if key not in now:
+            continue
+        xs = [_asked_answer(v, v["symbol"], ref) if kind == "feedback" else _reply_answer(v, q, ref)
+              for ref, kind, v in writes.get(key, ())]
+        xs += [answer_from_value(q, said[key])] if key in said else []
+        xs = sorted((a for a in xs if a.at <= now[key].at), key=lambda a: a.at)
+        was = [a for a, then in zip(xs, [*xs[1:], now[key]]) if what(a) != what(then)]
+        if was:
+            out[key] = was
+    return out
+
+
 def answer_from_value(q: Mapping, v) -> Answer:
     """一处现在的值(ledger.Value,ledger.answer_of 对到这道题 q 上的)读成 Answer:会话在对话里替他记下的(kind chat)
     或他在反馈面板上改判那一天的(kind reply,record 是那条回答记录)。选择题记的是选项键,读成 choice 带上选项原文
@@ -592,6 +625,14 @@ def answer_from_value(q: Mapping, v) -> Answer:
     return Answer(value=value, record=v.record or "", kind="chat" if v.source == "ledger" else "reply",
                   at=v.at or "", machine="", note=v.quote, scope=extra.get("scope"), other=extra.get("other") is True,
                   option=option, option_text=option_text(q, option) if option else None)
+
+
+def said_in_chat(q: Mapping, v) -> dict:
+    """他在对话里对题 q 的作答(ledger.Value)给页面看的几样 {value, at?, option?, scope?, other?, note?}:value 同 Answer
+    (选择题点了选项的是 choice,键在 option),note 是账本里记的他的原话;没有的不带。"""
+    a = answer_from_value(q, v)
+    rest = {"at": a.at, "option": a.option, "scope": a.scope, "other": a.other, "note": a.note}
+    return {"value": a.value, **{k: x for k, x in rest.items() if x}}
 
 
 # check: verdict

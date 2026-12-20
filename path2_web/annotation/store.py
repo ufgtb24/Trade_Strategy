@@ -568,6 +568,23 @@ def batch_changes(cfg: dict, stem: str) -> dict:
     return out
 
 
+def answer_writes(cfg: dict) -> dict:
+    """每道题先后写下过的作答(改过答案的也在内):{(pattern, 题号): [(修改引用, kind, 值), …]},按重放先后;值的形状同
+    批次文件。删掉作答的修改不列;说明上的「不对」、反馈面板上的改判(question 为 None)不是哪道题的作答,不列。
+    只读,不写任何文件。"""
+    batches, _ = _load_batches(annotation_dir(cfg))
+    out: dict = {}
+    for b in batches:
+        for i, op in enumerate(b.ops):
+            v = op["value"]
+            if v is None or not ((op["kind"] == "feedback" and v.get("source") == "asked")
+                                 or (op["kind"] == "reply" and v["value"] != WRONG)):
+                continue
+            if v["question"] is not None:
+                out.setdefault((v["pattern"], v["question"]), []).append((f"{b.stem}#{i}", op["kind"], v))
+    return out
+
+
 def _machines(batches: list[_Batch]) -> dict:
     """{机器名: {"through": n}}:n 是这台机器的批次序号从 1 起连续到齐的最大值(缺 1 号时为 0),按机器名排。
 

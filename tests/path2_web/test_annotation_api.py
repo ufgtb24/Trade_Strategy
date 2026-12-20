@@ -783,7 +783,7 @@ def test_questions_route_projects_question_files(snapshot, adir, tmp_path):
 
 def test_questions_route_lists_answers_said_in_chat(snapshot, adir, tmp_path, mapping_file):
     """GET /questions 另带 chat_answers:写了这个 pattern 的 app 的账本里,会话在对话里替他记下的作答(answer <题号>),
-    页面拿它把这几道当答过;账本写坏了为空,题照常列。"""
+    页面拿它把这几道当答过、翻看时显示他答的是什么;账本写坏了为空,题照常列。"""
     rounds = tmp_path / "rounds"
     cfg = {**data_cfg(snapshot), "annotation_dir": str(adir), "machine": "pc", "rounds_dir": str(rounds)}
     client = TestClient(create_app(config_override=cfg, outputs_root=str(tmp_path / "outputs")))
@@ -794,7 +794,8 @@ def test_questions_route_lists_answers_said_in_chat(snapshot, adir, tmp_path, ma
                  f"      answer {b['id']}: {{value: 'no', quote: 这天不该买, at: '2026-12-14T10:00:00Z'}}\n")
     body = client.get("/questions").json()
     assert [q["id"] for q in body["questions"]] == [a["id"], b["id"]]
-    assert body["chat_answers"] == [{"pattern": "p", "question": b["id"]}]
+    assert body["chat_answers"] == [{"pattern": "p", "question": b["id"], "value": "no", "at": "2026-12-14T10:00:00Z",
+                                     "note": "这天不该买"}]
     mapping_file("bo_only", head + "session: {format: 99}\n")
     body = client.get("/questions").json()
     assert body["chat_answers"] == [] and len(body["questions"]) == 2

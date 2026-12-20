@@ -44,8 +44,8 @@ path2_web/annotation/questions.py 的模块说明里;这里只是外壳。
 - open:列这个 pattern 还没答的题(页面上摆着的就是它们),按页面上的先后。
 - answers:列这个 pattern 已答的题与现在的作答:是 / 不是(这一天 / 这一族 / 拖成的一段、别的毛病)、选了哪个选项
   (连同选项原文)、起草题的好 / 不好、逐天题的还带 / 不带、不问了、先放着,附的话,时刻(到秒)与机器名。答「不是」的那条在页面侧栏里是一条反馈,他可能
-  改过,这里读的是现在的样子。
-- --json:打印成 JSON(open 是题的数组;answers 是 [{question: 题, answer: 作答}])。
+  改过,这里读的是现在的样子。他在页面上改过答案的(答过的题随时能改),下面另起一行写先前答的是什么、什么时候答的。
+- --json:打印成 JSON(open 是题的数组;answers 是 [{question: 题, answer: 作答, earlier?: 先前答的几次}])。
 - 试跑用:--rounds-dir(轮次目录,缺省是本仓库的 outputs/annotation_rounds,与页面后端同一份)、--annotation-dir
   (标注目录,缺省是配置里的;读回回答读它)。
 
@@ -158,10 +158,16 @@ _VALUE = {"yes": "是（该买）", "no": "不是（不该买）", "drop": "不�
 _SCOPE = {"point": "这一天", "family": "这一族", "range": "一段"}
 
 
-def _show_answer(q: dict, a) -> str:
-    out = f"{_head(q)}  → {_VALUE[a.value]}"
-    if a.value == "choice":
-        out += f" {a.option}「{a.option_text}」" if a.option_text is not None else f" {a.option}（题里没有这个选项）"
+def _what(a) -> str:
+    """答的是什么(不带范围与附话)。"""
+    if a.value != "choice":
+        return _VALUE[a.value]
+    return f"{_VALUE[a.value]} {a.option}" + (f"「{a.option_text}」" if a.option_text is not None else "（题里没有这个选项）")
+
+
+def _show_answer(q: dict, a, was=()) -> str:
+    """一道题现在的作答;was 是改答案之前答的那几次(Q.earlier_answers)。"""
+    out = f"{_head(q)}  → {_what(a)}"
     if a.scope is not None:
         out += f"（{_SCOPE[a.scope]} {a.start}～{a.end}" + ("，不是题里说的毛病、是别的" if a.other else "") + "）"
     if a.note:
@@ -169,6 +175,9 @@ def _show_answer(q: dict, a) -> str:
     out += (f"  {a.at}  对话里说的（账本）" if a.kind == "chat" else f"  {a.at} {a.machine}  记录 {a.record}")
     if a.also:
         out += f"  另有 {', '.join(a.also)}（两台机器各答了一次，取晚的）"
+    if was:
+        before = "、".join(f"{_what(x)}{f'（{_SCOPE[x.scope]}）' if x.scope else ''}（{x.at}）" for x in was)
+        out += f"\n      改过答案，先前答的是 {before}；照它改过 app、记过待办，还没改回来的，这一轮改回来"
     return out
 
 
@@ -345,7 +354,7 @@ def main(argv=None) -> int:
     if a.annotation_dir is not None:
         cfg = with_annotation_dir(cfg, a.annotation_dir)
     from path2_web.annotation import draft
-    from path2_web.annotation.store import read_annotations
+    from path2_web.annotation.store import answer_writes, read_annotations
     try:
         session = draft.ledger_of(a.mapping)(a.pattern)
     except (draft.Refused, LookupError, ValueError, OSError) as e:
@@ -363,12 +372,16 @@ def main(argv=None) -> int:
     else:
         rows = [(q, answered[(q["pattern"], q["id"])]) for q in reading.questions
                 if (q["pattern"], q["id"]) in answered]
+        was = Q.earlier_answers(answer_writes(cfg), session, a.pattern, reading.questions, answered)
         if a.json:
-            print(json.dumps([{"question": q, "answer": x.to_dict()} for q, x in rows], ensure_ascii=False, indent=1))
+            print(json.dumps([{"question": q, "answer": x.to_dict(),
+                               **({"earlier": [w.to_dict() for w in was[(q["pattern"], q["id"])]]}
+                                  if (q["pattern"], q["id"]) in was else {})} for q, x in rows],
+                             ensure_ascii=False, indent=1))
         else:
             print(f"{a.pattern} 已答的题 {len(rows)} 道" + ("：" if rows else ""))
             for q, x in rows:
-                print("  " + _show_answer(q, x))
+                print("  " + _show_answer(q, x, was.get((q["pattern"], q["id"]), ())))
     for p in reading.problems:
         print(f"读不出：{p}", file=sys.stderr)
     return 0

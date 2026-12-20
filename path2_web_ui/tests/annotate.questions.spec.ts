@@ -4,15 +4,18 @@
  * 选择题(票 06):选项的先后与推荐、不看图就存得了、点了选项存成 choice 回答记录、带不带图。
  * 逐天题与改判(票 11):upheld / cleared 存成自带反馈编号与日期的回答记录;改判不算题的作答;页面上对那一天说过的
  * 逐天题不再摆;悬停里 skill 判的两组单列。会话在对话里替他记下作答的题(账本,后端对好)也不再摆。
+ * 翻看、改答过的题:现在答的是什么(页面上的与对话里的取晚的、几条记录都认得);改的时候缺什么;「不是」的反馈改了之后
+ * 哪些原样留着;起草题写进定义了没有。
  */
 import { describe, it, expect } from 'vitest'
 import {
   CHOICE_TYPES, answerProblems, answeredKeys, askedFeedback, buyRanges, chartOf, chatAnsweredKeys, choiceOrder,
-  dayVerdictReply, isChoice, isDay, openQuestions, optionOrder, optionText, replyOf, shownRecommendation,
-  type AnswerDraft, type BuyQuestion, type ChoiceQuestion, type DayQuestion,
+  dayVerdictReply, draftOf, isChoice, isDay, isRevised, isWritten, openQuestions, optionOrder, optionText, questionKey, replyOf,
+  revisedFeedback, revisionProblems, savedAnswers, shownRecommendation,
+  type AnswerDraft, type BuyQuestion, type ChatAnswer, type ChoiceQuestion, type DayQuestion, type DraftQuestion,
 } from '../src/annotate/questions'
 import { feedbackDaysLines } from '../src/render/feedbackStrip'
-import type { AnnState } from '../src/annotate/model'
+import type { AnnFeedback, AnnRead, AnnState } from '../src/annotate/model'
 import type { EventDict, HitDict } from '../src/types'
 
 const q = (id: string, extra: Partial<BuyQuestion> = {}): BuyQuestion => ({
@@ -43,7 +46,7 @@ describe('摆着的题', () => {
   })
   it('会话在对话里替他记下作答的(GET /questions 的 chat_answers)也不再摆,只按 pattern 与题号对;没给照旧', () => {
     const qs = [q('q-pc-1'), q('q-pc-2'), q('q-pc-2', { pattern: 'bb' })]
-    const chat = chatAnsweredKeys([{ pattern: 'new_step', question: 'q-pc-2' }])
+    const chat = chatAnsweredKeys([{ pattern: 'new_step', question: 'q-pc-2', value: 'yes' }])
     expect(openQuestions(qs, null, chat).map(x => `${x.pattern}/${x.id}`)).toEqual(['new_step/q-pc-1', 'bb/q-pc-2'])
     expect(chatAnsweredKeys(undefined).size).toBe(0)
     expect(openQuestions(qs, null)).toHaveLength(3)
@@ -199,5 +202,100 @@ describe('反馈悬停里的按天来由(票 11)', () => {
       .toEqual(['in_range: none', 'upheld: 2025-05-01', 'cleared: 2025-05-02', 'skill_upheld: 2025-05-08',
                 'skill_cleared: 2025-05-09, 2025-05-12'])
     expect(feedbackDaysLines(base)).toEqual(['in_range: none', 'upheld: 2025-05-01', 'cleared: 2025-05-02'])
+  })
+})
+
+describe('翻看、改答过的题', () => {
+  const choice = (id: string): ChoiceQuestion => ({
+    schema: 1, id, pattern: 'new_step', type: 'cap', created: '2026-12-14T10:00:00Z', machine: 'pc', rank: 1,
+    topic: '上限', text: '过了还买吗？', options: ['不买', '照买'], recommendation: 'a' })
+  const day = (id: string): DayQuestion => ({
+    schema: 1, id, pattern: 'new_step', type: 'day', created: '2026-12-15T10:00:00Z', machine: 'pc', rank: 5, symbol: 'AAA',
+    date: '2025-05-08', feedback: 'f-pc-92', marked: ['2025-03-18', '2025-03-25'], lines: [{ body: '量不够' }] })
+  const fb = (extra: Partial<AnnFeedback> = {}): AnnFeedback => ({
+    id: 'f-pc-9', pattern: 'new_step', app_id: 'old_app', app_ver: 'v0', start: '2025-01-08', end: '2025-01-08', target: 'point',
+    source: 'asked', answer: 'neg', question: 'q-pc-1', note: '派发了',
+    reference: { node: 'step', spans: [['2024-12-30', '2024-12-31']] }, ...extra })
+  const read = (st: Partial<AnnState>, revs: AnnRead['revs'] = {}): Pick<AnnRead, 'state' | 'revs'> => ({ state: state(st), revs })
+  const chart = (f: AnnFeedback) => [{ symbol: 'AAA', boxes: [], samples: [], feedback: [f] }]
+  const ref = (hh: string) => `pc-20261214T${hh}0000.000Z-3#0`
+  const of = (qs: Parameters<typeof savedAnswers>[0], r: Pick<AnnRead, 'state' | 'revs'> | null, chat: ChatAnswer[] = []) =>
+    savedAnswers(qs, r, chat).get(questionKey('new_step', qs[0].id)) ?? null
+  const d = (extra: Partial<AnswerDraft>): AnswerDraft => ({ choice: null, option: null, scope: null, note: '', ...extra })
+
+  it('读出点的选项、附的话、记录与时刻;没答的没有', () => {
+    const r = { id: 'r-pc-7', pattern: 'new_step', question: 'q-pc-2', value: 'choice' as const, option: 'b' as const, note: '看后市' }
+    const a = of([choice('q-pc-2')], read({ replies: [r] }, { reply: { 'r-pc-7': ref('10') } }))!
+    expect(a).toEqual({ via: 'page', at: '2026-12-14T10:00:00.000Z', choice: 'option', option: 'b', scope: null, note: '看后市',
+                        said: null, records: [{ kind: 'reply', id: 'r-pc-7', value: r }], ownNote: true })
+    expect(draftOf(a)).toEqual(d({ choice: 'option', option: 'b', note: '看后市' }))
+    expect(of([choice('q-pc-3')], read({ replies: [r] }))).toBeNull()
+  })
+
+  it('对话里答的看得到(原话在 said);页面上后来改了取页面的,对话里后来说的取对话的、页面那条记录照留着给改的时候换', () => {
+    const chat: ChatAnswer = { pattern: 'new_step', question: 'q-pc-2', value: 'choice', option: 'a', note: '不买吧', at: '2026-12-14T12:00:00Z' }
+    const r = { id: 'r-pc-7', pattern: 'new_step', question: 'q-pc-2', value: 'later' as const }
+    const only = of([choice('q-pc-2')], read({}), [chat])!
+    expect([only.via, only.choice, only.option, only.said, only.note, only.records]).toEqual(['chat', 'option', 'a', '不买吧', '', []])
+    const page = of([choice('q-pc-2')], read({ replies: [r] }, { reply: { 'r-pc-7': ref('13') } }), [chat])!
+    expect([page.via, page.choice]).toEqual(['page', 'later'])
+    const late = of([choice('q-pc-2')], read({ replies: [r] }, { reply: { 'r-pc-7': ref('11') } }), [chat])!
+    expect([late.via, late.choice, late.records.map(x => x.id)]).toEqual(['chat', 'option', ['r-pc-7']])
+    expect(of([choice('q-pc-2')], read({ replies: [r] }), [chat])!.via).toBe('page')      // 还没存完的算最晚
+  })
+
+  it('两台机器各答一次:取晚的、它排第一,两条都在;逐天题没有自己的作答时认反馈面板上的改判', () => {
+    const at = (id: string, value: 'drop' | 'later') => ({ id, pattern: 'new_step', question: 'q-pc-2', value })
+    const two = of([choice('q-pc-2')], read({ replies: [at('r-pc-7', 'drop'), at('r-upc-3', 'later')] },
+                                             { reply: { 'r-pc-7': ref('10'), 'r-upc-3': ref('11') } }))!
+    expect([two.choice, two.records.map(x => x.id)]).toEqual(['later', ['r-upc-3', 'r-pc-7']])
+    const verdict = dayVerdictReply('new_step', 'f-pc-92', '2025-05-08', 'cleared', 'r-pc-8')
+    const a = of([day('q-pc-4')], read({ replies: [verdict] }))!
+    expect([a.choice, a.records.map(x => x.id)]).toEqual(['cleared', ['r-pc-8']])
+  })
+
+  it('答「不是」的:范围、别的毛病、侧栏里拖成一段或一行一行写过的认得出', () => {
+    const one = (f: AnnFeedback) => of([q('q-pc-1')], read({ charts: chart(f) }))!
+    expect([one(fb()).choice, one(fb()).scope, one(fb()).ownNote]).toEqual(['no', 'point', true])
+    expect(one(fb({ other: true })).choice).toBe('other')
+    expect(one(fb({ answer: 'pos' })).scope).toBeNull()
+    const dragged = one(fb({ target: 'range', end: '2025-01-10', lines: [{ body: ['派发了'] }] as AnnFeedback['lines'] }))
+    expect([dragged.scope, draftOf(dragged).scope, dragged.ownNote]).toEqual(['range', null, false])
+    expect(isRevised(draftOf(dragged), dragged)).toBe(false)
+  })
+
+  it('改的时候缺什么:只改附的话不看图;换答案照答题时的规矩', () => {
+    const a = of([q('q-pc-1')], read({ charts: chart(fb()) }))!
+    expect(revisionProblems(draftOf(a), a, null)).toEqual([])
+    expect(revisionProblems({ ...draftOf(a), note: '改两个字' }, a, null)).toEqual([])
+    expect(revisionProblems(d({ choice: 'yes' }), a, null)).toEqual(['not_bought'])
+    expect(revisionProblems(d({ choice: 'drop' }), a, null)).toEqual([])
+    const said = of([q('q-pc-1')], read({}), [{ pattern: 'new_step', question: 'q-pc-1', value: 'yes' }])!
+    expect(revisionProblems({ ...draftOf(said), note: '补一句' }, said, null)).toEqual(['not_bought'])   // 页面上还没有记录
+  })
+
+  it('改「不是」的反馈:范围没动的基准 event 起止与版本照旧;换范围的重取;侧栏里一行一行写的话留着;改成「是」只剩那一天', () => {
+    const o = { app_id: 'new_step', app_ver: 'v1' }
+    const fam = { start: '2025-01-08', end: '2025-01-10', family_start: '2025-01-02', reference: { node: 'step', spans: [['2025-01-02', '2025-01-03']] as [string, string][] } }
+    const ranges = { point: { start: '2025-01-08', end: '2025-01-08', reference: fam.reference }, family: fam }
+    const revise = (old: AnnFeedback, x: Partial<AnswerDraft>) => {
+      const a = of([q('q-pc-1')], read({ charts: chart(old) }))!
+      return revisedFeedback(old, q('q-pc-1'), { ...draftOf(a), ...x }, a, ranges, o)
+    }
+    expect(revise(fb(), { note: '' })).toEqual((({ note: _n, ...rest }) => rest)(fb()))
+    expect(revise(fb(), { choice: 'other' })).toEqual({ ...fb(), other: true })
+    const lined = fb({ lines: [{ body: ['派发了'], nodes: [] }] as unknown as AnnFeedback['lines'], nodes: ['step'] })
+    const wide = revise(lined, { scope: 'family' })
+    expect([wide.id, wide.target, wide.end, wide.app_ver, wide.reference, wide.lines, wide.nodes, wide.note])
+      .toEqual(['f-pc-9', 'family', '2025-01-10', 'v1', fam.reference, lined.lines, ['step'], '派发了'])
+    const yes = revise(lined, { choice: 'yes', scope: null })
+    expect([yes.answer, yes.reference, yes.note, 'lines' in yes, 'nodes' in yes]).toEqual(['pos', lined.reference, '派发了', false, false])
+  })
+
+  it('起草题写进定义了没有:照题号和改的那个定义认', () => {
+    const t: DraftQuestion = { schema: 1, id: 'q-pc-5', pattern: 'new_step', type: 'draft', created: '', machine: 'pc', rank: 1, topic: 't',
+                               parts: [{ target: 'pattern', name: 'new_step', base: '', definition: 'x', pieces: [{ new: 'x' }] }] }
+    const w = (question: string | null, id: string) => isWritten(t, state({ drafted: [{ question, kind: 'pattern', id }] }))
+    expect([w('q-pc-5', 'new_step'), w('q-pc-5', '别的'), w(null, 'new_step'), isWritten(t, state())]).toEqual([true, false, false, false])
   })
 })
