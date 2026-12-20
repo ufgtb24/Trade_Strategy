@@ -26,7 +26,7 @@
 
 ## 上下文入口
 
-- **查词**：根目录 `GLOSSARY-MAP.md` 指向 `path2/GLOSSARY.md`（框架与走势）和 `path2_web/GLOSSARY.md`（界面）；用 `grep -n '词'` 定位后只读那一段，别整读。词表是我定的文件：实施票改了它们，照 parallel-tickets 执行约定在完成记录里写「未安排人审：」行。
+- **查词**：根目录 `GLOSSARY-MAP.md` 指向 `path2/GLOSSARY.md`（框架与走势）和 `path2_web/GLOSSARY.md`（界面）；用 `grep -n '词'` 定位后只读那一段，别整读。`GLOSSARY-MAP.md` 和两份词表是我定的文件：实施票改了它们，照 parallel-tickets 执行约定在完成记录里写「未安排人审：」行。
 - **起名、写词条、写界面固定文字或数据字段之前**：先读 `GLOSSARY-MAP.md`「命名规则」与「写词条」。
 - **跑 `/grill-with-docs` 时**：开场整读两份词表；之后每轮回讲需求都用词表的词，并点出我的说法对应哪个规范词（「你说的『回踩里能买的那段』，词表里叫企稳段」）。
 - **普通会话里碰到这三种情况，提示一句「要不要进词表」，别直接改文件**：我给东西起名或改名；我纠正你的用词；你要用一个词表里没有的词指代本项目特有的东西。通用编程概念不收。
@@ -65,12 +65,12 @@
 
 FastAPI 后端（pattern 发现 / 扫描 / 序列化 / 诊断）+ Vue3 前端（K 线主图 + 事件副图 + 拓扑面板 + 诊断侧栏）。
 
-- 边界红线：后端是**纯投影层**，只把 path2 的只读数据结构转成 JSON，不含走势语义、不做二次判定。标注、反馈状态、切法核对、找图这几块只做存取，以及日期、K 线、名字的比对，只报事实；怎么比写在 `path2_web/annotation/` 各模块开头。前端是**类型无关渲染器**，按 node 分轨、按 where 分列，不为任何具体事件类型写分支。
+- 边界红线：后端是**纯投影层**，只把 path2 的只读数据结构转成 JSON，不含走势语义、不做二次判定。标注、反馈状态、切法核对这几块只做存取，以及日期、K 线、名字的比对，只报事实；怎么比写在 `path2_web/annotation/` 各模块开头。找图（`finder.py`、`stock_pool.py`）只决定给用户看哪些图、不进任何成绩，同样不含走势语义。前端是**类型无关渲染器**，按 node 分轨、按 where 分列，不为任何具体事件类型写分支。
 
 ### 共享基础设施
 - `configs/` — YAML 配置（`params/`、`scan_config.yaml`、`path2_web.yaml` 等）
 - `datasets/` — 美股历史数据（Pickle），所有 worktree 共用主目录这一份（软链，不另建）。现在只有 `pkls_until_20251231/`（截到训练段末日的副本，网页读它）；完整行情 `pkls/` 没有，指向它的扫描、下载脚本与配置跑不了，读它的测试缺文件时跳过。
-- `annotations/` — 用户的看图标注，git 忽略，pc 与 upc 用 Syncthing 同步，worktree 里是软链。不改、不删、不自己解析：读只经 `path2_web/annotation/store.py` 的 `read_annotations`；写只有 annotation-round 代写定义那一种，照它的红线 4。
+- `annotations/` — 用户的看图标注，git 忽略，pc 与 upc 用 Syncthing 同步，worktree 里是软链。不改、不删、不自己解析：读只经 `path2_web/annotation/store.py` 的 `read_annotations`（看某一批写之前、之后的值用同一模块的 `batch_changes`）；写只有 annotation-round 代写定义那一种，照它的红线 4。
 - `scripts/path2/` — 核心入口：`run_path2_web.py` 起前后端、`path2_eval_scan.py` 评估、`scan-top-miss.py` 漏检扫描。
 
 ## 开发环境
@@ -78,8 +78,8 @@ FastAPI 后端（pattern 发现 / 扫描 / 序列化 / 诊断）+ Vue3 前端（
 - 测试：Python 用 pytest（`tests/`），前端单元测试用 vitest、类型检查用 vue-tsc（都在 `path2_web_ui/`）。
   - **全量**：`python3 ~/.claude/skills/test-suite/scripts/run_suite.py run`（约 1 分钟，类型检查也在里面）；没装这个 skill 就照 `.test-suite` 里的 `serial-command` 跑。
   - **单个文件**：在仓库根目录 `uv run pytest <文件>`。前端在 `path2_web_ui/` 里 `VITE_API_BASE=http://127.0.0.1:9 npx vitest run <文件>`：请求打到空端口，碰不到本机开着的后端（它有写标注、删扫描的接口）。
-  - **页面测试**（`path2_web_ui/e2e/`）：单开在 `.test-suite-e2e`，不进全量。写或跑之前先读 `~/.claude/skills/test-suite/references/页面测试.md`。开发中只跑自己在改的：`sh path2_web_ui/e2e/runSpec.sh <文件名>`；合回前跑一次按改动挑出的：`python3 ~/.claude/skills/test-suite/scripts/select_tests.py --manifest .test-suite-e2e --run`（改 `path2_web/` 或前端公共文件会挑中全部，5～10 分钟）。通过的结果目录会自动删，截图要当验收证据时，跑之前加 `PATH2_E2E_KEEP=1`。
-- **看页面**：`sh path2_web_ui/e2e/look/look.sh [步骤...]`（步骤写法见它开头）起一套隔离的前后端、拍整页图，不碰我开着的页面和真标注。想看页面就用它，不手写临时测试。改了页面的，合回前整页看一次，测试目标以外的问题也记下；字或布局变了的，把截图交给 `first-reader` 读（只给图和「用户什么时候看到」），读错的改掉。图不提交，当验收证据的存进 `evidence/<NN>/`。
+  - **页面测试**（`path2_web_ui/e2e/`）：单开在 `.test-suite-e2e`，不进全量。写或跑之前先读 `~/.claude/skills/test-suite/references/页面测试.md`。开发中只跑自己在改的：`sh path2_web_ui/e2e/runSpec.sh <文件名>`；合回前跑一次按改动挑出的：`python3 ~/.claude/skills/test-suite/scripts/select_tests.py --manifest .test-suite-e2e --run`（改 `path2_web/` 或前端公共文件会挑中全部，5～10 分钟）；没装这个 skill 就照 `.test-suite-e2e` 里的 `serial-command` 跑。通过的结果目录会自动删，截图要当验收证据时，跑之前加 `PATH2_E2E_KEEP=1`。
+- **看页面**：`sh path2_web_ui/e2e/look/look.sh [步骤...]`（步骤写法见它开头）起一套隔离的前后端、拍整页图，不碰我开着的页面和真标注。想看页面就用它，不手写临时测试。改了页面的，合回前整页看一次，看到测试目标以外的问题，影响后续票的按实施票规则写问题，不影响的写进完成记录；字或布局变了的，把截图交给 `first-reader` 读（只给图和「用户什么时候看到」），读错的改掉。图不提交，当验收证据的存进 `evidence/<NN>/`。
 
 ## 在 git worktree 里开发
 
@@ -96,6 +96,7 @@ FastAPI 后端（pattern 发现 / 扫描 / 序列化 / 诊断）+ Vue3 前端（
 - 入口脚本：不使用 argparse，参数声明在 `main()` 起始位置。**仅适用于人类手动运行的脚本**（如 `scripts/` 下的入口）——目的是免去每次手敲参数；skill 内由 cc 自己调起运行的脚本不受此限，该用 argparse 传参就用
 - 读文件省上下文：先 grep/glob 定位，再 Read 用 `offset`/`limit` 只读相关段；勿整文件读取、勿重读已在上下文的文件
 - 评估纪律：策略评估核心指标 = median(forward_return) + 首次穿越率（win_rate 废弃：基率复读无增量）；任何「好/坏」判断必须带基线对照（随机日基线 / 池子基线率），孤立数字不下结论。
+- 改了 `docs/` 的，收尾时在改动文件里 grep `docs/research`，结果必须为空（全量只查代码、测试、脚本、配置与 `.claude/`）。
 - 做研究开工前先读 `.claude/rules/feature-candidates-capture.md`：顺手发现、也过了及格线的东西要登记到 `docs/feature_candidates.md`。
 
 ## Agent Team
@@ -105,7 +106,7 @@ FastAPI 后端（pattern 发现 / 扫描 / 序列化 / 诊断）+ Vue3 前端（
 ## 交付
 
 - **后台会话为本任务自己开了 worktree 的**（`claude agents`、`/bg`、`claude --bg` 起的）：做完提交、推送该分支到 `origin`、报分支名就停。没开 worktree 的不走这条。
-- **实施票**（`.scratch/<effort>-implementation/issues/` 下的）：审查通过后由执行者用 `--no-ff` 合回调度分支（主目录当前检出的工作分支）并写完成记录，照 `docs/agents/implementation-tickets.md`「Execution in linked worktrees」和 parallel-tickets 的 `references/ticket-agent.md`。
+- **实施票**（`.scratch/<effort>-implementation/issues/` 下的）：审查通过后由执行者用 `--no-ff` 合回调度分支（主目录当前检出的工作分支）并写完成记录，照 `docs/agents/implementation-tickets.md`「Execution in linked worktrees」和 parallel-tickets 的 `references/ticket-agent.md`。后台会话做实施票也照这条，不走上一条。
 - **都不开 PR**（`gh`、API、`curl` 都不行）。后台会话推上去的分支、调度分支合进 `master`，都由我手动合。
 
 ## 修改 CLAUDE.md 时的动态化建议
