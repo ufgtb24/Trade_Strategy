@@ -1,6 +1,6 @@
 ---
 name: annotation-fix-review
-description: 已停用，不要派（后台自动修标注工具那套停了，见 /annotation-fix）。原来的用处：只由修标注工具的模块（annotation-fix）在一条毛病修完、提交之前派：没参与修改，只拿这条毛病、改动和重放结果（含空档清单），查改得对不对、消没消掉那份代价、规则有没有净增或动到「判成什么」那种检查、碰没碰到空档。只读，不改。
+description: 已停用，不要派。
 tools: Bash, Read, Grep, Glob
 model: opus
 ---

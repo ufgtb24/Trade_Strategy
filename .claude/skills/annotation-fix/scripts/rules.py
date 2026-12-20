@@ -64,7 +64,7 @@ SKILL_DIR = ".claude/skills/annotation-round"
 AGENTS_DIR = ".claude/agents"
 REFUSALS = ("Refused", "SecondTime", "LedgerError", "BatchRejected", "FixRunRefused", "Stop")
 KINDS = ("form", "verdict", "none")
-LIMIT = 79570     # 规则总量的上限(模块说明「上限」):降下来了就跟着调低;调高要用户同意
+LIMIT = 62969     # 规则总量的上限(模块说明「上限」),用户 2026-12-19 点头整理后的数:调低随时可以;要高过它,哪怕十几个字,先问他
 MARK_RE = re.compile(r"^\s*#\s*check:\s*(form|verdict|none)\b(.*)$")
 
 
@@ -239,8 +239,8 @@ def over_limit(c: Count) -> Optional[str]:
     return (f"annotation-round 的规则总量 {c.total},超过上限 {LIMIT} 共 {c.total - LIMIT}(字数加会拦人的检查道数)。照次序:\n"
             "1. 这次加的能不能改成命令当场打印的提醒或检查:能就改,文字删掉。\n"
             "2. 删、并意思重复或过时的旧文字,把多出来的抵掉。\n"
-            "3. 抵不掉:把全部规则通盘整理一次(合并重复、删过时的),用 .claude/skills/annotation-round/scripts/replay.py "
-            "拿旧轮次重放,确认行为没变;整理完把 LIMIT 调低到新的总量。\n"
+            "3. 抵不掉:这次先不加,把要加的原文、差多少字告诉用户(做实施票的写进完成记录、报给调度)。通盘整理是单独一件事,"
+            "请他打 `/slim-rules`;整理完把 LIMIT 调低到新的总量。\n"
             "提高 LIMIT 要用户同意:先告诉他要加的是什么、为什么抵不掉,他同意了再改。")
 
 

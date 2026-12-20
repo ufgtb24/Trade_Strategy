@@ -54,7 +54,7 @@ def test_over_limit_says_what_to_do(monkeypatch):
     assert rules.over_limit(c) is None                      # 正好到上限不算超;标 none 的不算进总量
     monkeypatch.setattr(rules, "LIMIT", 99)
     text = rules.over_limit(c)
-    assert "超过上限 99 共 1" in text and "用户同意" in text and "replay.py" in text
+    assert "超过上限 99 共 1" in text and "用户同意" in text and "/slim-rules" in text
 
 
 def test_find_checks_by_rule_and_by_mark():

@@ -1,6 +1,6 @@
 ---
 name: annotation-bug-finder
-description: 已停用，不要派（后台自动修标注工具那套停了，见 /annotation-fix）。原来的用处：只由修标注工具的模块在开修前派：读一轮标注的完整对话记录，找出标注工具（annotation-round skill、会话侧脚本、标注页面）让用户多花了力气、他却没明说「这里不对」的地方——他问「这是什么 / 为什么 / 现在该干啥」、纠正会话、同一件事说两遍——每条带他的原话、写明多花了什么，经凭据关记进毛病记录。只读，不修。
+description: 已停用，不要派。
 tools: Bash, Read, Grep, Glob
 model: opus
 ---
