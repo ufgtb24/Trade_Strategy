@@ -249,6 +249,10 @@ def test_cli_place_open_answers(tmp_path, capsys):
     assert cli_place(cli.main, ["place", "new_step", "--symbol", "MSFT", "--date", "2024-05-02", "--unannotated",
                      "--recommendation", "yes", *base[:2]], rounds, tmp_path) == 1
     assert "没摆：" in capsys.readouterr().out
+    for extra in (["--text", "新一版在这天新买了"], ["--about", "阶跃放量够不够"]):      # 没标过的买点:题面不带理由
+        assert cli.main(["place", "new_step", "--symbol", "MSFT", "--date", "2024-05-02", "--unannotated", *extra,
+                         "--hold", str(tmp_path / "x.json"), *base[:2]]) == 1
+        assert "没摆：没标过的买点只给哪只、哪天" in capsys.readouterr().out and not (tmp_path / "x.json").exists()
     assert cli.main(["open", "new_step", "--json", *base]) == 0
     assert [q["id"] for q in json.loads(capsys.readouterr().out)] == [f"q-{me}-1", f"q-{me}-2"]
     cfg = {"annotation_dir": str(adir), "machine": "pc"}

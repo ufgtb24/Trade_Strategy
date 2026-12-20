@@ -366,7 +366,7 @@ def problems(q: Mapping, *, check_id: bool = True) -> list[str]:
         return [f"格式版本是 {q.get('schema')!r},这份代码只认 {SCHEMA}(另一台机器的代码更新?先更新这台)"]
     if q.get("type") not in TYPES:
         return [f"题型 {q.get('type')!r} 这份代码不认识(只认 {' / '.join(TYPES)};另一台机器的代码更新?先更新这台)"]
-    if q["type"] == DAY and "recommendation" in q:
+    if q["type"] == DAY and "recommendation" in q:            # 他 2026-11-17 定
         return ["逐天题不带推荐:读不出的日子问的是他自己看图的判断,推荐等于替他挑"]
     required = _COMMON_KEYS[0] + _TYPE_KEYS[q["type"]][0]
     optional = _COMMON_KEYS[1] + _TYPE_KEYS[q["type"]][1]
@@ -402,7 +402,7 @@ def problems(q: Mapping, *, check_id: bool = True) -> list[str]:
     if "recommendation" in q:
         if q["recommendation"] not in BUY_ANSWERS:
             out.append(f"recommendation 应为 {' / '.join(BUY_ANSWERS)},实为 {q['recommendation']!r}")
-        elif q["unannotated"] is True:
+        elif q["unannotated"] is True:                       # 他 2026-11-17 定
             out.append("他没标过的买点的题不带推荐(推荐等于替他挑)")
     return out
 

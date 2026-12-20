@@ -99,10 +99,18 @@ from path2_web.tip_text import bi
 
 MAPPING_FILE = "mapping.yaml"
 
-# 会话段 tags 的原因标签(暂名,待用户认):还没处理 / 留给调参 / 量过不值得加 / 当天看不出 / 用户说过接受 /
-# 定义改过。TAG_REDEFINED 由反馈的朱红判法读(path2_web/annotation/match.py 的 is_red),只在这里写一处。
+# 会话段 tags 的原因标签(暂名,待用户认)和各用在哪;ledger.py tag --help 与交还前的检查照它打印。TAG_REDEFINED 由反馈的
+# 朱红判法读(path2_web/annotation/match.py 的 is_red),只在这里写一处。
 TAG_REDEFINED = "redefined"
-SESSION_TAGS = ("unhandled", "for_tuning", "not_worth", "hindsight", "accepted", TAG_REDEFINED)
+TAG_USE = {
+    "unhandled": "还没处理,含他选了「先放着」的、这一版改了但还在买的",
+    "for_tuning": "条件已有,只差门槛",
+    "not_worth": "量过不值得加",
+    "hindsight": "当天看不出(事后才看得出)",
+    "accepted": "他说过这种可以买",
+    TAG_REDEFINED: "他说这条不再作数(挂了它的不再算红;要他现在说着 counts 为 no)",
+}
+SESSION_TAGS = tuple(TAG_USE)
 # 会话段 verdicts 每条反馈下的两个键:用户说「还算」/「不算」的日子。反馈的判法(path2_web/annotation/match.py)读它们。
 VERDICT_UPHELD = "upheld"
 VERDICT_CLEARED = "cleared"

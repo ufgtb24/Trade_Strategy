@@ -32,6 +32,7 @@ from path2_web.annotation import round_step as S
 from path2_web.annotation import tool_fixes as TF
 from path2_web.app import create_app
 from tests.path2_web.conftest import data_cfg
+from tests.path2_web.factcheck_helpers import placed
 
 P = "p"
 T0 = dt.datetime(2026, 12, 14, 10, 20, 30, tzinfo=dt.timezone.utc)
@@ -259,6 +260,7 @@ def test_cli_records_and_shows(rounds, monkeypatch, capsys):
     assert cli.main(["cancel", P]) == 0
     assert capsys.readouterr().out.startswith(f"去掉了开轮记号：{P},第 1 步,共 4 步(看图,该他)")
     R = _round(rounds, "2026-12-14-1")
+    placed(rounds, P, {"symbol": "AAPL", "date": "2024-03-08", "unannotated": False, "round": R.stem}, machine="pc")
     assert cli.main(["opened", P]) == 1
     assert "没记：\n- p 有开着的轮(2026-12-14-1.json):续跑那一轮,不另开" in capsys.readouterr().out
     assert cli.main(["asked", str(R)]) == 0
@@ -266,6 +268,7 @@ def test_cli_records_and_shows(rounds, monkeypatch, capsys):
     assert out.startswith("记下：2026-12-14-1 asked,第 3 步,共 4 步(答题,该他)") and out.rstrip().endswith(cli.REREAD)
     assert f"\n{S.HIS_TURN}\n" in out and S.NEXT_ACTION[0] in S.HIS_TURN      # 轮到他:提醒会话在结尾写他该做什么
     assert f"\n{S.FIRST_READ}\n" in out                                       # 开轮那条消息发之前先派人当他读一遍
+    assert "\n页面上摆着 1 道（这一轮新摆 1 道），全答完大约 0.1 小时" in out      # 开轮那条消息说的一共几道
     assert cli.main(["asked", str(R)]) == 0
     assert capsys.readouterr().out.startswith("已经记过：2026-12-14-1 asked")
     assert cli.main(["answered", str(R)]) == 0 and S.HIS_TURN not in capsys.readouterr().out      # 该会话:不提醒

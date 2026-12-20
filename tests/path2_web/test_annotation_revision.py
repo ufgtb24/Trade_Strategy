@@ -678,9 +678,9 @@ def test_target_text_writes_stored_reference_for_any_target():
     ref = {"node": "step", "spans": [[D[1], D[2]], [D[5], D[5]]]}
     f = revision._target_text
     assert f({"target": "family", "family_start": D[0], "reference": ref}) == \
-        f"`family`（起点 {D[0]}，写反馈时存下的基准 step：{D[1]}～{D[2]}、{D[5]}）"
+        f"`family`（起点 {D[0]}，写反馈时存下的基准 step：{D[1]}～{D[2]}、{D[5]}（那天页面上的段，不是这一版的切法））"
     assert f({"target": "family", "family_start": D[0]}) == f"`family`（起点 {D[0]}，没存基准 event 起止）"
-    assert f({"target": "point", "reference": ref}) == f"`point`（写反馈时存下的基准 step：{D[1]}～{D[2]}、{D[5]}）"
+    assert f({"target": "point", "reference": ref}) == f"`point`（写反馈时存下的基准 step：{D[1]}～{D[2]}、{D[5]}（那天页面上的段，不是这一版的切法））"
     assert f({"target": "range"}) == "`range`"
 
 
@@ -1103,7 +1103,7 @@ def test_round_digest_reads_everything_for_the_round(env, capsys):
     assert "共 2 个 issue、3 处；还在买 2 处、还没评 0 处、基准 node 对不上 0 处。" in sec
     assert sec.index("### `f-pc-8`") < sec.index("### `i-pc-1`")       # 同是还在买的,按名字
     assert "### `i-pc-1`（2 处，还在买 1 处）\n- 落在：bo\n- note：\n  > 追高了\n- 账本：还没有条件" in sec
-    assert (f"  - [AAA {D[9]}～{D[12]}]({_link(D[9])}) `family`（起点 {D[9]}，写反馈时存下的基准 bo：{D[9]}，"
+    assert (f"  - [AAA {D[9]}～{D[12]}]({_link(D[9])}) `family`（起点 {D[9]}，写反馈时存下的基准 bo：{D[9]}（那天页面上的段，不是这一版的切法），"
             f"改之前那一版同一次形状的 bo：{D[9]}） `matched`；"
             f"范围里在买 2 天：{D[10]}、{D[11]}；"
             f"范围里你的正样本：{D[10]}（s-pc-5）（f-pc-9，上一轮之后新标的）") in sec
@@ -1441,10 +1441,10 @@ def test_family_judged_by_reference_and_shape_bought_outside_range(env):
     _start(env, name="r2.json")
     sec = _section(_digest(env, name="r2.json"), "issue")
     # 写反馈时存下的段和改之前那一版的切法并排写:挪了几根的标「已挪动」,认不出的写明(H1:别拿存下的段当这一版的段)
-    assert (f"`family`（起点 {D[29]}，写反馈时存下的基准 bo：{D[30]}，改之前那一版同一次形状的 bo：{D[29]}～{D[31]}，"
+    assert (f"`family`（起点 {D[29]}，写反馈时存下的基准 bo：{D[30]}（那天页面上的段，不是这一版的切法），改之前那一版同一次形状的 bo：{D[29]}～{D[31]}，"
             f"已挪动） `matched`；范围里在买 1 天：{D[32]}；"
             f"同一次形状上还没评 1 天：{D[40]}（f-pc-1") in sec
-    assert (f"`family`（起点 {D[59]}，写反馈时存下的基准 bo：{D[60]}，改之前那一版认不出同一次形状的 bo） `lost`；"
+    assert (f"`family`（起点 {D[59]}，写反馈时存下的基准 bo：{D[60]}（那天页面上的段，不是这一版的切法），改之前那一版认不出同一次形状的 bo） `lost`；"
             "范围里在买 0 天（f-pc-2") in sec
 
 

@@ -670,6 +670,18 @@ def width(change: Change) -> str:
     return WIDER if wider else NARROWER
 
 
+# 四节的标题,和看每一节时要问自己的:脚本只列,判断归会话
+FOUR = (
+    ("① 用到它的 pattern 定义、别的特征的定义、mapping 与账本条件行",
+     "这一种在这里也照样成立吗；新加的一种，它单独就够、还是只算辅证；别的特征的定义写到它的，那一条照样成立吗。"
+     "各 pattern 在自己的下一轮处理，不在这一次改定义里一起改"),
+    ("② 提到它的用户原话", "他以前对同一种或相近样子定过什么后果（相近样子要你自己找）；两句原话并排给他看"),
+    ("③ 用到它的 pattern 的正样本与旧反馈",
+     "拿来挡的条件，定义变宽了，这种样子出现在哪些正样本附近，先报；拿来要求的，旧反馈里有没有会因此放出来的"),
+    ("④ 框与属性按作用的宽窄翻转", "列出的这几处会不会翻；辅证、反证不变，口径改了的跑一次例图考题"),
+)
+
+
 @dataclass
 class FourChecks:
     """四项核对的结果:各节是给会话读的 Markdown 行。"""
@@ -683,11 +695,8 @@ class FourChecks:
     def lines(self) -> list:
         """四节写成给会话读的 Markdown 行;某一节没东西写「没有。」。"""
         out = [f"# 四项核对：{self.feature}", "", "改动：" + "；".join(c.text for c in self.changes), ""]
-        for title, body in (("① 用到它的 pattern 定义、别的特征的定义、mapping 与账本条件行", self.uses),
-                            ("② 提到它的用户原话", self.words),
-                            ("③ 用到它的 pattern 的正样本与旧反馈", self.samples),
-                            ("④ 框与属性按作用的宽窄翻转", self.flips)):
-            out += [f"## {title}", "", *(body or ["没有。"]), ""]
+        for (title, ask), body in zip(FOUR, (self.uses, self.words, self.samples, self.flips)):
+            out += [f"## {title}", "", f"问自己：{ask}", "", *(body or ["没有。"]), ""]
         return out
 
 

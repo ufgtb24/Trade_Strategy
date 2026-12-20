@@ -433,7 +433,7 @@ def test_days_cli(env, tmp_path, capsys, monkeypatch):
     part.write_text(f"## f-pc-1\n- {D[22]}：不带着 | 够了\n<!-- @done {ver} -->\n", encoding="utf-8")
     assert cli.main(["apply", str(R), str(result), str(part)], cfg=env.cfg) == 0
     out = capsys.readouterr().out
-    assert "判了 2 天：还带毛病 1 天、不带 1 天" in out and f"要判却没交回的：f-pc-1 {D[23]}" in out
+    assert "判了 2 天：还带毛病 1 天、不带 1 天" in out and f"要判却没交回的：f-pc-1 {D[23]}。只为这几条反馈重备材料" in out
     assert cli.main(["ask", str(R), "f-pc-1", D[21]], cfg=env.cfg) == 1           # 已判过的不摆
     assert "不在要判的日子里" in capsys.readouterr().out
     assert cli.main(["ask", str(R), "f-pc-1", D[23]], cfg=env.cfg) == 0

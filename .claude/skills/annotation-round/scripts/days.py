@@ -139,8 +139,10 @@ def run(a, cfg: dict | None = None) -> int:
         print("要你出读法题的（一条反馈说了两样、其中一样是形状本身就有的，问他毛病指哪样）：")
         for fid, d, why in done.reading:
             print(f"- {_label(f, fid)} {d}：{why}")
+        print("  照 questions.md 各摆一道 reading 题，问他毛病指哪样；他答了，这几天再判一遍")
     if done.missing:
-        print("要判却没交回的：" + "、".join(f"{fid} {d}" for fid, d in done.missing))
+        print("要判却没交回的：" + "、".join(f"{fid} {d}" for fid, d in done.missing)
+              + "。只为这几条反馈重备材料（material 带 --feedback）再派一次")
     if done.extra:
         print("交回了、却不在要判的日子里的（没记）：" + "、".join(f"{fid} {d}" for fid, d in done.extra))
     return 0

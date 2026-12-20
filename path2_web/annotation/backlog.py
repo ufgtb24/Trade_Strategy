@@ -50,7 +50,7 @@ annotation-round 的会话侧命令 check.py handback(交还前的检查)、ques
    只做一件事的一轮里没改它的跳过(不算、也不断开,D31);别的没改它的一轮断开。
 5. 这一轮的改动挡掉了他的正样本(定格时的正样本,含他在对话里对整天下的正判断;改之前的买点里 matched、现在 unmatched)的,要有一道贴着那张样本
    那天的 collision 题(还摆着,或这一轮摆的)。挡掉它的是会话定的数值上限还是别的新条件,都成题(§4.7、SKILL.md
-   「新条件挡掉他的正样本，成一道题」)。
+   「会话定的数值上限」)。
 6. 没答的题牵涉的那一处这一轮不改:还摆着没答的题(逐天题除外,hold_exempt)牵涉的反馈,账本里引它的条件或读法在
    这道题摆出之后改了的拦。只按账本认:没答的题牵涉的反馈的买点因为别的改动跟着变了,不拦,列进「要做的」。
 7. 每处挪出去的进了下一轮要做的事:下一轮开轮按毛病记录里 round 为「<pattern>/<round 名>」(move_out.bug_round)把这一轮
@@ -81,12 +81,13 @@ annotation-round 的会话侧命令 check.py handback(交还前的检查)、ques
 要做的(不拦,会话照着做或在交还时说):
 - 题举的图这一版变了(还摆着没答、不是逐天题,贴着的那天改之前买、现在不买,或反过来):换成看得出差别的图另摆一道、
   写 replaced(该不该买的题:同一次形状挪到别的那天买的,换成那天);处处看不出差别的,照旧那张图另摆一道并在题干
-  注明「这一版这里已不买，你这句以后碰到时按哪种」,同样写 replaced。
+  注明「这一版这里已不买，你这句以后碰到时按哪种」,同样写 replaced。没标过的买点带不了题干(题面不讲 app 怎么认),
+  没挪到别的那天的,题照留。
 - 没答的题牵涉的反馈,买点这一版跟着别的改动变了。
 - 这一轮到期的待办还在。
 - 原因标签和现在的状态对不上(references/ledger.md「原因标签」:还在买的每一条都挂,不买了的拿掉,redefined 除外;
   基准 node 对不上的,认法变了就挂上):还在买却没挂、不买了或还有没评的日子却还挂着、基准 node 对不上却没挂。
-  只照列、不拦。
+  只照列、不拦;有漏挂的,末尾列一行各标签用在哪(mapping.TAG_USE)。
 
 挪出去本身(记毛病、贴旁注、认第二次、提前结束)在 move_out.py;这里只核交还时它的着落与数。
 
@@ -673,8 +674,8 @@ def _moved_out_problems(f: Facts) -> list[str]:
         other_pattern = re.fullmatch(r"[^/\s]+/" + re.escape(f.stem), r)
         if e["source"] != tool_bugs.MOVED_OUT or r == rnd or not names_this or other_pattern:
             continue
-        out.append(f"挪出去的那一处 {e['place']} 记的轮次写成了「{r}」:下一轮开轮认不出、不会把它列回来,照「{rnd}」"
-                   "重记一条")
+        out.append(f"挪出去的那一处 {e['place']} 记的轮次写成了「{r}」:下一轮开轮认不出、不会把它列回来,用 "
+                   f"move_out.py <R> 重挪那一处(它照这一轮的 round 文件记成「{rnd}」)")
     return out
 
 
@@ -793,7 +794,7 @@ def _has_destination(f: Facts, fid: str, touches: Mapping, live: Sequence[Mappin
 # check: verdict
 def _orphan_problems(f: Facts, still: Mapping, touches: Mapping, live: Sequence[Mapping]) -> list[str]:
     """第 3 项:每条还在买的反馈都有去处。"""
-    return [f"反馈 {fid}（{_fb_label(fb)}）还在买,这一轮没改、没有牵涉它的没答的题、没有管它的待办、也没挪出去:"
+    return [f"反馈 {fid}（{_fb_label(fb)}）还在买,这一轮没改(按账本认:改了没记进账本的先补记)、没有牵涉它的没答的题、没有管它的待办、也没挪出去:"
             "摆一道 orphan 题,贴着这条反馈那几天里的一天"
             for fid, fb in sorted(still.items()) if not _has_destination(f, fid, touches, live)]
 
@@ -897,26 +898,35 @@ def _chart_changes(f: Facts, live: Sequence[Mapping]) -> list[str]:
         if old is None or new is None or (q["date"] in old.buy_days) == (q["date"] in new.buy_days):
             continue
         was = "改之前买、现在不买" if q["date"] in old.buy_days else "改之前不买、现在买"
-        out.append(f"题 {q['id']}（{_label(q)}）举的图这一版变了（{was}）:换成看得出差别的图另摆一道并写 replaced;处处看"
-                   "不出差别的,照旧那张图另摆一道、题干注明「这一版这里已不买，你这句以后碰到时按哪种」,同样写 replaced")
+        head = f"题 {q['id']}（{_label(q)}）举的图这一版变了（{was}）:"
+        if q.get("unannotated"):          # 没标过的买点带不了题干:题面不讲 app 怎么认、怎么买
+            out.append(head + "同一次形状挪到别的那天买的,换成那天另摆一道并写 replaced;没挪到别的那天的,题照留")
+            continue
+        other = "同一次形状挪到别的那天买的,换成那天" if q["type"] == "buy" else "换成看得出差别的图"
+        out.append(head + f"{other}另摆一道并写 replaced;处处看不出差别的,照旧那张图另摆一道、题干注明「这一版这里已不买，"
+                   "你这句以后碰到时按哪种」,同样写 replaced")
     return out
 
 
 def _tag_mismatch(f: Facts) -> list[str]:
-    """要做的:原因标签和现在的状态对不上的反馈(模块说明「要做的」最后一条)。"""
-    out = []
+    """要做的:原因标签和现在的状态对不上的反馈(模块说明「要做的」最后一条);有漏挂的,末尾一行列出各标签用在哪。"""
+    out, untagged = [], False
     for fid, fb in sorted(f.feedback.items(), key=lambda x: (x[1]["symbol"], x[1]["start"], x[0])):
         st = _status(f, fb, f.new_buys)
         if st is None:
             continue
         tag, label = f.tags.get(fid), f"反馈 {fid}（{fb['symbol']} {fb['start']}）"
         if st == "matched" and tag is None:
-            out.append(f"{label}还在买,没挂原因标签:照 ledger.md「原因标签」挂上")
+            out.append(f"{label}还在买,没挂原因标签:挂上(ledger.py tag)")
+            untagged = True
         elif st in ("unjudged", "unmatched") and tag not in (None, mapping_mod.TAG_REDEFINED):
             now = "同一次形状上还有没评的日子" if st == "unjudged" else "已经不买了"
             out.append(f"{label}{now},却还挂着 `{tag}`:拿掉(ledger.py untag)")
         elif st == "lost" and tag is None:
             out.append(f"{label}基准 node 对不上、没挂原因标签:认法变了、原来的毛病还在的挂上;改好了的交还时说一句")
+            untagged = True
+    if untagged:
+        out.append("原因标签各用在哪:" + ";".join(f"`{t}` {use}" for t, use in mapping_mod.TAG_USE.items()))
     return out
 
 
@@ -1093,7 +1103,7 @@ def opening_lines(backlog: Mapping, todos: Sequence[Mapping]) -> list[str]:
         t = by_id.get(tid, {})
         out.append(f"到期的待办 {tid}（{t.get('when')}）:{t.get('what')}——这一轮开头做掉,或变成答题那一块里的题")
     for place in backlog.get("carried") or ():
-        out.append(f"上一轮挪出去的一处回来了:{place}")
+        out.append(f"上一轮挪出去的一处回来了:{place}——照常做,做了什么贴一条说明在那一处")
     c = backlog.get("counts") or {}
     out.append("积压:" + "，".join(f"{label} {'数不了' if c.get(k) is None else c[k]}" for k, label in COUNTS))
     return out

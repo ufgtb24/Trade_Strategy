@@ -242,7 +242,8 @@ def test_a_buy_question_whose_day_is_gone_stays_and_asks_for_a_new_chart(env):
     env.app.buys["AAA"] = _buys({D[18]: [D[20]]})
     out = _check(env, R)
     assert out.closed == [] and [x["id"] for x in Q.read(_rounds(env), P).questions] == [q["id"]]
-    assert _has(out.todo, q["id"], "举的图这一版变了")
+    assert _has(out.todo, q["id"], "举的图这一版变了", "没挪到别的那天的,题照留")     # 没标过的买点带不了题干
+    assert not _has(out.todo, q["id"], "题干注明")
 
 
 
@@ -453,6 +454,7 @@ def test_tag_mismatch_is_listed_not_blocking(env):
     R, _ = _freeze(env, "2026-12-14-1")
     out = _check(env, R)
     assert _has(out.todo, "f-pc-1", "还在买", "没挂原因标签") and not _has(out.problems, "原因标签")
+    assert _has(out.todo, "原因标签各用在哪", "`for_tuning` 条件已有,只差门槛")
     L.set_tag(_mfile(), "f-pc-1", "unhandled")
     assert not _has(_check(env, R).todo, "原因标签")
     env.app.buys["AAA"] = _buys({D[40]: [D[40]]})

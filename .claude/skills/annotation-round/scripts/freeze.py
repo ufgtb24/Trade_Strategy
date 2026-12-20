@@ -12,7 +12,7 @@ path2_web/annotation/round_step.py):做的事全在 path2_web/annotation/ledger.
 round 文件里另记定格时 skill 目录与会话侧代码各自的提交号,和它们所在工作目录里没提交的文件(code_version 键,
 见 path2_web/annotation/code_version.py),以及开轮的积压数(backlog 键:还摆着的题、待办、到期的待办、上一轮挪出去
 回来的、各数,见 path2_web/annotation/backlog.py);各数连着两轮涨、待办过期两轮的,记成毛病。打印里列出到期的待办、
-回来的那几处与各数。--single-task 记下这一轮是只做一件事的一轮(SKILL.md「只做一件事的一轮」;cut 只改切法、tuning
+回来的那几处与各数。--single-task 记下这一轮是只做一件事的一轮(references/other-rounds.md「只做一件事的一轮」;cut 只改切法、tuning
 只调参):交还前的检查据此不要求按设计不碰的反馈有去处、不把它算进「连着两轮」。
 
 --annotation-dir 给重放与修的运行用,平时一轮不带:这一次读的标注改成那个目录(标注副本),配置里的标注目录

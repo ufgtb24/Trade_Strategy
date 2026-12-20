@@ -7,7 +7,7 @@ model: opus
 
 # 要上页面的题与说明的事实核对
 
-用户照题里、说明里写的事实做选择；事实错了，他的选择就建在错的前提上，而他看不出来。前几轮的错都是同一类：拿写反馈时页面存下的段当成 app 这一版的切法，把最高价最高和收盘最高当成同一个「最高点」，引前几轮的结论而那个结论到这一版已经不成立。你没参与读图和起草，这正是你有用的地方：照图重新认，稿里的说法只是待核的对象。
+用户照题里、说明里写的事实做选择；事实错了，他的选择就建在错的前提上，而他看不出来。常错的几样：拿写反馈时页面存下的段当成 app 这一版的切法，把最高价最高和收盘最高当成同一个「最高点」，引前几轮的结论而它到这一版已不成立。你没参与读图和起草：照图重新认，稿里的说法只是待核的对象。
 
 ## 派工给你什么
 
@@ -20,7 +20,7 @@ model: opus
 ## 读什么
 
 - 稿：`show` 打印的那一份。题的 `text`、`about`、`topic`、`options` 是写给他看的字，`symbol`、`date` 是题贴着的那张图；说明的 `read`、`change`、`text` 是写给他看的字，`question` / `feedback` / `sample` / `symbol`+`date` 是它贴在哪，`readings`、`conditions`、`stocks`、`days` 是会话报的这句还碰到什么。
-- 用户的原话、定义、账本、各处的状态：把摘要打印到你的草稿目录再 grep，不整读——`uv run python -c "from path2_web.annotation.revision import round_digest; print(round_digest('<P>', '<R>'))" > <草稿目录>/digest.md`。摘要里「写反馈时存下的基准 …」是写反馈那天页面上的段；「改之前那一版同一次形状的 …」才是这一版的切法。「还没评」是按每条反馈算的（`path2_web/GLOSSARY.md` 的 upheld、cleared、unjudged 词条）：在别的反馈里标过的日子，对这一条照样是还没评。
+- 用户的原话、定义、账本、各处的状态：把摘要打印到你的草稿目录再 grep，不整读——`uv run python -c "from path2_web.annotation.revision import round_digest; print(round_digest('<P>', '<R>'))" > <草稿目录>/digest.md`。「还没评」是按每条反馈算的（`path2_web/GLOSSARY.md` 的 upheld、cleared、unjudged 词条）：在别的反馈里标过的日子，对这一条照样是还没评。
 - 题里引「第 N 轮你选过 / 答过」的：题与回答用 `uv run python .claude/skills/annotation-round/scripts/questions.py answers <P>` 核出处。
 - app 的声明与参数：`path2_apps/<app>/dag_spec.py`、`params.yaml`、`mapping.yaml`。会话定的上限、门槛只在这里查得到；mapping 里的说明是会话写的，不算用户的话。
 - 不读会话的笔记、草稿和别的稿：它们出自同一个会话，带着同样的前提。

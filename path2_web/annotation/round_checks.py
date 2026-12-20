@@ -184,10 +184,11 @@ def _tail(text: str, n: int = 8) -> str:
 
 
 # check: verdict
-def self_check(pattern: str, round_path, *, run_tests: Callable, run_look: Callable, cfg=None, registry=None,
+def self_check(pattern: str, round_path, *, run_tests: Callable, run_look: Optional[Callable], cfg=None, registry=None,
                mapping_file=None) -> Outcome:
     """改完 app 的自查,依次:这个 app 的测试(run_tests(app 目录名) → (过没过, 输出));app 注册上了、mapping 与会话段
-    都没问题;在一只有正样本的股票上跑看图脚本(run_look(app, 股票, 日期) → (跑没跑通, 输出))。另把这一轮标注里「还没
+    都没问题;在一只有正样本的股票上跑看图脚本(run_look(app, 股票, 日期) → (跑没跑通, 输出);None 就不跑:交还前的检查
+    带上自查时不跑它,看图脚本自己坏了会话修不了,不该挡着交还)。另把这一轮标注里「还没
     对到 node 的特征」(feature_checks.unmapped_features,同摘要)照列进 info,不拦(模块说明「各项」)。"""
     cfg, registry = _defaults(cfg, registry)
     rnd = load_round(round_path, pattern)
@@ -214,7 +215,7 @@ def self_check(pattern: str, round_path, *, run_tests: Callable, run_look: Calla
                  key=lambda s: (revision._verdict(s, buys) != ("matched", True), s["symbol"], s["date"], s["id"]))
     if not pos:
         out.info.append("这个 pattern 没有正样本,看图那一项跳过")
-    else:
+    elif run_look is not None:
         s = pos[0]
         ok, text = run_look(m["app"], s["symbol"], s["date"])
         if ok:
@@ -225,7 +226,17 @@ def self_check(pattern: str, round_path, *, run_tests: Callable, run_look: Calla
     if unmapped:
         out.info.append("还没对到 node 的特征(不拦;这一轮拿它们做什么,照读齐输入说得出):"
                         + "、".join(f"{w}({name})" for w, name in unmapped.items()))
+    out.info += _snapshot_not_written(pattern, round_path, rnd, m)
     return out
+
+
+def _snapshot_not_written(pattern: str, round_path, rnd: Mapping, m: Mapping) -> list[str]:
+    """会话段里没有这一轮的快照时(还没有 app 的一轮建好第一版之后,账本刚有),给一句怎么写;有就不提。"""
+    written = (m["session"] or {}).get("snapshot") or {}
+    snap = rnd["snapshot"]
+    if m["session_problem"] is not None or (written.get("seen"), written.get("samples")) == (snap["seen"], snap["samples"]):
+        return []
+    return [f"这一轮的快照还没写进账本:跑 ledger.py {pattern} snapshot {_shown(Path(round_path))}"]
 
 
 # ───────────────────────── 开头判断 ─────────────────────────
@@ -322,7 +333,8 @@ def _question_counts(cfg, rounds_dir: Path, pattern: str, stem: str) -> tuple[Op
 
 
 ONE_THING = {"cut": "只改切法", "tuning": "只调参"}     # 只做一件事的一轮:round 文件 backlog.single_task → 结论里的说法
-ONE_THING_RULES = "SKILL.md「只做一件事的一轮」"
+ONE_THING_RULES = "references/other-rounds.md「只做一件事的一轮」"
+NO_APP_RULES = "references/other-rounds.md「还没有 app 的新 pattern」"
 
 
 def _step_conclusion(R: Path, st: "round_step.Status", waiting: Optional[int], placed: Optional[int],
@@ -400,7 +412,7 @@ def resume(round_path, *, cfg=None, registry=None, disk=None) -> Opening:
                                f"改回这一轮的 {P!r}(只改这一行),再重跑本命令", basis)
             return Opening(f"停下告诉用户：定格时的 app {rnd['app_id']} 现在找不到了(mapping.yaml 删了,或 app 目录"
                            "改了名、挪走了)", basis)
-        return Opening(_step_conclusion(R, st, waiting, placed, ";定格时还没有 app,第一版 app 还没建", task), basis)
+        return Opening(_step_conclusion(R, st, waiting, placed, f";定格时还没有 app,第一版 app 还没建:照 {NO_APP_RULES}", task), basis)
     if len(mine) > 1:
         return Opening(f"停下告诉用户：pattern {P} 被几个 app 的 mapping 写了({'、'.join(m['app'] for m in mine)}),"
                        "由他定留哪个", basis)
@@ -543,7 +555,7 @@ def opening(pattern: Optional[str] = None, *, cfg=None, registry=None, rounds_di
                 "app 目录可能挪走了)")
     else:
         tail = (f"新开一轮（还没有 app）：{_open_first(pattern)},再定格(加 --no-app:freeze.py {pattern} "
-                f"{_shown(_next_round(rounds_dir, pattern, today))} --no-app),照「还没有 app 时」走,不做抽看")
+                f"{_shown(_next_round(rounds_dir, pattern, today))} --no-app),照 {NO_APP_RULES}走,不挑图")
     strangers = [m for m in mappings if m["pattern"] is not None and m["pattern"] not in patterns]
     if strangers:
         s = strangers[0]

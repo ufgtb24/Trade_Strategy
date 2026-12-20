@@ -6,11 +6,11 @@ path2_web/annotation/backlog.py(交还前的检查)的模块说明,这里只是�
 <R> 是这一轮的 round 文件(outputs/annotation_rounds/<P>/<YYYY-MM-DD>-<n>.json),pattern 从它里面读。子命令:
 
     selfcheck <R>     改完 app 的自查:app 的测试、app 注册上了且 mapping 与会话段没问题、在一只有正样本的股票上跑
-                      look.py;还没对到 node 的特征照列、不拦
+                      look.py;还没对到 node 的特征、这一轮的快照没写进账本只照列、不拦
     handback <R> [--text 交还那几句.md]
-                      交还前的检查(第 4 步末尾,判法与口径全在 path2_web/annotation/backlog.py 的模块说明):用现在的
-                      app 重跑一遍;先结束这一版不再买那天的逐天题;再核每道提过的题都有着落、点了「先放着」的进了
-                      待办、每条还在买的反馈有去处、连着两轮改了还在买的有升级题、挡掉他正样本的有相撞题、没答的题
+                      交还前的检查(第 4 步末尾,判法与口径全在 path2_web/annotation/backlog.py 的模块说明):先过
+                      selfcheck 那几项(看图脚本除外:它自己坏了会话修不了,不该挡着交还);用现在的 app 重跑一遍;先
+                      结束这一版不再买那天的逐天题;再核每道提过的题都有着落、点了「先放着」的进了待办、每条还在买的反馈有去处、连着两轮改了还在买的有升级题、挡掉他正样本的有相撞题、没答的题
                       牵涉的那一处没改、上一轮挪出去回来的那一处有着落;打印要做的(题举的图变了、到期的待办、原因标签和状态对不上的)
                       和交还那几句里归它的数
                       (连同 skill 判的逐天分方向的天数,同 days.py count)。全过、给了
@@ -91,13 +91,15 @@ def _noted(R: Path) -> int:
                for e in tb.read(R.parent.parent).entries)
 
 
-def _print_handback(out, noted: int = 0) -> int:
-    """交还前的检查的打印:拦下的、要做的、交还那几句里的数、存没存下;noted 是这一轮替他记下的工具毛病几条。"""
+def _print_handback(out, noted: int = 0, own=None) -> int:
+    """交还前的检查的打印:拦下的(own 是自查那几项,没过的排在前面)、要做的、交还那几句里的数、存没存下;noted 是这一轮
+    替他记下的工具毛病几条。"""
     n = out.numbers
+    problems = [*(own.problems if own is not None else ()), *out.problems]
     if out.closed:
         print(f"这一版不再买、题自然没了的逐天题 {len(out.closed)} 道：" + "、".join(f"{s} {d}（{q}）" for q, s, d in out.closed))
-    print(f"{NAMES['handback']}：" + ("通过" if out.ok else f"没通过，{len(out.problems)} 项"))
-    for x in out.problems:
+    print(f"{NAMES['handback']}：" + ("通过" if not problems else f"没通过，{len(problems)} 项"))
+    for x in problems:
         print(f"- {x}")
     if out.todo:
         print("要做的（不拦）：")
@@ -131,12 +133,12 @@ def _print_handback(out, noted: int = 0) -> int:
         print(f"交还那几句存到了 {out.saved}")
         print(f"改了几处存下了：{out.changed}" if out.changed is not None
               else "改了几处没存：这一轮比不出上一版（如定格时还没有 app），GET /progress 给这一轮 null")
-    if not out.ok:
+    if problems:
         print(STOP_HANDBACK)
     elif out.saved is None:            # 存下就是交还、存过的不覆盖:要读在存之前读
         from path2_web.annotation.round_step import FIRST_READ
         print(f"交还那几句：{FIRST_READ}。读完再带 --text 跑这条")
-    return 0 if out.ok else 1
+    return 1 if problems else 0
 
 
 def run(a) -> int:
@@ -149,11 +151,12 @@ def run(a) -> int:
     pattern = rc.load_round(a.round)["pattern"]
     reg = PatternRegistry(a.apps_pkg)
     kw = {"cfg": cfg, "registry": reg, "mapping_file": a.mapping}
+    root = _root()
     if a.cmd == "handback":
         from path2_web.annotation import backlog
-        text = Path(a.text).read_text(encoding="utf-8") if a.text else None
-        return _print_handback(backlog.check(pattern, a.round, handback=text, **kw), _noted(Path(a.round)))
-    root = _root()
+        own = rc.self_check(pattern, a.round, run_tests=_run_tests(root), run_look=None, **kw)
+        text = Path(a.text).read_text(encoding="utf-8") if a.text and own.ok else None      # 自查没过不存:存下就是交还
+        return _print_handback(backlog.check(pattern, a.round, handback=text, **kw), _noted(Path(a.round)), own)
     out = rc.self_check(pattern, a.round, run_tests=_run_tests(root), run_look=_run_look(root, a.apps_pkg), **kw)
     return _print_outcome(NAMES[a.cmd], out)
 

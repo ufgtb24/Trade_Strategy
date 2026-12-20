@@ -14,7 +14,7 @@
 
 <贴在哪> 恰好给一样:--question 题号 / --feedback 他的反馈编号 / --sample 样本编号 / --chart 股票 日期。
 - check:「读成 X」改之前先跑。打印判定与理由:「写」照改、改完 write;「省」照改、不写说明;「改成题」不改这一处,
-  照理由摆一道题。改成题以 1 退出。不写任何文件。
+  照理由摆一道题;每种判定后面打印接着做什么。改成题以 1 退出。不写任何文件。
 - write:改完、账本记好之后跑(指着的读法、条件要已在账本里)。再判一遍,是「写」才写成稿;「省」打印省掉的
   理由、以 0 退出;「改成题」、形状不对、read / change 里查到内部词打印「没写：」加原因,以 1 退出,一个文件也不写。
 - 会话写的说明(write、remark)贴之前要过事实核对(path2_web/annotation/factcheck.py):--hold 把这条说明写成稿(上面
@@ -73,7 +73,9 @@ def _parser() -> argparse.ArgumentParser:
         p.add_argument("--definition", action="append", default=[], help="读了或改了的定义(可几次)")
         p.add_argument("--general", action="store_true", help="推出了一条通用的读法")
         p.add_argument("--day", action="append", nargs="+", default=[], metavar="V",
-                       help="判下的一天:股票 日期 upheld|cleared [反馈编号](可几次)")
+                       help="这句读法判下的一天带不带那条反馈的毛病:股票 日期 upheld|cleared [反馈编号](可几次)。"
+                            "不给反馈编号,说的是这天整体该不该买;你判的逐天已记进账本的,这里照样报一遍,拿它和他标过的"
+                            "日子比")
     p = sub.add_parser("post", parents=[common], help="照核过的稿贴一条说明")
     p.add_argument("--from", dest="from_hold", required=True, metavar="稿", help="write / remark --hold 写的稿")
     p.add_argument("--factcheck", action="append", default=[], metavar="结果",
@@ -147,6 +149,12 @@ def _draft(a) -> dict:
 
 
 NAMES = {"skip": "省", "write": "写", "ask": "改成题"}
+NEXT = {     # check 的每种判定接着怎么做
+    "skip": "照改，不写说明",
+    "write": "照改；账本先记好（读法、条件，ledger.py），再 write … --hold 写成稿，派事实核对，核过再 post。"
+             "读法的值只记在账本里，说明只写给他看的这句、指着账本的键",
+    "ask": "这一处这一轮不改。照上面对不上的地方摆一道 reading 题，贴着对不上的那张图，选项写两种读法各会怎样；他答了下一轮再改",
+}
 
 
 def run(a, cfg: dict | None = None) -> tuple[str, int]:
@@ -169,6 +177,7 @@ def run(a, cfg: dict | None = None) -> tuple[str, int]:
             words = iw.find(f"{draft['read']}\n{draft['change']}", (a.pattern, *nodes)) if dec.outcome == RA.WRITE else []
             if words:
                 lines.append("另：" + iw.describe(words))
+            lines.append("接着：" + NEXT[dec.outcome])
             return "\n".join(lines), 1 if dec.outcome == RA.ASK else 0
         if not a.hold:
             return ("没写：会话写的说明贴之前要过事实核对：加 --hold <稿> 写成稿、派核对员核，"

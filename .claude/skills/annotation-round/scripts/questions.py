@@ -22,10 +22,9 @@ path2_web/annotation/questions.py 的模块说明里;这里只是外壳。
     轮次目录 <pattern>/factcheck/;再 place <pattern> --from 稿 --factcheck 结果 摆。没给结果、结果里没有这一份
     (稿改过之后要重核)、核对报了问题,都拒摆(「没摆：」加原因)。不带 --hold、--from 直接摆这两种题也拒。
   · 不带 --type(或 --type buy):「该不该买」的题(问 S 这只股票这天该不该买,这天是 app 的一个买点日)。
-    --unannotated:这是他没标过的买点(不许带 --recommendation);--about:题问的是哪个毛病,带了页面上多一个
+    --unannotated:这是他没标过的买点(不许带 --recommendation、--text、--about:题面只给哪只、哪天、那一根);--about:题问的是哪个毛病,带了页面上多一个
     「不是这个毛病、是别的」;
-  · --type 是一种选择题的来源(reading / supersession / granularity / placement / cap / collision / orphan /
-    escalation / deferral / fix / chat,各是什么见模块说明「选择题」):--topic 一句关于哪件事,--text 题干,
+  · --type 是一种选择题的来源(各是什么见 place --help 的 --type,TYPE_FROM):--topic 一句关于哪件事,--text 题干,
     --option 照先后给两三个选项(键依次是 a、b、c),--recommendation 推荐的那个选项的键;--symbol 与 --date
     一起给就贴着那张图,不给就是不带图的题;
   · --type draft:起草题(写进定义之前摆给他看,他点「好」才写;模块说明「起草题」)。--draft 是一份 YAML:
@@ -59,6 +58,21 @@ import sys
 from pathlib import Path
 
 
+# 选择题的来源 → 什么事出成这种题(页面上同一种画法,读的人靠它分来源);修工具转的 fix 已停用,不列
+TYPE_FROM = {
+    "reading": "他原话有两种读法、结果不同,或原话没说到眼前这种情形",
+    "supersession": "分不清他的新话是改口、补充还是例外(「盖掉 X / 两句都留」)",
+    "granularity": "分不清他这句是只说一个特征在这里算,还是对整天下判断",
+    "placement": "一句话挂哪个特征下拿不准,或一个现有特征都对不上(挂 pattern 还是新起一个)",
+    "cap": "你定的数值上限要不要「过了这个数,这一次就不再买」这层意思(问意思,不问数)",
+    "collision": "新条件或你定的上限挡掉了他的正样本",
+    "orphan": "还在买的反馈没有去处(交还前的检查点名)",
+    "escalation": "连着两轮改了还在买的反馈,问他差在哪(交还前的检查点名)",
+    "deferral": "同一处第二次被挪出这一轮(挪出去的命令点名)",
+    "chat": "会话里当场问过他、他没答的",
+}
+
+
 def _parser() -> argparse.ArgumentParser:
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument("--rounds-dir", help="轮次目录(试跑用;缺省是本仓库的 outputs/annotation_rounds)")
@@ -67,10 +81,12 @@ def _parser() -> argparse.ArgumentParser:
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("place", parents=[common], help="摆一道题")
     p.add_argument("pattern")
-    p.add_argument("--type", default="buy", help="题型:buy(缺省,该不该买)或一种选择题的来源")
+    p.add_argument("--type", default="buy",
+                   help="题型:buy(缺省,该不该买)、draft(起草题),或一种选择题的来源——"
+                        + ";".join(f"{k}:{v}" for k, v in TYPE_FROM.items()))
     p.add_argument("--symbol", help="股票(该不该买必有;选择题可选,与 --date 一起给)")
     p.add_argument("--date", help="买点日 / 贴着的那天 YYYY-MM-DD")
-    p.add_argument("--unannotated", action="store_true", help="该不该买:他没标过的买点(不带推荐)")
+    p.add_argument("--unannotated", action="store_true", help="该不该买:他没标过的买点(不带推荐、--text、--about)")
     p.add_argument("--recommendation", help="推荐:该不该买是 yes / no,选择题是选项键 a / b / c")
     p.add_argument("--about", help="该不该买:题问的是哪个毛病(一句白话)")
     p.add_argument("--topic", help="选择题:一句关于哪件事")
@@ -294,6 +310,10 @@ def main(argv=None) -> int:
             q["unannotated"] = a.unannotated
         elif a.unannotated:
             print("没摆：--unannotated 只给该不该买的题")
+            return 1
+        if a.unannotated and (a.text or a.about):            # 他 2026-11-17 定。只在摆的时候拦:早先摆的旧题照样读得出
+            print("没摆：没标过的买点只给哪只、哪天、图上那一根，不带 --text、--about："
+                  "讲了 app 为什么买它、认成了哪几段，就是请他按你的理解去读")
             return 1
         if a.option is not None:
             q["options"] = a.option

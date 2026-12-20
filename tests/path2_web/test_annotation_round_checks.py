@@ -188,6 +188,18 @@ def test_self_check_all_pass_and_each_failure(one):
     out = rc.self_check("p", R, run_tests=_passing, run_look=lambda *a: (False, "KeyError: 'x'"),
                         cfg=env.cfg, registry=env.registry)
     assert len(out.problems) == 1 and "看图脚本在 AAA" in out.problems[0]
+    out = rc.self_check("p", R, run_tests=_passing, run_look=None, cfg=env.cfg, registry=env.registry)
+    assert out.ok and not any("看图" in x for x in out.info)       # 交还前的检查带上自查时不跑看图脚本
+
+
+def test_self_check_says_the_snapshot_is_not_written(one):
+    """账本里没有这一轮的快照(还没有 app 的一轮建好第一版之后)→ 给一句怎么写、不拦;写了就不提。"""
+    env, R = one.env, one.R
+    check = lambda: rc.self_check("p", R, run_tests=_passing, run_look=None, cfg=env.cfg, registry=env.registry)  # noqa: E731
+    out = check()
+    assert out.ok and any("快照还没写进账本" in x and "ledger.py p snapshot" in x for x in out.info)
+    env.write_mapping(session={"snapshot": json.loads(R.read_text(encoding="utf-8"))["snapshot"]})
+    assert not any("快照" in x for x in check().info)
 
 
 def test_self_check_mapping_and_registration(one):
@@ -340,7 +352,7 @@ def test_opening_pending_cut_change_opens_a_cut_only_round(env):
     op = _open(env)
     assert op.conclusion == ("新开一轮（只改切法）：先记开轮(round_step.py opened p),记下对话里还没记的话,"
                              f"再定格(freeze.py p {env.round('p/2026-11-18-2.json')} --single-task cut),不挑图,"
-                             "照 SKILL.md「只做一件事的一轮」只改切法")
+                             "照 references/other-rounds.md「只做一件事的一轮」只改切法")
     assert "账本里有待实施的改切法：待办 t-1" in op.basis
 
 
@@ -433,7 +445,7 @@ def test_resume_row3_pattern_line(frozen):
     assert _resume(frozen.env, frozen.R, _registry({})).conclusion.startswith("停下告诉用户：定格时的 app bo_only 现在找不到了")
 
 
-NO_APP = ";定格时还没有 app,第一版 app 还没建"
+NO_APP = ";定格时还没有 app,第一版 app 还没建:照 references/other-rounds.md「还没有 app 的新 pattern」"
 
 
 def test_resume_row4_no_app_yet(env):
@@ -586,6 +598,19 @@ def test_check_cli_exit_codes(frozen, monkeypatch, capsys):
     monkeypatch.setattr(rc, "self_check", lambda *a, **k: rc.Outcome(problems=[], info=[]))
     assert cli.main(["selfcheck", str(frozen.R)]) == 0
     assert capsys.readouterr().out.startswith("自查：通过")
+    # 交还前的检查带上自查:自查没过就拦,交还那几句不存(存下就是交还)
+    from path2_web.annotation import backlog
+    given = []
+    monkeypatch.setattr(backlog, "check", lambda *a, handback=None, **k: given.append(handback) or backlog.Outcome())
+    text = frozen.R.with_name("said.md")
+    text.write_text("改了 1 处。\n", encoding="utf-8")
+    assert cli.main(["handback", str(frozen.R), "--text", str(text)]) == 0
+    monkeypatch.setattr(rc, "self_check", lambda *a, **k: rc.Outcome(problems=["app 的测试没过"], info=[]))
+    capsys.readouterr()
+    assert cli.main(["handback", str(frozen.R), "--text", str(text)]) == 1
+    out = capsys.readouterr().out
+    assert out.startswith("交还前的检查：没通过，1 项\n- app 的测试没过") and cli.STOP_HANDBACK in out
+    assert given == ["改了 1 处。\n", None]
     assert cli.main(["selfcheck", str(frozen.R.with_name("nope.json"))]) == 1
     out = capsys.readouterr().out
     assert out.startswith("读不出：round 文件不存在") and out.rstrip().endswith(cli.REREAD)

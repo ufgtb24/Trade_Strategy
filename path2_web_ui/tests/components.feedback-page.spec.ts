@@ -916,9 +916,9 @@ describe('颜色的小色块', () => {
     await settle()
     const tag = () => w.get('[data-testid="feedback-bar"] [data-testid="feedback-tag-legend"]')
     expect(tag().text()).toBe('tag')
-    // 取值以后端为准(path2_web/mapping.py 的 SESSION_TAGS):多一个、少一个都要在这里改
+    // 取值以后端为准(path2_web/mapping.py 的 TAG_USE,一行一个标签):多一个、少一个都要在这里改
     const py = readFileSync(resolve(__dirname, '../../path2_web/mapping.py'), 'utf-8')
-    const known = [...py.match(/^SESSION_TAGS = \((.*)\)$/m)![1].matchAll(/"(\w+)"|TAG_REDEFINED/g)].map(m => m[1] ?? 'redefined')
+    const known = [...py.match(/^TAG_USE = \{\n([\s\S]*?)^\}$/m)![1].matchAll(/^ {4}(?:"(\w+)"|TAG_REDEFINED): /gm)].map(m => m[1] ?? 'redefined')
     expect(known.length).toBe(6)
     const listed = () => tag().attributes('title')!.split('\n').slice(1).map(l => l.match(/^· (\w+): (.+)$/)!.slice(1))
     for (const lang of ['en', 'zh'] as const) {

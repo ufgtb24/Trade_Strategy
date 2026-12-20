@@ -468,7 +468,7 @@ def test_cli_writes_refuses_and_shows(mp, old, tmp_path, capsys):
     assert cli.main([*base, "say", "days", "f-pc-2", "2025-05-08", "2025-05-09", "--value", "cleared",
                      "--quote", "这两天不算", "--at", T1, "--transcript", str(talk)], cfg=cfg) == 0
     out = capsys.readouterr().out
-    assert "记下 days f-pc-2 2025-05-08 = cleared" in out and out.rstrip().endswith(cli.REREAD)
+    assert "记下 days f-pc-2 2025-05-08 = cleared" in out and "当场一句话告诉他" in out and "unsay" in out and out.rstrip().endswith(cli.REREAD)
     assert cli.main([*base, "say", "answer", "q-pc-1", "--value", "maybe", "--quote", "x"], cfg=cfg) == 1
     assert capsys.readouterr().out.startswith("没写：该不该买的题只能答")
     assert cli.main([*base, "todo", "add", "--what", "下一轮改切法", "--quote", "记成下一轮直接做", "--when", "next"],

@@ -1940,7 +1940,7 @@ def set_tag(path, fid: str, tag: str, *, page: Optional[Mapping] = None, mod=Non
     if tag == mapping_mod.TAG_REDEFINED:
         v = now(cur, page).get(f"counts {fid}")
         if v is None or v.value != "no":
-            raise LedgerError(f"{fid} 没有他说「不再作数」的记录(或他已撤回):先照 between-rounds.md 记下他的原话"
+            raise LedgerError(f"{fid} 没有他说「不再作数」的记录(或他已撤回):先照 ledger.md「他说的：一处的值」记下他的原话"
                               f"(say counts {fid} --value no),再挂 redefined")
     old = ((cur.get("by_session") or {}).get("tags") or {}).get(fid)
     if old == tag:

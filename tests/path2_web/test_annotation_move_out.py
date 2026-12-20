@@ -158,7 +158,7 @@ def test_the_place_comes_back_next_round_and_a_second_move_becomes_a_question(en
     _done(R1)
     R2, msg = _freeze(env, "2026-12-14-2")
     assert json.loads(R2.read_text(encoding="utf-8"))["backlog"]["carried"] == [f"AAA {DAY}"]
-    assert f"上一轮挪出去的一处回来了:AAA {DAY}" in msg
+    assert f"上一轮挪出去的一处回来了:AAA {DAY}——照常做" in msg
     r = _notes(env)
     assert r.remarks == [] and [n["round"] for n in r.expired] == [R1.stem]
     with pytest.raises(MO.SecondTime) as e:

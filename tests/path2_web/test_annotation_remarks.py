@@ -410,14 +410,16 @@ def test_cli_check_write_list_revoke(tmp_path, capsys):
     on = ["--round", R, "--question", q["id"]]
 
     assert cli.main(["check", *base, *on, "--read", OPT_A, "--change", "这几天不再买"]) == 0
-    assert "判定：省" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "判定：省" in out and "接着：照改，不写说明" in out
     assert cli.main(["check", *base, *on, "--read", "按冲高看", "--change", "这几天不再买", "--stock", "MSFT",
                      "--condition", "plateau.high"]) == 0
     out = capsys.readouterr().out
     assert "判定：写" in out and "碰到别的股票：MSFT" in out
     assert cli.main(["check", *base, *on, "--read", "按冲高看", "--change", "不买", "--day", "AAPL", "2024-02-01",
                      "upheld"]) == 1
-    assert "判定：改成题" in capsys.readouterr().out and not (rounds / P / "remarks").exists()
+    out = capsys.readouterr().out
+    assert "判定：改成题" in out and "接着：这一处这一轮不改" in out and not (rounds / P / "remarks").exists()
     hold = ["--hold", str(tmp_path / "稿.json")]
     assert cli.main(["write", *base, *on, "--read", OPT_A, "--change", "这几天不再买", *hold]) == 0
     assert "省掉，不写" in capsys.readouterr().out and not (tmp_path / "稿.json").exists()

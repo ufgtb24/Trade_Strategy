@@ -3,7 +3,7 @@ path2_web/annotation/round_step.py 的模块说明;这里只是外壳。
 
     P=.claude/skills/annotation-round/scripts/round_step.py
     uv run python $P opened <pattern>   # 开轮:他说开轮、开头判断给出新开之后,定格之前 → 第 2 步 出题中
-    uv run python $P asked <R>          # 出题完:题都摆上页面、开轮那条消息发出 → 第 3 步 答题(该他)
+    uv run python $P asked <R>          # 出题完:题都摆上页面,接着照它打印的写开轮那条消息 → 第 3 步 答题(该他)
     uv run python $P answered <R>       # 答题完:他说「答完了」或「先改吧」 → 第 4 步 改版中
     uv run python $P revised <R>        # 改版完:app 改完、账记完,接下来是交还前的检查与交还(仍是第 4 步)
     uv run python $P cancel <pattern>   # 记了开轮、他改主意不开了(定格之前):去掉开轮记号 → 回到第 1 步
@@ -19,8 +19,8 @@ open 看的是主目录的轮次目录(从哪个 worktree 跑都一样),记了�
 开轮后在等他对工具修改回话(第 2 步该他)也不用这条命令记:tool_fixes.py brief 存下说明记录时自己记,他回话后 apply
 自己去掉;不跑 apply 就往下走时(他没表态,或没合之后他说照旧开)用 replied 去掉。
 
-记下打印「记下：…」,已经记过打印「已经记过：…」,都以 0 退出(asked 之后该他,另打印一行提醒:发给他的那条消息
-结尾写他该做什么;opened 第一次记时另打印一行:先重新调一次 annotation-round);不记(round 文件不在、已交还、往回记、有开着的轮等)打印「没记：」加每条原因,以 1 退出,什么也不写。opened、cancel、replied、show 另有 --rounds-dir(轮次目录,试跑用;缺省是本仓库的
+记下打印「记下：…」,已经记过打印「已经记过：…」,都以 0 退出(asked 之后该他,另打印页面上一共摆着几道、大约多久,
+和一行提醒:发给他的那条消息结尾写他该做什么;opened 第一次记时另打印一行:先重新调一次 annotation-round);不记(round 文件不在、已交还、往回记、有开着的轮等)打印「没记：」加每条原因,以 1 退出,什么也不写。opened、cancel、replied、show 另有 --rounds-dir(轮次目录,试跑用;缺省是本仓库的
 outputs/annotation_rounds),open 也有(缺省是主目录的)。除 open 外,末行固定一句「规则:重读……」。
 """
 from __future__ import annotations
@@ -33,6 +33,7 @@ from pathlib import Path
 RELOAD = ("- 往下走之前先用 Skill 工具重新调一次 annotation-round（这一回合里刚为开这一轮调过的不用）：对话开着时它的正文不会"
           "自己换新，你手上的可能是旧规矩。调完照新的接着走，不用再记一次开轮")
 POLL = 60          # open --wait 隔多少秒看一次
+MINUTES_PER_QUESTION = 6          # 一道题大约多久(照试过的一次 28 道约 2 小时 50 分;待验证)
 REREAD = "规则：上下文压缩过或记不清时，重读 .claude/skills/annotation-round/SKILL.md 与当前这一步标着「先读」的 reference"
 
 
@@ -53,6 +54,28 @@ def _parser() -> argparse.ArgumentParser:
         p = sub.add_parser(mark, help=what)
         p.add_argument("round", help="本轮的 round 文件 outputs/annotation_rounds/<P>/<YYYY-MM-DD>-<n>.json")
     return ap
+
+
+def _how_many(cfg: dict, R: Path) -> str:
+    """开轮那条消息里说的「一共几道、大约多久」:页面上还摆着没答的全部(数法同 questions.py open:他在对话里答过、记进
+    账本的不算),其中这一轮新摆几道。标注或题读不出时说读不出,不挡着记。"""
+    from path2_web.annotation import draft
+    from path2_web.annotation import questions as Q
+    from path2_web.annotation.store import read_annotations
+    pattern = R.parent.name
+    try:
+        try:
+            session = draft.ledger_of([])(pattern)
+        except (draft.Refused, LookupError, ValueError, OSError):      # 还没有 app、账本读不出:只按页面上的作答算
+            session = None
+        reading = Q.read(R.parent.parent, pattern)
+        rows = Q.unanswered(reading.questions, Q.current_answers(read_annotations(cfg), session, pattern,
+                                                                 reading.questions))
+    except (ValueError, OSError) as e:
+        return f"页面上摆着几道数不出（{e}）：跑 questions.py open {pattern} 看"
+    new = sum(q.get("round") == R.stem for q in rows)
+    return (f"页面上摆着 {len(rows)} 道（这一轮新摆 {new} 道），全答完大约 {len(rows) * MINUTES_PER_QUESTION / 60:.1f} 小时"
+            f"（每道约 {MINUTES_PER_QUESTION} 分钟，待验证）：开轮那条消息照它说")
 
 
 def _open_now(rounds: Path) -> list[str]:
@@ -128,6 +151,7 @@ def main(argv=None) -> int:
         entry = S.record(R, a.cmd, machine=machine_name(cfg))
         print(f"{'记下' if entry else '已经记过'}：{R.stem} {a.cmd},{words(S.Status(step=S.STEP_OF[a.cmd]))}")
         if a.cmd == "asked":
+            print(_how_many(cfg, R.resolve()))
             print(S.HIS_TURN)
             print(S.FIRST_READ)          # 开轮那条消息:他照它决定先答哪些题
         return 0

@@ -1183,7 +1183,7 @@ def _target_text(fb: Mapping, buys: Optional[AppBuys] = None, cuts: Optional[lis
     认不出就写明。"""
     ref = fb.get("reference")
     stored = (f"写反馈时存下的基准 {ref['node']}：{'、'.join(_span(a, b) for a, b in ref['spans'])}"
-              if ref else None)
+              "（那天页面上的段，不是这一版的切法）" if ref else None)
     if fb["target"] == "family":
         parts = [f"起点 {fb['family_start']}", stored or "没存基准 event 起止"]
     else:

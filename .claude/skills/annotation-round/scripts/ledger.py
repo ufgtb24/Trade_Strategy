@@ -68,10 +68,13 @@ from pathlib import Path
 import yaml
 
 REREAD = "规则：上下文压缩过或记不清时，重读 .claude/skills/annotation-round/SKILL.md 与 references/ledger.md"
+TELL = ("当场一句话告诉他：这句记成了什么、挂在哪个特征下、盖掉了哪句（或页面上的更晚、仍以页面为准）；"
+        "他说不对就改回（{undo}）")
 WRITES = ("say", "unsay", "todo", "cond", "reading", "judge", "unjudge", "tag", "untag", "rename", "snapshot")
 
 
 def _parser() -> argparse.ArgumentParser:
+    from path2_web.mapping import TAG_USE
     ap = argparse.ArgumentParser(description="读写会话账本(mapping.yaml 的会话段)")
     ap.add_argument("pattern", help="标注里的 pattern 名")
     ap.add_argument("--mapping", help="直接给 mapping 文件(试跑用)")
@@ -152,7 +155,7 @@ def _parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("tag", help="挂或换原因标签")
     p.add_argument("fid")
-    p.add_argument("tag")
+    p.add_argument("tag", help=";".join(f"{t} {use}" for t, use in TAG_USE.items()))
     p = sub.add_parser("untag", help="去掉原因标签")
     p.add_argument("fid")
     p = sub.add_parser("rename", help="node 改名")
@@ -330,12 +333,13 @@ def run(a, cfg: dict | None = None) -> str:
             fids = list(dict.fromkeys(find_feature(x, read["state"]["features"])["id"] for x in a.feature))
         evidence = _day_evidence(c, a) if a.kind in ("days", "sample") else None
         page = {**L.page_values(read, a.pattern), **(L.page_sample_values(read, a.pattern) if a.kind == "sample" else {})}
-        return L.say(path, places, a.value, a.quote, at=a.at, extra={k: v for k, v in extra.items() if v is not None},
+        said = L.say(path, places, a.value, a.quote, at=a.at, extra={k: v for k, v in extra.items() if v is not None},
                      page=page, question_types=qt, features=fids, evidence=evidence, **kw)
+        return said + "\n" + TELL.format(undo="unsay")
     if a.cmd == "todo":
         if a.todo_cmd == "add":
             return L.add_todo(path, a.what, a.quote, a.when, at=a.at, question=a.question, feedback=a.feedback,
-                              single_task=a.single_task, **kw)
+                              single_task=a.single_task, **kw) + "\n" + TELL.format(undo="todo rm")
         return L.remove_todo(path, a.tid, **kw)
     if a.cmd == "cond":
         if a.remove:
