@@ -309,7 +309,7 @@ def test_a_draft_with_several_parts_is_written_whole_or_not_at_all(env):
     _put(cfg, "feature", "w-pc-1", {**pai, "definition": pai["definition"] + "\n例图（算）：\nAAPL 2024-03-04～2024-03-08"})
     before = sorted(p.name for p in Path(cfg["annotation_dir"]).iterdir())
     code, out = _write(cfg, "new_step", *args)
-    assert code == 1 and "同一道题里另有写不了的" in out and "同一道题里的另一处（feature 派发）：起草之后这个定义又改过" in out
+    assert code == 1 and "同一道题里另有写不了的" in out and "照现在的定义把几处重新起草" in out and "同一道题里的另一处（feature 派发）：起草之后这个定义又改过" in out
     assert sorted(p.name for p in Path(cfg["annotation_dir"]).iterdir()) == before
 
     q = H.place(rounds, [H.part(cfg, "pattern", "new_step", DEF + "\n这种别买", sources=["对话 2026-12-14「这种别买」"]),

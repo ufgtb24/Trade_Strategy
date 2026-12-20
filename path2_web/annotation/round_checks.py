@@ -338,31 +338,35 @@ NO_APP_RULES = "references/other-rounds.md「还没有 app 的新 pattern」"
 
 
 def _step_conclusion(R: Path, st: "round_step.Status", waiting: Optional[int], placed: Optional[int],
-                     app_note: str, task: Optional[str] = None) -> str:
+                     app_note: str, task: Optional[str] = None, no_app: bool = False) -> str:
     """开着的一轮照步记录给的续跑结论(四步见 SKILL.md「一轮四步」;app_note 是 app 现在的样子,接在后面)。task 是
-    这一轮只做的那件事(定格时记进 round 文件):有就写明,出题那一步改说不挑图、不加新题,免得续跑的会话照平常的
-    一轮接着挑图。"""
+    这一轮只做的那件事(定格时记进 round 文件),no_app 是定格时还没有 app:这两种的出题、改版和平常的一轮不同
+    (references/other-rounds.md),各写各的,免得续跑的会话照平常的一轮挑图、照答了的题改 app。"""
     r = _shown(R)
-    if task:
-        only = f"这是{ONE_THING.get(task, task)}的一轮,照 {ONE_THING_RULES}"
-        if st.step == 2:
-            done = "答题那一块读不出,先弄清楚" if placed is None else f"这一轮已摆 {placed} 道"
-            return (f"续跑第 2 步（出题中）：{only},已定格,从读齐输入接着;不挑图、不加新题({done});开轮那条消息发出后记 "
-                    f"round_step.py asked {r}" + app_note)
-        app_note = f";{only}" + app_note
+    only = f"这是{ONE_THING.get(task, task)}的一轮,照 {ONE_THING_RULES}" if task else ""
     if st.step == 2:
         done = "答题那一块读不出,先弄清楚" if placed is None else f"这一轮已摆 {placed} 道"
-        return (f"续跑第 2 步（出题中）：已定格,从读齐输入接着挑图、出题({done},摆过的不重摆;还没摆的摆之前"
-                f"先过事实核对);题摆好、开轮那条消息发出后记 round_step.py asked {r}" + app_note)
+        again = "摆过的不重摆;还没摆的摆之前先过事实核对"
+        what = (f"{only},已定格,从读齐输入接着;不挑图、不加新题({done})" if task else
+                f"已定格,从读齐输入接着看他的样本和框;不挑图,只问方向题({done},{again})" if no_app else
+                f"已定格,从读齐输入接着挑图、出题({done},{again})")
+        return (f"续跑第 2 步（出题中）：{what};题摆好先记 round_step.py asked {r},再照它打印的写开轮那条消息"
+                + app_note)
+    if st.step == 3 and placed == 0 and (task or waiting == 0):      # 同 round_step.py asked 打印的
+        return (f"停在第 3 步（答题）：这一轮没有要他先答的题,不用等他:记 round_step.py answered {r} 往下做"
+                + (f";{only},页面上别的题答了留到下一轮改" if task else "") + app_note)
     if st.step == 3:
         left = "答题那一块读不出,先弄清楚" if waiting is None else f"这个 pattern 还有 {waiting} 道没答"
-        return (f"停在第 3 步（答题）：题已摆好,{left};没有要你做的,等他说「答完了」「先改吧」,"
-                f"再记 round_step.py answered {r}" + app_note)
+        return (f"停在第 3 步（答题）：题已摆好,{left};开轮那条消息还没发的,重跑 round_step.py asked {r}、照它打印的"
+                "补发;发过了就没有要你做的,等他说「答完了」「先改吧」,"
+                f"再记 round_step.py answered {r}" + (f";{only}" if task else "") + app_note)
     if st.last == round_step.REVISED:
-        return (f"续跑第 4 步末尾（改版中）：app 已改完、账已记,跑交还前的检查(check.py handback {r}),全过带 --text "
-                "存下交还那几句再交还" + app_note)
-    return (f"续跑第 4 步（改版中）：从读回回答接着改,对照这一轮答了的题和他自己标的改动逐条看 app 改完没有;改完、记完账"
-            f"记 round_step.py revised {r}" + app_note)
+        return (f"续跑第 4 步末尾（改版中）：app 已改完、账已记、说明已贴,跑交还前的检查(check.py handback {r}),全过带 --text "
+                "存下交还那几句再交还" + (f";{only}" if task else "") + app_note)
+    what = (f"{only},从断处接着把这件事做完;答了的题和他自己标的改动留到下一轮(问这件事本身的题除外)" if task else
+            "照他的样本、定义和答了的题接着建第一版 app" if no_app else
+            "从读回回答接着改,对照这一轮答了的题和他自己标的改动逐条看 app 改完没有")
+    return f"续跑第 4 步（改版中）：{what};改完、记完账、贴完说明记 round_step.py revised {r}" + app_note
 
 
 def resume(round_path, *, cfg=None, registry=None, disk=None) -> Opening:
@@ -412,7 +416,7 @@ def resume(round_path, *, cfg=None, registry=None, disk=None) -> Opening:
                                f"改回这一轮的 {P!r}(只改这一行),再重跑本命令", basis)
             return Opening(f"停下告诉用户：定格时的 app {rnd['app_id']} 现在找不到了(mapping.yaml 删了,或 app 目录"
                            "改了名、挪走了)", basis)
-        return Opening(_step_conclusion(R, st, waiting, placed, f";定格时还没有 app,第一版 app 还没建:照 {NO_APP_RULES}", task), basis)
+        return Opening(_step_conclusion(R, st, waiting, placed, f";定格时还没有 app,第一版 app 还没建:照 {NO_APP_RULES}", task, no_app=True), basis)
     if len(mine) > 1:
         return Opening(f"停下告诉用户：pattern {P} 被几个 app 的 mapping 写了({'、'.join(m['app'] for m in mine)}),"
                        "由他定留哪个", basis)
@@ -427,12 +431,13 @@ def resume(round_path, *, cfg=None, registry=None, disk=None) -> Opening:
     written = (m["session"] or {}).get("snapshot") or {}
     snap = rnd["snapshot"]
     if (written.get("seen"), written.get("samples")) != (snap["seen"], snap["samples"]):
-        save = " --save-before" if not revising and not before_path(R).is_file() else ""   # 改版中 mapping 可能已动过
+        # 改版中 mapping 可能已动过;定格时还没有 app 的没有原样可存(backlog._before_of 按空账本算)
+        save = " --save-before" if rnd["app_id"] is not None and not revising and not before_path(R).is_file() else ""
         return Opening(f"先补写快照：ledger.py {P} snapshot {_shown(R)}{save},再重跑本命令", basis)
     if rnd["app_id"] is None:
         note = (";第一版 app 已经建出来,对照答了的题、他放的样本和说的定义看建得对不对" if revising else
                 ";注意:还没到改版,第一版 app 却已经建出来了,先弄清是谁建的")
-        return Opening(_step_conclusion(R, st, waiting, placed, note, task), basis)
+        return Opening(_step_conclusion(R, st, waiting, placed, note, task, no_app=True), basis)
     same_fp = revision.app_ver(mod) == rnd["app_ver"]
     basis.append(f"现在 app {m['app']},指纹{'没变' if same_fp else '变了'}")
     if revising:

@@ -324,6 +324,9 @@ class Applied:
     extra: list = field(default_factory=list)
 
 
+REDO = "一处都没写:重新备材料(days.py material)、重派,不手改结果文件"
+
+
 class Refused(ValueError):
     """判读结果用不了(版本指纹对不上、有认不出的行),一处都没写。"""
 
@@ -334,9 +337,11 @@ def apply(f, result: Result, *, app_ver: str, mapping_file, state: Mapping, hist
     """照判读结果办(模块说明「判读结果」):f 是 backlog.Facts(要判的日子照它算);page 是页面上各处的值(judge 拒他
     在页面上判过的那天);state、history 给逐天题备原话与特征定义;machine 是摆题的机器;rnd 是这一轮(round 名)。"""
     if result.problems:
-        raise Refused("判读结果里有认不出的行:" + ";".join(result.problems[:5]))
+        raise Refused("判读结果用不了:" + ";".join(result.problems[:5]) + f"。{REDO}")
+    if result.done is None:
+        raise Refused(f"判读结果没有末行的版本指纹:多半没判完就停了。{REDO}")
     if result.done != app_ver:
-        raise Refused(f"判读结果末行的版本指纹是 {result.done!r},现在的 app 是 {app_ver}:判完又改了 app,重新备材料重判")
+        raise Refused(f"判读结果末行的版本指纹是 {result.done!r},现在的 app 是 {app_ver}:判完又改了 app。{REDO}")
     want = to_judge(f)
     out = Applied()
     for fid, rows in sorted(result.rows.items()):

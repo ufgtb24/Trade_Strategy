@@ -295,9 +295,12 @@ def test_apply_judges_asks_and_counts_match_the_ledger(env):
     before = _mfile().read_bytes()
     with pytest.raises(SD.Refused, match="版本指纹"):
         SD.apply(f, res, app_ver="v2", mapping_file=_mfile(), state=state, machine="pc")
-    with pytest.raises(SD.Refused, match="认不出的行"):
+    with pytest.raises(SD.Refused, match="用不了.*随便写的一行.*一处都没写:重新备材料.*不手改结果文件"):
         SD.apply(f, SD.parse_result(text + "- 随便写的一行\n"), app_ver="v1", mapping_file=_mfile(), state=state,
                  machine="pc")
+    with pytest.raises(SD.Refused, match="没有末行的版本指纹:多半没判完就停了.*重派"):      # 不说成判完又改了 app
+        SD.apply(f, SD.parse_result(text.replace("<!-- @done v1 -->\n", "")), app_ver="v1", mapping_file=_mfile(),
+                 state=state, machine="pc")
     assert _mfile().read_bytes() == before
     done = SD.apply(f, res, app_ver="v1", mapping_file=_mfile(), state=state, machine="pc", rnd=R.stem)
     assert done.judged == {"f-pc-1": {"upheld": [D[21]], "cleared": [D[22]]}}

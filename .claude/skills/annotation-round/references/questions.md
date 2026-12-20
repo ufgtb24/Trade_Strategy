@@ -69,12 +69,3 @@ uv run python $P answers <P>       # 已答的题与现在的作答
   ```bash
   uv run python .claude/skills/annotation-round/scripts/question_end.py replaced <P> <旧题号> --by <新题号> [--round <R 去掉 .json>]
   ```
-
-## 交还前的检查
-
-第 4 步走完、交还之前跑。拦下的照它打印的做、重跑；全过再带 `--text` 把交还那几句存下。
-
-```bash
-uv run python .claude/skills/annotation-round/scripts/check.py handback <R> [--text <交还那几句.md>]
-```
-

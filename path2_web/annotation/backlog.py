@@ -50,7 +50,7 @@ annotation-round 的会话侧命令 check.py handback(交还前的检查)、ques
    只做一件事的一轮里没改它的跳过(不算、也不断开,D31);别的没改它的一轮断开。
 5. 这一轮的改动挡掉了他的正样本(定格时的正样本,含他在对话里对整天下的正判断;改之前的买点里 matched、现在 unmatched)的,要有一道贴着那张样本
    那天的 collision 题(还摆着,或这一轮摆的)。挡掉它的是会话定的数值上限还是别的新条件,都成题(§4.7、SKILL.md
-   「会话定的数值上限」)。
+   「新条件挡掉他的正样本，成一道题」)。
 6. 没答的题牵涉的那一处这一轮不改:还摆着没答的题(逐天题除外,hold_exempt)牵涉的反馈,账本里引它的条件或读法在
    这道题摆出之后改了的拦。只按账本认:没答的题牵涉的反馈的买点因为别的改动跟着变了,不拦,列进「要做的」。
 7. 每处挪出去的进了下一轮要做的事:下一轮开轮按毛病记录里 round 为「<pattern>/<round 名>」(move_out.bug_round)把这一轮
@@ -304,6 +304,14 @@ def _ledger_at(path: Path) -> Optional[L.Ledger]:
         raise BacklogError(f"{Path(path).name} 的账本读不出:{e}") from None
 
 
+def _before_of(r: Round) -> Optional[L.Ledger]:
+    """一轮定格前的账本(它的 mapping 原样),没存为 None。定格时还没有 app 的一轮那时没有账本,也就没有原样可存:按空账本
+    算——第一版 app 建好后记下的都是这一轮新加的。"""
+    if r.rnd.get("app_id") is None:
+        return L.read_session(None)
+    return _ledger_at(L.before_path(r.path))
+
+
 # ───────────────────────── 读齐 ─────────────────────────
 @dataclass
 class Facts:
@@ -345,7 +353,7 @@ class Facts:
             return self.before
         key = ("before", k)
         if key not in self._memo:
-            self._memo[key] = _ledger_at(L.before_path(self.rounds[k].path))
+            self._memo[key] = _before_of(self.rounds[k])
         return self._memo[key]
 
     def touched_in(self, k: int) -> Optional[dict]:
@@ -417,7 +425,7 @@ def gather(pattern: str, round_path, *, cfg: Optional[dict] = None, registry=Non
     ledger = _ledger_at(mapping_file)
     if ledger is None:
         raise BacklogError(f"mapping 文件不在: {mapping_file}")
-    before = _ledger_at(L.before_path(R)) if current is None else ledger
+    before = _before_of(rounds[-1]) if current is None else ledger
     now_read = read_annotations(cfg)
     values = L.now(ledger.session, L.page_values(now_read, pattern))
     frozen = read_annotations(cfg, as_of=rnd["snapshot"]["seen"])
@@ -576,7 +584,8 @@ def check(pattern: str, round_path, *, cfg: Optional[dict] = None, registry=None
     out = Outcome(closed=close_unbought(f))
     if f.before is None:
         out.problems.append(f"这一轮定格前的 mapping 原样({L.before_path(f.round_path).name})不在:认不出这一轮改了哪条"
-                            "反馈,下面「改了」都当没改算")
+                            "反馈,下面「改了」都当没改算。从另一台机器的同一个目录或 git 里找回定格前那份 mapping.yaml、存成"
+                            "这个名字(不拿现在的顶替:这一轮可能已经改过);找不回就停下告诉用户,由他定")
     touches = f.touched_in(len(f.rounds) - 1) or {}
     still = {i: fb for i, fb in f.feedback.items() if _red(f, fb, f.new_buys)}
     live = [q for q in f.reading.questions if f.answer(q["id"]) is None]
@@ -931,8 +940,9 @@ def _tag_mismatch(f: Facts) -> list[str]:
 
 
 def _due_left(f: Facts) -> list[str]:
-    """要做的:开轮时到期的待办还在。"""
-    have = {t["id"]: t for t in f.todos}
+    """要做的:开轮时到期的待办还在。只做一件事的一轮只看这件事的,别的照设计留到下一轮。"""
+    only = f.rounds[-1].backlog.get("single_task")
+    have = {t["id"]: t for t in f.todos if not only or t.get("single_task") == only}
     return [f"待办 {tid}（{have[tid]['what']}）这一轮到期,还在:做掉、变成题,或他改了主意就拿掉"
             for tid in f.rounds[-1].backlog.get("due") or () if tid in have]
 
@@ -1099,11 +1109,15 @@ def opening_lines(backlog: Mapping, todos: Sequence[Mapping]) -> list[str]:
     out = []
     if backlog.get("single_task"):
         out.append(f"这一轮只做一件事({backlog['single_task']}):按设计不碰的反馈不要求去处、不算进「连着两轮」")
+    only = backlog.get("single_task")
     for tid in backlog.get("due") or ():
         t = by_id.get(tid, {})
-        out.append(f"到期的待办 {tid}（{t.get('when')}）:{t.get('what')}——这一轮开头做掉,或变成答题那一块里的题")
+        todo = "这一轮开头做掉,或变成答题那一块里的题" if not only else \
+            "就是这一轮做的那件事" if t.get("single_task") == only else "不是这一轮的事,留到下一轮"
+        out.append(f"到期的待办 {tid}（{t.get('when')}）:{t.get('what')}——{todo}")
     for place in backlog.get("carried") or ():
-        out.append(f"上一轮挪出去的一处回来了:{place}——照常做,做了什么贴一条说明在那一处")
+        out.append(f"上一轮挪出去的一处回来了:{place}——" + ("这一轮不碰,下一轮接着列回来" if only else
+                                                         "照常做,做了什么贴一条说明在那一处"))
     c = backlog.get("counts") or {}
     out.append("积压:" + "，".join(f"{label} {'数不了' if c.get(k) is None else c[k]}" for k, label in COUNTS))
     return out

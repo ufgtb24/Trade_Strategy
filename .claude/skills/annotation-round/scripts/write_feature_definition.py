@@ -156,7 +156,7 @@ def run(a, cfg: dict | None = None) -> None:
     if part is not None:
         why = draft.stale(part, state)
         if why is not None:
-            raise Refused(f"{why}：重新起草、摆一道新题，他点了「好」再写")
+            raise Refused(f"{why}：照现在的定义重新起草、摆一道新题，他点了「好」再写")
     _print_changes(old, new)
     try:
         ledger = draft.ledger_of(a.mapping)
@@ -176,7 +176,7 @@ def run(a, cfg: dict | None = None) -> None:
         if others:
             print("== 同一道题里的另外几处 ==")
             print("\n".join(f"- {p}" for p in others))
-            raise Refused("同一道题里另有写不了的（见上）：几处是他一起点的「好」，都写得了才写；重新起草、摆一道新题")
+            raise Refused("同一道题里另有写不了的（见上）：几处是他一起点的「好」，都写得了才写；照现在的定义把几处重新起草、摆一道新题")
     if not a.write:
         print("（只是预览。" + ("核对都过了，加 --write 写入）" if part is not None else
                                "核对过了就照 references/between-rounds.md「写进定义」摆成起草题，他点了「好」再带 --question 写）"))

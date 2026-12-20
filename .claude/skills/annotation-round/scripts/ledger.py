@@ -69,7 +69,8 @@ import yaml
 
 REREAD = "规则：上下文压缩过或记不清时，重读 .claude/skills/annotation-round/SKILL.md 与 references/ledger.md"
 TELL = ("当场一句话告诉他：这句记成了什么、挂在哪个特征下、盖掉了哪句（或页面上的更晚、仍以页面为准）；"
-        "他说不对就改回（{undo}）")
+        "他说不对就改回（unsay）")
+TELL_TODO = "当场一句话告诉他：记下了要做什么、什么时候做；他说不对就拿掉（todo rm）"
 WRITES = ("say", "unsay", "todo", "cond", "reading", "judge", "unjudge", "tag", "untag", "rename", "snapshot")
 
 
@@ -335,11 +336,11 @@ def run(a, cfg: dict | None = None) -> str:
         page = {**L.page_values(read, a.pattern), **(L.page_sample_values(read, a.pattern) if a.kind == "sample" else {})}
         said = L.say(path, places, a.value, a.quote, at=a.at, extra={k: v for k, v in extra.items() if v is not None},
                      page=page, question_types=qt, features=fids, evidence=evidence, **kw)
-        return said + "\n" + TELL.format(undo="unsay")
+        return said + "\n" + TELL
     if a.cmd == "todo":
         if a.todo_cmd == "add":
             return L.add_todo(path, a.what, a.quote, a.when, at=a.at, question=a.question, feedback=a.feedback,
-                              single_task=a.single_task, **kw) + "\n" + TELL.format(undo="todo rm")
+                              single_task=a.single_task, **kw) + "\n" + TELL_TODO
         return L.remove_todo(path, a.tid, **kw)
     if a.cmd == "cond":
         if a.remove:

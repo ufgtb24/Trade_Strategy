@@ -455,16 +455,20 @@ def test_resume_row4_no_app_yet(env):
     revision.start_round("p", R, no_app=True, cfg=env.cfg, registry=_registry({}))
     c = _resume(env, R, _registry({})).conclusion
     assert c.startswith("续跑第 2 步（出题中）：已定格") and c.endswith(NO_APP)
+    assert "不挑图,只问方向题" in c and "接着挑图" not in c      # 没有买点可挑
     round_step.record(R, round_step.ASKED, machine="pc")
     c = _resume(env, R, _registry({})).conclusion
-    assert c.startswith("停在第 3 步（答题）：") and c.endswith(NO_APP)
+    assert c.startswith("停在第 3 步（答题）：这一轮没有要他先答的题,不用等他") and c.endswith(NO_APP)
+    placed(R.parent.parent, "p", {"symbol": "AAA", "date": D[10], "unannotated": False, "round": R.stem}, machine="pc")
+    assert "等他说「答完了」「先改吧」" in _resume(env, R, _registry({})).conclusion
     env.write_mapping()                                   # 第一版 app 建好了,快照还没写
-    assert _resume(env, R).conclusion.startswith("先补写快照：ledger.py p snapshot ")
+    c = _resume(env, R).conclusion                        # 没有「写之前的原样」可存:账本是这一轮才有的
+    assert c.startswith("先补写快照：ledger.py p snapshot ") and "--save-before" not in c
     env.write_mapping(session={"snapshot": json.loads(R.read_text(encoding="utf-8"))["snapshot"]})
     assert _resume(env, R).conclusion.endswith(";注意:还没到改版,第一版 app 却已经建出来了,先弄清是谁建的")
     round_step.record(R, round_step.ANSWERED, machine="pc")
     c = _resume(env, R).conclusion
-    assert c.startswith("续跑第 4 步（改版中）：从读回回答接着改") and \
+    assert c.startswith("续跑第 4 步（改版中）：照他的样本、定义和答了的题接着建第一版 app") and \
         c.endswith(";第一版 app 已经建出来,对照答了的题、他放的样本和说的定义看建得对不对")
 
 
@@ -508,7 +512,7 @@ def test_resume_follows_recorded_step(frozen):
     _junk_plan(R)
     op = _resume(env, R)
     assert op.conclusion == (f"续跑第 2 步（出题中）：已定格,从读齐输入接着挑图、出题(这一轮已摆 0 道,摆过的不重摆;还没摆的"
-                             f"摆之前先过事实核对);题摆好、开轮那条消息发出后记 round_step.py asked {R}")
+                             f"摆之前先过事实核对);题摆好先记 round_step.py asked {R},再照它打印的写开轮那条消息")
     assert "这一轮的记号:还没记过(第 2 步,共 4 步)" in op.basis
     rounds = R.parent.parent
     placed(rounds, "p", {"symbol": "AAA", "date": D[10], "unannotated": False, "round": R.stem}, machine="pc")
@@ -519,7 +523,8 @@ def test_resume_follows_recorded_step(frozen):
     env.app.ver = json.loads(R.read_text(encoding="utf-8"))["app_ver"]
     round_step.record(R, round_step.ASKED, machine="pc")
     op = _resume(env, R)
-    assert op.conclusion == ("停在第 3 步（答题）：题已摆好,这个 pattern 还有 2 道没答;没有要你做的,等他说「答完了」「先改吧」,"
+    assert op.conclusion == ("停在第 3 步（答题）：题已摆好,这个 pattern 还有 2 道没答;开轮那条消息还没发的,重跑 "
+                             f"round_step.py asked {R}、照它打印的补发;发过了就没有要你做的,等他说「答完了」「先改吧」,"
                              f"再记 round_step.py answered {R}")
     assert "答题那一块:这个 pattern 还摆着 2 道没答;这一轮摆过 1 道" in op.basis
     round_step.record(R, round_step.ANSWERED, machine="pc")
@@ -528,12 +533,13 @@ def test_resume_follows_recorded_step(frozen):
     env.app.ver = "bbbbbbbbbbbbbbbb"
     assert _resume(env, R).conclusion.endswith(";app 已经改过(指纹变了)")
     round_step.record(R, round_step.REVISED, machine="pc")
-    assert _resume(env, R).conclusion.startswith(f"续跑第 4 步末尾（改版中）：app 已改完、账已记,跑交还前的检查(check.py handback {R})")
+    assert _resume(env, R).conclusion.startswith(f"续跑第 4 步末尾（改版中）：app 已改完、账已记、说明已贴,跑交还前的检查(check.py handback {R})")
 
 
 def test_resume_says_the_round_does_only_one_thing(frozen):
-    """只改切法、只调参的一轮中途续跑:每一步的结论都写明这一轮只做什么;出题那一步说不挑图、不加新题,不像平常的一轮
-    那样叫会话接着挑图。平常的一轮不写。"""
+    """只改切法、只调参的一轮中途续跑:每一步的结论都写明这一轮只做什么;出题那一步说不挑图、不加新题,改版那一步说答了的题
+    留到下一轮,不像平常的一轮那样叫会话接着挑图、照答了的题改 app。这一轮没摆新题的,停在答题那一步也不叫等他。平常的
+    一轮不写。"""
     env, R = frozen.env, frozen.R
     plain = json.loads(R.read_text(encoding="utf-8"))
     for task, word in (("cut", "只改切法"), ("tuning", "只调参")):
@@ -544,7 +550,12 @@ def test_resume_says_the_round_does_only_one_thing(frozen):
         assert f"——续跑第 2 步（出题中）：这是{word}的一轮" in _open(env).conclusion
     for mark in (round_step.ASKED, round_step.ANSWERED, round_step.REVISED):
         round_step.record(R, mark, machine="pc")
-        assert ";这是只调参的一轮,照 " in _resume(env, R).conclusion, mark
+        c = _resume(env, R).conclusion
+        assert "这是只调参的一轮,照 " in c, mark
+        if mark == round_step.ASKED:
+            assert "没有要他先答的题,不用等他" in c and "等他说" not in c
+        if mark == round_step.ANSWERED:
+            assert "留到下一轮" in c and "从读回回答接着改" not in c
     R.write_text(json.dumps(plain, ensure_ascii=False), encoding="utf-8")
     assert "的一轮,照 " not in _resume(env, R).conclusion
 

@@ -39,7 +39,8 @@ path2_web/annotation/questions.py 的模块说明里;这里只是外壳。
     不过就不摆。--transcript 是核「对话 <日期>「原话」」出处的对话记录(可给几次;这次对话的记录自动带上),
     摆下的题记着它们,写的时候再核一遍。
   · 逐天题(day)不在这里摆:用 days.py ask(材料照标注备齐,不带推荐)。
-  · --rank:要紧程度,1 最要紧(缺省 1);--round:哪一轮摆的(round 文件名去掉 .json),两轮之间摆的不带。
+  · --rank:要紧程度,1 最要紧(缺省 1);--round:哪一轮摆的(round 文件名去掉 .json;
+    缺省是开着的那一轮),两轮之间摆的不带。
 - open:列这个 pattern 还没答的题(页面上摆着的就是它们),按页面上的先后。
 - answers:列这个 pattern 已答的题与现在的作答:是 / 不是(这一天 / 这一族 / 拖成的一段、别的毛病)、选了哪个选项
   (连同选项原文)、起草题的好 / 不好、逐天题的还带 / 不带、不问了、先放着,附的话,时刻(到秒)与机器名。答「不是」的那条在页面侧栏里是一条反馈,他可能
@@ -97,7 +98,7 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("--mapping", action="append", default=[], metavar="PATTERN=FILE",
                    help="起草题:核「账本 …」出处时直接给某个 pattern 的 mapping 文件(试跑用)")
     p.add_argument("--rank", type=int, default=1, help="要紧程度,1 最要紧")
-    p.add_argument("--round", help="哪一轮摆的(round 文件名去掉 .json)")
+    p.add_argument("--round", help="哪一轮摆的(round 文件名去掉 .json;缺省是这个 pattern 开着的那一轮,两轮之间不记)")
     p.add_argument("--hold", metavar="稿", help="该不该买的题与选择题:不摆,写成稿交给事实核对")
     p.add_argument("--from", dest="from_hold", metavar="稿", help="照这份核过的稿摆(配 --factcheck)")
     p.add_argument("--factcheck", action="append", default=[], metavar="结果",
@@ -296,6 +297,9 @@ def main(argv=None) -> int:
     from path2_web.config import load_config, rounds_dir, with_annotation_dir
     cfg = load_config()
     rounds = Path(a.rounds_dir).resolve() if a.rounds_dir else rounds_dir(cfg)
+    if a.cmd == "place" and a.round is None:      # 题上没记轮次的不算这一轮摆的:开轮那条消息、页面上的数都会少算
+        from path2_web.annotation.round_step import open_rounds
+        a.round = next((f.stem for f in reversed(open_rounds(rounds, a.pattern))), None)
     if a.cmd == "place" and a.from_hold:
         return _place_held(a, cfg, rounds, Q)
     if a.cmd == "place" and a.type == "draft":

@@ -108,6 +108,11 @@ def test_flips_take_dialog_samples_with_freeze_time_ledgers(env):
     d = VD.compare("p", R2, cfg=env.cfg, registry=env.registry)
     assert any("上一轮的定格前原样找不到" in h for h in d.head)
 
+    rnd = json.loads(R1.read_text(encoding="utf-8"))                         # 上一轮定格时还没有 app:那时没有账本,不是找不到
+    R1.write_text(json.dumps({**rnd, "app_id": None}, ensure_ascii=False), encoding="utf-8")
+    d = VD.compare("p", R2, cfg=env.cfg, registry=env.registry)
+    assert not any("定格前原样找不到" in h for h in d.head)
+
 
 def test_flips_read_a_legacy_previous_ledger(env):
     """上一轮的定格前原样是旧格式(上线后第一轮就是这样):旧格式没有对话样本,这一轮定格前就有的对话样本都算新说的。"""

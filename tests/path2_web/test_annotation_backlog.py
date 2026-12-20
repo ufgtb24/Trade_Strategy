@@ -579,6 +579,61 @@ def test_due_index_by_kind():
 
 
 # ───────────────────────── 命令行 ─────────────────────────
+def test_first_round_without_an_app_can_be_handed_back(env):
+    """还没有 app 的新 pattern 第一轮,从定格走到交还:定格时没有账本、也就没有「定格前的原样」;建好第一版、照自查打印的
+    命令写上快照(写之前已经记过一条条件也一样),记好账,交还那几句存得下。下一轮照常定格、比得出这一轮改了什么。"""
+    from path2_web.annotation import round_checks as RC
+    _save(env, _fb("f-pc-1", "AAA", DAY))
+    R = env.round("p/2026-12-14-1.json")
+    R.parent.mkdir(parents=True, exist_ok=True)
+    none = type(env.registry)(ids=lambda: [], get=lambda a: None)
+    _rnd, msg = L.freeze_round(P, R, no_app=True, cfg=env.cfg, registry=none)
+    assert "还没有 app" in msg and not L.before_path(R).exists()
+    _setup(env)                                                      # 建好第一版 app 和 mapping
+    _cond("f-pc-1")
+    own = lambda: RC.self_check(P, R, run_tests=lambda d: (True, "ok"), run_look=None, cfg=env.cfg,  # noqa: E731
+                                registry=env.registry)
+    said = next(x for x in own().info if "快照还没写进账本" in x)
+    assert "--save-before" not in said and f"ledger.py p snapshot {R}" in said
+    L.write_round_snapshot(R, _mfile())
+    assert not any("快照" in x for x in own().info)
+    f = B.gather(P, R, cfg=env.cfg, registry=env.registry)
+    assert set(f.touched_in(0)) == {"f-pc-1"}     # 记下的都算这一轮新加的
+    out = _check(env, R, handback=SAID)
+    assert out.ok and out.saved is not None, out.problems
+    R2, _ = _freeze(env, "2026-12-14-2")
+    assert L.before_path(R2).is_file()
+    assert set(B.gather(P, R2, cfg=env.cfg, registry=env.registry).touched_in(0)) == {"f-pc-1"}
+
+
+def test_missing_copy_of_the_mapping_says_what_to_do(env):
+    """有 app 的一轮,定格前存下的 mapping 原样丢了:拦,说清从哪找回、不拿现在的顶替、找不回怎么办。"""
+    _setup(env)
+    R, _ = _freeze(env, "2026-12-14-1")
+    L.before_path(R).unlink()
+    out = _check(env, R)
+    assert _has(out.problems, "2026-12-14-1.mapping-before.yaml", "找回", "不拿现在的顶替", "告诉用户")
+
+
+def test_only_round_leaves_other_todos_and_moved_out_places_for_later(env):
+    """只做一件事的一轮:定格打印里,上一轮挪出来的、不是这件事的到期待办都说留到下一轮(平常的一轮说照常做);交还前的
+    检查只提这件事的待办。"""
+    bl = {"single_task": "cut", "due": ["t-1", "t-2"], "carried": [f"AAA {DAY}"]}
+    todos = [{"id": "t-1", "when": "next", "what": "改切法", "single_task": "cut"},
+             {"id": "t-2", "when": "next", "what": "再问派发"}]
+    lines = B.opening_lines(bl, todos)
+    assert _has(lines, "t-1", "就是这一轮做的那件事") and _has(lines, "t-2", "不是这一轮的事,留到下一轮")
+    assert _has(lines, f"回来了:AAA {DAY}", "这一轮不碰,下一轮接着列回来") and not _has(lines, "照常做")
+    plain = B.opening_lines({**bl, "single_task": None}, todos)
+    assert _has(plain, "t-2", "这一轮开头做掉") and _has(plain, f"回来了:AAA {DAY}", "照常做")
+    _setup(env)
+    L.add_todo(_mfile(), "改切法", "按最高价切", "next", single_task="cut")
+    L.add_todo(_mfile(), "再问派发", "下轮再说", "next")
+    R, _ = _freeze(env, "2026-12-14-1", only="freeze")
+    todo = _check(env, R).todo
+    assert _has(todo, "待办 t-1", "这一轮到期") and not _has(todo, "待办 t-2")
+
+
 def test_question_end_command_checks_the_quote(env, tmp_path, capsys):
     """question_end.py superseded:原话在标注那条记录里逐字找得到才写;找不到打印「没写」、以 1 退出。replaced 照写。"""
     from importlib import import_module

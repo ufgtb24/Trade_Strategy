@@ -245,11 +245,43 @@ def test_cli_open_lists_every_open_round_and_waits(rounds, monkeypatch, capsys):
     assert slept == [cli.POLL] * 2 and capsys.readouterr().out == "没有开着的轮\n"
 
 
-def test_cli_records_and_shows(rounds, monkeypatch, capsys):
+def _cli_config(rounds, tmp_path, monkeypatch):
+    """命令行读的配置换成临时的:轮次目录、标注目录都不碰仓库里的。"""
     import path2_web.config as config
-    cli = _script()
+    adir = tmp_path / "annotations"
+    adir.mkdir()
     monkeypatch.setattr(config, "load_config", lambda: {**config.DEFAULT_CONFIG, "machine": "pc",
-                                                       "rounds_dir": str(rounds)})
+                                                       "rounds_dir": str(rounds), "annotation_dir": str(adir)})
+
+
+def test_asked_says_who_waits_for_whom(rounds, tmp_path, monkeypatch, capsys):
+    """出题完的打印:一道没答的题都没有,不叫等他;只改切法的一轮只数这一轮新摆的,别的题答了留到下一轮——没新摆的也不
+    叫等他。"""
+    _cli_config(rounds, tmp_path, monkeypatch)
+    cli = _script()
+
+    def asked(name, task=None):
+        R = _round(rounds, name)
+        if task:
+            rnd = json.loads(R.read_text(encoding="utf-8"))
+            R.write_text(json.dumps({**rnd, "backlog": {"single_task": task}}), encoding="utf-8")
+        assert cli.main(["asked", str(R)]) == 0
+        return R, capsys.readouterr().out
+    R, out = asked("2026-12-14-1")
+    assert "\n没有要他先答的题：不用等他，接着记 answered 往下做\n" in out and S.HIS_TURN not in out
+    placed(rounds, P, {"symbol": "AAPL", "date": "2024-03-08", "unannotated": False, "round": R.stem}, machine="pc")
+    _hand_back(R)
+    R, out = asked("2026-12-14-2", "cut")
+    assert "没有要他先答的题；这一轮只改切法，页面上别的 1 道照摆，答了留到下一轮改：不用等他" in out and S.HIS_TURN not in out
+    placed(rounds, P, {"symbol": "AAPL", "date": "2024-03-11", "unannotated": False, "round": R.stem}, machine="pc")
+    assert cli.main(["asked", str(R)]) == 0
+    out = capsys.readouterr().out
+    assert "这一轮新摆 1 道，全答完大约 0.1 小时" in out and "别的 1 道照摆，答了留到下一轮改" in out and S.HIS_TURN in out
+
+
+def test_cli_records_and_shows(rounds, tmp_path, monkeypatch, capsys):
+    _cli_config(rounds, tmp_path, monkeypatch)
+    cli = _script()
     assert cli.main(["opened", P]) == 0
     out = capsys.readouterr().out
     assert out.startswith(f"记下：{P} 开轮,第 2 步,共 4 步(出题中,该你)") and cli.RELOAD in out

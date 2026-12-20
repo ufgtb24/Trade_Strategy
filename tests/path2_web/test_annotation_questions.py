@@ -268,6 +268,26 @@ def test_cli_place_open_answers(tmp_path, capsys):
     assert "还没答的题 0 道" in capsys.readouterr().out
 
 
+def test_cli_place_takes_the_open_round_by_default(tmp_path, capsys):
+    """摆题不给 --round:有开着的一轮就记它,两轮之间不记;给了的照给的记。"""
+    cli = _cli()
+    rounds = tmp_path / "rounds"
+    hold = tmp_path / "x.json"
+
+    def rnd(*extra):
+        assert cli.main(["place", "new_step", "--symbol", "AAPL", "--date", "2024-03-08", "--rounds-dir", str(rounds),
+                         "--hold", str(hold), *extra]) == 0, capsys.readouterr().out
+        return json.loads(hold.read_text(encoding="utf-8"))["content"].get("round")
+    assert rnd() is None
+    R = rounds / "new_step" / "2026-12-14-1.json"
+    R.parent.mkdir(parents=True)
+    R.write_text(json.dumps({"format": "path2_web.revision_round/1", "pattern": "new_step", "app_id": "new_step",
+                             "snapshot": {"seen": {}, "samples": [], "at": "2026-12-14"}}), encoding="utf-8")
+    assert rnd() == "2026-12-14-1" and rnd("--round", "2026-12-01-3") == "2026-12-01-3"
+    R.with_name("2026-12-14-1.handback.md").write_text("改了 1 处。\n", encoding="utf-8")
+    assert rnd() is None
+
+
 def test_cli_choice_questions(tmp_path, capsys):
     """选择题:摆一道不带图的、一道带图的 → open 列出题型中文名、题面、选项与推荐;页面写进「选了 b」→ answers 读回
     选项键与原文;少了推荐以 1 退出;--unannotated 只给该不该买的题。每种题型命令里都有中文名。"""

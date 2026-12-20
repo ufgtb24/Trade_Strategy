@@ -49,7 +49,6 @@ uv run python .claude/skills/annotation-round/scripts/days.py apply <R> <结果�
 
 分份派的几份一起给。
 
-- 拒写的重新备材料重派，不手改结果文件。
 - 判的不逐格复核、不改方向：它单列显示，他随时能改判。你看图觉得哪一格判错了，`ledger.py <P> unjudge` 拿掉、用 `days.py ask <R> <反馈编号> <日期>` 出成题问他，不改成相反的方向。
 
 ## 摆题、贴说明被拒时

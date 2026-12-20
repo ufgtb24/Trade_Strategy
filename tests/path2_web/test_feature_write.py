@@ -265,7 +265,7 @@ def test_edit_on_page_after_drafting_is_not_overwritten(ann, tmp_path):
                                  store.read_annotations(ann)["revs"]["feature"]["w-pc-1"])])
     before = _files(ann)
     code, out = _run(ann, "底部平稳", path, *args)
-    assert code == 1 and "又改过" in out and _files(ann) == before
+    assert code == 1 and "又改过" in out and "照现在的定义重新起草" in out and _files(ann) == before
     assert _feature(ann, "w-pc-1")["definition"] == page
 
 

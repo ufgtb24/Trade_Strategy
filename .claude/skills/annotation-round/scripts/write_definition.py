@@ -113,7 +113,7 @@ def _run(argv, cfg) -> int:
     if part is not None:
         why = draft.stale(part, r["state"])
         if why is not None:
-            print(f"没写：{why}：重新起草、摆一道新题，他点了「好」再写")
+            print(f"没写：{why}：照现在的定义重新起草、摆一道新题，他点了「好」再写")
             return 1
         transcripts = draft.transcripts_for(q, a.transcript)
         try:
@@ -132,7 +132,7 @@ def _run(argv, cfg) -> int:
         if others:
             print("== 同一道题里的另外几处 ==")
             print("\n".join(f"- {p}" for p in others))
-            print("没写：同一道题里另有写不了的（见上）：几处是他一起点的「好」，都写得了才写；重新起草、摆一道新题")
+            print("没写：同一道题里另有写不了的（见上）：几处是他一起点的「好」，都写得了才写；照现在的定义把几处重新起草、摆一道新题")
             return 1
     done = rewrite(cur, new)
     if done.kept:
