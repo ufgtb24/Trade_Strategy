@@ -155,6 +155,11 @@ afterEach(() => {
   useFeedbackStore().$dispose()
 })
 
+/** 日期范围的悬停(还没存时;改已存的后面再写怎么改) */
+const SPAN_EN = 'start – end: the app should not buy on any day in this range; if only some days are wrong, cover only those. '
+  + 'If a later app stops buying on part of it, no need to shorten it. Which part of the chart your reason is about goes in '
+  + 'nodes or stretch'
+
 describe('FeedbackPanel · 样子', () => {
   it('新范围:页头写股票、范围、target;一打开就有 nodes 与 note 两行和 save,没有答案按钮、没有 dag;不抢焦点', async () => {
     const { fb } = await setup()
@@ -181,7 +186,7 @@ describe('FeedbackPanel · 样子', () => {
     expect(w!.text()).not.toMatch(/answer|off_pattern|\bneg\b|dag/)
     // 新拖的还没存:日期范围的悬停不写「怎么改起止」
     expect(w!.get('[data-testid="feedback-span"]').attributes('title'))
-      .toBe("start – end: the app's buy points in this range are what this feedback is about")
+      .toBe(SPAN_EN)
     expect(document.activeElement).toBe(document.body)                       // 打开时不抢焦点,光标也不进 note
     // 按钮按下不夺焦点
     const btn = w!.findAll('[data-testid="feedback-node"]')[0].element
@@ -190,28 +195,40 @@ describe('FeedbackPanel · 样子', () => {
     expect(md.defaultPrevented).toBe(true)
   })
 
-  it('固定文字的悬停:nodes 说点它是什么意思,stretch 说这里挂的是现象时段、不是 node,lines 说一行一行写、至少一行有字', async () => {
+  it('固定文字的悬停:nodes 先列想说哪一种就用哪个操作,stretch 说什么时候用它、不是 node,lines 说一行一行写、至少一行有字', async () => {
     const { fb } = await setup()
     fb.open(RANGE)
     await mountPanel()
     const keys = w!.findAll('.fb-kv > .ann-k')
-    expect(keys[0].attributes('title')).toBe("every node of the app, in band order: click one to put it on the current "
-      + "line's 行首 (whether or not it already has text; for a new line use Shift+Enter or +line), click again to take it off; "
-      + 'a line may carry several nodes, or none if it is not about any one node or you cannot tell')
-    expect(keys[1].attributes('title')).toBe('what goes on a line from here is a 现象时段, not a node: on which days '
-      + 'the thing the line describes happened, without saying how any node is cut')
+    /** nodes 的悬停里「想说什么 → 用哪个操作」那几行,只取操作 */
+    const ways = () => keys[0].attributes('title')!.split('\n').filter(l => l.startsWith('- ')).map(l => l.split(' → ')[1] ?? l)
+    expect(ways()).toEqual([
+      'click its node; leave the dates that show up alone (mostly a where)',
+      'click both nodes onto one line (mostly the relation between them)',
+      'click its node, then move the date that shows up (the detector; read what that date says first: an end that follows the '
+        + 'buy point means something else)',
+      'click its node, then deny (the detector)',
+      '+stretch, then drag those days; if they all lie in one segment you may put its node on too',
+      'node or no node, both fine; you cannot tell which',
+    ])
+    expect(keys[0].attributes('title')).toContain("click one to put it on the current line's 行首")
+    expect(keys[1].attributes('title')).toMatch(/^stretch: for when what your reason is about happened only on certain days/)
+    expect(keys[1].attributes('title')).toContain('without saying how any node is cut')
     expect(keys[2].attributes('title')).toBe('what is wrong with buying here, in your own words, one line per point; '
-      + 'at least one line needs text. Enter saves; Shift+Enter or +line starts a new line')
+      + 'at least one line needs text. Points about different segments go on different lines, each with its own node or stretch; '
+      + 'a comparison of two segments is one line with both nodes. '
+      + 'Enter saves; Shift+Enter or +line starts a new line')
     tipLang.value = 'zh'
     try {
       await nextTick()
-      expect(keys[1].attributes('title')).toBe('这里给一行挂的是现象时段，不是 node：说这一行讲的事出在哪几天，'
-        + '不表态任何 node 怎么切')
+      expect(keys[0].attributes('title')!.split('\n').filter(l => l.startsWith('- '))).toHaveLength(6)
+      expect(keys[1].attributes('title')).toBe('stretch：理由讲的走势只出在某几天、和 app 怎么分段无关时用它（不是说哪几天不该买，'
+        + '那个看最上面的日期）；挂上的是现象时段，不是 node，不表态任何 node 怎么切。想说别的，看上面 nodes 的说明')
     } finally { tipLang.value = 'en' }
     expect(w!.get('[data-testid="feedback-note"]').attributes('placeholder')).toBe('required')
   })
 
-  it('node 按钮:拓扑里的全部 node,文字 = node 名 + 特征名,悬停写 mapping 原话;点上挂到当前行行首、块写这一处 app 切的起止,一行可挂几个;点上或点掉后光标进那一行', async () => {
+  it('node 按钮:拓扑里的全部 node,文字 = node 名 + 特征名,悬停写点它是在说什么、再写 mapping 原话;点上挂到当前行行首、块写这一处 app 切的起止,一行可挂几个;点上或点掉后光标进那一行', async () => {
     const { fb } = await setup()
     fb.open(RANGE)
     await mountPanel()
@@ -219,19 +236,23 @@ describe('FeedbackPanel · 样子', () => {
     expect(btns().map(s => s.attributes('data-node'))).toEqual(['plateau', 'step', 'today'])
     expect(btns()[1].text()).toBe('step一步')
     expect(btns()[1].find('.ann-biz').text()).toBe('一步')
-    expect(btns()[0].attributes('title')).toBe('整体都不像')
-    expect(btns()[1].attributes('title')).toBe('旧平台里的那一步')
+    const says = (n: string) => `${n}: click to say the current line is about the chart in ${n}; `
+      + 'this says nothing about whether the app cut it right'
+    expect(btns()[0].attributes('title')).toBe(`${says('plateau')}\n整体都不像`)
+    expect(btns()[1].attributes('title')).toBe(`${says('step')}\n旧平台里的那一步`)
     const note = w!.get('[data-testid="feedback-note"]').element
     expect(document.activeElement).toBe(document.body)
     await btns()[1].trigger('click')
     await flushPromises()
     expect(fb.panel?.lines[0].nodes).toEqual([STEP_BLOCK])
     expect(btns()[1].classes()).toContain('on')
+    expect(btns()[1].attributes('title')).toBe('step: the current line is about it; click again to take it off\n旧平台里的那一步')
     expect(document.activeElement).toBe(note)                               // 点上:光标进那一行
     const blocks = () => w!.findAll('[data-testid="feedback-head-block"]')
     expect(blocks().map(b => [b.attributes('data-node'), b.find('.ln-dates').text()])).toEqual([['step', '01-06→01-06']])
     expect(blocks()[0].findAll('button').map(x => x.text())).toEqual(['dates', 'deny'])   // 收起日期、否认;反馈上不新补认
-    expect(blocks()[0].attributes('title')).toBe("step: the app's segments here\n2025-01-06")
+    expect(blocks()[0].attributes('title')).toBe('you say: this line is about the chart in step; nothing about whether the app '
+      + "cut it right\nstep: the app's segments here\n2025-01-06")
     await btns()[2].trigger('click')                                        // 光标在原话里不妨碍接着挂
     expect(heads(fb)).toEqual(['step', 'today'])
     ;(document.activeElement as HTMLElement).blur()
@@ -365,13 +386,13 @@ describe('FeedbackPanel · 样子', () => {
     expect(w!.findAll('[data-testid="feedback-node"].on')).toHaveLength(0)
     expect(document.activeElement).toBe(document.body)
     expect(w!.get('[data-testid="feedback-span"]').attributes('title')).toBe(
-      "start – end: the app's buy points in this range are what this feedback is about. To change it: turn on feedback "
-      + "(Shift+F), then drag the left or right edge of this feedback's band")
+      `${SPAN_EN}. To change it: turn on feedback (Shift+F), then drag the left or right edge of this feedback's band`)
     try {                                                                    // 切到中文:悬停随之换成中文版,没有拼坏的
       tipLang.value = 'zh'
       await nextTick()
       expect(w!.get('[data-testid="feedback-span"]').attributes('title')).toBe(
-        '起 – 止：这条 feedback 说的是 app 在这段日子里的 buy point。要改它：点亮 feedback（Shift+F），'
+        '起 – 止：app 在这段日子里哪天买都不对；只有其中几天不对，就只圈那几天。以后的 app 在其中一部分日子不买了，也不用改短。'
+        + '理由讲的是哪一段走势，在 nodes 或 stretch 里说。要改它：点亮 feedback（Shift+F），'
         + '再拖这条 feedback 的竖带的左边或右边')
       expect(w!.get('[data-testid="feedback-pos-inside"]').attributes('title'))
         .toBe('这只股票上当前 pattern 的一个 positive sample 落在这段里；照样可以存')

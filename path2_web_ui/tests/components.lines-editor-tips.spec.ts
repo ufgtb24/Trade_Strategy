@@ -110,6 +110,38 @@ describe('行首日期的来历', () => {
   })
 })
 
+describe('行首一块、一头日期在说什么', () => {
+  const SEEN2 = [['2023-01-18', '2023-01-20'], ['2023-01-18', '2023-01-23']] as [string, string][]
+  const at = (h: Partial<HeadView>, o: { seen?: [string, string][]; single?: boolean } = {}) => {
+    w?.unmount()
+    w = mount(LinesEditor, { attachTo: document.body, props: {
+      lines: [{ text: '拖太久', nodes: [{ node: 'plat', seen: o.seen ?? SEEN2, ver: 'v1', seen_from: 'hit' }] }] as any,
+      cur: 0, ops: OPS, tid: 't', headOps: HEAD_OPS, single: o.single ?? false,
+      heads: [[head({ start: end('app', '2023-01-18', '2023-01-18'), end: end('app', null, '2023-01-20'), ...h })]] } })
+    return { block: w.get('[data-testid="t-head-block"]').attributes('title')!.split('\n')[0],
+             dates: w.findAll('[data-testid="t-head-date"]').map(x => x.attributes('title')!) }
+  }
+
+  it('块的第一句跟着他的标法走:只挂着、拨过、认可、否认各说一件事', () => {
+    expect(at({}).block).toBe('you say: this line is about the chart in plat; nothing about whether the app cut it right')
+    expect(at({ end: end('moved', '2023-01-19', '2023-01-20') }).block).toBe('you say: plat should run over the dates you moved it to')
+    expect(at({ start: end('agree', '2023-01-18', '2023-01-18') }).block).toBe('you say: the app cuts the end marked agree right')
+    expect(at({ deny: true, dialable: false }).block).toBe('you say: no plat should be here')
+  })
+  it('买点 node、cut 面板(single)的块不写这一句', () => {
+    expect(at({ buy: true, deny: null, dialable: false }).block).toBe("plat: the app's segments here")
+    expect(at({}, { single: true }).block).toBe("plat: the app's segments here")
+  })
+  it('结束那一头在几个 hit 里不同一天:多写一句「如果它跟着 buy point 走」拨早了是什么意思;拨过之后照样写;开始那头、同一天的不写', () => {
+    const follows = /If it simply follows the buy point/
+    const r = at({}).dates
+    expect(r.map(t => follows.test(t))).toEqual([false, true])
+    expect(r.map(t => t.includes('the app cut this end wrong'))).toEqual([true, true])      // 一般的意思两头都写
+    expect(follows.test(at({ end: end('moved', '2023-01-19', '2023-01-20') }).dates[1])).toBe(true)
+    expect(at({}, { seen: [['2023-01-18', '2023-01-20']] }).dates.some(t => follows.test(t))).toBe(false)
+  })
+})
+
 describe('LinesEditor 的悬停说明两版', () => {
   it.each([null, 0])('每种控件在 en、zh 下都有说明,没有拼坏;两版不同(重拖第 %s 行)', async (redrag) => {
     mountEditor(redrag)
@@ -136,11 +168,13 @@ describe('LinesEditor 的悬停说明两版', () => {
     const groups = () => w!.findAll('[data-testid="t-head-groups"]').map(x => x.attributes('title'))
     const add = () => w!.findAll('[data-testid="t-head-add"]').map(x => x.attributes('title'))
     const stretch = () => w!.findAll('[data-testid="t-head-stretch"]').map(x => x.attributes('title'))
-    expect(deny()).toBe('deny: this 事件 should not be here at all (only that; its dates stay as the app cuts them). '
-      + 'To say it should not count on its own but belong to the one before, move the end of the block before it over '
-      + 'this one instead. Click again to take the deny back')
-    expect(dates()[0]).toBe("start: yours 2025-01-07; the app's day here 2025-01-06\nclick a date, then wheel or ↑ / ↓ "
-      + "to move it one bar (Shift: 5); Space: the app cuts this end right (agree); Backspace: back to the app's day")
+    expect(deny()).toBe('deny: this 事件 should not be here at all: the app took something else for it. Click again to take the '
+      + 'deny back\nNot for these: it is there and only looks bad → no deny, say so in words; it is there and only starts or ends on '
+      + 'the wrong day → move that date; it should not count on its own but belong to the one before → move the end of the block '
+      + 'before it over this one instead (the same node, one time earlier)')
+    expect(dates()[0]).toBe("start: yours 2025-01-07; the app's day here 2025-01-06\nmoved: the app cut this end wrong, it should "
+      + 'be on your day; left alone: nothing said about it (no need to agree on purpose)\nclick a date, then wheel or ↑ / ↓ '
+      + "to move it one bar (Shift: 5); Space: the app cuts this end right (agree); Backspace: take it back to the app's day")
     expect(groups()).toEqual(['2 事件 groups of step here; bound to group 2. Click to bind the next one',
       '3 事件 groups of plat here; bound to none of them (taken from an earlier app). Click to bind the next one'])
     expect(add()).toEqual(['add: one step should be here. Click again to take it back',
@@ -149,18 +183,21 @@ describe('LinesEditor 的悬停说明两版', () => {
       'add: one step should be here. Click, then drag a span on the 主图 for its dates (a click is one day), or press Esc '
       + 'to leave it without dates'])
     expect(stretch()[1]).toBe('stretch: the thing this line describes happened on these days; it says nothing about '
-      + 'how any node is cut (2025-01-03 → each buy point)\n引用 are read against the 现象时段; whole-span 引用 against the node')
+      + 'how any node is cut (2025-01-03 → each buy point)\n引用 are read against the 现象时段; whole-span 引用 against the node '
+      + '(like how long it took)')
     tipLang.value = 'zh'
     await nextTick()
-    expect(deny()).toBe('deny：这个事件根本不该出现在这里（只说这一点；它的日期仍按 app 切出来的为准）。如果想说它不该单独算、'
-      + '而该并进前一个，就把它前面那个块的结束那一头拨过来盖住它。再点一次撤回 deny')
-    expect(dates()[0]).toBe('start：你的 2025-01-07；app 在这里的那天 2025-01-06\n点一下日期，再滚轮或 ↑ / ↓ 拨一根'
-      + '（Shift：一次 5 根）；Space：app 这一头切得对（agree）；Backspace：回到 app 的那天')
+    expect(deny()).toBe('deny：这个事件根本不该出现在这里，是 app 把别的走势认成了它。再点一次撤回 deny\n'
+      + '下面几种不要点它：有它、只是走势不好 → 写在话里就行；有它、只是开头或结尾不对 → 拨那个日期；'
+      + '不该单独算、该并进前一次 → 把前一次那块（同一个 node，更早的那一次）的结束那一头拨过来盖住它')
+    expect(dates()[0]).toBe('start：你的 2025-01-07；app 在这里的那天 2025-01-06\n拨了：说 app 把这一头切错了，该在你拨到的那天；'
+      + '不动：没表态（也不用特意 agree）\n点一下日期，再滚轮或 ↑ / ↓ 拨一根'
+      + '（Shift：一次 5 根）；Space：app 这一头切得对（agree）；Backspace：撤回，回到 app 的那天')
     expect(groups()[1]).toBe('这里有 3 组 plat 的事件；哪一组都没绑（取自更早的 app）。点一下换绑下一组')
     expect(add()[0]).toBe('add：这里该有一个 step。再点一次撤回')
     expect(stretch()[1]).toBe('stretch：这一行讲的事出在这几天；不表态任何 node 怎么切（2025-01-03 → 每个 buy point）'
-      + '\n引用按现象时段读；说整段的引用按 node 读')
+      + '\n引用按现象时段读；说整段的引用按 node 读（如耗时多久）')
     expect(stretch()[0]).toBe('stretch：这一行讲的事出在这几天；不表态任何 node 怎么切（2025-01-03 → 2025-01-07）'
-      + '\n引用按现象时段读；说整段的引用按 node 读')
+      + '\n引用按现象时段读；说整段的引用按 node 读（如耗时多久）')
   })
 })

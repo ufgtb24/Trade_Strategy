@@ -509,8 +509,8 @@ const HEAD_HINT = bi("this line's 行首: the nodes this line is about, each wit
   + 'and its 现象时段 (the days the thing happened)',
   '这一行的行首：这一行说的 node，各带 app 在这里切的日期；还有它的现象时段（事情出在哪几天）')
 /** D7:一行既挂 node 又挂现象时段时,引用按哪段读 */
-const MENTIONS_READ_HINT = bi('引用 are read against the 现象时段; whole-span 引用 against the node',
-  '引用按现象时段读；说整段的引用按 node 读')
+const MENTIONS_READ_HINT = bi('引用 are read against the 现象时段; whole-span 引用 against the node (like how long it took)',
+  '引用按现象时段读；说整段的引用按 node 读（如耗时多久）')
 /** 行首的悬停:一行既挂 node 又挂现象时段时另写引用按哪段读(D7) */
 function headHint(line: DraftLine): Bi {
   return line.nodes.length && line.stretch ? biJoin([HEAD_HINT, MENTIONS_READ_HINT], '\n') : HEAD_HINT
@@ -525,8 +525,9 @@ const STRETCH_WAIT_HINT = bi('waiting for a drag on the 主图 (a click is one d
 const TO_DAY_ON_HINT = bi('to_day: this 现象时段 runs up to each buy point here, its end follows the day. '
   + 'Click to end it on a fixed day',
   'to_day：这个现象时段一直延到这里的每个 buy point，终点跟着当天走。点一下改成在固定的某一天结束')
-const TO_DAY_OFF_HINT = bi('to_day: let this 现象时段 run up to each buy point here instead of ending on a fixed day',
-  'to_day：让这个现象时段一直延到这里的每个 buy point，而不是在固定的某一天结束')
+const TO_DAY_OFF_HINT = bi('to_day: the trouble goes on until the day of buying: let this 现象时段 run up to each buy point here '
+  + 'instead of ending on a fixed day',
+  'to_day：毛病一直延续到买的那天时用：让这个现象时段一直延到这里的每个 buy point，而不是在固定的某一天结束')
 /** 现象时段一块的悬停:它是什么(连同起止),一行既挂 node 又挂现象时段时另写引用按哪段读(D7) */
 function stretchTitle(line: DraftLine): Bi {
   const st = line.stretch!
@@ -544,19 +545,30 @@ const SHOW_ON_HINT = bi("dates: hide this block's dates (only on screen: nothing
   'dates：收起这一块的日期（只是屏幕上不显示：这一行说的什么都不变，它上面的切法照样留着）')
 const SHOW_OFF_HINT = bi("dates: show this block's dates again (they are only hidden on screen: nothing this line says changed)",
   'dates：重新显示这一块的日期（只是屏幕上没显示：这一行说的什么都没变）')
-const DIAL_HINT = bi(`click a date, then wheel or ↑ / ↓ to move it one bar (Shift: ${SHIFT_STEP}); `
-  + "Space: the app cuts this end right (agree); Backspace: back to the app's day",
+/** 拨一头日期是在说什么(feedback、positive sample、cut 面板共用) */
+const DIAL_SAYS = bi('moved: the app cut this end wrong, it should be on your day; left alone: nothing said about it (no need to agree on purpose)',
+  '拨了：说 app 把这一头切错了，该在你拨到的那天；不动：没表态（也不用特意 agree）')
+/** 结束那一头在见到的各段里不止一个日子时补的一句。前端认不出这一头是 app 按形状切的还是跟着 buy point 走的(同一次阶跃在
+ *  几个 hit 里终点也会差几天),所以只写「如果」;怎么读见 annotation-round 的 references/line-heads.md 第 4 节 */
+const END_FOLLOWS_SAYS = bi('this end differs across the hits here. If it simply follows the buy point (the later the buy, the later it '
+  + 'is), moving it to an earlier day says the segment is over on that day, not that the app cut it wrong',
+  '这一头在这里的几个 hit 里不同天。如果它本来就跟着 buy point 走（买得越晚它越晚），拨到更早的一天说的是这一段到那天就结束了，'
+  + '不算说 app 切错')
+const DIAL_HOW = bi(`click a date, then wheel or ↑ / ↓ to move it one bar (Shift: ${SHIFT_STEP}); `
+  + "Space: the app cuts this end right (agree); Backspace: take it back to the app's day",
   `点一下日期，再滚轮或 ↑ / ↓ 拨一根（Shift：一次 ${SHIFT_STEP} 根）；Space：app 这一头切得对（agree）；`
-  + 'Backspace：回到 app 的那天')
+  + 'Backspace：撤回，回到 app 的那天')
 
 const BUY_HINT = bi('the buy point node can be put on a line but not moved: to say which days it should buy, '
   + 'put a positive sample on them',
   'buy point node 只能挂到一行上，不能拨：要说它该在哪几天买，就在那几天放 positive sample')
-const DENY_HINT = bi('deny: this 事件 should not be here at all (only that; its dates stay as the app cuts them). '
-  + 'To say it should not count on its own but belong to the one before, move the end of the block before it over this '
-  + 'one instead. Click again to take the deny back',
-  'deny：这个事件根本不该出现在这里（只说这一点；它的日期仍按 app 切出来的为准）。如果想说它不该单独算、而该并进前一个，'
-  + '就把它前面那个块的结束那一头拨过来盖住它。再点一次撤回 deny')
+const DENY_HINT = bi('deny: this 事件 should not be here at all: the app took something else for it. Click again to take the deny back\n'
+  + 'Not for these: it is there and only looks bad → no deny, say so in words; it is there and only starts or ends on the wrong '
+  + 'day → move that date; it should not count on its own but belong to the one before → move the end of the block before it '
+  + 'over this one instead (the same node, one time earlier)',
+  'deny：这个事件根本不该出现在这里，是 app 把别的走势认成了它。再点一次撤回 deny\n'
+  + '下面几种不要点它：有它、只是走势不好 → 写在话里就行；有它、只是开头或结尾不对 → 拨那个日期；'
+  + '不该单独算、该并进前一次 → 把前一次那块（同一个 node，更早的那一次）的结束那一头拨过来盖住它')
 /** 行首块上 deny、add、add 的日期点不了时的悬停(块拨不动:没有这一次的现算结果,或不在 compare、不是当前 pattern) */
 const HEAD_OFF_HINT = bi('not now: changing a 行首 needs the app of the current pattern run on this symbol (in compare)',
   '现在点不了：改行首要有当前 pattern 的 app 在这只股票上现算的结果（在 compare 下）')
@@ -578,12 +590,26 @@ function addTitle(node: string, a: AddView): Bi {
   return biJoin([what, a.on ? ADD_ON_HINT : ADD_OFF_HINT])
 }
 const HIDDEN_HINT = bi('dates hidden on screen only; a 切法 on it is kept', '日期只是屏幕上收起了；它上面的切法照样留着')
-/** 块的悬停:各段与从哪来(./lineHeads.ts 的 blockTitle;none 块上有 `add` 时写怎么补认);买点 node 另写只能挂;
- *  日期收起着时写明只是没显示 */
+/** 这一块现在的样子是在说什么:否认、拨过、认可过一头,或只是挂着。买点 node、没有事件的块(none)和 cut 面板(single,不是
+ *  写在一行上的)不写,为 null */
+function saysTitle(b: AnnLineNode, h: HeadView | null): Bi | null {
+  if (props.single || !h || h.buy || !b.seen.length) return null
+  const states = [h.start?.state, h.end?.state]
+  return h.deny ? bi(`you say: no ${b.node} should be here`, `你在说：这里不该有 ${b.node}`)
+    : states.includes('moved') ? bi(`you say: ${b.node} should run over the dates you moved it to`,
+                                    `你在说：${b.node} 的起止该按你拨的来`)
+      : states.includes('agree') ? bi('you say: the app cuts the end marked agree right', '你在说：标了 agree 的那一头 app 切对了')
+        : bi(`you say: this line is about the chart in ${b.node}; nothing about whether the app cut it right`,
+             `你在说：这一行讲的是 ${b.node} 这里的走势；没说 app 切得对不对`)
+}
+/** 块的悬停:先写现在的样子是在说什么(saysTitle),再写各段与从哪来(./lineHeads.ts 的 blockTitle;none 块上有 `add` 时写
+ *  怎么补认);买点 node 另写只能挂;日期收起着时写明只是没显示 */
 function blockHint(b: AnnLineNode, h: HeadView | null): Bi {
+  const says = saysTitle(b, h)
   const t = blockTitle(b.node, b.seen, b.seen_from, addShown(h))
   const hid = b.show === false
-  return biJoin([t, h?.buy ? '\n' : null, h?.buy ? BUY_HINT : null, hid ? '\n' : null, hid ? HIDDEN_HINT : null])
+  return biJoin([says, says ? '\n' : null, t, h?.buy ? '\n' : null, h?.buy ? BUY_HINT : null,
+                 hid ? '\n' : null, hid ? HIDDEN_HINT : null])
 }
 /** `old` 的悬停:这些段从哪来(版本号是数据) */
 function oldTitle(b: AnnLineNode): Bi {
@@ -623,8 +649,10 @@ function dateTitle(b: AnnLineNode, h: HeadView, which: HeadEnd): Bi {
       : e.day === null ? bi(`${name}: the app cuts this end differently across the hits here; the first move starts from ${e.app}`,
                             `${name}：这里几个 hit 里 app 对这一头切得不一样；第一次拨从 ${e.app} 开始`)
         : bi(`${name}: ${e.app}, cut by app ${b.ver}`, `${name}：${e.app}，app ${b.ver} 切的`)
-  const how = h.buy ? BUY_HINT : h.deny ? DENIED_HINT : h.dialable ? DIAL_HINT : NOT_RUN_HINT
-  return biJoin([now, how], '\n')
+  if (h.buy) return biJoin([now, BUY_HINT], '\n')
+  if (h.deny || !h.dialable) return biJoin([now, h.deny ? DENIED_HINT : NOT_RUN_HINT], '\n')
+  const follows = which === 'end' && new Set(b.seen.map(s => s[1])).size > 1
+  return biJoin([now, DIAL_SAYS, follows ? END_FOLLOWS_SAYS : null, DIAL_HOW], '\n')
 }
 /** ×n 的悬停 */
 function groupsTitle(node: string, h: HeadView): Bi {

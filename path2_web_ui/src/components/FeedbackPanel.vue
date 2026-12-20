@@ -268,17 +268,43 @@ const CHOICE_TIP = bi('this issue is shared and you changed it: pick all or only
   '这条 issue 是共享的，你改了它：在 all 和 only this 里选一个')
 const SAVE_TIP = bi('save (Enter); Shift+Enter starts a new line; Esc closes without saving',
   '保存（Enter）；Shift+Enter 另起一行；Esc 不保存直接关')
-const NODES_TITLE = bi("every node of the app, in band order: click one to put it on the current line's 行首 "
-  + '(whether or not it already has text; for a new line use Shift+Enter or +line), click again to take it off; '
-  + 'a line may carry several nodes, or none if it is not about any one node or you cannot tell',
-  'app 的全部 node，按 band 的顺序：点一个挂到当前这一行的行首上（写没写字都挂这一行；要另起一行用 Shift+Enter 或 +line），再点一次拿掉；'
-  + '一行可以挂几个 node，也可以一个不挂（这一行不是说哪个 node，或者说不清）')
-const STRETCH_ROW_TITLE = bi("what goes on a line from here is a 现象时段, not a node: on which days the thing the line "
-    + 'describes happened, without saying how any node is cut',
-  '这里给一行挂的是现象时段，不是 node：说这一行讲的事出在哪几天，不表态任何 node 怎么切')
+/** 打开面板先要选的那件事:想说的是哪一种,就用哪个操作(写在 nodes 的悬停里)。括号里是这种话多半落到哪;最后改哪里由
+ *  annotation-round 看图定(怎么读见它的 references/line-heads.md)。前端不认走势,不写具体 node。 */
+const WHICH_TIP = bi('Which of these do you want to say? Do what its line says:\n'
+  + '- the app found this segment right, it just looks bad (too long, too messy) → click its node; leave the dates that show up '
+  + 'alone (mostly a where)\n'
+  + '- two segments do not fit together → click both nodes onto one line (mostly the relation between them)\n'
+  + '- the segment is there, but the app starts or ends it on the wrong day → click its node, then move the date that shows up '
+  + '(the detector; read what that date says first: an end that follows the buy point means something else)\n'
+  + '- there is no such segment here, the app took something else for it → click its node, then deny (the detector)\n'
+  + '- what your reason is about happened only on certain days → +stretch, then drag those days; '
+  + 'if they all lie in one segment you may put its node on too\n'
+  + '- your words already say which segment → node or no node, both fine; you cannot tell which → no node\n'
+  + 'Which days are wrong to buy on is not said here: that is the date range at the top',
+  '你想说的是哪一种，就照哪一行做：\n'
+  + '- 这一段 app 没认错，只是走势不好（如太久、太乱）→ 点它的 node，点上后出现的日期不动（多半是 where 的问题）\n'
+  + '- 两段比起来不对 → 两段的 node 都点、挂在同一行（多半是两段之间关系的问题）\n'
+  + '- 有这一段，但 app 把它的开头或结尾切错了 → 点它的 node，再拨点上后出现的日期（detector 的问题；拨之前先看那个日期的说明：跟着 buy point 走的结尾，拨它是另一个意思）\n'
+  + '- 这里没有这一段，app 把别的走势认成了它 → 点它的 node，再点 deny（detector 的问题）\n'
+  + '- 理由讲的走势只出在某几天 → 点 +stretch，再在主图上拖出那几天；这几天都在某一段里的，它的 node 也可以一起挂\n'
+  + '- 话里已经说清是哪一段 → 挂不挂 node 都行；说不清是哪一段 → 不挂\n'
+  + '哪几天不该买不在这里说，看最上面的日期')
+const NODES_TITLE = biJoin([WHICH_TIP, bi("nodes: every node of the app, in band order; click one to put it on the current "
+  + "line's 行首 (whether or not it already has text; for a new line use Shift+Enter or +line), click again to take it off; "
+  + 'a line may carry several nodes',
+  'nodes：app 的全部 node，按 band 的顺序；点一个挂到当前这一行的行首上（写没写字都挂这一行；要另起一行用 Shift+Enter 或 +line），'
+  + '再点一次拿掉；一行可以挂几个 node')], '\n')
+const STRETCH_ROW_TITLE = bi('stretch: for when what your reason is about happened only on certain days, however the app cuts its '
+    + 'segments (not which days are wrong to buy on: that is the date range at the top). It puts a 现象时段 on the line, not a node, '
+    + 'without saying how any node is cut. For anything else see nodes above',
+  'stretch：理由讲的走势只出在某几天、和 app 怎么分段无关时用它（不是说哪几天不该买，那个看最上面的日期）；'
+    + '挂上的是现象时段，不是 node，不表态任何 node 怎么切。想说别的，看上面 nodes 的说明')
 const LINES_TITLE = bi('what is wrong with buying here, in your own words, one line per point; at least one line needs text. '
+  + 'Points about different segments go on different lines, each with its own node or stretch; a comparison of two segments is '
+  + 'one line with both nodes. '
   + 'Enter saves; Shift+Enter or +line starts a new line',
-  '这里买有什么不对，用你自己的话写，一点一行；至少一行要有字。Enter 保存；Shift+Enter 或 +line 另起一行')
+  '这里买有什么不对，用你自己的话写，一点一行；至少一行要有字。各讲各的段就分行写，每一行挂自己的 node 或 stretch；拿两段来比的写在一行，两个 node 都挂。'
+  + 'Enter 保存；Shift+Enter 或 +line 另起一行')
 const LEGACY_TITLE = bi('nodes this feedback pointed at before it had lines; they are not put on any line for you',
   '这条 feedback 还没分行时点出的 node；不会替你挂到任何一行上')
 const LEGACY_HINT = bi('put this node on the 行首 of the line the cursor is in (even if the line has text); '
@@ -347,8 +373,11 @@ const REASON_HINT: Record<Reason, Bi> = {
 
 const p = computed(() => fb.panel)
 /** 日期范围的悬停:范围管什么、改起止怎么改(改已有的那条时才有后半句) */
-const SPAN_HINT_BASE = bi("start – end: the app's buy points in this range are what this feedback is about",
-  '起 – 止：这条 feedback 说的是 app 在这段日子里的 buy point')
+const SPAN_HINT_BASE = bi('start – end: the app should not buy on any day in this range; if only some days are wrong, cover only '
+  + 'those. If a later app stops buying on part of it, no need to shorten it. Which part of the chart your reason is about goes '
+  + 'in nodes or stretch',
+  '起 – 止：app 在这段日子里哪天买都不对；只有其中几天不对，就只圈那几天。以后的 app 在其中一部分日子不买了，也不用改短。'
+  + '理由讲的是哪一段走势，在 nodes 或 stretch 里说')
 const SPAN_HINT_EDIT = bi(". To change it: turn on feedback (Shift+F), then drag the left or right edge of this feedback's band",
   '。要改它：点亮 feedback（Shift+F），再拖这条 feedback 的竖带的左边或右边')
 const SPAN_HINT = computed<Bi>(() => (p.value?.editingId ? biJoin([SPAN_HINT_BASE, SPAN_HINT_EDIT]) : SPAN_HINT_BASE))
@@ -404,11 +433,16 @@ const NOT_IN_APP_TIP = bi('not in the current app', '当前 app 里没有')
 /** node 按钮挂不上(点不了)时的悬停:块里的日期要从这只股票的现算结果取 */
 const NODE_OFF_TIP = bi('cannot put it on a 行首 yet: the app is still running on this symbol, or could not run',
   '还挂不上行首：app 还在这只股票上跑，或者跑不起来')
-/** node 按钮的悬停:当前 app 已没有的写明;否则是 mapping 里这个 node 的原话(数据,两版相同),没有为 null */
-function nodeTitle(n: string): Bi | null {
+/** node 按钮的悬停:当前 app 已没有的写明;否则写点它是在说什么(当前行已挂着的写再点拿掉),下面是 mapping 里这个 node 的
+ *  原话(数据,两版相同;没有就不写) */
+function nodeTitle(n: string): Bi {
   if (!known.value.has(n)) return NOT_IN_APP_TIP
+  const what = fb.panelCurNodes.includes(n)
+    ? bi(`${n}: the current line is about it; click again to take it off`, `${n}：当前这一行讲的是它；再点一次拿掉`)
+    : bi(`${n}: click to say the current line is about the chart in ${n}; this says nothing about whether the app cut it right`,
+         `${n}：点上，就是说当前这一行讲的是 ${n} 这里的走势；不评 app 切得对不对`)
   const note = appLink.mapping?.notes?.[n]
-  return note ? biJoin([note]) : null
+  return note ? biJoin([what, note], '\n') : what
 }
 
 // 试过保存之后才标缺什么;每打开一次清掉
@@ -449,11 +483,11 @@ const STRETCH_WAIT_TIP = bi('waiting for a drag on the 主图 (a click is one da
   '正等你在主图上拖一段（点一下算一天），给当前这一行挂现象时段；按 Esc 或再点这里就停止等待')
 const STRETCH_ON_TIP = bi('+stretch: the current line has a 现象时段; click to take it off',
   '+stretch：当前这一行挂着现象时段；点一下拿掉')
-const STRETCH_OFF_TIP = bi('+stretch: say on which days the thing this line describes happened, without saying how any node is cut: '
-    + 'click, then drag a span on the 主图 (a click is one day); it goes on the current line '
-    + '(whether or not it already has text)',
-  '+stretch：说这一行讲的事出在哪几天，不表态任何 node 怎么切：点一下，再在主图上拖一段（点一下算一天）；'
-    + '挂到当前这一行（写没写字都挂这一行）')
+const STRETCH_OFF_TIP = bi('+stretch: say that what this line is about happened only on certain days, without saying how any node is cut. '
+    + 'Click, then drag a span on the 主图 (a click is one day); it goes on the current line '
+    + '(whether or not it already has text), together with its nodes if it has any',
+  '+stretch：说这一行讲的走势只出在某几天，不表态任何 node 怎么切。点一下，再在主图上拖一段（点一下算一天）；'
+    + '挂到当前这一行（写没写字都挂这一行），已经挂了 node 的可以一起挂')
 const plusStretchTitle = computed<Bi>(() => (fb.stretchWaiting ? STRETCH_WAIT_TIP
   : fb.panelCurStretch ? STRETCH_ON_TIP : STRETCH_OFF_TIP))
 /** 点 `+stretch`:拿掉当前行的现象时段时把光标放回那一行(按钮按下不夺焦点) */
