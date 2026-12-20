@@ -838,7 +838,7 @@ class FeatureSource:
 
     @property
     def part(self) -> Optional[str]:
-        """对着的那一条的规范写法「<段> <n>[ / 口径 <m>]」(同 cite_sentence 句中的写法);没写条目为 None。"""
+        """对着的那一条的规范写法「<段> <n>[ / 口径 <m>]」(同「出自特征」那句里的写法);没写条目为 None。"""
         if self.role is None:
             return None
         return f"{self.role} {self.number}" + (f" / 口径 {self.measure}" if self.measure is not None else "")

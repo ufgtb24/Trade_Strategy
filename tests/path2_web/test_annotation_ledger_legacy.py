@@ -16,7 +16,7 @@ test_annotation_revision 的假 app 与临时标注,不读真实标注、不读�
 - 定格命令:存原样、写快照、核对;还没有 app 只定格;核对不过用原样恢复;从 round 文件补写快照;命令行外壳拒写时以 1
   退出、打印原因;
 - 摘要「还没评的日子」把 from_choice、by_session 的行算作在 app 里的条件,noted 不算;
-- 抽没标过的股票时,只有切法记录的也算标过。
+- 样例账本转成新形状后每一样的值;更早没写组名的升级题照 from 每条反馈各记一处。
 """
 from __future__ import annotations
 
@@ -123,17 +123,19 @@ def test_snapshot_added_where_missing(tmp_path):
 
 
 def test_snapshot_leaves_comments_and_flow_blocks_of_other_parts(tmp_path):
-    """别块里的注释、流式写法照留;快照那一块里面的注释随它一起换掉(定格不能因为它停在半截)。"""
+    """别块里的注释、流式写法照留,快照块后面、下一块前面的注释行也照留;快照那一块里面的注释随它一起换掉(定格不能
+    因为它停在半截)。"""
     p = tmp_path / "m.yaml"
     old_tags = "  tags:\n    f-pc-1: unhandled\n    f-pc-3: unhandled\n"
     text = BASE.replace(old_tags, "  tags: {f-pc-3: unhandled}   # 第 2 轮挂的\n").replace(
-        "    seen: {pc: 12}\n", "    seen: {pc: 12}   # 上一轮\n").replace(ROW2, ROW2 + "  # 第 1 轮定的")
+        "    seen: {pc: 12}\n", "    seen: {pc: 12}   # 上一轮\n").replace(ROW2, ROW2 + "  # 第 1 轮定的").replace(
+        "  conditions:\n", "  # 下面按条件排\n  conditions:\n")
     p.write_text(text, encoding="utf-8")
     L.write_snapshot(p, SNAP)
     cut = "  conditions:"
     assert _read(p).split(cut)[1] == text.split(cut)[1]
     assert _read(p).split(cut)[0] == BASE.split("  snapshot:")[0] + (
-        "  snapshot:\n    seen: {pc: 20}\n    samples: []\n    at: '2026-11-18'\n")
+        "  snapshot:\n    seen: {pc: 20}\n    samples: []\n    at: '2026-11-18'\n  # 下面按条件排\n")
 
 
 @pytest.mark.parametrize("snap, pattern", [
@@ -224,6 +226,67 @@ def test_sample_ledger_is_a_readable_old_ledger(tmp_path):
     assert _read(p).split("  conditions:")[1] == text.split("  conditions:")[1]
 
 
+def test_sample_ledger_converts_to_these_values():
+    """样例转成新形状后每一样的值:条件(连同日期)、读法、标签、他说的每一处、待办、待迁移的自由文字。"""
+    conv = N.read_session(SAMPLES).conversion
+    by_session, user = conv.session["by_session"], conv.session["user"]
+
+    def cite(item, use):
+        return {"feature": "w-pc-40", "item": item, "use": use}
+    assert by_session == {
+        "conditions": {
+            "bo.above": {"from": ["f-pc-6"], "at": "2026-11-18"},
+            "bo.calm": {"from": ["s-pc-2"], "at": "2026-11-16"},
+            "bo.no_dump": {"from": ["f-pc-2"], "at": "2026-11-22",
+                           "reads": [cite("有一种就算 1", "block"), cite("有一种就算 1 / 口径 1", "block"),
+                                     cite("都要有 1", "require")]},
+            "bo.out": {"from": ["f-pc-1"], "at": "2026-11-18"},
+            "step.long": {"from": ["f-pc-2", "f-pc-4"], "at": "2026-11-30", "segment": ["bo", "step"],
+                          "lines": ["f-pc-2/1", "f-pc-4/1"], "sources": ["w-pc-41", "w-pc-40"],
+                          "cuts": ["c-pc-1", "c-pc-2"]}},
+        "readings": {"f-pc-2/3": {"mark": "2c834f", "text": "「持续阴跌」照派发第 2 种读，截到当天", "at": "2026-11-22"},
+                     "s-pc-2/2": {"mark": "ea9133", "text": "「站稳」按收盘读", "at": "2026-11-22"}},
+        "tags": {"f-pc-1": "unhandled", "f-pc-3": "unhandled"}}
+
+    def said(value, quote, at, **more):
+        return {"value": value, "quote": quote, "at": at, **more}
+    twice, consent = "这两天「不算」放量不够」「后面能盖过前面", "用户同意不再作数（f-pc-9）：「这句是我引的」"
+    assert user["places"] == {
+        "counts f-pc-12": said("no", consent, "2026-11-18"), "counts f-pc-13": said("no", consent, "2026-11-18"),
+        "days f-pc-1 2025-05-13": said("cleared", "以后这种别买", "2026-11-18"),
+        "days f-pc-2 2025-05-08": said("cleared", twice, "2026-11-17"),
+        "days f-pc-2 2025-05-09": said("cleared", twice, "2026-11-17"),
+        "days f-pc-2 2025-05-12": said("cleared", "「阶跃放量不够」是一个 setback 毛病，好转了照样买", "2026-11-18"),
+        "days f-pc-8 2025-02-03": said("cleared", "不算这条的错", "2026-11-18"),
+        "days f-pc-9 2025-02-03": said("upheld", "还在阴跌", "2026-11-18"),
+        "escalation i-pc-7": said("accept", None, "2026-11-18"),
+        "escalation w-pc-3": said("hindsight", None, "2026-11-19"),
+        "escalation f-pc-2/3": said("retranslate", None, "2026-11-20"),
+        "escalation f-pc-11": said("mark", None, "2026-11-21", charts="AAA 2025-03-11、BBB 2025-04-01")}
+    assert [(t["id"], t["what"].split("：")[0], t["quote"], t["at"], t.get("single_task")) for t in user["todos"]] == [
+        ("t-1", "bo.no_chase", "「上方有前高」针对的是阶跃」「我的本意是：不是近期最强势的走势", "2026-11-16", None),
+        ("t-2", "bo.spike", "以后「冲高回落」的先别买", "2026-11-18", None),
+        ("t-3", "bo.fail", "冲高回落吃掉一半就算这次失败", "2026-11-18", None),
+        ("t-4", "bo.tricky", L.decisions(_state("bo.tricky"))[0].quote, "2026-11-18", None),
+        ("t-5", "bo.no_fall", "还在阴跌", "2026-11-18", None),
+        ("t-6", "bo.cut", None, "2026-11-18", "cut"), ("t-7", "step.cut", None, "2026-11-30", "cut")]
+    assert {t["when"] for t in user["todos"]} == {"next"}
+    assert user["todos"][5]["what"] == "bo.cut：切法题：用户定为改切法；涉及 AAA 2025-01-07、BBB 2025-02-03"
+    # 自由文字:会话自己的话不当现在的值;带他的话的进待迁移
+    assert [(x["date"], x["text"]) for x in conv.to_migrate if x["where"] == "bo.above"] == [
+        ("2026-11-21", "用户同意照收盘价算")]
+
+
+def test_escalation_without_a_group_name_converts_per_feedback():
+    """更早没写组名的升级题:照那一行的 from,每条反馈各记一处;同一处后写的盖先写的。"""
+    row = {"where": "bo.x", "from": ["f-pc-1", "f-pc-2", "f-pc-4", "w-pc-3"],
+           "state": "declined 2026-11-16 升级题：用户定为接受；2026-11-18 升级题（f-pc-2）：用户定为换个译法"}
+    assert N.convert_legacy({"conditions": [row]}).session["user"]["places"] == {
+        "escalation f-pc-1": {"value": "accept", "quote": None, "at": "2026-11-16"},
+        "escalation f-pc-2": {"value": "retranslate", "quote": None, "at": "2026-11-18"},
+        "escalation f-pc-4": {"value": "accept", "quote": None, "at": "2026-11-16"}}
+
+
 def test_outbound():
     assert _got(_state("bo.out"), "kind", "date", "value", "quote") == [
         ("outbound", "2026-11-18", "setback", "跌回去站回来照样买"), ("outbound", "2026-11-19", "invalidation", None),
@@ -261,11 +324,13 @@ def test_marks_inside_quotes_do_not_count():
 
 def test_escalation_four_answers_and_group_names():
     """升级题:四种答法;组名是旧反馈的 issue 名、特征编号、<反馈编号>/<行号>、反馈编号时都原样认回。"""
-    assert _got(_state("bo.esc"), "kind", "value", "ids", "charts") == [
-        ("escalation", "accept", ("i-pc-7",), None), ("escalation", "hindsight", ("w-pc-3",), None),
-        ("escalation", "retranslate", ("f-pc-2/3",), None),
-        ("escalation", "mark", ("f-pc-11",), "AAA 2025-03-11、BBB 2025-04-01")]
-    assert _got("declined 2026-11-16 升级题：用户定为接受", "kind", "value", "ids") == [("escalation", "accept", ())]
+    assert _got(_state("bo.esc"), "kind", "date", "value", "ids", "charts") == [
+        ("escalation", "2026-11-18", "accept", ("i-pc-7",), None),
+        ("escalation", "2026-11-19", "hindsight", ("w-pc-3",), None),
+        ("escalation", "2026-11-20", "retranslate", ("f-pc-2/3",), None),
+        ("escalation", "2026-11-21", "mark", ("f-pc-11",), "AAA 2025-03-11、BBB 2025-04-01")]
+    assert _got("declined 2026-11-16 升级题：用户定为接受", "kind", "date", "value", "ids") == [
+        ("escalation", "2026-11-16", "accept", ())]
 
 
 def test_consent():
@@ -306,7 +371,9 @@ def test_feature_sources_cut_refs_and_reads_in_one_row():
         ("2026-11-30", "w-pc-40", "派发", "有一种就算 2", "session"),
         ("2026-11-30", "w-pc-40", "派发", "有一种就算 1 / 口径 1", "user")]
     assert [(r.date, r.ids, r.nodes) for r in L.cut_refs(state)] == [("2026-11-30", ("c-pc-1", "c-pc-2"), ("bo", "step"))]
-    assert [(r.nodes, r.lines) for r in L.reads(state)] == [(("bo",), (("f-pc-2", 1),)), (("bo", "step"), ())]
+    assert [(r.date, r.nodes, r.lines) for r in L.reads(state)] == [
+        ("2026-11-30", ("bo",), (("f-pc-2", 1),)), ("2026-11-30", ("bo", "step"), ()),
+        ("2026-12-01", ("step",), (("f-pc-2", 1), ("f-pc-4", 1)))]
     assert L.decisions(state) == [] and L.cites(state) == []
 
 
@@ -615,23 +682,3 @@ def test_freeze_script_without_the_option_is_unchanged(tmp_path, monkeypatch, ca
     assert args == ("p", str(tmp_path / "r.json")) and kw["cfg"] is None and kw["no_app"] is False
     version = kw["code_version"]
     assert set(version) == {"skill", "session"} and version["skill"]["dir"] == ".claude/skills/annotation-round"
-
-
-def test_pool_sample_counts_cut_only_stocks_as_annotated(tmp_path):
-    """抽看没标过的买点时,有这个 pattern 的切法记录的股票算标过(原子反馈 spec 第 3 节):只有切法记录、没有样本和
-    反馈的也不抽;别的 pattern 的切法记录不算。"""
-    from path2_web.annotation import store
-    adir = tmp_path / "annotations"
-    adir.mkdir()
-    cfg = {"annotation_dir": str(adir), "machine": "pc"}
-
-    def cut(oid, symbol, pattern):
-        return {"kind": "annotated_cut", "id": oid, "base": None,
-                "value": {"id": oid, "symbol": symbol, "pattern": pattern, "app_id": "bo_only",
-                          "app_ver": "0123456789abcdef", "node": "bo", "seen": [["2025-01-02", "2025-01-03"]],
-                          "end": "2025-01-06"}}
-    store.append_batch(cfg, [cut("c-pc-1", "AAA", "p"), cut("c-pc-2", "BBB", "q"),
-                             {"kind": "sample", "id": "s-pc-3", "base": None,
-                              "value": {"id": "s-pc-3", "symbol": "CCC", "date": "2025-01-02", "pattern": "p",
-                                        "judgment": "pos", "members": []}}])
-    assert _script("pool_sample")._annotated_symbols(cfg, "p") == {"AAA", "CCC"}

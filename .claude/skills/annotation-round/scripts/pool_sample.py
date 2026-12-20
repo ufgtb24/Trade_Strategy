@@ -27,6 +27,9 @@ yaml 的形状
     excluded: {annotated: 只数, sampled_before: 只数}
     samples:
       - {symbol: XXX, date: 'YYYY-MM-DD', link: '...'}
+
+旧的抽样文件里每个买点另有 answer(yes 是你要的样子 / no 不是 / unsure 看不准)和 note(他附的原话):他当时看过答的,打印时照样
+列出,不往里写。没加引号的 yes / no 读出来是真假值,照「是」「不是」认。
 """
 from __future__ import annotations
 
@@ -40,6 +43,7 @@ from pathlib import Path
 import yaml
 
 REREAD = "规则：上下文压缩过或记不清时，重读 .claude/skills/annotation-round/SKILL.md 与当前这一步标着「先读」的 reference"
+ANSWERS = {"yes": "是", "no": "不是", "unsure": "看不准", True: "是", False: "不是"}
 
 
 def _pool_files(pool_dir: Path) -> list[tuple[Path, dict]]:
@@ -50,6 +54,12 @@ def _pool_files(pool_dir: Path) -> list[tuple[Path, dict]]:
     return out
 
 
+def _said(x: dict) -> str:
+    """旧抽样文件里他对这个买点的回答(带附的原话);没有为空。"""
+    ans = ANSWERS.get(x.get("answer"))
+    return "" if ans is None else f"{ans}（{x['note']}）  " if x.get("note") else f"{ans}  "
+
+
 def _show(path: Path, doc: dict, fresh: bool) -> str:
     s = doc.get("scan") or {}
     ex = doc.get("excluded") or {}
@@ -57,7 +67,7 @@ def _show(path: Path, doc: dict, fresh: bool) -> str:
              f"# app {doc.get('app')} 版本 {doc.get('app_ver')};全池 {s.get('stocks')} 只(读不出 {s.get('errors')} 只),"
              f"有买点的 {s.get('buy_stocks')} 只、买点日 {s.get('buy_days')} 个;"
              f"避开有标注的 {ex.get('annotated')} 只、以前抽过的 {ex.get('sampled_before')} 只"]
-    lines += [f"{i}. {x['symbol']} {x['date']}  {x['link']}" for i, x in enumerate(doc.get("samples") or [], 1)]
+    lines += [f"{i}. {x['symbol']} {x['date']}  {_said(x)}{x['link']}" for i, x in enumerate(doc.get("samples") or [], 1)]
     return "\n".join(lines)
 
 

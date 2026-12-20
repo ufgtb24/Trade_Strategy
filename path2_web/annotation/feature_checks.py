@@ -8,8 +8,8 @@ path2/GLOSSARY.md「定义 / 特征定义」「都要有、有一种就算、辅
   没对到 node 的特征(如只在原话里引用的市场行为)靠它和下面的「用到」被会话看见;
 - 用到 used_features / unmapped_features:这个 pattern 此刻用到哪些特征、各用在哪几处,以及其中哪些进「还没对到
   node 的特征」(口径见下「用到」);
-- K6 unlinked_mentions:mapping 说明与账本条件行里提到了某个特征的名字,却没引它任何一条(账本「引特征条目」,
-  见 ledger.cite_sentence)。只看定义是四段写法、有条目可引的特征;
+- K6 unlinked_mentions:mapping 说明与账本条件行里提到了某个特征的名字,却没引它任何一条(账本条件的 reads,
+  见 ledger.set_condition)。只看定义是四段写法、有条目可引的特征;
 - 四项核对 four_checks:增删条目之前(或用户在页面上改了之后),列出 ① 用到它的 pattern 定义、别的特征的定义、
   mapping、账本条件行,② 提到它的用户原话,③ 用到它的 pattern 的正样本与旧反馈,④ 框与属性按作用的宽窄会不会
   翻转。能列的这里列,判断留会话;

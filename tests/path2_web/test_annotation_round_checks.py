@@ -338,6 +338,15 @@ def test_opening_rule11_new_round(env):
     assert op.conclusion == ("新开一轮：先记开轮(round_step.py opened p),记下对话里还没记的话,再定格"
                              f"(freeze.py p {env.round('p/2026-11-18-2.json')});定格后挑图时看你没标过的股票"
                              "(pool_sample.py p;这一版还没抽)") and R.is_file()
+    ver = json.loads(R.read_text(encoding="utf-8"))["app_ver"]          # 抽过的:旧抽样文件里他答过几个照报
+    pool = R.parent / "pool"
+    pool.mkdir()
+    for answers, said in (((", answer: 'no'", ", answer: 'yes'", ", answer: null"), "这一版已经抽过 3 个、答了 2 个"),
+                          (("", ""), "这一版已经抽过 2 个")):
+        (pool / f"2026-11-18-{ver}.yaml").write_text(
+            f"app_ver: {ver}\nsamples:\n" + "".join(f"- {{symbol: S{i}{a}}}\n" for i, a in enumerate(answers)),
+            encoding="utf-8")
+        assert _open(env).conclusion.endswith(f"(pool_sample.py p;{said})")
 
 
 def test_opening_pending_cut_change_opens_a_cut_only_round(env):
