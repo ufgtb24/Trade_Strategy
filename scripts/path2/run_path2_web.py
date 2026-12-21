@@ -8,6 +8,7 @@
 端口可在 configs/path2_web.yaml 的 backend_port / frontend_port 修改;
 多 worktree 并行开发时,各 worktree 在工作树里改 yaml(不 commit)即可不互杀。
 前端调后端的 VITE_API_BASE 由本脚本据 backend_port 自动派生并注入 vite 子进程。
+这里起的前端关着热更新(PATH2_WEB_NO_HMR):改了前端代码,刷新页面才看得到;页面上没存的标注不会被合进来的代码冲掉。
 
 启动前会"清场":若目标端口已被占用(通常是本工具的残留实例),直接终止
 占用者(连其进程组),不换端口、不复用,确保每次都是干净的重启。
@@ -151,6 +152,13 @@ def _free_port(port: int, label: str) -> None:
         raise SystemExit(f"[run_path2_web] 无法释放端口 {port},请手动检查后重试。")
 
 
+def _frontend(port: int, backend_port: int) -> tuple[list[str], dict[str, str]]:
+    """起前端的命令,和要加进它环境里的变量。写明 --config:目录里有构建时生成的 vite.config.js(不进 git)时,vite 优先
+    读它,改 vite.config.ts 就悄悄不生效。"""
+    return (["npm", "run", "dev", "--", "--config", "vite.config.ts", "--port", str(port), "--strictPort"],
+            {"VITE_API_BASE": f"http://localhost:{backend_port}", "PATH2_WEB_NO_HMR": "1"})
+
+
 def _spawn(cmd: list[str], cwd: Path, env: dict[str, str] | None = None) -> subprocess.Popen:
     """在独立进程组中启动子进程,便于整组终止(vite 会再 fork 子进程)。"""
     return subprocess.Popen(cmd, cwd=str(cwd), start_new_session=True, env=env)
@@ -177,7 +185,7 @@ def main() -> None:
     BACKEND_PORT = int(cfg["backend_port"])   # 改端口请改 configs/path2_web.yaml
     FRONTEND_PORT = int(cfg["frontend_port"])  # 通过 --port 传给 vite,--strictPort 禁止自动换端口
     BACKEND_CMD = ["uv", "run", "python", "-m", "path2_web.main"]
-    FRONTEND_CMD = ["npm", "run", "dev", "--", "--port", str(FRONTEND_PORT), "--strictPort"]
+    FRONTEND_CMD, FRONTEND_VARS = _frontend(FRONTEND_PORT, BACKEND_PORT)
     FRONTEND_DIR = REPO / "path2_web_ui"
     # ================================
 
@@ -191,9 +199,7 @@ def main() -> None:
     print(f"[run_path2_web] 启动后端: {' '.join(BACKEND_CMD)}")
     procs.append(("backend", _spawn(BACKEND_CMD, REPO)))
     print(f"[run_path2_web] 启动前端: {' '.join(FRONTEND_CMD)} (cwd={FRONTEND_DIR})")
-    frontend_env = _frontend_env()
-    frontend_env["VITE_API_BASE"] = f"http://localhost:{BACKEND_PORT}"
-    procs.append(("frontend", _spawn(FRONTEND_CMD, FRONTEND_DIR, env=frontend_env)))
+    procs.append(("frontend", _spawn(FRONTEND_CMD, FRONTEND_DIR, env={**_frontend_env(), **FRONTEND_VARS})))
 
     # 统一接管 SIGINT(Ctrl+C)/SIGTERM(kill、timeout):首次触发即把两者都
     # 设为忽略,确保随后的清理段不会被第二次信号(PyCharm 停止键常连发)打断。
