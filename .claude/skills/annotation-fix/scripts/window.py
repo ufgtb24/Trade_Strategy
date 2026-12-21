@@ -9,14 +9,15 @@ open:不带编号是他没点哪一件(交还那句之后回的「修」),照手
 - 维修窗口还开着:归它,打印要发给它的话;同一段对话开着两个窗口时不发(发给旧的那个,对话记录会岔成两支)。
 - 关了、手上还有没修完的:带编号时用原来的对话重开,查好的都还在,归它的全部没修完的编号一起带上。
 - 其余弹一个新的。
-开没开成只看预先定好的对话编号 WAIT 秒内有没有登记。没开成给一条能粘贴的命令,以 1 退出,不自动重试(会开出两个)。查不成现在
-开着哪些对话的不开(同样会开出两个),代理端口连不上的不开(窗口看着正常、其实一直在重试)。--dry-run 给改这份脚本的人在真弹窗
+开没开成只看预先定好的对话编号 WAIT 秒内有没有登记。没开成给一条能粘贴的命令,以 1 退出,不自动重试(会开出两个)。代理端口
+连不上的不开(窗口看着正常、其实一直在重试)。--dry-run 给改这份脚本的人在真弹窗
 之前核对:只打印弹窗的命令和窗口里跑的脚本,什么也不做。
 
 here:不带编号时,没在别的窗口手上的都认下,标注窗口再说「修」才认得出它开着;带编号时这几条归它,原来归它的照旧。--only 才把
 没点到的放回清单:缺省就放回的话,窗口压缩后照开场白的编号再跑一次,后来转进来的会悄悄丢掉。副本的位置定死成
 .claude/worktrees/fix-<对话编号前 8 位>:窗口重开后多半落在主目录里,靠它找回来。
 
+查不成现在开着哪些对话时,两样都不做:当成一个都没开,会开出第二个、抢走别的窗口手上的。
 --rounds-dir(试跑用):轮次目录,缺省是主目录的 outputs/annotation_rounds(从哪个 worktree 跑都一样)。
 """
 from __future__ import annotations
@@ -100,10 +101,6 @@ def _launch(main: Path, args: list[str], session: str) -> str | None:
 def _open(a, b: F.Board, main: Path, rounds: Path) -> int:
     """open 子命令(模块说明)。"""
     entries = [tb.get(rounds, i) for i in dict.fromkeys(a.id)]
-    if F.agents() is None:
-        print("窗口没开：查不到现在开着哪些对话（`claude agents --json` 没跑成），怕开出第二个。再跑一次；还不行就告诉他，请他说一声"
-              f"有没有「{F.NAME}」这个窗口开着")
-        return 1
     if alive := next((s for s in _windows(b, b.entries) if s in b.live), None):
         return _hand_over(a, b, alive, entries, rounds)
     old = next((s for s in _windows(b, b.left) if entries and F.transcript_of(s)), None)
@@ -214,7 +211,12 @@ def main(argv=None) -> int:
     top = tb.main_checkout(_ROOT)
     rounds = Path(a.rounds_dir).resolve() if a.rounds_dir else tb.rounds_dir_of(top)
     try:
-        b = F.look(rounds, lambda: top, config.machine_name(config.load_config()))
+        running = F.agents()
+        if running is None:
+            print("没做：查不到现在开着哪些对话（`claude agents --json` 没跑成），怕开出第二个窗口、抢了别的窗口手上的。再跑一次；"
+                  f"还不行就告诉他，请他说一声有没有「{F.NAME}」这个窗口开着")
+            return 1
+        b = F.look(rounds, lambda: top, config.machine_name(config.load_config()), running)
         return (_open if a.cmd == "open" else _here)(a, b, top, rounds)
     except tb.Refused as e:
         print("没做：" + "；".join(e.reasons))

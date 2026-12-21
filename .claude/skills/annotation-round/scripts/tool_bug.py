@@ -115,13 +115,14 @@ def _located_lines(e: dict, tb) -> list[str]:
 def run(a, tb, rounds: Path, repo, machine: str) -> int:
     """执行一条子命令;repo() 给认生效看的仓库(用到才找)。拒绝 → tb.Refused 交给 main 打印。"""
     if a.cmd == "said":
-        e = tb.record_said(rounds, rnd=a.round, step=a.step, quotes=a.quote, machine=machine, cost=a.cost,
-                           category=a.category, summary=a.summary, context=a.context, files=a.file, held=a.held,
-                           session=a.session or os.environ.get("CLAUDE_CODE_SESSION_ID"))
-        print(f"记下：{e['id']}")
         from path2_web.annotation import fix_window as F
         from path2_web.annotation.round_step import open_now
-        in_window = F.look(rounds, repo, machine).is_window(os.environ.get("CLAUDE_CODE_SESSION_ID"))
+        session = os.environ.get("CLAUDE_CODE_SESSION_ID")
+        in_window = F.is_window(tb.read(rounds).entries, session)
+        e = tb.record_said(rounds, rnd=a.round, step=a.step, quotes=a.quote, machine=machine, cost=a.cost,
+                           category=a.category, summary=a.summary, context=a.context, files=a.file, held=a.held,
+                           session=a.session or session)
+        print(f"记下：{e['id']}")
         print("这一行原样贴进给他的回话，单独成行：")
         print(F.noted_line(e, bool(open_now(rounds)), in_window))
         if not in_window:
@@ -165,7 +166,7 @@ def _list(a, tb, rounds: Path, repo, machine: str) -> int:
         from path2_web.annotation import fix_window as F
         session = os.environ.get("CLAUDE_CODE_SESSION_ID")
         b = F.look(rounds, repo, machine)
-        for line in F.list_lines(b, in_window=b.is_window(session)):
+        for line in F.list_lines(b, in_window=F.is_window(b.entries, session)):
             print(line)
         if F.stale_rules(F.transcript_of(session), repo):
             print("你手上的 annotation-round 是旧的：先用 Skill 工具重新调一次，再答他")

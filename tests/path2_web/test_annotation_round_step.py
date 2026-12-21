@@ -445,7 +445,7 @@ def test_opening_first_settles_what_he_put_aside(ask, rounds, repo):
     S.clear_opened(rounds / P)
     subprocess.run(["git", "-C", str(repo), "merge", "-q", "--ff-only", fixed], check=True)      # 之后才合进来
     out = ask()
-    assert "弄不了的话，多半是这台还没更新代码" in out
+    assert "弄不了的话，多半是这台还没更新代码，先在这台拉一次代码再弄" in out
     assert "- 先弄好再开（推荐）——先刷新页面，弄好回来说「新一轮」\n- 直接开——" in out and "1 件现在就能弄好：CBUS" in out and "不急的" not in out
     marked = _noted(rounds, "没写编号的", held="GOVX 要补一段")            # 提交没写编号、只把状态标成修好:一样算
     tb.update(rounds, marked["id"], machine="upc", status=tb.FIXED)
@@ -517,6 +517,8 @@ def test_opening_digs_up_what_was_never_written_down(ask, rounds, tmp_path, monk
     out = ask()
     assert "    12-14T11:00 拨不到是工具的毛病，回「好」我就修拨日期\n" in out and "没有要问他的" in out
     assert "我就修 A" not in out and "范围从" not in out and "这也是" not in out and "记过的" not in out
+    assert ask("--rounds-dir", str(rounds)).startswith("记下：")           # 试跑不翻记录:页面测试就这样跑它
+    S.clear_opened(rounds / P)
     assert ask("--go").startswith("记下：")
 
 

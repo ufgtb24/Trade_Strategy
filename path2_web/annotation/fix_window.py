@@ -54,6 +54,8 @@ def agents() -> Optional[dict[str, list[dict]]]:
         rows = json.loads(r.stdout)
     except (OSError, ValueError, subprocess.TimeoutExpired):
         return None
+    if not isinstance(rows, list):                    # 报错也可能是合法的 JSON
+        return None
     out: dict[str, list[dict]] = {}
     for x in rows:
         out.setdefault(x.get("sessionId"), []).append(x)
@@ -89,22 +91,26 @@ class Board:
         """还没修的里,没在哪个窗口手上的:没归过,或归的那个窗口关了。"""
         return [e for e in self.left if self.state(e) in (None, CLOSED)]
 
-    def is_window(self, session: Optional[str]) -> bool:
-        """session 是不是一个维修窗口(有哪条归过它)。"""
-        return bool(session) and any(owner(e) == session for e in self.entries)
-
 
 def owner(e: dict) -> Optional[str]:
     """这一条归哪个维修窗口(对话编号);没归过为 None。"""
     return e.get("window", {}).get("session")
 
 
-def look(rounds_dir: Path, repo: Callable[[], Path], machine: str) -> Board:
-    """现在的 Board。repo 给认生效看的仓库(主目录),清单空着时不问;没有哪条归过这台的窗口时不查活着的对话。"""
+def is_window(entries: Iterable[dict], session: Optional[str]) -> bool:
+    """session 是不是一个维修窗口(entries 里有哪条归过它)。"""
+    return bool(session) and any(owner(e) == session for e in entries)
+
+
+def look(rounds_dir: Path, repo: Callable[[], Path], machine: str, running: Optional[dict] = None) -> Board:
+    """现在的 Board。repo 给认生效看的仓库(主目录),清单空着时不问。running 是现在活着的对话(agents 的结果),不给就自己查:
+    没有哪条归过这台的窗口时不查,没查成当成一个都没开——只读的打印照常;要据此开窗、认领的,先查好再给。"""
     entries = tb.read(rounds_dir).entries
     fixed = _fixed_at(repo(), {e["id"] for e in entries}) if entries else {}
     mine = {e["window"]["session"] for e in entries if e.get("window", {}).get("machine") == machine}
-    live = {s: rows for s, rows in (agents() or {}).items() if s in mine} if mine else {}
+    if running is None:
+        running = mine and agents() or {}
+    live = {s: rows for s, rows in running.items() if s in mine}
     return Board(machine, entries, [e for e in tb.open_entries(entries) if e["id"] not in fixed], fixed, live)
 
 
@@ -193,7 +199,7 @@ def repair_lines(b: Board) -> list[str]:
 BLOCKED, BLOCKED_WAITING, BLOCKED_WORKING, READY, UNFIXED = "blocked", "blocked_waiting", "blocked_working", "ready", "unfixed"
 _GO = " → 跑 " + STEP + " opened {pattern} --go"
 _FIX = " → 跑 " + OPEN + " {ids}"
-_BACK = "合好后你刷新页面、弄完那件，回来说「新一轮」"
+_BACK = "等它说合好了，你刷新页面、弄完那件，回来说「新一轮」"
 _HELD = "有 {n} 件要先弄好：{held}（写明现在存着的是什么），不弄好就开轮，会照存错的去改 app。工具的这处毛病%s：{names}。（不等修也能存对的，把绕法写进来）"
 _DETOUR = ("用绕法存好就开——存好回来说「新一轮」 → 他回来后对着标注逐条核 {held_ids}：都弄好了的，各跑一次 " + BUG
            + " update <编号> --held-done，再跑 " + STEP + " opened {pattern} --go，不再问他；有没弄好的，重跑 " + STEP
@@ -202,17 +208,18 @@ _DETOUR = ("用绕法存好就开——存好回来说「新一轮」 → 他回
 _ASK = {
     BLOCKED: (_HELD % "还没修", f"先修这一处再开（推荐）——另开窗口修，{_BACK}" + _FIX, _DETOUR),
     BLOCKED_WAITING: (_HELD % "在维修窗口里，停着等你回话",
-                      f"先去回一句再开（推荐）——在「{NAME}」那个窗口；{_BACK}", _DETOUR),
-    BLOCKED_WORKING: (_HELD % "，维修窗口正在改", f"等它改好再开（推荐）——改好会在那边叫你；{_BACK}", _DETOUR),
-    READY: ("有 {n} 件现在就能弄好：{held}（写明现在存着的是什么），不弄好就开轮，会照存错的去改 app。弄不了的话，多半是这台还没更新代码。",
+                      f"先去回一句再开（推荐）——在「{NAME}」那个窗口回它，{_BACK}", _DETOUR),
+    BLOCKED_WORKING: (_HELD % "，维修窗口正在改", f"等它改好再开（推荐）——改好会在那边给你看，你回「好」，{_BACK}", _DETOUR),
+    READY: ("有 {n} 件现在就能弄好：{held}（写明现在存着的是什么），不弄好就开轮，会照存错的去改 app。弄不了的话，多半是这台还没更新"
+            "代码，先在这台拉一次代码再弄。",
             "先弄好再开（推荐）——先刷新页面，弄好回来说「新一轮」",
             "直接开——照现在存的走，这几处以后开轮不再单独问" + _GO),
     WAITING: ("维修窗口停着，在等你回话的是这 {n} 处毛病：{names}。",
-              f"先去回一句再开（推荐）——在「{NAME}」那个窗口，回完来说「新一轮」，这一轮就用得上",
+              f"先去回一句再开（推荐）——在「{NAME}」那个窗口回它，等它说合好了，你刷新页面，回来说「新一轮」",
               "直接开——改好的可能要等这一轮交还才换得上" + _GO),
     UNFIXED: ("标注工具还有 {n} 处没修{calm}：{names}。",
               "直接开（推荐）——照现在的样子走这一轮，这几处不再单独问你，想改随时说「修」" + _GO,
-              "先修再开——另开窗口修，合好后你刷新页面，回来说「新一轮」" + _FIX),
+              "先修再开——另开窗口修，等它说合好了，你刷新页面，回来说「新一轮」" + _FIX),
 }
 
 

@@ -234,14 +234,18 @@ def test_open_does_not_pop_a_window_without_the_proxy(cli, repo, home, capsys):
     assert "代理没开" in capsys.readouterr().out and not (home / "ghostty.args").exists() and _owner_of(repo, e) is None
 
 
-def test_open_refuses_when_it_cannot_tell_what_is_open(cli, repo, home, capsys):
-    """查活着的对话没查成:当成没开,会把开着的那个再开一遍,所以不开。只读的打印照常。"""
+@pytest.mark.parametrize("answer", ["出错了", '{"error": "合法的 JSON,不是列表"}'])
+def test_nothing_is_done_when_it_cannot_tell_what_is_open(cli, repo, home, monkeypatch, capsys, answer):
+    """查活着的对话没查成:当成没开,open 会把开着的那个再开一遍、here 会抢走它手上的,所以都不做。只读的打印照常。"""
     e = _said(repo, "一处")
     _own(repo, e, OLD)
     _transcript(home, OLD)
-    (home / "agents.json").write_text("出错了", encoding="utf-8")
-    assert cli.main(["open", e["id"]]) == 1
-    assert "怕开出第二个" in capsys.readouterr().out and not (home / "ghostty.args").exists()
+    (home / "agents.json").write_text(answer, encoding="utf-8")
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", ME)
+    for args in (["open", e["id"]], ["here"], ["here", e["id"]]):
+        assert cli.main(args) == 1
+        assert "查不到现在开着哪些对话" in capsys.readouterr().out
+    assert _owner_of(repo, e) == OLD and not (home / "ghostty.args").exists()
     assert F.list_lines(F.look(tb.rounds_dir_of(repo), lambda: repo, "pc"), in_window=False)[0] == "没修的 1 条"
 
 
@@ -319,7 +323,7 @@ def test_board_sorts_the_list_by_commits_and_by_window(repo, home, monkeypatch):
     assert [x["summary"] for x in b.left] == ["没归过", "在做", "等他", "关了", "别处", "一行俩"]
     assert [b.state(got[n]) for n in names[:5]] == [None, F.WORKING, F.WAITING, F.CLOSED, F.ELSEWHERE]
     assert [n for n in names if b.done(got[n])] == ["合了", "别的机器修的", "本机标的"]
-    assert b.is_window("s-idle") and not b.is_window("not-a-window") and not b.is_window(None)
+    assert [F.is_window(b.entries, s) for s in ("s-idle", "not-a-window", None)] == [True, False, False]
     text = "\n".join(F.list_lines(b, in_window=False))
     first, second = text.index("在维修窗口里的 3 条"), text.index("14 天内修好的 3 条")
     assert text.startswith("没修的 3 条\n") and text.index(" 关了（") < first < text.index("| 等他（") < second < text.index("| 合了")

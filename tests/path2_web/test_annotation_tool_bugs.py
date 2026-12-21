@@ -453,7 +453,8 @@ def test_cli_said_prints_the_line_for_him_and_how_to_undo(tmp_path, repo, capsys
     assert cli.main(["update", *base, bug, "--held-done"]) == 0
     assert "弄好了:CBUS 拨到 01-31" in capsys.readouterr().out and "held" not in tb.get(tmp_path / "rounds", bug)
     tb.put(tmp_path / "rounds", [bug], window={"session": "s-1", "machine": "elsewhere", "at": "2026-12-19T00:00:00.000Z"})
-    assert cli.main(["said", *base, "--round", "r", "--step", "s", "--quote", "另一处"]) == 0          # 这段对话就是维修窗口
+    gone = [*base[:2], "--repo", str(tmp_path / "没有")]                  # 记的时候不看仓库:记完才出错,会话重跑就记成两条
+    assert cli.main(["said", *gone, "--round", "r", "--step", "s", "--quote", "另一处"]) == 0          # 这段对话就是维修窗口
     assert "window.py open" not in capsys.readouterr().out
     assert cli.main(["said", *base, "--round", "r", "--step", "s", "--quote", " "]) == 1        # 没存成:没有那一行
     assert "📝" not in capsys.readouterr().out

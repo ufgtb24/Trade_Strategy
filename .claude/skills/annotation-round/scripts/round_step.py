@@ -17,7 +17,7 @@ open 看的是主目录的轮次目录(从哪个 worktree 跑都一样),记了�
 
 opened 写记号之前先看有没有要核、要问他的(标注工具没修的毛病、他放下的事,path2_web/annotation/fix_window.py「开轮前
 问一次」):有就不记,打印怎么核、怎么问、他选了各跑什么,以 1 退出。核完、问完照旧要开的带 --go:问过的几处记下问过了,
-以后开轮不再单独问。
+以后开轮不再单独问。带 --rounds-dir(试跑)的不翻这段对话的记录:跑测试的多半正是一段在说工具毛病的对话。
 
 <R> 是本轮的 round 文件。定格时开轮记号自动去掉(round 文件在,这一轮就开着、仍是第 2 步);交还前的检查带 --text 存下
 交还那几句就是交还(回到第 1 步),不用这条命令记;定格没做成、这一轮提前结束时,挪出去的命令自己去掉开轮记号。
@@ -130,7 +130,7 @@ def _opened(a, rounds: Path, machine: str, words) -> int:
         done = S.round_paths(rounds, a.pattern)
         ask = [] if a.go else F.before_opening(
             board, a.pattern, repo=_main_checkout, last_round=done[-1] if done else None,
-            transcript=F.transcript_of(os.environ.get("CLAUDE_CODE_SESSION_ID")))
+            transcript=None if a.rounds_dir else F.transcript_of(os.environ.get("CLAUDE_CODE_SESSION_ID")))
         if ask:
             print("\n".join(ask))
             return 1
