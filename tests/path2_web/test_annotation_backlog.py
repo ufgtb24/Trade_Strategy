@@ -693,7 +693,7 @@ def test_handback_printout(capsys):
     assert "工具的事" not in out                                    # 没替他记下过就不提
     assert cmd._print_handback(B.Outcome(numbers=nums, saved=Path("x.handback.md")), noted=2) == 0
     out = capsys.readouterr().out
-    assert "first-reader" not in out and "「工具的事还记着 2 处，现在改正好赶上下一轮；想改回『修』」" in out
+    assert "first-reader" not in out and "「工具的事还记着 2 处，现在改正好赶上下一轮。想改，就回『修』：另开的窗口先讲给你听，" in out
     assert "window.py open（不带编号）" in out
 
 

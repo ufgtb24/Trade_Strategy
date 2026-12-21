@@ -73,8 +73,8 @@ def _command(main: Path, script: str) -> list[str]:
     return [str(exe) if exe.exists() else "ghostty", "+new-window", f"--working-directory={main}", "-e", "bash", "-i", script]
 
 
-def _launch(main: Path, args: list[str], session: str) -> bool:
-    """弹窗,等这段对话登记。登记了为 True。"""
+def _launch(main: Path, args: list[str], session: str) -> str | None:
+    """弹窗,等这段对话登记。开成了为 None;没开成给要他做的:肯定没弹出来的直接贴命令,弹没弹说不准的先看一眼。"""
     fd, path = tempfile.mkstemp(prefix="annotation-fix-", suffix=".sh")
     with os.fdopen(fd, "w", encoding="utf-8") as f:
         f.write(_script(args))
@@ -86,13 +86,13 @@ def _launch(main: Path, args: list[str], session: str) -> bool:
         sent = False
     if not sent:
         os.unlink(path)
-        return False
+        return "窗口没弹出来。请他"
     end = time.monotonic() + WAIT
     while time.monotonic() < end:
         if session in (F.agents() or {}):
-            return True
+            return None
         time.sleep(0.2)
-    return False
+    return "窗口里的对话没起来。请他看一眼有没有弹出新窗口：有就照它的提示按完，不用再贴命令；没有就"
 
 
 # ---------------------------------------------------------------- open
@@ -117,9 +117,9 @@ def _open(a, b: F.Board, main: Path, rounds: Path) -> int:
     if down := _proxy_down():
         print(f"窗口没开：{down}。请他先把代理打开，再说一次「修」")
         return 1
-    if not _launch(main, args, session):
+    if todo := _launch(main, args, session):
         by_hand = shlex.join(["claude", *(args if old else args[2:])])       # 不带预先定的编号:这次可能已经占用了它
-        print("窗口没开成。请他看一眼有没有弹出一个停着等他按的窗口；没有就另开一个终端，粘贴这一行：\n"
+        print(f"{todo}另开一个终端，粘贴这一行：\n"
               f"cd {shlex.quote(str(main))} && {by_hand}")
         return 1
     tb.put(rounds, [e["id"] for e in entries], window=_owned(b, session))

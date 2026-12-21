@@ -137,7 +137,7 @@ def noted_line(e: dict, rounds_open: bool, in_window: bool = False) -> str:
     elif now:
         then = "推荐现在修，回「修」就另开窗口改，你接着标；不回先放着，记错了说「不算」。"
     else:
-        then = "推荐先放着，这一轮交还之前换不上，交还时我再提；一定要现在改就回「修」，记错了说「不算」。"
+        then = "推荐先放着，交还时我再提：这一轮里就算改好了，也要等交还才换得上。想先改着就回「修」，记错了说「不算」。"
     text = what(e)
     return f"📝 **记下了**：{text}{'' if text[-1] in '？！?!' else '。'}{then}"
 
@@ -193,26 +193,26 @@ def repair_lines(b: Board) -> list[str]:
 BLOCKED, BLOCKED_WAITING, BLOCKED_WORKING, READY, UNFIXED = "blocked", "blocked_waiting", "blocked_working", "ready", "unfixed"
 _GO = " → 跑 " + STEP + " opened {pattern} --go"
 _FIX = " → 跑 " + OPEN + " {ids}"
-_HELD = "有 {n} 件要先弄好：{held}（写明现在存着的是什么），照现在的开会改错。%s：{names}。（不等修也能存对的，把绕法写进来）"
-_DETOUR = ("用绕法存好就开——存好回来说「新一轮」 → 他回来后对着标注核过存对了，逐条跑 " + BUG + " update <编号> --held-done"
-           "（{ids}），再跑 " + STEP + " opened {pattern} --go，不再问他。没有绕法的，这一项写「直接开——照现在存的走」" + _GO)
+_BACK = "合好后你刷新页面、弄完那件，回来说「新一轮」"
+_HELD = "有 {n} 件要先弄好：{held}（写明现在存着的是什么），不弄好就开轮，会照存错的去改 app。工具的这处毛病%s：{names}。（不等修也能存对的，把绕法写进来）"
+_DETOUR = ("用绕法存好就开——存好回来说「新一轮」 → 他回来后对着标注逐条核 {held_ids}：都弄好了的，各跑一次 " + BUG
+           + " update <编号> --held-done，再跑 " + STEP + " opened {pattern} --go，不再问他；有没弄好的，重跑 " + STEP
+           + " opened {pattern}。没有绕法的，这一项写「直接开——照现在存的走」" + _GO)
 # 每种情况:题面里的一句、推荐项、另一项(→ 后面是会话跑什么)。有几种时题面都说,两个选项取排在最前的那种
 _ASK = {
-    BLOCKED: (_HELD % "工具的毛病还没修",
-              "先修这一处再开（推荐）——另开窗口修，合好你弄完那件，回来说「新一轮」" + _FIX, _DETOUR),
-    BLOCKED_WAITING: (_HELD % "工具的毛病在维修窗口里，停着等你回话",
-                      f"先去回一句再开（推荐）——「{NAME}」那个窗口；合好你弄完那件，回来说「新一轮」", _DETOUR),
-    BLOCKED_WORKING: (_HELD % "工具的毛病维修窗口正在改",
-                      "等它改好再开（推荐）——改好会在那边叫你；合好你弄完那件，回来说「新一轮」", _DETOUR),
-    READY: ("有 {n} 件现在就能弄好：{held}（写明现在存着的是什么），照现在的开会改错。弄不了的话，多半是这台还没更新代码。",
-            "先弄好再开（推荐）——弄好回来说「新一轮」",
+    BLOCKED: (_HELD % "还没修", f"先修这一处再开（推荐）——另开窗口修，{_BACK}" + _FIX, _DETOUR),
+    BLOCKED_WAITING: (_HELD % "在维修窗口里，停着等你回话",
+                      f"先去回一句再开（推荐）——在「{NAME}」那个窗口；{_BACK}", _DETOUR),
+    BLOCKED_WORKING: (_HELD % "，维修窗口正在改", f"等它改好再开（推荐）——改好会在那边叫你；{_BACK}", _DETOUR),
+    READY: ("有 {n} 件现在就能弄好：{held}（写明现在存着的是什么），不弄好就开轮，会照存错的去改 app。弄不了的话，多半是这台还没更新代码。",
+            "先弄好再开（推荐）——先刷新页面，弄好回来说「新一轮」",
             "直接开——照现在存的走，这几处以后开轮不再单独问" + _GO),
-    WAITING: ("维修窗口停着等你回话：{names}。开了轮再合，动到流程的要等这一轮交还。",
-              f"先去回一句再开（推荐）——「{NAME}」那个窗口，回完来说「新一轮」",
-              "直接开——动到流程的，等这一轮交还再合" + _GO),
+    WAITING: ("维修窗口停着，在等你回话的是这 {n} 处毛病：{names}。",
+              f"先去回一句再开（推荐）——在「{NAME}」那个窗口，回完来说「新一轮」，这一轮就用得上",
+              "直接开——改好的可能要等这一轮交还才换得上" + _GO),
     UNFIXED: ("标注工具还有 {n} 处没修{calm}：{names}。",
               "直接开（推荐）——照现在的样子走这一轮，这几处不再单独问你，想改随时说「修」" + _GO,
-              "先修再开——另开窗口修，合好你回来说「新一轮」" + _FIX),
+              "先修再开——另开窗口修，合好后你刷新页面，回来说「新一轮」" + _FIX),
 }
 
 
@@ -261,17 +261,18 @@ def before_opening(b: Board, pattern: str, *, repo: Callable[[], Path], transcri
                          else None)
     if not kinds and not unsaid:
         return []
-    out = ["先停一下，还没记开轮。先核（只给你看，不给他看）："]
+    check = []
     if unsaid:
-        out += [f"- 这段对话里像在说工具毛病的话。是毛病、清单里却没有的，先用 {BUG} said 补记（原话照抄，他因此放下的事写进 --held）：",
+        check += [f"- 这段对话里像在说工具毛病的话。是毛病、清单里却没有的，先用 {BUG} said 补记（原话照抄，他因此放下的事写进 --held）：",
                 *(f"    {x}" for x in unsaid)]
     if held:
-        out += [f"- 他放下的事，对着标注看现在弄好没有。弄好了的不跟他提，跑 {BUG} update <编号> --held-done：",
+        check += [f"- 他放下的事，对着标注看现在弄好没有。弄好了的不跟他提，跑 {BUG} update <编号> --held-done：",
                 *(f"    {e['id']} {e['held']}" for e in held)]
     open_ = [e for k, es in kinds.items() if k != READY for e in es]
     if open_ and (commits := _untagged(repo(), min(e["created"] for e in open_))):
-        out += ["- 记下之后动过标注工具、没写编号的提交。哪条其实就是它修好的，不跟他提，"
+        check += ["- 记下之后动过标注工具、没写编号的提交。哪条其实就是它修好的，不跟他提，"
                 f"跑 {BUG} update <编号> --status fixed --summary \"<改成了什么>\"：", *(f"    {x}" for x in commits)]
+    out = ["先停一下，还没记开轮。" + ("先核（只给你看，不给他看）：" if check else ""), *check]
     if not kinds:
         return out + [f"没有要问他的：补记了的，重跑 {STEP} opened {pattern}；都不用补的，直接跑 {STEP} opened {pattern} --go"]
 
@@ -279,11 +280,11 @@ def before_opening(b: Board, pattern: str, *, repo: Callable[[], Path], transcri
         es = kinds[kind]
         names = [what(e) + (_state_words(b, e) if b.state(e) == ELSEWHERE else "") for e in es]
         return [x.format(n=len(es), names=_listed(names), held=_listed([e.get("held", "") for e in es]),
-                         ids=" ".join(e["id"] for e in es), pattern=pattern,
+                         ids=" ".join(e["id"] for e in es), held_ids="、".join(e["id"] for e in held), pattern=pattern,
                          calm="" if len(kinds) == 1 else "，不急") for x in _ASK[kind]]
     asked = [fill(k) for k in _ASK if k in kinds]
-    return out + [f"核完有变的，重跑 {STEP} opened {pattern}，照新打印的来。没变的，用选择框问他这一次（→ 后面是他选了你跑什么，"
-                  "不写给他）：", f"题面（太长的缩成半句）：开下一轮之前，{''.join(x[0] for x in asked)}",
+    again = f"核完有变的，重跑 {STEP} opened {pattern}，照新打印的来。没变的，" if check else ""
+    return out + [f"{again}用选择框问他这一次（→ 后面是他选了你跑什么，不写给他）：", f"题面（太长的缩成半句）：开下一轮之前，{''.join(x[0] for x in asked)}",
                   f"- {asked[0][1]}", f"- {asked[0][2]}"]
 
 

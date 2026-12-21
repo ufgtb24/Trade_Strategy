@@ -446,7 +446,7 @@ def test_opening_first_settles_what_he_put_aside(ask, rounds, repo):
     subprocess.run(["git", "-C", str(repo), "merge", "-q", "--ff-only", fixed], check=True)      # 之后才合进来
     out = ask()
     assert "弄不了的话，多半是这台还没更新代码" in out
-    assert "- 先弄好再开（推荐）——弄好回来说「新一轮」\n- 直接开——" in out and "1 件现在就能弄好：CBUS" in out and "不急的" not in out
+    assert "- 先弄好再开（推荐）——先刷新页面，弄好回来说「新一轮」\n- 直接开——" in out and "1 件现在就能弄好：CBUS" in out and "不急的" not in out
     marked = _noted(rounds, "没写编号的", held="GOVX 要补一段")            # 提交没写编号、只把状态标成修好:一样算
     tb.update(rounds, marked["id"], machine="upc", status=tb.FIXED)
     assert "有 2 件现在就能弄好：1）CBUS 的新平台结尾要的是 01-31；2）GOVX 要补一段" in ask()
@@ -459,12 +459,16 @@ def test_opening_first_settles_what_he_put_aside(ask, rounds, repo):
 
 
 def test_a_workaround_he_chose_is_not_asked_about_again(ask, rounds):
-    """他选了「用绕法存好就开」:照打印的核过、关掉放下的事、带 --go,就开了;没修的那处也不再单独问。"""
+    """他选了「用绕法存好就开」:照打印的核过、关掉放下的事、带 --go,就开了;没修的那处也不再单独问。要核的带上全部有放下的
+    事的那几条,修好了的也算:漏了它,--go 会替他记成「没弄」。"""
     e = _noted(rounds, "拨到某一天变回 …", held="CBUS 要拨到 01-31")
+    fixed = _noted(rounds, "修好的", held="GOVX 要补一段")
+    tb.update(rounds, fixed["id"], machine="pc", status=tb.FIXED)
     out = ask()
     line = next(x for x in out.splitlines() if x.startswith("- 用绕法存好就开"))
-    assert line.index("--held-done") < line.index(e["id"]) < line.index(f"opened {P} --go")
-    tb.update(rounds, e["id"], machine="pc", held_done="弄好了")
+    assert line.index("--held-done") < line.index(f"opened {P} --go") and e["id"] in line and fixed["id"] in line
+    for x in (e, fixed):
+        tb.update(rounds, x["id"], machine="pc", held_done="弄好了")
     assert ask("--go").startswith("记下：")
     S.clear_opened(rounds / P)
     assert ask().startswith("记下：")
@@ -479,7 +483,7 @@ def test_what_he_put_aside_may_already_be_in_the_window(ask, rounds, status, lea
     ask.live = {"s-fix": [{"status": status}]}
     out = ask()
     assert lead in out and f"{where}：拨到某一天变回 …" in out and "window.py open" not in out
-    assert "有 1 件要先弄好：CBUS 要拨到 01-31" in out and "照现在的开会改错" in out and "用绕法存好就开" in out
+    assert "有 1 件要先弄好：CBUS 要拨到 01-31" in out and "会照存错的去改 app" in out and "用绕法存好就开" in out
 
 
 def test_opening_points_at_a_window_waiting_for_him(ask, rounds):
@@ -488,7 +492,8 @@ def test_opening_points_at_a_window_waiting_for_him(ask, rounds):
     _in_window(rounds, e)
     ask.live = {"s-fix": [{"status": "idle"}]}
     out = ask()
-    assert "先去回一句再开（推荐）" in out and "「修标注工具」那个窗口" in out and "停着等你回话：没改动也能点 save" in out
+    assert "先去回一句再开（推荐）" in out and "在等你回话的是这 1 处毛病：没改动也能点 save" in out
+    assert "先核" not in out                                              # 没有要核的,不打那半句
     ask.live = {"s-fix": [{"status": "busy"}]}
     out = ask()
     assert out.startswith("记下：") and "没改动也能点 save，维修窗口还在改，改好会在那边叫你" in out

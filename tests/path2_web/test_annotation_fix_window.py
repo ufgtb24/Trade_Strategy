@@ -206,19 +206,21 @@ def test_open_sends_nothing_when_the_same_session_is_open_twice(cli, repo, home,
 
 
 def test_open_that_does_not_come_up_gives_a_line_to_paste(cli, repo, home, capsys):
-    """对话没登记(停在要他按的页面),或弹窗的命令本身失败:说没开成,给一条能粘贴的命令,这一条谁也不归,不再试第二次。"""
+    """没开成给一条能粘贴的命令,这一条谁也不归,不再试第二次。对话没登记(停在要他按的页面)的,先请他看一眼弹没弹;弹窗的
+    命令本身失败的肯定没弹,不叫他去找,写给窗口的脚本也不留。"""
     e = _said(repo, "一处")
+    paste = f"cd {repo} && claude --name '修标注工具' '/annotation-fix {e['id']}'"
     (home / "up").unlink()
     assert cli.main(["open", e["id"]]) == 1
-    paste = f"cd {repo} && claude --name '修标注工具' '/annotation-fix {e['id']}'"
-    assert paste in capsys.readouterr().out and _owner_of(repo, e) is None
-    (home / "ghostty.args").unlink()
+    out = capsys.readouterr().out
+    assert paste in out and "有就照它的提示按完，不用再贴命令" in out and _owner_of(repo, e) is None
     (home / "up").touch()
     (home / ".local/bin/ghostty").write_text("#!/bin/bash\nexit 1\n", encoding="utf-8")       # 没有正在跑的 ghostty 时就这样
     before = set(home.parent.glob("annotation-fix-*.sh"))
     assert cli.main(["open", e["id"]]) == 1
-    assert paste in capsys.readouterr().out and _owner_of(repo, e) is None
-    assert set(home.parent.glob("annotation-fix-*.sh")) == before                               # 没弹出来的,脚本不留
+    out = capsys.readouterr().out
+    assert paste in out and "看一眼" not in out and _owner_of(repo, e) is None
+    assert set(home.parent.glob("annotation-fix-*.sh")) == before
 
 
 def test_open_does_not_pop_a_window_without_the_proxy(cli, repo, home, capsys):
@@ -294,7 +296,7 @@ def test_noted_line_recommends_by_whether_it_can_be_swapped_in_now():
     now = ("📝 **记下了**：这个序号 是谁写的？推荐现在修，回「修」就另开窗口改，你接着标；不回先放着，记错了说「不算」。")
     page, rule = "path2_web_ui/src/a.vue", ".claude/skills/annotation-round/SKILL.md"
     assert line(False) == line(False, rule) == line(True, page) == line(True, f"/x/{page}") == now
-    assert line(True) == line(True, page, rule) and "推荐先放着，这一轮交还之前换不上" in line(True)
+    assert line(True) == line(True, page, rule) and "推荐先放着，交还时我再提：这一轮里就算改好了，也要等交还才换得上" in line(True)
     assert "修" not in line(False, in_window=True) and "说「不算」" in line(False, in_window=True)
 
 

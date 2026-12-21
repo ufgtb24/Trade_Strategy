@@ -125,7 +125,7 @@ def _print_handback(out, noted: int = 0, own=None) -> int:
         if noted:
             from path2_web.annotation.fix_window import OPEN
             print(f"- 替他记着、还没修的工具的事 {noted} 处：「现在要你做的」前面加一句「工具的事还记着 {noted} 处，现在改正好赶上"
-                  f"下一轮；想改回『修』」。他回「修」：{OPEN}（不带编号）")
+                  f"下一轮。想改，就回『修』：另开的窗口先讲给你听，你点头才动手」。他回「修」：{OPEN}（不带编号）")
         from path2_web.annotation import skill_days
         rows = n.get("skill_days") or []
         print("- skill 判的逐天（这一版还在买、他没亲口改过的）：" + ("没有" if not rows else ""))

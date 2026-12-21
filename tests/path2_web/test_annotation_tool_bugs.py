@@ -447,7 +447,7 @@ def test_cli_said_prints_the_line_for_him_and_how_to_undo(tmp_path, repo, capsys
     assert cli.main(["said", *base, "--round", "r", "--step", "s", "--quote", "拨不到", *more]) == 0
     out = capsys.readouterr().out
     bug = out.split("记下：")[1].split()[0]
-    assert "推荐先放着，这一轮交还之前换不上" in out
+    assert "推荐先放着，交还时我再提" in out
     e = tb.get(tmp_path / "rounds", bug)
     assert (e["session"], e["held"], e["files"]) == ("s-2", "CBUS 拨到 01-31", more[1:2])
     assert cli.main(["update", *base, bug, "--held-done"]) == 0
