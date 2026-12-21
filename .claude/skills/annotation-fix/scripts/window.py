@@ -5,21 +5,17 @@
     uv run python $P open [<编号>…] [--dry-run]    # 标注窗口跑:他回了「修」
     uv run python $P here [<编号>…] [--only]       # 维修窗口跑:认领,打印副本该在哪
 
-open:
-- 维修窗口还开着:把这几条归它,打印要用 SendMessage 发给它的话;同一段对话开着两个窗口时不发(发给旧的那个,对话记录会
-  岔成两支)。
-- 没开着,但这台上有窗口关掉时手上还有没修完的:用原来的对话编号重开,查好的都还在;带上归它的全部没修完的编号。
-- 其余:弹一个新的。不带编号(交还那句之后他说「修」)就是照 /annotation-fix 收齐清单、通读标注时的对话,总是新开。
-开没开成只看一件事:预先定好的对话编号 WAIT 秒内有没有出现在活着的对话里。没开成打印一条能直接粘贴的命令,以 1 退出,不自动
-重试(会开出两个)。两种情况一开始就不开:查不成现在开着哪些对话(同样会开出两个);代理的端口连不上(不试的话窗口看着正常、
-其实一直在重试)。
---dry-run 只打印会怎么开:弹窗的命令和窗口里跑的脚本。不弹窗、不试代理、什么也不写。
+open:不带编号是他没点哪一件(交还那句之后回的「修」),照手打的 /annotation-fix 收齐了谈。
+- 维修窗口还开着:归它,打印要发给它的话;同一段对话开着两个窗口时不发(发给旧的那个,对话记录会岔成两支)。
+- 关了、手上还有没修完的:带编号时用原来的对话重开,查好的都还在,归它的全部没修完的编号一起带上。
+- 其余弹一个新的。
+开没开成只看预先定好的对话编号 WAIT 秒内有没有登记。没开成给一条能粘贴的命令,以 1 退出,不自动重试(会开出两个)。查不成现在
+开着哪些对话的不开(同样会开出两个),代理端口连不上的不开(窗口看着正常、其实一直在重试)。--dry-run 给改这份脚本的人在真弹窗
+之前核对:只打印弹窗的命令和窗口里跑的脚本,什么也不做。
 
-here:认领归这个窗口的,打印每条记的是什么、出自哪段对话记录、他放下的事,和副本的路径。
-- 带编号:这几条归这个窗口,原来归它的照旧;带 --only 时就只有这几条,没点到的放回清单(谈定只改哪几条之后跑)。不带就放回的话,
-  窗口压缩后照开场白的编号再跑一次,标注窗口后来转进来的就被悄悄放回去了。
-- 不带编号(他手打的 /annotation-fix):没修的、又没归别的窗口的都认下,标注窗口再说「修」时才认得出它开着。
-- 副本的位置定死成 .claude/worktrees/fix-<对话编号前 8 位>:窗口重开后多半落在主目录里,靠它找回原来的副本。
+here:不带编号时,没在别的窗口手上的都认下,标注窗口再说「修」才认得出它开着;带编号时这几条归它,原来归它的照旧。--only 才把
+没点到的放回清单:缺省就放回的话,窗口压缩后照开场白的编号再跑一次,后来转进来的会悄悄丢掉。副本的位置定死成
+.claude/worktrees/fix-<对话编号前 8 位>:窗口重开后多半落在主目录里,靠它找回来。
 
 --rounds-dir(试跑用):轮次目录,缺省是主目录的 outputs/annotation_rounds(从哪个 worktree 跑都一样)。
 """
@@ -140,22 +136,26 @@ def _windows(b: F.Board, entries: list[dict]) -> list[str]:
 
 
 def _hand_over(a, b: F.Board, alive: str, entries: list[dict], rounds: Path) -> int:
-    """窗口开着:这几条归它,打印要发给它的话,和跟他说的。"""
+    """窗口开着:这几条归它,打印要发给它的话,和跟他说的。他没点哪一件(不带编号)的,没在窗口手上的都归它。"""
     if a.dry_run:
         print(f"维修窗口开着（{alive}）：不弹窗，把这几条转给它")
         return 0
-    tb.put(rounds, [e["id"] for e in entries], window={**_owned(b, alive), "handed": True})
+    if entries:
+        order = "他说过要修这几条，不用再问他要不要一起修，和开窗时带进来的一样做"
+    else:
+        entries, order = b.free(), "他想改清单里还记着的，没点哪一件：照不带编号的做，收齐了讲给他听，他点头才动手"
+    tb.put(rounds, [e["id"] for e in entries], window={**_owned(b, alive), **({"handed": True} if a.id else {})})
     rows = b.live[alive]
-    print("已经有一个维修窗口开着，交给它。")
+    print("已经有一个维修窗口开着，这几条归它了。")
     if len(rows) == 1:
-        names = "\n".join(f"- {e['id']} {F.what(e)}" for e in entries) or "- 清单里没修的都算，重新收齐一遍"
+        names = "\n".join(f"- {e['id']} {F.what(e)}" for e in entries)
         print(f"用 SendMessage 发给 `uds:/run/user/{os.getuid()}/cc-socks/{rows[0]['pid']}.sock`，原样发：\n"
-              f"标注窗口转来几处要修的，已归这个窗口，排在手上那件后面：\n{names}\n"
-              f"和开窗时带进来的一样做；先跑 `{F.BUG} show <编号>` 看原话。不用回这条消息。\n"
+              f"标注窗口转来 {len(entries)} 条，已归这个窗口，排在手上那件后面：\n{names}\n{order}。"
+              f"先跑 `{F.BUG} show <编号>` 看原话。不用回这条消息。\n"
               "（没送到也不要紧：它合之前会再看一遍清单。请他去那个窗口看一眼）")
     else:
         print("那段对话开着两个窗口，不发消息：它合之前会再看一遍清单，请他去那边说一声")
-    print("跟他说：这件也交给已经开着的维修窗口了，排在手上那件后面；改好在那边给你看。")
+    print("跟他说：交给已经开着的维修窗口了，排在手上那件后面；改好在那边给你看。")
     return 0
 
 
@@ -179,7 +179,7 @@ def _here(a, b: F.Board, main: Path, rounds: Path) -> int:
     if a.id:
         new = [e for e in (tb.get(rounds, i) for i in dict.fromkeys(a.id)) if F.owner(e) not in (me, *others)]
     else:
-        new = [e for e in b.left if b.state(e) in (None, F.CLOSED) and e not in own]
+        new = [e for e in b.free() if e not in own]
     back = [e for e in own if e["id"] not in a.id] if a.only else []
     tb.put(rounds, [e["id"] for e in new], window=_owned(b, me))
     tb.put(rounds, [e["id"] for e in back], window=None)

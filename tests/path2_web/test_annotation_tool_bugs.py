@@ -371,10 +371,10 @@ def test_window_fields_are_optional_and_survive_a_read(tmp_path):
 def test_held_is_closed_with_what_he_wanted_kept(tmp_path):
     """他放下的事弄好了:held 去掉、状态不变,要的是什么留在 history 里;没放下的事说弄好了要拒。"""
     e = _said(tmp_path, held="CBUS 那条要拨到 01-31")
-    got = tb.update(tmp_path, e["id"], machine="pc", held_done=True)
+    got = tb.update(tmp_path, e["id"], machine="pc", held_done="弄好了")
     assert "held" not in got and got["status"] == tb.RECORDED and got["history"][-1]["note"].endswith("CBUS 那条要拨到 01-31")
     with pytest.raises(tb.Refused, match="没记着他放下的事"):
-        tb.update(tmp_path, e["id"], machine="pc", held_done=True)
+        tb.update(tmp_path, e["id"], machine="pc", held_done="弄好了")
 
 
 @pytest.mark.parametrize("field, value", [("session", ""), ("held", 3), ("files", "a.ts"), ("window", {"session": "s"})])

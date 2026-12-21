@@ -511,7 +511,7 @@ def test_freeze_clears_the_opening_mark(env):
     rounds = env.round("x").parent
     round_step.mark_opened(rounds, "p", machine="pc")
     op = _open(env)
-    assert op.conclusion.startswith(f"新开一轮：{OPEN_FIRST}")
+    assert op.conclusion.startswith("新开一轮：先记开轮(round_step.py opened p)")      # 开过了:不再写「他说了开轮才往下」
     assert any(b.startswith("开轮已记(") and b.endswith("记过的话不重做") for b in op.basis)
     _round(env, "2026-11-18-1.json")
     assert not (rounds / "p" / round_step.OPENED_FILE).exists()

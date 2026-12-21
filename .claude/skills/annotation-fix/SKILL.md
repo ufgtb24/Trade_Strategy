@@ -17,7 +17,7 @@ disable-model-invocation: true
 
 先跑 `uv run python .claude/skills/annotation-fix/scripts/window.py here [<编号>…]`：别的维修窗口开着没有，这几条归这个窗口。
 
-**命令后面带编号的**，是他在标注对话里回「修」开的窗口：只谈这几条，`show` 看原话和出自哪段对话，从那里往前读到这件事的开头，他贴的图、标注对话给他画过的表都在那份记录里。标注对话随后转来的也归这里：查原因、在副本里改，和手上的一样做，转述的话不当他的批准，合之前照样给他看。没带编号的，照下面收齐：
+**命令后面带编号的**，是他在标注对话里回「修」开的窗口：只谈这几条，`show` 看原话和出自哪段对话，从那里往前读到这件事的开头，他贴的图、标注对话给他画过的表都在那份记录里。标注对话随后转来的也归这里：他在那边说过要修，不再问他要不要一起修，直接查原因、在副本里改，和手上的一样做。转述的话不算他同意合，合之前照样给他看、等他在这边回「好」。没带编号的，照下面收齐：
 
 - 记下的：`uv run python .claude/skills/annotation-round/scripts/tool_bug.py list --open`，逐条 `show`（`context` 是标注对话当时写的情况，只当线索）。
 - 标注时的对话：`grep -lE '"text":"Base directory for this skill: [^"]*/skills/annotation-round\\n' ~/.claude/projects/<主目录路径把 / 和 _ 换成 ->*/*.jsonl`，取上次打 `/annotation-fix` 之后动过的（同一条命令换成 `annotation-fix` 找得到上次那个对话；没有就取最近两轮的）。用 `.claude/skills/annotation-round/scripts/transcript.py` 排成时间线从头读，紧要处用 `--full` 看全文；他贴的图在那一行的 JSON 里（base64），取出来看。原因像在别处的（忽然撤掉一轮、停下不说话），看他同一时刻在别的对话里说了什么。
@@ -66,7 +66,7 @@ disable-model-invocation: true
 
 **收尾**，依次：
 
-1. 先把工作分支并进这个 worktree，冲突在这里解决，测试（含规则总量）并完再跑。给他看现在是什么样（页面给截图，消息和题给原文），和谈的有没有出入。他回「好」才合，合的是给他看过的那几件。
+1. 先把工作分支并进这个 worktree，冲突在这里解决，测试（含规则总量）并完再跑。给他看现在是什么样（页面给截图，消息和题给原文），和谈的有没有出入。他回「好」才合，只合他点过头的：分支上还有没点头的，从工作分支另开一条，只把点过头的几个提交摘过去（`git cherry-pick`），测过合这一条。
 2. 合之前再 `list --open` 一次：这期间新记下的有同一个原因的，先回来商量。动到规则、脚本的只在没有开着的轮时合：有开着的，后台跑 `uv run python .claude/skills/annotation-round/scripts/round_step.py open --wait`（`timeout` 给 7200000，只挂一次），告诉他「两小时内交还我自己合，过了你跟我说一声『合』」。只动页面的随时能合；合进来不动他开着的页面，合完请他存好再刷新。数规则、看有没有开着的轮、合，用 `&&` 连成一条命令：`uv run python .claude/skills/annotation-fix/scripts/rules.py count`、`uv run python .claude/skills/annotation-round/scripts/round_step.py open`（只动页面的省掉）、`git -C <主目录> merge --no-ff <分支>`。主目录里同一个文件有没提交的改动时合不进：先查清改的是什么、哪段对话写的，带着推荐问他。
 3. 合完，清单里这几条标成已处理：`tool_bug.py update <编号> --status fixed --summary "<改成了什么>"`，他说不算的改成 `unfounded --note "<他的话>"`。
 4. 告诉他：从哪一步起看得到这次改的；他因此放下的事（`show` 的 `held`）现在能弄了；标注那边现在到哪、该不该他动；没有别的在等他，就说这个窗口可以关了。

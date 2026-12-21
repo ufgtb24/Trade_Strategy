@@ -37,7 +37,7 @@
   眼前是什么。只给修的人当线索,不给他看;
 - session、files、held、window、raised:可有可无,另开窗口修、开轮前问一次时用(path2_web/annotation/fix_window.py)。session
   是在哪个对话里记的(对话编号,修的人从那段记录里读来龙去脉);files 是毛病所在的文件(认是不是只改页面);held 是他因为这处
-  毛病放下、要回来做的事,写明他要的是什么,他弄好了就去掉(update 的 held_done,原话留在 history 的说明里);window 是
+  毛病放下、要回来做的事,写明他要的是什么,了结了就去掉(update 的 held_done,原话留在 history 的说明里);window 是
   {session, machine, at}:归哪台机器上的哪个维修窗口(对话编号)、几时交给它的,窗口开着时才转进去的另带 handed 为真;raised 是开轮前问过他的时刻。还没更新代码的
   那台机器读得出,只是不认;
 - recommend_later:可有可无,改成问他(asked)的那条修的模块推荐「先不做」时写,值是给他看的一句为什么(spec §5.4、
@@ -222,10 +222,10 @@ def record_spotted(rounds_dir: Path, *, rnd: str, step: str, transcripts: Iterab
 # check: verdict
 def update(rounds_dir: Path, bug_id: str, *, machine: str, status: str | None = None, note: str | None = None,
            summary: str | None = None, tier: str | None = None, category: str | None = None,
-           recommend_later: str | None = None, held_done: bool = False, now: dt.datetime | None = None) -> dict:
+           recommend_later: str | None = None, held_done: str | None = None, now: dt.datetime | None = None) -> dict:
     """改一条:status 给了就改状态并在 history 追加一条(同一状态再给一次也追加,比如又一次修不了);summary、tier、
     category 给了就换成新的;改成 asked 时 recommend_later 带了就写上(推荐先不做的那句为什么),没带就去掉(推荐做);
-    held_done 为真时他放下的那件弄好了:去掉 held,原话记进 history 的说明(状态不变)。
+    held_done 给了(「弄好了」这类几个字)时,他放下的那件了结了:去掉 held,连同它记进 history 的说明(状态不变)。
     返回改后的条目。状态或档不在可取的值里、修不了 / 不是毛病没带说明、什么都没给、recommend_later 没跟着改成 asked
     或是空的、没有放下的事却说弄好了、这一条不存在或读不出 → Refused。"""
     reasons = []
@@ -254,7 +254,7 @@ def update(rounds_dir: Path, bug_id: str, *, machine: str, status: str | None = 
         if "held" not in entry:
             raise Refused(["这一条没记着他放下的事"])
         entry["history"].append({"at": _iso(_now(now)), "machine": machine, "status": entry["status"],
-                                 "note": f"他放下的事弄好了:{entry.pop('held')}"})
+                                 "note": f"他放下的事{held_done}:{entry.pop('held')}"})
     if status == ASKED:
         entry.pop(RECOMMEND_LATER, None)
         if recommend_later is not None:

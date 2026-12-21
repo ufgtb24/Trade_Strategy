@@ -563,7 +563,7 @@ def opening(pattern: Optional[str] = None, *, cfg=None, registry=None, rounds_di
         if cut_rows:
             basis.append(f"账本里有待实施的改切法：待办 {'、'.join(cut_rows)}")
             R = _shown(_next_round(rounds_dir, pattern, today))
-            return Opening(f"新开一轮（只改切法）：{_open_first(pattern)},再定格(freeze.py {pattern} {R} --single-task cut),"
+            return Opening(f"新开一轮（只改切法）：{_open_first(rounds_dir, pattern)},再定格(freeze.py {pattern} {R} --single-task cut),"
                            f"不挑图,照 {ONE_THING_RULES}只改切法", basis)
         return Opening(_fresh(rounds_dir, pattern, registry.get(m["app"]), today), basis)
     # 8~10. 没有 mapping 写这个 pattern
@@ -571,7 +571,7 @@ def opening(pattern: Optional[str] = None, *, cfg=None, registry=None, rounds_di
         tail = (f"停下告诉用户：找不到 {pattern} 的 app(它有 {n_f} 条反馈,一定有过 app;mapping.yaml 可能被删了,"
                 "app 目录可能挪走了)")
     else:
-        tail = (f"新开一轮（还没有 app）：{_open_first(pattern)},再定格(加 --no-app:freeze.py {pattern} "
+        tail = (f"新开一轮（还没有 app）：{_open_first(rounds_dir, pattern)},再定格(加 --no-app:freeze.py {pattern} "
                 f"{_shown(_next_round(rounds_dir, pattern, today))} --no-app),照 {NO_APP_RULES}走,不挑图")
     strangers = [m for m in mappings if m["pattern"] is not None and m["pattern"] not in patterns]
     if strangers:
@@ -619,13 +619,20 @@ def _old_name_unfinished(rounds_dir: Path, patterns: list, app: str) -> list[Pat
     return out
 
 
-def _open_first(pattern: str) -> str:
-    """新开一轮在定格之前要做的(SKILL.md 第 2 步的先后):他说了开轮才往下;记开轮,记下对话里还没记的话。"""
+def _open_first(rounds_dir: Path, pattern: str) -> str:
+    """新开一轮在定格之前要做的(SKILL.md 第 2 步的先后):他说了开轮才往下(已经记过开轮的不用再说);记开轮,记下对话里
+    还没记的话。"""
+    first = f"先记开轮(round_step.py opened {pattern}),记下对话里还没记的话"
+    try:
+        if round_step.pending_opened(rounds_dir, pattern) is not None:
+            return first
+    except ValueError:                            # 记号读不出:依据里已经报了(_opened_lines)
+        pass
     return ("他说了开轮才往下做；只打了命令、没说要做什么的，不开：告诉他现在到哪、还有几道题没答(questions.py open "
-            f"{pattern})，想开就说「新一轮」。开的话先记开轮(round_step.py opened {pattern}),记下对话里还没记的话")
+            f"{pattern})，想开就说「新一轮」。开的话{first}")
 
 
 def _fresh(rounds_dir: Path, pattern: str, mod, today: str) -> str:
     R = _shown(_next_round(rounds_dir, pattern, today))
-    return (f"新开一轮：{_open_first(pattern)},再定格(freeze.py {pattern} {R});定格后挑图时看你没标过的股票"
+    return (f"新开一轮：{_open_first(rounds_dir, pattern)},再定格(freeze.py {pattern} {R});定格后挑图时看你没标过的股票"
             f"(pool_sample.py {pattern};{_pool_status(rounds_dir, pattern, mod)})")

@@ -13,7 +13,7 @@ Board(look):清单命令、开轮前那一问、交还那句、改工具前跑�
 其余先放着——一轮走到一半换规矩,前后两半没法比。没写毛病在哪个文件的,当不是只改页面。
 
 开轮前问一次(before_opening):记开轮的命令写记号之前跑它,记了就算开着轮,动规矩的修改要等到交还才能合。只问他说的那种
-(said):别的来源写的是给修的人看的话。问过的(raised)不再问,除非之后又交给过维修窗口、或那处修好了(他放下的事能弄了)。
+(said):别的来源写的是给修的人看的话。问过的(raised)不再问,除非之后又交给过维修窗口;他放下的事,毛病修好了还会再问一次。
 另打印两样只给会话核、不给他看的:没写编号的提交(可能就是修好了哪条的)、这段对话里像在说工具毛病的话(可能漏记了)。
 
 手上的规矩旧没旧(stale_rules):对话开着时 skill 的正文不会自己换新。对话记录里存着它调到的整份正文,拿来和主目录现在的
@@ -84,6 +84,10 @@ class Board:
     def done(self, e: dict) -> str:
         """几时修好的(模块说明);没修好为空。"""
         return self.fixed.get(e["id"]) or (e["history"][-1]["at"] if e["status"] == tb.FIXED else "")
+
+    def free(self) -> list[dict]:
+        """还没修的里,没在哪个窗口手上的:没归过,或归的那个窗口关了。"""
+        return [e for e in self.left if self.state(e) in (None, CLOSED)]
 
     def is_window(self, session: Optional[str]) -> bool:
         """session 是不是一个维修窗口(有哪条归过它)。"""
@@ -159,8 +163,8 @@ def _rows(b: Board, entries: Iterable[dict]) -> list[str]:
 
 def list_lines(b: Board, *, in_window: bool) -> list[str]:
     """`tool_bug.py list --open` 打印的几段:没修的、在维修窗口里的、刚修好的。"""
-    busy = [e for e in b.left if b.state(e) in (WORKING, WAITING, ELSEWHERE)]
-    idle = [e for e in b.left if e not in busy]
+    idle = b.free()
+    busy = [e for e in b.left if e not in idle]
     out = [f"没修的 {len(idle)} 条"] + _rows(b, idle)
     if idle and not in_window:
         out.append("他说的就是其中哪条的，把那条和「回『修』就另开窗口改」再跟他说一遍，不另记；他回了「修」，或本来就是叫你改："
@@ -184,16 +188,22 @@ def repair_lines(b: Board) -> list[str]:
 
 # ---------------------------------------------------------------- 开轮前问一次
 
-BLOCKED, READY, UNFIXED = "blocked", "ready", "unfixed"
-# 每种情况:题面里的一句、推荐项、另一项(→ 后面是他选了之后会话跑什么)。有几种时题面都说,两个选项取排在最前的那种
-# (BLOCKED 排在 READY 前:他等着修的时候,能弄的那件可以先弄)
+# 情况。前四种有他放下的事:BLOCKED 毛病没修、也没在修,BLOCKED_WAITING、BLOCKED_WORKING 在维修窗口里(停着等他、还在做),
+# READY 已经修好;后两种没有:WAITING 窗口停着等他,UNFIXED 没修
+BLOCKED, BLOCKED_WAITING, BLOCKED_WORKING, READY, UNFIXED = "blocked", "blocked_waiting", "blocked_working", "ready", "unfixed"
 _GO = " → 跑 " + STEP + " opened {pattern} --go"
 _FIX = " → 跑 " + OPEN + " {ids}"
+_HELD = "有 {n} 件要先弄好：{held}（写明现在存着的是什么），照现在的开会改错。%s：{names}。（不等修也能存对的，把绕法写进来）"
+_DETOUR = ("用绕法存好就开——存好回来说「新一轮」 → 他回来后对着标注核过存对了，逐条跑 " + BUG + " update <编号> --held-done"
+           "（{ids}），再跑 " + STEP + " opened {pattern} --go，不再问他。没有绕法的，这一项写「直接开——照现在存的走」" + _GO)
+# 每种情况:题面里的一句、推荐项、另一项(→ 后面是会话跑什么)。有几种时题面都说,两个选项取排在最前的那种
 _ASK = {
-    BLOCKED: ("有 {n} 件要先弄好：{held}（写明现在存着的是什么），照现在的开会改错。工具的毛病还没修：{names}。（不等修也能存对的，"
-              "把绕法写进来）",
-              "先修这一处再开（推荐）——另开窗口修，合好你弄完那件，回来说「新一轮」" + _FIX,
-              "用绕法存好就开——存好回来说「新一轮」（没有绕法的，这一项写「直接开——照现在存的走」" + _GO + "）"),
+    BLOCKED: (_HELD % "工具的毛病还没修",
+              "先修这一处再开（推荐）——另开窗口修，合好你弄完那件，回来说「新一轮」" + _FIX, _DETOUR),
+    BLOCKED_WAITING: (_HELD % "工具的毛病在维修窗口里，停着等你回话",
+                      f"先去回一句再开（推荐）——「{NAME}」那个窗口；合好你弄完那件，回来说「新一轮」", _DETOUR),
+    BLOCKED_WORKING: (_HELD % "工具的毛病维修窗口正在改",
+                      "等它改好再开（推荐）——改好会在那边叫你；合好你弄完那件，回来说「新一轮」", _DETOUR),
     READY: ("有 {n} 件现在就能弄好：{held}（写明现在存着的是什么），照现在的开会改错。",
             "先弄好再开（推荐）——弄好回来说「新一轮」",
             "直接开——照现在存的走，这几处以后开轮不再单独问" + _GO),
@@ -213,26 +223,26 @@ def _kinds(b: Board) -> dict[str, list[dict]]:
     for e in b.entries:
         if e["source"] != tb.SAID or e["status"] in (tb.UNFOUNDED, tb.DECLINED):
             continue
-        done, s = b.done(e), b.state(e)
-        if done:
-            kind = READY if e.get("held") else None
+        s, held = b.state(e), "held" in e
+        if b.done(e):
+            kind = READY if held else None
         elif e["id"] not in left:
             kind = None
-        elif s == WAITING:
-            kind = WAITING
-        elif e.get("held"):
-            kind = BLOCKED
+        elif held:
+            kind = {WAITING: BLOCKED_WAITING, WORKING: BLOCKED_WORKING}.get(s, BLOCKED)
         else:
-            kind = WORKING if s == WORKING else UNFIXED
-        asked = e.get("raised", "")
-        if kind and (kind == WORKING or not asked or max(done, e.get("window", {}).get("at", "")) > asked):
+            kind = s if s in (WAITING, WORKING) else UNFIXED
+        asked = e.get("raised")
+        if kind in (READY, WORKING) or kind and (not asked or e.get("window", {}).get("at", "") > asked):
             out[kind].append(e)
     return out
 
 
-def to_ask(b: Board) -> list[str]:
-    """开轮前要问他的那几条的编号:他选了「直接开」就记成问过了。"""
-    return [e["id"] for k, es in _kinds(b).items() if k != WORKING for e in es]
+def to_ask(b: Board) -> tuple[list[str], list[str]]:
+    """开轮前要问他的那几条的编号,分两样:毛病已经修好、只差他弄完放下的事的(READY),其余的。他选了「直接开」,前一样的那件
+    事就此了结,后一样记成问过了。"""
+    kinds = _kinds(b)
+    return [e["id"] for e in kinds[READY]], [e["id"] for k, es in kinds.items() if k not in (READY, WORKING) for e in es]
 
 
 def working_line(b: Board) -> Optional[str]:
@@ -258,7 +268,7 @@ def before_opening(b: Board, pattern: str, *, repo: Callable[[], Path], transcri
     if held:
         out += [f"- 他放下的事，对着标注看现在弄好没有。弄好了的不跟他提，跑 {BUG} update <编号> --held-done：",
                 *(f"    {e['id']} {e['held']}" for e in held)]
-    open_ = kinds.get(UNFIXED, []) + kinds.get(BLOCKED, [])
+    open_ = [e for k, es in kinds.items() if k != READY for e in es]
     if open_ and (commits := _untagged(repo(), min(e["created"] for e in open_))):
         out += ["- 记下之后动过标注工具、没写编号的提交。哪条其实就是它修好的，不跟他提，"
                 f"跑 {BUG} update <编号> --status fixed --summary \"<改成了什么>\"：", *(f"    {x}" for x in commits)]
@@ -267,7 +277,8 @@ def before_opening(b: Board, pattern: str, *, repo: Callable[[], Path], transcri
 
     def fill(kind: str) -> list[str]:
         es = kinds[kind]
-        return [x.format(n=len(es), names=_listed([what(e) for e in es]), held=_listed([e.get("held", "") for e in es]),
+        names = [what(e) + (_state_words(b, e) if b.state(e) == ELSEWHERE else "") for e in es]
+        return [x.format(n=len(es), names=_listed(names), held=_listed([e.get("held", "") for e in es]),
                          ids=" ".join(e["id"] for e in es), pattern=pattern,
                          calm="" if len(kinds) == 1 else "，不急") for x in _ASK[kind]]
     asked = [fill(k) for k in _ASK if k in kinds]

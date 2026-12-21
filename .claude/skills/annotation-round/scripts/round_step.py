@@ -138,7 +138,10 @@ def _opened(a, rounds: Path, machine: str, words) -> int:
     print(f"{'记下' if doc else '已经记过'}：{a.pattern} 开轮,{words(S.status(rounds, a.pattern))}")
     if doc:
         print(RELOAD)
-        tool_bugs.put(rounds, F.to_ask(board), raised=doc["at"])
+        ready, asked = F.to_ask(board)                   # 不带 --go 走到这里的,两样都是空的
+        for bug_id in ready:
+            tool_bugs.update(rounds, bug_id, machine=machine, held_done="没弄,他说照现在存的走")
+        tool_bugs.put(rounds, asked, raised=doc["at"])
         if line := F.working_line(board):
             print(line)
     return 0

@@ -164,7 +164,23 @@ def test_open_hands_over_to_a_window_that_is_still_open(cli, repo, home, capsys)
     assert cli.main(["open", e["id"]]) == 0
     out = capsys.readouterr().out
     assert f"uds:/run/user/{os.getuid()}/cc-socks/40.sock" in out and f"- {e['id']} 新说的" in out
+    assert "不用再问他要不要一起修" in out
     assert _owner_of(repo, e) == OLD and not (home / "ghostty.args").exists()
+
+
+def test_open_without_ids_hands_over_everything_not_in_a_window(cli, repo, home, monkeypatch, capsys):
+    """窗口开着、他没点哪一件:没在窗口手上的都归它、逐条列出,叫它收齐了讲给他听;之后收窄放回的不说「他说过要修」。"""
+    a, b, far = _said(repo, "甲"), _said(repo, "乙"), _said(repo, "在另一台修着的")
+    _own(repo, a, OLD)
+    _own(repo, far, "s-far", machine="upc")
+    _alive(home, (OLD, "idle"))
+    assert cli.main(["open"]) == 0
+    out = capsys.readouterr().out
+    assert _owner_of(repo, b) == OLD and _owner_of(repo, far) == "s-far"
+    assert f"转来 1 条，已归这个窗口，排在手上那件后面：\n- {b['id']} 乙\n" in out and "他点头才动手" in out
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", OLD)
+    assert cli.main(["here", a["id"], "--only"]) == 0
+    assert f"放回清单：{b['id']} 乙\n" in capsys.readouterr().out
 
 
 def test_narrowing_flags_what_was_handed_over_later(cli, repo, home, monkeypatch, capsys):

@@ -133,7 +133,7 @@ def run(a, tb, rounds: Path, repo, machine: str) -> int:
                             cost=a.cost, machine=machine, quotes=a.quote, errors=a.error, category=a.category)
     elif a.cmd == "update":
         e = tb.update(rounds, a.id, machine=machine, status=a.status, note=a.note, summary=a.summary, tier=a.tier,
-                      category=a.category, recommend_later=a.recommend_later, held_done=a.held_done)
+                      category=a.category, recommend_later=a.recommend_later, held_done="弄好了" if a.held_done else None)
         print(f"改好：{e['id']} 状态 {e['status']}")
         if a.held_done:
             print(f"{e['history'][-1]['note']}。开轮读齐输入时照这句读那一处:用绕法存下的,和「认可 app 的切法」存成一个样")
