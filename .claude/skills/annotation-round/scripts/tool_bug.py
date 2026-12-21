@@ -125,7 +125,7 @@ def run(a, tb, rounds: Path, repo, machine: str) -> int:
         print("这一行原样贴进给他的回话，单独成行：")
         print(F.noted_line(e, bool(open_now(rounds)), in_window))
         if not in_window:
-            print(f"他回「修」，或本来就是叫你改：{F.OPEN} {e['id']}")
+            print(f"他只回「修」，指的就是这一件；他回了，或本来就是叫你改：{F.OPEN} {e['id']}")
         print(f"他说「不算」就撤：uv run python {SELF} update {e['id']} --status unfounded --note 他说不算")
         return 0
     elif a.cmd == "spotted":

@@ -330,7 +330,7 @@ def _unrecorded(transcript: Optional[Path], since: Optional[dt.datetime]) -> lis
     start = tb._iso(since) if since else ""
     out = [f"{d.get('timestamp', '')[5:16]} {ln.strip()[:150]}" for d in _records(transcript)
            if d.get("type") == "assistant" and d.get("timestamp", "") > start
-           for ln in _text(d).splitlines() if _ABOUT_TOOL.search(ln)]
+           for ln in _text(d).splitlines() if _ABOUT_TOOL.search(ln) and "📝" not in ln]      # 📝:已经记进清单的
     return list(dict.fromkeys(out))[-MAX_SAID:]
 
 

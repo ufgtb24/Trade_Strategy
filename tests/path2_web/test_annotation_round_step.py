@@ -471,7 +471,8 @@ def test_opening_digs_up_what_was_never_written_down(ask, rounds, tmp_path, monk
     f = tmp_path / "home/.claude/projects/-x/s-mark.jsonl"
     f.parent.mkdir(parents=True)
     said = [("assistant", "2026-12-14T09:00:00.000Z", "定格之前：回「好」我就修 A"),
-            ("assistant", "2026-12-14T11:00:00.000Z", "范围从 02-01 开始。\n拨不到是工具的毛病，回「好」我就修拨日期"),
+            ("assistant", "2026-12-14T11:00:00.000Z", "范围从 02-01 开始。\n拨不到是工具的毛病，回「好」我就修拨日期\n"
+             "📝 **记下了**：记过的，也是工具的毛病。推荐现在修"),
             ("user", "2026-12-14T11:01:00.000Z", "这也是工具的毛病？")]
     f.write_text("".join(json.dumps({"type": who, "timestamp": at, "message": {"content": [{"type": "text", "text": t}]}},
                                     ensure_ascii=False) + "\n" for who, at, t in said) + "{写了一半", encoding="utf-8")
@@ -479,7 +480,7 @@ def test_opening_digs_up_what_was_never_written_down(ask, rounds, tmp_path, monk
     monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "s-mark")
     out = ask()
     assert "    12-14T11:00 拨不到是工具的毛病，回「好」我就修拨日期\n" in out and "没有要问他的" in out
-    assert "我就修 A" not in out and "范围从" not in out and "这也是" not in out
+    assert "我就修 A" not in out and "范围从" not in out and "这也是" not in out and "记过的" not in out
     assert ask("--go").startswith("记下：")
 
 
