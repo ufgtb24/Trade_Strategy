@@ -6,7 +6,6 @@
 """
 from __future__ import annotations
 
-import datetime as dt
 import importlib.util
 import json
 import os
@@ -265,6 +264,7 @@ def test_here_claims_and_says_where_the_copy_is(cli, repo, home, monkeypatch, ca
     assert _owner_of(repo, a) == _owner_of(repo, b) == ME and "归这个窗口的 2 条" in out and "放回清单" not in out
     assert cli.main(["here", a["id"], "--only"]) == 0
     out = capsys.readouterr().out
+    assert "归这个窗口的 1 条" in out
     assert _owner_of(repo, a) == ME and _owner_of(repo, b) is None and f"放回清单：{b['id']} 乙\n" in out
     assert f"副本在 {copy}：先进这个副本再动手" in out and "已经有一个维修窗口" not in out
 
@@ -282,7 +282,7 @@ def test_noted_line_recommends_by_whether_it_can_be_swapped_in_now():
     assert "修" not in line(False, in_window=True) and "说「不算」" in line(False, in_window=True)
 
 
-def test_board_sorts_the_list_by_commits_and_by_window(repo, home):
+def test_board_sorts_the_list_by_commits_and_by_window(repo, home, monkeypatch):
     """还没修的按提交认(带编号的合进来就算修好,状态没人改也一样),一行两个编号的认不出;窗口在做、停着等他、关了、在别的
     机器上各是一种;标着修好、这台没有的,只算别的机器标的。"""
     rounds = tb.rounds_dir_of(repo)
@@ -307,9 +307,9 @@ def test_board_sorts_the_list_by_commits_and_by_window(repo, home):
     assert text.startswith("没修的 3 条\n") and text.index(" 关了（") < first < text.index("| 等他（") < second < text.index("| 合了")
     assert F.OPEN in text and F.OPEN not in "\n".join(F.list_lines(b, in_window=True))
     assert "upc 上修的，这台的代码里还没有" in text and "在 upc 上修着，12-20" in text
-    late = dt.datetime.now(dt.timezone.utc) + dt.timedelta(days=F.RECENT_DAYS + 1)
-    assert "天内修好的" not in "\n".join(F.list_lines(b, in_window=False, now=late))
     assert f"`{tb.TRAILER_KEY}: <编号>`" in F.repair_lines(b)[-1] and len(F.repair_lines(b)) == 8
+    monkeypatch.setattr(F, "RECENT_DAYS", -1)                       # 当成都是很久以前修好的:不再列
+    assert "天内修好的" not in "\n".join(F.list_lines(b, in_window=False))
 
 
 def test_nothing_is_looked_up_for_an_empty_list(tmp_path):
