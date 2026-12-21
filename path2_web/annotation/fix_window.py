@@ -173,7 +173,8 @@ def list_lines(b: Board, *, in_window: bool) -> list[str]:
     busy = [e for e in b.left if e not in idle]
     out = [f"没修的 {len(idle)} 条"] + _rows(b, idle)
     if idle and not in_window:
-        out.append("他说的就是其中哪条的，把那条和「回『修』就另开窗口改」再跟他说一遍，不另记；他回了「修」，或叫你改"
+        out.append("他说的就是其中哪条的，把那条和「回『修』就另开窗口改」再跟他说一遍，写明「这件早记着了」：不另记，"
+                   "也不贴「📝 记下了」那行，免得他当成又记了一条；他回了「修」，或叫你改"
                    f"（说「直接改」也一样，不在这个对话里动文件）：{OPEN} <编号>")
     if busy:
         out += [f"在维修窗口里的 {len(busy)} 条"] + _rows(b, busy)

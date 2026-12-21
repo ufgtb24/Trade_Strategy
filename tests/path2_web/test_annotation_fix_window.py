@@ -327,7 +327,7 @@ def test_board_sorts_the_list_by_commits_and_by_window(repo, home, monkeypatch):
     text = "\n".join(F.list_lines(b, in_window=False))
     first, second = text.index("在维修窗口里的 3 条"), text.index("14 天内修好的 3 条")
     assert text.startswith("没修的 3 条\n") and text.index(" 关了（") < first < text.index("| 等他（") < second < text.index("| 合了")
-    assert "说「直接改」也一样，不在这个对话里动文件" in text
+    assert "写明「这件早记着了」" in text and "说「直接改」也一样，不在这个对话里动文件" in text
     assert F.OPEN in text and F.OPEN not in "\n".join(F.list_lines(b, in_window=True))
     assert "在 upc 上修着，12-20" in text and "刷新了还是旧的，多半是这台没更新代码" in text
     assert f"`{tb.TRAILER_KEY}: <编号>`" in F.repair_lines(b)[-1] and len(F.repair_lines(b)) == 8
