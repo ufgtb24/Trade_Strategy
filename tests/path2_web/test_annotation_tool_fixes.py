@@ -880,6 +880,9 @@ def test_progress_fixes_follow_each_state(w, client):
     _git(w.repo, "cherry-pick", "-x", sha)
     assert on in w.effective()
     assert _fixes(client) == {"fixing": 2, "to_merge": 0}
+    forgot = w.bug()                                               # 合进来了、状态没人改:照提交认,不算还在修
+    _git(w.repo, "cherry-pick", "-x", w.fix(forgot, {"forgot.txt": "x\n"}))
+    assert _fixes(client) == {"fixing": 2, "to_merge": 0}
     w.fixed()
     w.fixed(tb.SPOTTED)                                            # 他没见过的:合进「另修了 N 处内部问题」,也算
     assert _fixes(client) == {"fixing": 2, "to_merge": 2}

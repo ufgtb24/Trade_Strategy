@@ -3,11 +3,11 @@
 
     P=.claude/skills/annotation-round/scripts/tool_bug.py
     uv run python $P said  --round R --step S --quote 他的原话 [--quote …] --summary 记的是哪件事 --context 当时的情况
-                           [--cost C] [--category K]
+                           [--file 毛病所在的文件]… [--held 他因此放下的事] [--session 对话编号] [--cost C] [--category K]
     uv run python $P spotted --round R --step S --transcript 对话记录.jsonl [--transcript …]
                            (--quote 原话 | --error 报错)… --cost 让他多花了什么 [--category K]
     uv run python $P update <编号> [--status S [--note 说明]] [--summary 一句话] [--tier 档] [--category K]
-                                  [--recommend-later 为什么]
+                                  [--recommend-later 为什么] [--held-done]
     uv run python $P list  [--open | --status S …] [--place 那一处]
     uv run python $P show  <编号> [--branch B]
     uv run python $P effective <编号> [--branch B]
@@ -16,13 +16,14 @@
 - said:annotation-round 记他说的,照字面、不核原话。存好之后打印一行 📝,原样贴进给他的回话:他看见这一行,就是真的
   存进去了(没存成不打印);另打印他说「不算」时撤掉它的命令(改成不是毛病,之后不再列出)。没带 --summary 的,📝 那行
   写他的原话。--context 写他当时在看什么、答案写没写、写在哪,给修的人当线索,不打印给他。挪出这一轮的那一处不在这里记:用 move_out.py(同时贴页面上的
-  旁注、认第二次,path2_web/annotation/move_out.py)。
+  旁注、认第二次,path2_web/annotation/move_out.py)。--file(可给几次)写毛病所在的文件,看过才写;--held 写他因为这处
+  毛病放下、要回来做的事,写明他要的是什么,开轮前会先提这件;--session 缺省是跑命令的这段对话,补记别的对话里的事时另给。
 - spotted:找毛病代理记的,过凭据关——每段 --quote 要在 --transcript 的他打的字里逐字找到,每段 --error 要在工具
   输出里逐字找到,还要有 --cost;不过就一条也不写。
 - 第四种来源 counted(积压数连着涨、待办过期)由定格时的脚本自己记,不经这条命令;list、show 照常列出它。
 - update:修的模块改状态(recorded / fixed / declined / asked / unfixable / unfounded;unfixable、unfounded
   要带 --note 写为什么)、写给他看的一句话(--summary)与档(--tier:direct / notice / question);改成 asked 时
-  推荐先不做的带 --recommend-later 写给他看的一句为什么(不带就是推荐做)。
+  推荐先不做的带 --recommend-later 写给他看的一句为什么(不带就是推荐做)。--held-done:他放下的那件弄好了,以后不再提。
 - list:默认列全部;--open 只列没修完的(recorded,与只修不了过一次的 unfixable;他说的排前面);--status 可给
   几次。读不出的文件在末尾逐个报出。
 - show:一条的全部字段,外加它在主目录检出的分支(或 --branch)上生效没有。effective:只报生效没有。
@@ -36,6 +37,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -64,6 +66,9 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("--quote", action="append", default=[], required=True, help="他的原话(可给几次)")
     p.add_argument("--summary", help="记的是哪件事,一句话(写进给他看的那一行)")
     p.add_argument("--context", help="当时的情况:他在看什么、答案写没写、写在哪(给修的人当线索)")
+    p.add_argument("--file", action="append", default=[], help="毛病所在的文件,看过才写(可给几次)")
+    p.add_argument("--held", help="他因为这处毛病放下、要回来做的事,写明他要的是什么")
+    p.add_argument("--session", help="在哪个对话里说的(对话编号;缺省是跑命令的这段对话)")
     p = sub.add_parser("spotted", parents=[common], help="记找毛病代理找出来的(过凭据关)")
     add_where_args(p)
     add_text_args(p)
@@ -75,6 +80,7 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("--summary", help="给他看的一句话")
     p.add_argument("--tier", help="档")
     p.add_argument("--category", help="像哪一类")
+    p.add_argument("--held-done", action="store_true", help="他放下的那件弄好了")
     p.add_argument("--recommend-later", help="改成问他(--status asked)时推荐先不做:给他看的一句为什么")
     p = sub.add_parser("list", parents=[common], help="列条目")
     p.add_argument("--open", action="store_true", help="只列没修完的")
@@ -114,7 +120,8 @@ def run(a, tb, rounds: Path, repo, machine: str) -> int:
     """执行一条子命令;repo() 给认生效看的仓库(用到才找)。拒绝 → tb.Refused 交给 main 打印。"""
     if a.cmd == "said":
         e = tb.record_said(rounds, rnd=a.round, step=a.step, quotes=a.quote, machine=machine, cost=a.cost,
-                           category=a.category, summary=a.summary, context=a.context)
+                           category=a.category, summary=a.summary, context=a.context, files=a.file, held=a.held,
+                           session=a.session or os.environ.get("CLAUDE_CODE_SESSION_ID"))
         print(f"记下：{e['id']}")
         print("这一行原样贴进给他的回话，单独成行：")
         print(noted_line(e, tb))
@@ -125,8 +132,10 @@ def run(a, tb, rounds: Path, repo, machine: str) -> int:
                             cost=a.cost, machine=machine, quotes=a.quote, errors=a.error, category=a.category)
     elif a.cmd == "update":
         e = tb.update(rounds, a.id, machine=machine, status=a.status, note=a.note, summary=a.summary, tier=a.tier,
-                      category=a.category, recommend_later=a.recommend_later)
+                      category=a.category, recommend_later=a.recommend_later, held_done=a.held_done)
         print(f"改好：{e['id']} 状态 {e['status']}")
+        if a.held_done:
+            print(f"{e['history'][-1]['note']}。开轮读齐输入时照这句读那一处:用绕法存下的,和「认可 app 的切法」存成一个样")
         return 0
     elif a.cmd == "list":
         return _list(a, tb, rounds)

@@ -35,6 +35,11 @@
   直接修、notice 下一轮开头先告诉他会变什么、question 攒成题问他);
 - context:可有可无,记他说的那条时会话写的当时的情况——他在看什么、答案当时写没写、写在哪:事后从对话记录里看不出他
   眼前是什么。只给修的人当线索,不给他看;
+- session、files、held、window、raised:可有可无,另开窗口修、开轮前问一次时用(path2_web/annotation/fix_window.py)。session
+  是在哪个对话里记的(对话编号,修的人从那段记录里读来龙去脉);files 是毛病所在的文件(认是不是只改页面);held 是他因为这处
+  毛病放下、要回来做的事,写明他要的是什么,他弄好了就去掉(update 的 held_done,原话留在 history 的说明里);window 是
+  {session, machine, at}:归哪台机器上的哪个维修窗口(对话编号)、几时交给它的;raised 是开轮前问过他的时刻。还没更新代码的
+  那台机器读得出,只是不认;
 - recommend_later:可有可无,改成问他(asked)的那条修的模块推荐「先不做」时写,值是给他看的一句为什么(spec §5.4、
   D20);没有这个字段就是推荐「做」。每次改成 asked 都重定:带了写上,没带去掉。还没更新代码的那台机器读得出(不认
   多出的字段),只是照旧推荐「做」;
@@ -47,6 +52,8 @@
 - 「已生效」不存进记录:修好的改动每条毛病一个提交,提交说明里有一整行 `Tool-Bug: <编号>`(trailer_line 生成、
   ids_in_message 解析);一台机器认不认生效,看它自己的工作分支上有没有这样的提交、且没被 `git revert` 撤掉
   (effective_ids;按提交给出的是 live_fix_commits)。防:一台机器合了,另一台读到同步过来的「已生效」却还在跑旧版。
+  「还没修的」都按没修完、且在这台没生效算(fix_window.py 的 Board.left):合进来的提交带了编号就算修好,不靠谁记得去
+  改状态。
 
 写与读
 - 编号 = 机器名-UTC 时刻(到毫秒)。新条目先写隐藏的临时文件,再硬链接成正式名;正式名已存在就换下一毫秒,
@@ -147,15 +154,16 @@ def bug_dir(rounds_dir: Path) -> Path:
 
 def record_said(rounds_dir: Path, *, rnd: str, step: str, quotes: Iterable[str], machine: str,
                 cost: str | None = None, category: str | None = None, summary: str | None = None,
-                context: str | None = None, now: dt.datetime | None = None) -> dict:
-    """记一条他说的(照字面,不核原话);summary 是记的哪件事,一句话;context 是当时的情况
-    (模块说明)。返回写下的条目;缺哪一轮哪一步、没有原话 →
-    Refused。"""
+                context: str | None = None, session: str | None = None, files: Iterable[str] = (),
+                held: str | None = None, now: dt.datetime | None = None) -> dict:
+    """记一条他说的(照字面,不核原话);summary 是记的哪件事,一句话;context 是当时的情况,session、files、held 见
+    模块说明。返回写下的条目;缺哪一轮哪一步、没有原话 → Refused。"""
     qs = [{"kind": verbatim.WORDS, "text": q} for q in quotes]
     _require(round=rnd, step=step, quotes=qs)
     return _write_new(rounds_dir, machine, now, source=SAID, round=rnd, step=step, quotes=qs, moved_out=False,
                       cost=cost, category=category, summary=(summary or "").strip() or None,
-                      context=(context or "").strip() or None)
+                      context=(context or "").strip() or None, session=session, files=list(files),
+                      held=(held or "").strip() or None)
 
 
 # check: verdict
@@ -214,13 +222,14 @@ def record_spotted(rounds_dir: Path, *, rnd: str, step: str, transcripts: Iterab
 # check: verdict
 def update(rounds_dir: Path, bug_id: str, *, machine: str, status: str | None = None, note: str | None = None,
            summary: str | None = None, tier: str | None = None, category: str | None = None,
-           recommend_later: str | None = None, now: dt.datetime | None = None) -> dict:
+           recommend_later: str | None = None, held_done: bool = False, now: dt.datetime | None = None) -> dict:
     """改一条:status 给了就改状态并在 history 追加一条(同一状态再给一次也追加,比如又一次修不了);summary、tier、
-    category 给了就换成新的;改成 asked 时 recommend_later 带了就写上(推荐先不做的那句为什么),没带就去掉(推荐做)。
+    category 给了就换成新的;改成 asked 时 recommend_later 带了就写上(推荐先不做的那句为什么),没带就去掉(推荐做);
+    held_done 为真时他放下的那件弄好了:去掉 held,原话记进 history 的说明(状态不变)。
     返回改后的条目。状态或档不在可取的值里、修不了 / 不是毛病没带说明、什么都没给、recommend_later 没跟着改成 asked
-    或是空的、这一条不存在或读不出 → Refused。"""
+    或是空的、没有放下的事却说弄好了、这一条不存在或读不出 → Refused。"""
     reasons = []
-    if status is None and summary is None and tier is None and category is None:
+    if status is None and summary is None and tier is None and category is None and not held_done:
         reasons.append("什么都没给:要改状态、一句话、档或类,至少给一样")
     if status is not None and status not in STATUSES:
         reasons.append(f"状态只能是 {'、'.join(STATUSES)} 之一:{status!r}")
@@ -241,6 +250,11 @@ def update(rounds_dir: Path, bug_id: str, *, machine: str, status: str | None = 
     if status is not None:
         entry["status"] = status
         entry["history"].append({"at": _iso(_now(now)), "machine": machine, "status": status, "note": note})
+    if held_done:
+        if "held" not in entry:
+            raise Refused(["这一条没记着他放下的事"])
+        entry["history"].append({"at": _iso(_now(now)), "machine": machine, "status": entry["status"],
+                                 "note": f"他放下的事弄好了:{entry.pop('held')}"})
     if status == ASKED:
         entry.pop(RECOMMEND_LATER, None)
         if recommend_later is not None:
@@ -250,6 +264,14 @@ def update(rounds_dir: Path, bug_id: str, *, machine: str, status: str | None = 
             entry[key] = value
     _replace(path, entry)
     return entry
+
+
+def put(rounds_dir: Path, bug_ids: Iterable[str], **fields) -> None:
+    """给几条各写上 window、raised 这类可有可无的字段(值为 None 的去掉),别的不动。"""
+    for bug_id in bug_ids:
+        path = _path(rounds_dir, bug_id)
+        entry = {**_load(path), **fields}
+        _replace(path, {k: v for k, v in entry.items() if k not in fields or v is not None})
 
 
 # ---------------------------------------------------------------- 读
@@ -404,8 +426,7 @@ def _write_new(rounds_dir: Path, machine: str, now: dt.datetime | None, **fields
                  "cost": fields.get("cost"), "category": fields.get("category"), "status": RECORDED,
                  "summary": fields.get("summary"), "tier": None,
                  "history": [{"at": at, "machine": machine, "status": RECORDED, "note": None}],
-                 **({"deferral": True} if fields.get("deferral") else {}),
-                 **({"context": fields["context"]} if fields.get("context") else {})}
+                 **{k: fields[k] for k in ("deferral", "context", "session", "files", "held") if fields.get(k)}}
         path = folder / f"{bug_id}{SUFFIX}"
         tmp = folder / f".{path.name}.{os.getpid()}.tmp"
         tmp.write_text(_dump(entry), encoding="utf-8")
@@ -484,6 +505,14 @@ def _shape_problems(e, stem: str) -> list[str]:
         out.append("recommend_later 要是一句非空的为什么")
     if "context" in e and not (isinstance(e["context"], str) and e["context"].strip()):
         out.append("context 要是一句非空的当时的情况")
+    for k in ("session", "held", "raised"):
+        if k in e and not (isinstance(e[k], str) and e[k].strip()):
+            out.append(f"{k} 要是非空字符串")
+    if "files" in e and not (isinstance(e["files"], list) and all(isinstance(f, str) and f for f in e["files"])):
+        out.append("files 要是文件名的列表")
+    w = e.get("window", {"session": "-", "machine": "-", "at": "-"})
+    if not (isinstance(w, dict) and all(isinstance(w.get(k), str) and w[k] for k in ("session", "machine", "at"))):
+        out.append("window 要带 session、machine、at")
     if "deferral" in e and (e["deferral"] is not True or e["moved_out"] is not False):
         out.append("deferral 只在为真、且这一处没挪(moved_out 为 false)时写")
     qs = e["quotes"]

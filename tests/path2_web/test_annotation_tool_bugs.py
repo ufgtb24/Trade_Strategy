@@ -352,6 +352,38 @@ def test_trailer_round_trip():
         tb.trailer_line("pc-1")
 
 
+# ---------------------------------------------------------------- 另开窗口修用的字段
+
+def test_window_fields_are_optional_and_survive_a_read(tmp_path):
+    """session、files、held 记的时候带上,window、raised 后来写上、能去掉;没带的不写,旧形状照旧读得出。"""
+    plain = _said(tmp_path)
+    assert not {"session", "files", "held", "window", "raised"} & set(plain)
+    e = _said(tmp_path, session="s-1", files=["path2_web_ui/src/a.ts"], held="CBUS 那条要拨到 01-31")
+    owner = {"session": "s-2", "machine": "pc", "at": "2026-12-14T04:00:00.000Z"}
+    tb.put(tmp_path, [e["id"]], window=owner, raised="2026-12-14T05:00:00.000Z")
+    got = tb.get(tmp_path, e["id"])
+    assert (got["session"], got["files"], got["held"]) == ("s-1", ["path2_web_ui/src/a.ts"], "CBUS 那条要拨到 01-31")
+    assert got["window"] == owner and got["raised"] == "2026-12-14T05:00:00.000Z" and got["history"] == e["history"]
+    tb.put(tmp_path, [e["id"]], window=None)
+    assert "window" not in tb.get(tmp_path, e["id"]) and len(tb.read(tmp_path).entries) == 2
+
+
+def test_held_is_closed_with_what_he_wanted_kept(tmp_path):
+    """他放下的事弄好了:held 去掉、状态不变,要的是什么留在 history 里;没放下的事说弄好了要拒。"""
+    e = _said(tmp_path, held="CBUS 那条要拨到 01-31")
+    got = tb.update(tmp_path, e["id"], machine="pc", held_done=True)
+    assert "held" not in got and got["status"] == tb.RECORDED and got["history"][-1]["note"].endswith("CBUS 那条要拨到 01-31")
+    with pytest.raises(tb.Refused, match="没记着他放下的事"):
+        tb.update(tmp_path, e["id"], machine="pc", held_done=True)
+
+
+@pytest.mark.parametrize("field, value", [("session", ""), ("held", 3), ("files", "a.ts"), ("window", {"session": "s"})])
+def test_malformed_window_fields_are_unreadable(tmp_path, field, value):
+    e = _said(tmp_path)
+    tb.put(tmp_path, [e["id"]], **{field: value})
+    assert field in tb.read(tmp_path).problems[0]
+
+
 # ---------------------------------------------------------------- 命令行与主目录
 
 def _cli():
