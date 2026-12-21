@@ -64,7 +64,7 @@
  *   open 加起来就是导航上 questions N 的 N。changed 为 null 时写 null,悬停按开着的这一轮、已经交还的上一轮分开说
  *   为什么没有(changedTip)。
  * - tool_noted N:记下、还没处理的工具毛病几条(为 0 也写);下面一条一行列出是哪几条:来源、那句话,悬停写让他多花了什么
- *   (annotate/progress.ts 的 FixItem)。只看不操作:想改时另开一个会话打 /annotation-fix。
+ *   (annotate/progress.ts 的 FixItem)。只看不操作:想改时在标注对话里说「修」,或另开一个会话打 /annotation-fix。
  * 说明句(做什么、做完、别的做法)是显示出来的说明句,同悬停说明一样随 tip 的语言切换。程序固定文字等宽黑字;tool_noted 节
  * 的那句话是业务内容,正常字体加浅灰底。
  */
