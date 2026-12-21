@@ -222,6 +222,19 @@ def open_rounds(rounds_dir: Path, pattern: Optional[str] = None) -> list[Path]:
     return [f for d in _pattern_dirs(rounds_dir, pattern) for f in round_paths(d.parent, d.name) if closing(f) is None]
 
 
+def open_now(rounds_dir: Path) -> list[str]:
+    """开着的轮,连同记了开轮、还没定格的 pattern:每个一句「<pattern> 第几轮文件 / 记了开轮」。改标注工具的修改能不能合、
+    说到的毛病现在换不换得上,都看它空不空。"""
+    out = [f"{f.parent.name} {f.stem}" for f in open_rounds(rounds_dir)]
+    for f in sorted(Path(rounds_dir).glob(f"*/{OPENED_FILE}")):
+        try:
+            if pending_opened(rounds_dir, f.parent.name) is not None:
+                out.append(f"{f.parent.name} 记了开轮、还没定格")
+        except ValueError as e:                  # 读不出:说不准就当开着,别在一轮中途合进去
+            out.append(f"{f.parent.name} 开轮记号读不出({e})")
+    return out
+
+
 # ---------------------------------------------------------------- 读
 
 def steps_path(round_path) -> Path:

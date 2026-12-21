@@ -12,7 +12,12 @@ path2_web/annotation/round_step.py 的模块说明;这里只是外壳。
     uv run python $P open [--wait]      # 改标注工具的会话用:有没有哪个 pattern 开着一轮(只读)
 
 open 看的是主目录的轮次目录(从哪个 worktree 跑都一样),记了开轮、还没定格的也算;没有开着的以 0 退出,有的逐个列出、
-以 1 退出。--wait 每分钟看一次,等到都交还才返回(放后台跑,它结束就是能合了)。
+以 1 退出。--wait 每分钟看一次,等到都交还才返回(放后台跑,它结束就是能合了)。清单里还有没修的毛病时一并列出,连同
+提交说明怎么写编号才算销了账。
+
+opened 写记号之前先看有没有要核、要问他的(标注工具没修的毛病、他放下的事,path2_web/annotation/fix_window.py「开轮前
+问一次」):有就不记,打印怎么核、怎么问、他选了各跑什么,以 1 退出。核完、问完照旧要开的带 --go:问过的几处记下问过了,
+以后开轮不再单独问。
 
 <R> 是本轮的 round 文件。定格时开轮记号自动去掉(round 文件在,这一轮就开着、仍是第 2 步);交还前的检查带 --text 存下
 交还那几句就是交还(回到第 1 步),不用这条命令记;定格没做成、这一轮提前结束时,挪出去的命令自己去掉开轮记号。
@@ -26,6 +31,7 @@ outputs/annotation_rounds),open 也有(缺省是主目录的)。除 open 外,末
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 import time
 from pathlib import Path
@@ -46,6 +52,8 @@ def _parser() -> argparse.ArgumentParser:
         p = sub.add_parser(cmd, help=what)
         p.add_argument("pattern", help="标注里的 pattern 名")
         p.add_argument("--rounds-dir", help="轮次目录(试跑用;缺省是本仓库的 outputs/annotation_rounds)")
+        if cmd == "opened":
+            p.add_argument("--go", action="store_true", help="开轮前要核、要问的都核过问过了,照旧开")
     p = sub.add_parser("open", help="有没有哪个 pattern 开着一轮(只读)")
     p.add_argument("--wait", action="store_true", help="每分钟看一次,等到都交还才返回")
     p.add_argument("--rounds-dir", help="轮次目录(试跑用;缺省是主目录的 outputs/annotation_rounds)")
@@ -88,30 +96,52 @@ def _how_many(cfg: dict, R: Path) -> tuple[str, Optional[str]]:
             f"{each}：开轮那条消息照它说"), ""
 
 
-def _open_now(rounds: Path) -> list[str]:
-    """开着的轮,连同记了开轮、还没定格的 pattern:每个一句「<pattern> 第几轮文件 / 记了开轮」。"""
-    from path2_web.annotation import round_step as S
-    out = [f"{f.parent.name} {f.stem}" for f in S.open_rounds(rounds)]
-    for f in sorted(rounds.glob(f"*/{S.OPENED_FILE}")):
-        try:
-            if S.pending_opened(rounds, f.parent.name) is not None:
-                out.append(f"{f.parent.name} 记了开轮、还没定格")
-        except ValueError as e:                  # 读不出:说不准就当开着,别在一轮中途合进去
-            out.append(f"{f.parent.name} 开轮记号读不出({e})")
-    return out
+def _main_checkout() -> Path:
+    from path2_web.annotation import tool_bugs
+    return tool_bugs.main_checkout(Path(__file__).resolve().parent)
 
 
 def _open(a) -> int:
     """open 子命令(见模块说明)。"""
-    from path2_web.annotation import tool_bugs
-    rounds = (Path(a.rounds_dir).resolve() if a.rounds_dir
-              else tool_bugs.rounds_dir_of(tool_bugs.main_checkout(Path(__file__).resolve().parent)))
-    now = _open_now(rounds)
+    from path2_web.annotation import fix_window as F
+    from path2_web.annotation.round_step import open_now
+    from path2_web.annotation.tool_bugs import rounds_dir_of
+    from path2_web.config import load_config, machine_name
+    rounds = Path(a.rounds_dir).resolve() if a.rounds_dir else rounds_dir_of(_main_checkout())
+    now = open_now(rounds)
     while now and a.wait:
         time.sleep(POLL)
-        now = _open_now(rounds)
+        now = open_now(rounds)
     print(f"有开着的轮：{'、'.join(now)}" if now else "没有开着的轮")
+    for line in F.repair_lines(F.look(rounds, _main_checkout, machine_name(load_config()))):
+        print(line)
     return 1 if now else 0
+
+
+# check: none — 问他一次,不是规矩:他说照旧开就开
+def _opened(a, rounds: Path, machine: str, words) -> int:
+    """opened 子命令(见模块说明):有要核、要问的先不记,打印给会话;没有的、带 --go 的记开轮。"""
+    from path2_web.annotation import fix_window as F
+    from path2_web.annotation import round_step as S
+    from path2_web.annotation import tool_bugs
+    board = None
+    if S.status(rounds, a.pattern).step == 1:            # 已经记过开轮、有开着的轮的,照旧由 mark_opened 认
+        board = F.look(rounds, _main_checkout, machine)
+        done = S.round_paths(rounds, a.pattern)
+        ask = [] if a.go else F.before_opening(
+            board, a.pattern, repo=_main_checkout, last_round=done[-1] if done else None,
+            transcript=F.transcript_of(os.environ.get("CLAUDE_CODE_SESSION_ID")))
+        if ask:
+            print("\n".join(ask))
+            return 1
+    doc = S.mark_opened(rounds, a.pattern, machine=machine)
+    print(f"{'记下' if doc else '已经记过'}：{a.pattern} 开轮,{words(S.status(rounds, a.pattern))}")
+    if doc:
+        print(RELOAD)
+        tool_bugs.put(rounds, F.to_ask(board), raised=doc["at"])
+        if line := F.working_line(board):
+            print(line)
+    return 0
 
 
 def main(argv=None) -> int:
@@ -143,11 +173,7 @@ def main(argv=None) -> int:
                 print(f"- 注意:{p}")
             return 0
         if a.cmd == "opened":
-            doc = S.mark_opened(rounds, a.pattern, machine=machine_name(cfg))
-            print(f"{'记下' if doc else '已经记过'}：{a.pattern} 开轮,{words(S.status(rounds, a.pattern))}")
-            if doc:
-                print(RELOAD)
-            return 0
+            return _opened(a, rounds, machine_name(cfg), words)
         if a.cmd == "cancel":
             gone = S.clear_opened(rounds / a.pattern)
             print(f"去掉了开轮记号：{a.pattern},{words(S.Status(step=1))}" if gone

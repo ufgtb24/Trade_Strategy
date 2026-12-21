@@ -620,8 +620,9 @@ def _old_name_unfinished(rounds_dir: Path, patterns: list, app: str) -> list[Pat
 
 
 def _open_first(pattern: str) -> str:
-    """新开一轮在定格之前要做的(SKILL.md 第 2 步的先后):记开轮,记下对话里还没记的话。"""
-    return f"先记开轮(round_step.py opened {pattern}),记下对话里还没记的话"
+    """新开一轮在定格之前要做的(SKILL.md 第 2 步的先后):他说了开轮才往下;记开轮,记下对话里还没记的话。"""
+    return ("他说了开轮才往下做；只打了命令、没说要做什么的，不开：告诉他现在到哪、还有几道题没答(questions.py open "
+            f"{pattern})，想开就说「新一轮」。开的话先记开轮(round_step.py opened {pattern}),记下对话里还没记的话")
 
 
 def _fresh(rounds_dir: Path, pattern: str, mod, today: str) -> str:

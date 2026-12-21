@@ -399,7 +399,7 @@ def test_cli_round_trip(tmp_path, repo, capsys):
     assert cli.main(["said", *base, "--round", "r", "--step", "s", "--quote", "deny / add 是啥意思"]) == 0
     out = capsys.readouterr().out
     bug = out.split("记下：")[1].split()[0]
-    assert "\n📝 **记下了**：「deny / add 是啥意思」。这里不修；不该记就说「不算」。\n" in out
+    assert "\n📝 **记下了**：「deny / add 是啥意思」。推荐现在修，回「修」就另开窗口改，" in out
     assert cli.main(["spotted", *base, "--round", "r", "--step", "s", "--transcript", str(TRANSCRIPT),
                      "--quote", "报告可以写得更简洁"]) == 1
     out = capsys.readouterr().out
@@ -407,6 +407,8 @@ def test_cli_round_trip(tmp_path, repo, capsys):
     assert cli.main(["update", *base, bug, "--status", "fixed", "--tier", "direct"]) == 0
     assert capsys.readouterr().out == f"改好：{bug} 状态 fixed\n"
     assert cli.main(["list", *base, "--open"]) == 0
+    assert capsys.readouterr().out.startswith("没修的 0 条\n14 天内修好的 1 条")
+    assert cli.main(["list", *base, "--open", "--status", "recorded"]) == 0      # 原来的筛法照旧
     assert capsys.readouterr().out == "0 条(没修完的)\n"
     assert cli.main(["list", *base, "--status", "fixed"]) == 0
     assert bug in capsys.readouterr().out
@@ -422,22 +424,37 @@ def test_cli_round_trip(tmp_path, repo, capsys):
     assert capsys.readouterr().out.startswith("读不出：没有这一条")
 
 
-def test_cli_said_prints_the_line_for_him_and_how_to_undo(tmp_path, repo, capsys):
-    """记他说的:存好才打印 📝 那一行(写记的哪件事,不带编号)与撤掉的命令;照那条命令撤了,就不再算没处理的。"""
+def test_cli_said_prints_the_line_for_him_and_how_to_undo(tmp_path, repo, capsys, monkeypatch):
+    """记他说的:存好才打印 📝 那一行(写记的哪件事,不带编号)、回「修」时开窗的命令与撤掉的命令;照那条命令撤了,就不再算
+    没处理的。开着一轮时按毛病在哪个文件推荐;记下在哪段对话里说的、他放下的事。在维修窗口里记的不打印开窗的命令。"""
     cli = _cli()
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "s-1")
     base = ["--rounds-dir", str(tmp_path / "rounds"), "--repo", str(repo)]
     assert cli.main(["said", *base, "--round", "r", "--step", "s", "--quote", "为题号增加点击复制", "--summary",
                      "题号想点一下就复制。", "--context", "他在看 questions 页；题号旁没写能点"]) == 0
     out = capsys.readouterr().out
     line = next(x for x in out.splitlines() if x.startswith("📝"))
-    assert line == "📝 **记下了**：题号想点一下就复制。这里不修；不该记就说「不算」。"
-    assert cli.noted_line({"summary": "这个序号\n是谁写的？", "quotes": []}, tb) == (
-        "📝 **记下了**：这个序号 是谁写的？这里不修；不该记就说「不算」。")                  # 单独一行、标点不叠
+    assert line == "📝 **记下了**：题号想点一下就复制。推荐现在修，回「修」就另开窗口改，你接着标；不回先放着，记错了说「不算」。"
     undo = out.splitlines()[-1].split("tool_bug.py ", 1)[1].split()
     assert cli.main([undo[0], *base, *undo[1:]]) == 0 and undo[0] == "update"
     e = json.loads(next((tmp_path / "rounds" / tb.DIR_NAME).glob("*.bug")).read_text())
     assert e["context"] == "他在看 questions 页；题号旁没写能点" and "questions 页" not in out    # 给修的人,不给他看
     assert (e["status"], e["summary"]) == ("unfounded", "题号想点一下就复制。") and tb.open_entries([e]) == []
+    assert f"window.py open {e['id']}\n" in out and e["session"] == "s-1"
+    (tmp_path / "rounds" / "p").mkdir()
+    (tmp_path / "rounds" / "p" / "2026-12-19-1.json").write_text("{}", encoding="utf-8")            # 开着一轮
+    more = ["--file", ".claude/skills/annotation-round/SKILL.md", "--held", "CBUS 拨到 01-31", "--session", "s-2"]
+    assert cli.main(["said", *base, "--round", "r", "--step", "s", "--quote", "拨不到", *more]) == 0
+    out = capsys.readouterr().out
+    bug = out.split("记下：")[1].split()[0]
+    assert "推荐先放着，这一轮交还之前换不上" in out
+    e = tb.get(tmp_path / "rounds", bug)
+    assert (e["session"], e["held"], e["files"]) == ("s-2", "CBUS 拨到 01-31", more[1:2])
+    assert cli.main(["update", *base, bug, "--held-done"]) == 0
+    assert "弄好了:CBUS 拨到 01-31" in capsys.readouterr().out and "held" not in tb.get(tmp_path / "rounds", bug)
+    tb.put(tmp_path / "rounds", [bug], window={"session": "s-1", "machine": "elsewhere", "at": "2026-12-19T00:00:00.000Z"})
+    assert cli.main(["said", *base, "--round", "r", "--step", "s", "--quote", "另一处"]) == 0          # 这段对话就是维修窗口
+    assert "window.py open" not in capsys.readouterr().out
     assert cli.main(["said", *base, "--round", "r", "--step", "s", "--quote", " "]) == 1        # 没存成:没有那一行
     assert "📝" not in capsys.readouterr().out
 
