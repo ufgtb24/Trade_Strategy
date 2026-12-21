@@ -174,7 +174,7 @@ def list_lines(b: Board, *, in_window: bool) -> list[str]:
     since = tb._iso(dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=RECENT_DAYS))
     done = [e for e in b.entries if b.done(e) > since]
     if done:
-        out.append(f"{RECENT_DAYS} 天内修好的 {len(done)} 条（他还看到旧样子，就请他存好、刷新页面）")
+        out.append(f"{RECENT_DAYS} 天内修好的 {len(done)} 条（他还看到旧样子，就请他存好、刷新页面；刷新了还是旧的，多半是这台没更新代码）")
     return out + [f"- {e['id']} | {tb.clip(what(e), 60)}" for e in done]
 
 
@@ -204,7 +204,7 @@ _ASK = {
                       f"先去回一句再开（推荐）——「{NAME}」那个窗口；合好你弄完那件，回来说「新一轮」", _DETOUR),
     BLOCKED_WORKING: (_HELD % "工具的毛病维修窗口正在改",
                       "等它改好再开（推荐）——改好会在那边叫你；合好你弄完那件，回来说「新一轮」", _DETOUR),
-    READY: ("有 {n} 件现在就能弄好：{held}（写明现在存着的是什么），照现在的开会改错。",
+    READY: ("有 {n} 件现在就能弄好：{held}（写明现在存着的是什么），照现在的开会改错。弄不了的话，多半是这台还没更新代码。",
             "先弄好再开（推荐）——弄好回来说「新一轮」",
             "直接开——照现在存的走，这几处以后开轮不再单独问" + _GO),
     WAITING: ("维修窗口停着等你回话：{names}。开了轮再合，动到流程的要等这一轮交还。",

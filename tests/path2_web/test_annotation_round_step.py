@@ -445,6 +445,7 @@ def test_opening_first_settles_what_he_put_aside(ask, rounds, repo):
     S.clear_opened(rounds / P)
     subprocess.run(["git", "-C", str(repo), "merge", "-q", "--ff-only", fixed], check=True)      # 之后才合进来
     out = ask()
+    assert "弄不了的话，多半是这台还没更新代码" in out
     assert "- 先弄好再开（推荐）——弄好回来说「新一轮」\n- 直接开——" in out and "1 件现在就能弄好：CBUS" in out and "不急的" not in out
     marked = _noted(rounds, "没写编号的", held="GOVX 要补一段")            # 提交没写编号、只把状态标成修好:一样算
     tb.update(rounds, marked["id"], machine="upc", status=tb.FIXED)

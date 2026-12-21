@@ -322,7 +322,7 @@ def test_board_sorts_the_list_by_commits_and_by_window(repo, home, monkeypatch):
     first, second = text.index("在维修窗口里的 3 条"), text.index("14 天内修好的 3 条")
     assert text.startswith("没修的 3 条\n") and text.index(" 关了（") < first < text.index("| 等他（") < second < text.index("| 合了")
     assert F.OPEN in text and F.OPEN not in "\n".join(F.list_lines(b, in_window=True))
-    assert "在 upc 上修着，12-20" in text
+    assert "在 upc 上修着，12-20" in text and "刷新了还是旧的，多半是这台没更新代码" in text
     assert f"`{tb.TRAILER_KEY}: <编号>`" in F.repair_lines(b)[-1] and len(F.repair_lines(b)) == 8
     monkeypatch.setattr(F, "RECENT_DAYS", -1)                       # 当成都是很久以前修好的:不再列
     assert "天内修好的" not in "\n".join(F.list_lines(b, in_window=False))
