@@ -441,6 +441,7 @@ def test_cli_said_prints_the_line_for_him_and_how_to_undo(tmp_path, repo, capsys
     assert e["context"] == "他在看 questions 页；题号旁没写能点" and "questions 页" not in out    # 给修的人,不给他看
     assert (e["status"], e["summary"]) == ("unfounded", "题号想点一下就复制。") and tb.open_entries([e]) == []
     assert f"window.py open {e['id']}\n" in out and e["session"] == "s-1"
+    assert "说「直接改」也一样，不在这个对话里动文件" in out          # 不写明的话,会话把「直接改」当成叫它就地改
     (tmp_path / "rounds" / "p").mkdir()
     (tmp_path / "rounds" / "p" / "2026-12-19-1.json").write_text("{}", encoding="utf-8")            # 开着一轮
     more = ["--file", ".claude/skills/annotation-round/SKILL.md", "--held", "CBUS 拨到 01-31", "--session", "s-2"]
