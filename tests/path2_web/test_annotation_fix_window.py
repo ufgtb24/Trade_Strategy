@@ -168,6 +168,19 @@ def test_open_hands_over_to_a_window_that_is_still_open(cli, repo, home, capsys)
     assert _owner_of(repo, e) == OLD and not (home / "ghostty.args").exists()
 
 
+def test_narrowing_flags_what_was_handed_over_later(cli, repo, home, monkeypatch, capsys):
+    """窗口开着时转进来的,收窄时没点到也放回清单,但单独标明:他说过要修,别悄悄漏掉。"""
+    a, late = _said(repo, "甲"), _said(repo, "后来转来的")
+    _own(repo, a, ME)
+    _alive(home, (ME, "idle"))
+    assert cli.main(["open", late["id"]]) == 0 and _owner_of(repo, late) == ME
+    capsys.readouterr()
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", ME)
+    assert cli.main(["here", a["id"], "--only"]) == 0
+    assert f"放回清单：{late['id']} 后来转来的（标注窗口后来转进来的，他说过要修" in capsys.readouterr().out
+    assert _owner_of(repo, late) is None
+
+
 def test_open_sends_nothing_when_the_same_session_is_open_twice(cli, repo, home, capsys):
     e = _said(repo, "新说的")
     _own(repo, e, OLD)
@@ -187,8 +200,10 @@ def test_open_that_does_not_come_up_gives_a_line_to_paste(cli, repo, home, capsy
     (home / "ghostty.args").unlink()
     (home / "up").touch()
     (home / ".local/bin/ghostty").write_text("#!/bin/bash\nexit 1\n", encoding="utf-8")       # 没有正在跑的 ghostty 时就这样
+    before = set(home.parent.glob("annotation-fix-*.sh"))
     assert cli.main(["open", e["id"]]) == 1
     assert paste in capsys.readouterr().out and _owner_of(repo, e) is None
+    assert set(home.parent.glob("annotation-fix-*.sh")) == before                               # 没弹出来的,脚本不留
 
 
 def test_open_does_not_pop_a_window_without_the_proxy(cli, repo, home, capsys):
@@ -200,6 +215,17 @@ def test_open_does_not_pop_a_window_without_the_proxy(cli, repo, home, capsys):
     (home / ".bashrc").write_text(f"export https_proxy=http://127.0.0.1:{port}\necho 代理已启用\n", encoding="utf-8")
     assert cli.main(["open", e["id"]]) == 1
     assert "代理没开" in capsys.readouterr().out and not (home / "ghostty.args").exists() and _owner_of(repo, e) is None
+
+
+def test_open_refuses_when_it_cannot_tell_what_is_open(cli, repo, home, capsys):
+    """查活着的对话没查成:当成没开,会把开着的那个再开一遍,所以不开。只读的打印照常。"""
+    e = _said(repo, "一处")
+    _own(repo, e, OLD)
+    _transcript(home, OLD)
+    (home / "agents.json").write_text("出错了", encoding="utf-8")
+    assert cli.main(["open", e["id"]]) == 1
+    assert "怕开出第二个" in capsys.readouterr().out and not (home / "ghostty.args").exists()
+    assert F.list_lines(F.look(tb.rounds_dir_of(repo), lambda: repo, "pc"), in_window=False)[0] == "没修的 1 条"
 
 
 def test_dry_run_only_prints(cli, repo, home, capsys):
@@ -215,8 +241,8 @@ def test_dry_run_only_prints(cli, repo, home, capsys):
 # ---------------------------------------------------------------- 认领
 
 def test_here_claims_and_says_where_the_copy_is(cli, repo, home, monkeypatch, capsys):
-    """不带编号:没修的、没归别的活着的窗口的都认下;带编号:就是这几条,没点到的放回清单。打印出自哪段记录、他放下的事,
-    副本在就叫先进去,不在就说建在哪。"""
+    """不带编号:没修的、没归别的活着的窗口的都认下。带编号:这几条归它,原来归它的照旧(压缩后照原编号再跑一次不丢活);
+    --only 才把没点到的放回清单。打印出自哪段记录、他放下的事,副本在就叫先进去,不在就说建在哪。"""
     monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", ME)
     a = _said(repo, "甲", session="s-1", held="CBUS 要拨到 01-31")
     b, other, far = _said(repo, "乙"), _said(repo, "归别的窗口的"), _said(repo, "在另一台修着的")
@@ -236,7 +262,10 @@ def test_here_claims_and_says_where_the_copy_is(cli, repo, home, monkeypatch, ca
     _alive(home)
     assert cli.main(["here", a["id"]]) == 0
     out = capsys.readouterr().out
-    assert _owner_of(repo, a) == ME and _owner_of(repo, b) is None and f"放回清单（不归这个窗口了）：{b['id']} 乙" in out
+    assert _owner_of(repo, a) == _owner_of(repo, b) == ME and "归这个窗口的 2 条" in out and "放回清单" not in out
+    assert cli.main(["here", a["id"], "--only"]) == 0
+    out = capsys.readouterr().out
+    assert _owner_of(repo, a) == ME and _owner_of(repo, b) is None and f"放回清单：{b['id']} 乙\n" in out
     assert f"副本在 {copy}：先进这个副本再动手" in out and "已经有一个维修窗口" not in out
 
 

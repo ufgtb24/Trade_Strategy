@@ -3,7 +3,7 @@
 
     P=.claude/skills/annotation-fix/scripts/window.py
     uv run python $P open [<编号>…] [--dry-run]    # 标注窗口跑:他回了「修」
-    uv run python $P here [<编号>…]                # 维修窗口跑:认领,打印副本该在哪
+    uv run python $P here [<编号>…] [--only]       # 维修窗口跑:认领,打印副本该在哪
 
 open:
 - 维修窗口还开着:把这几条归它,打印要用 SendMessage 发给它的话;同一段对话开着两个窗口时不发(发给旧的那个,对话记录会
@@ -11,11 +11,13 @@ open:
 - 没开着,但这台上有窗口关掉时手上还有没修完的:用原来的对话编号重开,查好的都还在;带上归它的全部没修完的编号。
 - 其余:弹一个新的。不带编号(交还那句之后他说「修」)就是照 /annotation-fix 收齐清单、通读标注时的对话,总是新开。
 开没开成只看一件事:预先定好的对话编号 WAIT 秒内有没有出现在活着的对话里。没开成打印一条能直接粘贴的命令,以 1 退出,不自动
-重试(会开出两个)。开之前试连一次代理的端口,连不上就不开:不试的话窗口看着正常、其实一直在重试。
+重试(会开出两个)。两种情况一开始就不开:查不成现在开着哪些对话(同样会开出两个);代理的端口连不上(不试的话窗口看着正常、
+其实一直在重试)。
 --dry-run 只打印会怎么开:弹窗的命令和窗口里跑的脚本。不弹窗、不试代理、什么也不写。
 
 here:认领归这个窗口的,打印每条记的是什么、出自哪段对话记录、他放下的事,和副本的路径。
-- 带编号:归这个窗口的就是这几条,原来归它、没点到的放回清单。
+- 带编号:这几条归这个窗口,原来归它的照旧;带 --only 时就只有这几条,没点到的放回清单(谈定只改哪几条之后跑)。不带就放回的话,
+  窗口压缩后照开场白的编号再跑一次,标注窗口后来转进来的就被悄悄放回去了。
 - 不带编号(他手打的 /annotation-fix):没修的、又没归别的窗口的都认下,标注窗口再说「修」时才认得出它开着。
 - 副本的位置定死成 .claude/worktrees/fix-<对话编号前 8 位>:窗口重开后多半落在主目录里,靠它找回原来的副本。
 
@@ -71,13 +73,17 @@ def _launch(main: Path, args: list[str], session: str, agents) -> bool:
     with os.fdopen(fd, "w", encoding="utf-8") as f:
         f.write(_script(args))
     try:
-        if subprocess.run(_command(main, path), capture_output=True, timeout=WAIT).returncode != 0:
-            return False
-    except (OSError, subprocess.TimeoutExpired):
+        sent = subprocess.run(_command(main, path), capture_output=True, timeout=WAIT).returncode == 0
+    except subprocess.TimeoutExpired:        # 命令没返回,窗口可能还是弹出来了:照样等它登记
+        sent = True
+    except OSError:
+        sent = False
+    if not sent:
+        os.unlink(path)
         return False
     end = time.monotonic() + WAIT
     while time.monotonic() < end:
-        if session in agents():
+        if session in (agents() or {}):
             return True
         time.sleep(0.2)
     return False
@@ -102,6 +108,10 @@ def _hand_over(F, b, session: str, entries: list[dict]) -> None:
 def _open(a, F, tb, b, main: Path, rounds: Path) -> int:
     """open 子命令(模块说明)。"""
     entries = [tb.get(rounds, i) for i in dict.fromkeys(a.id)]
+    if F.agents() is None:
+        print("窗口没开：查不到现在开着哪些对话（`claude agents --json` 没跑成），怕开出第二个。再跑一次；还不行就告诉他，请他说一声"
+              f"有没有「{F.NAME}」这个窗口开着")
+        return 1
     mine = sorted((e["window"] for e in b.entries if e.get("window", {}).get("machine") == b.machine),
                   key=lambda w: w["at"], reverse=True)
     alive = next((w["session"] for w in mine if w["session"] in b.live), None)
@@ -109,7 +119,7 @@ def _open(a, F, tb, b, main: Path, rounds: Path) -> int:
         print(f"维修窗口开着（{alive}）：不弹窗，把这几条转给它")
         return 0
     if alive:
-        tb.put(rounds, [e["id"] for e in entries], window=_owner(tb, alive, b.machine))
+        tb.put(rounds, [e["id"] for e in entries], window={**_owner(tb, alive, b.machine), "handed": True})
         _hand_over(F, b, alive, entries)
         return 0
     unfinished = {e["window"]["session"] for e in b.left if e.get("window")}
@@ -151,15 +161,17 @@ def _here(a, F, tb, b, main: Path, rounds: Path) -> int:
         names = "；".join(F.what(e) for e in b.left if e.get("window", {}).get("session") in others)
         print(f"已经有一个维修窗口开着（「{F.NAME}」，手上：{names or '没有没修完的'}）：先请他去那边说。他坚持就在这边做，各用各的副本")
     own = [e for e in b.left if e.get("window", {}).get("session") == me]
-    if a.id:
-        take = [e for e in (tb.get(rounds, i) for i in dict.fromkeys(a.id)) if e.get("window", {}).get("session") not in others]
+    if a.only and a.id:
         back = [e for e in own if e["id"] not in a.id]
         tb.put(rounds, [e["id"] for e in back], window=None)
-        if back:
-            print("放回清单（不归这个窗口了）：" + "；".join(f"{e['id']} {F.what(e)}" for e in back))
-    else:
-        take = own + [e for e in b.left if b.state(e) in (None, F.CLOSED) and e not in own]
-    tb.put(rounds, [e["id"] for e in take if e not in own], window=_owner(tb, me, b.machine))
+        own = [e for e in own if e not in back]
+        for e in back:
+            print(f"放回清单：{e['id']} {F.what(e)}" + ("（标注窗口后来转进来的，他说过要修：没跟他说好不修的，再带上它的编号跑一次 here）"
+                                                    if e["window"].get("handed") else ""))
+    new = ([e for e in (tb.get(rounds, i) for i in dict.fromkeys(a.id)) if e.get("window", {}).get("session") not in (me, *others)]
+           if a.id else [e for e in b.left if b.state(e) in (None, F.CLOSED) and e not in own])
+    tb.put(rounds, [e["id"] for e in new], window=_owner(tb, me, b.machine))
+    take = own + new
     print(f"归这个窗口的 {len(take)} 条" + (f"（`{F.BUG} show <编号>` 看原话和当时的情况）：" if take else ""))
     for e in take:
         print(f"- {e['id']} {F.what(e)}" + (f"\n  他因此放下的事：{e['held']}" if e.get("held") else "")
@@ -179,6 +191,8 @@ def _parser() -> argparse.ArgumentParser:
         p.add_argument("--rounds-dir", help="轮次目录(试跑用;缺省是主目录的 outputs/annotation_rounds)")
         if cmd == "open":
             p.add_argument("--dry-run", action="store_true", help="只打印会怎么开,不弹窗、什么也不写")
+        else:
+            p.add_argument("--only", action="store_true", help="只留这几条,原来归这个窗口、没点到的放回清单")
     return ap
 
 

@@ -56,13 +56,14 @@ _ABOUT_TOOL = re.compile(r"❓|要不要记|要记吗|工具的毛病|我就(修
 
 # ---------------------------------------------------------------- 一眼看全
 
-def agents() -> dict[str, list[dict]]:
-    """这台机器上活着的对话 {对话编号: `claude agents --json` 里它的几行}:同一段对话开着两个窗口时有两行。查不到为空。"""
+def agents() -> Optional[dict[str, list[dict]]]:
+    """这台机器上活着的对话 {对话编号: `claude agents --json` 里它的几行}:同一段对话开着两个窗口时有两行。没查成为 None,和
+    「一个都没开」分开:开窗的脚本当成没开,就会把开着的那个再开一遍。"""
     try:
         r = subprocess.run(["claude", "agents", "--json"], capture_output=True, text=True, timeout=10)
         rows = json.loads(r.stdout)
     except (OSError, ValueError, subprocess.TimeoutExpired):
-        return {}
+        return None
     out: dict[str, list[dict]] = {}
     for x in rows:
         out.setdefault(x.get("sessionId"), []).append(x)
@@ -104,7 +105,7 @@ def look(rounds_dir: Path, repo: Callable[[], Path], machine: str) -> Board:
     entries = tb.read(rounds_dir).entries
     fixed = _fixed_at(repo(), {e["id"] for e in entries}) if entries else {}
     mine = {e["window"]["session"] for e in entries if e.get("window", {}).get("machine") == machine}
-    live = {s: rows for s, rows in agents().items() if s in mine} if mine else {}
+    live = {s: rows for s, rows in (agents() or {}).items() if s in mine} if mine else {}
     return Board(machine, entries, [e for e in tb.open_entries(entries) if e["id"] not in fixed], fixed, live)
 
 

@@ -50,7 +50,7 @@ disable-model-invocation: true
 
 ## 4. 谈定之后
 
-他点头后，写下**谈定的内容**发给他：改什么、为什么、这次不改什么、做完怎么收尾（下面几条）、用哪种方式做。往后就是一次普通开发，照项目规矩做。没带编号进来的，这时跑一次 `uv run python .claude/skills/annotation-fix/scripts/window.py here <谈定的那几条编号>`，没谈到的放回清单。
+他点头后，写下**谈定的内容**发给他：改什么、为什么、这次不改什么、做完怎么收尾（下面几条）、用哪种方式做。往后就是一次普通开发，照项目规矩做。没带编号进来的，这时跑一次 `uv run python .claude/skills/annotation-fix/scripts/window.py here <谈定的那几条编号> --only`，没谈到的放回清单。
 
 用哪种方式，照用户级 CLAUDE.md「接到开发需求时」选，等不等他点头看这条界线：
 

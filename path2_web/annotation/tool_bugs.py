@@ -38,7 +38,7 @@
 - session、files、held、window、raised:可有可无,另开窗口修、开轮前问一次时用(path2_web/annotation/fix_window.py)。session
   是在哪个对话里记的(对话编号,修的人从那段记录里读来龙去脉);files 是毛病所在的文件(认是不是只改页面);held 是他因为这处
   毛病放下、要回来做的事,写明他要的是什么,他弄好了就去掉(update 的 held_done,原话留在 history 的说明里);window 是
-  {session, machine, at}:归哪台机器上的哪个维修窗口(对话编号)、几时交给它的;raised 是开轮前问过他的时刻。还没更新代码的
+  {session, machine, at}:归哪台机器上的哪个维修窗口(对话编号)、几时交给它的,窗口开着时才转进去的另带 handed 为真;raised 是开轮前问过他的时刻。还没更新代码的
   那台机器读得出,只是不认;
 - recommend_later:可有可无,改成问他(asked)的那条修的模块推荐「先不做」时写,值是给他看的一句为什么(spec §5.4、
   D20);没有这个字段就是推荐「做」。每次改成 asked 都重定:带了写上,没带去掉。还没更新代码的那台机器读得出(不认
