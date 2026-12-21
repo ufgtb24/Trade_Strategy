@@ -399,10 +399,11 @@ def ask(rounds, tmp_path, monkeypatch, repo, capsys):
 
 
 def test_opening_with_nothing_to_ask_just_opens(ask, rounds):
-    """清单空着、修好了的、他说不算的、脚本数出来的:都不问,直接记开轮。"""
+    """清单空着、标成修好的(在哪台标的都一样)、他说不算的、脚本数出来的:都不问,直接记开轮。"""
     tb.record_counted(rounds, rnd="p/开轮前", step="第 2 步", place="k", text="没答的题涨了", machine="pc")
     tb.update(rounds, _noted(rounds, "不算的")["id"], machine="pc", status=tb.UNFOUNDED, note="他说不算")
-    tb.update(rounds, _noted(rounds, "这台修好的")["id"], machine="pc", status=tb.FIXED)
+    for machine in ("pc", "upc"):
+        tb.update(rounds, _noted(rounds, "修好的")["id"], machine=machine, status=tb.FIXED)
     assert ask().startswith(f"记下：{P} 开轮")
 
 
@@ -441,6 +442,11 @@ def test_opening_first_settles_what_he_put_aside(ask, rounds, repo):
     out = ask()
     assert "- 先弄好再开（推荐）——弄好回来说「新一轮」\n- 直接开——" in out and "1 件现在就能弄好：CBUS" in out and "不急的" not in out
     tb.update(rounds, e["id"], machine="pc", held_done=True)
+    marked = _noted(rounds, "没写编号的", held="GOVX 要补一段")            # 提交没写编号、只把状态标成修好:一样算
+    tb.update(rounds, marked["id"], machine="upc", status=tb.FIXED)
+    tb.put(rounds, [marked["id"]], raised="2026-01-01T00:00:00.000Z")
+    assert "1 件现在就能弄好：GOVX 要补一段" in ask()
+    tb.update(rounds, marked["id"], machine="pc", held_done=True)
     assert ask().startswith("记下：")
 
 
@@ -454,13 +460,6 @@ def test_opening_points_at_a_window_waiting_for_him(ask, rounds):
     ask.live = {"s-fix": [{"status": "busy"}]}
     out = ask()
     assert out.startswith("记下：") and "没改动也能点 save，维修窗口还在改，改好会在那边叫你" in out
-
-
-def test_opening_says_the_other_machine_has_fixes_this_one_lacks(ask, rounds):
-    e = _noted(rounds, "没改动也能点 save")
-    tb.update(rounds, e["id"], machine="upc", status=tb.FIXED)
-    out = ask()
-    assert "先更新代码再开（推荐）" in out and "在 upc 上修好的 1 处这台还没有：没改动也能点 save" in out
 
 
 def test_opening_digs_up_what_was_never_written_down(ask, rounds, tmp_path, monkeypatch):

@@ -7,7 +7,7 @@
 
 Board(look):清单命令、开轮前那一问、交还那句、改工具前跑的 open、开窗的脚本,都从这一份取,免得各认各的。
 - left 还没修的:没修完(tool_bugs.open_entries),这台的代码里也没有带它编号的提交。
-- lacking 标着修好、这台的代码里却没有,多半是另一台修的。本机自己标的不算:代码就在这台,只是提交没写编号。
+- done(e) 几时修好的:带编号的提交合进了这台,或状态已标成修好(在哪台标的都算)。
 
 推荐现在修还是先放着(noted_line),只看现在换不换得上:没有开着的轮,都推荐现在修;开着一轮,只改页面的随时能合,推荐现在修,
 其余先放着——一轮走到一半换规矩,前后两半没法比。没写毛病在哪个文件的,当不是只改页面。
@@ -81,9 +81,9 @@ class Board:
             return CLOSED
         return WORKING if any(r.get("status") == "busy" for r in rows) else WAITING
 
-    def lacking(self, e: dict) -> bool:
-        return (e["status"] == tb.FIXED and e["id"] not in self.fixed
-                and e["history"][-1].get("machine") != self.machine)
+    def done(self, e: dict) -> str:
+        """几时修好的(模块说明);没修好为空。"""
+        return self.fixed.get(e["id"]) or (e["history"][-1]["at"] if e["status"] == tb.FIXED else "")
 
     def is_window(self, session: Optional[str]) -> bool:
         """session 是不是一个维修窗口(有哪条归过它)。"""
@@ -168,14 +168,10 @@ def list_lines(b: Board, *, in_window: bool) -> list[str]:
     if busy:
         out += [f"在维修窗口里的 {len(busy)} 条"] + _rows(b, busy)
     since = tb._iso(dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=RECENT_DAYS))
-    marked = {e["id"]: e["history"][-1]["at"] for e in b.entries if e["status"] == tb.FIXED}
-    done = [e for e in b.entries if {**marked, **b.fixed}.get(e["id"], "") > since]
+    done = [e for e in b.entries if b.done(e) > since]
     if done:
         out.append(f"{RECENT_DAYS} 天内修好的 {len(done)} 条（他还看到旧样子，就请他存好、刷新页面）")
-    for e in done:
-        where = f"（{e['history'][-1]['machine']} 上修的，这台的代码里还没有）" if b.lacking(e) else ""
-        out.append(f"- {e['id']} | {tb.clip(what(e), 60)}{where}")
-    return out
+    return out + [f"- {e['id']} | {tb.clip(what(e), 60)}" for e in done]
 
 
 def repair_lines(b: Board) -> list[str]:
@@ -188,7 +184,7 @@ def repair_lines(b: Board) -> list[str]:
 
 # ---------------------------------------------------------------- 开轮前问一次
 
-BLOCKED, READY, LACKING, UNFIXED = "blocked", "ready", "lacking", "unfixed"
+BLOCKED, READY, UNFIXED = "blocked", "ready", "unfixed"
 # 每种情况:题面里的一句、推荐项、另一项(→ 后面是他选了之后会话跑什么)。有几种时题面都说,两个选项取排在最前的那种
 # (BLOCKED 排在 READY 前:他等着修的时候,能弄的那件可以先弄)
 _GO = " → 跑 " + STEP + " opened {pattern} --go"
@@ -204,9 +200,6 @@ _ASK = {
     WAITING: ("维修窗口停着等你回话：{names}。开了轮再合，动到流程的要等这一轮交还。",
               f"先去回一句再开（推荐）——「{NAME}」那个窗口，回完来说「新一轮」",
               "直接开——动到流程的，等这一轮交还再合" + _GO),
-    LACKING: ("在 {machine} 上修好的 {n} 处这台还没有：{names}。照现在的开会按旧的走一整轮。",
-              "先更新代码再开（推荐）——{machine} 上推、这边拉，好了说「新一轮」",
-              "直接开——照这台现在的样子走一整轮" + _GO),
     UNFIXED: ("标注工具还有 {n} 处没修{calm}：{names}。",
               "直接开（推荐）——照现在的样子走这一轮，这几处不再单独问你，想改随时说「修」" + _GO,
               "先修再开——另开窗口修，合好你回来说「新一轮」" + _FIX),
@@ -220,11 +213,9 @@ def _kinds(b: Board) -> dict[str, list[dict]]:
     for e in b.entries:
         if e["source"] != tb.SAID or e["status"] in (tb.UNFOUNDED, tb.DECLINED):
             continue
-        fixed, s = b.fixed.get(e["id"], ""), b.state(e)
-        if fixed or e["status"] == tb.FIXED and not b.lacking(e):
+        done, s = b.done(e), b.state(e)
+        if done:
             kind = READY if e.get("held") else None
-        elif b.lacking(e):
-            kind = LACKING
         elif e["id"] not in left:
             kind = None
         elif s == WAITING:
@@ -234,7 +225,7 @@ def _kinds(b: Board) -> dict[str, list[dict]]:
         else:
             kind = WORKING if s == WORKING else UNFIXED
         asked = e.get("raised", "")
-        if kind and (kind == WORKING or not asked or max(fixed, e.get("window", {}).get("at", "")) > asked):
+        if kind and (kind == WORKING or not asked or max(done, e.get("window", {}).get("at", "")) > asked):
             out[kind].append(e)
     return out
 
@@ -277,7 +268,7 @@ def before_opening(b: Board, pattern: str, *, repo: Callable[[], Path], transcri
     def fill(kind: str) -> list[str]:
         es = kinds[kind]
         return [x.format(n=len(es), names=_listed([what(e) for e in es]), held=_listed([e.get("held", "") for e in es]),
-                         ids=" ".join(e["id"] for e in es), pattern=pattern, machine=es[0]["history"][-1].get("machine"),
+                         ids=" ".join(e["id"] for e in es), pattern=pattern,
                          calm="" if len(kinds) == 1 else "，不急") for x in _ASK[kind]]
     asked = [fill(k) for k in _ASK if k in kinds]
     return out + [f"核完有变的，重跑 {STEP} opened {pattern}，照新打印的来。没变的，用选择框问他这一次（→ 后面是他选了你跑什么，"

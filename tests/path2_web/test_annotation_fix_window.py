@@ -283,8 +283,8 @@ def test_noted_line_recommends_by_whether_it_can_be_swapped_in_now():
 
 
 def test_board_sorts_the_list_by_commits_and_by_window(repo, home, monkeypatch):
-    """还没修的按提交认(带编号的合进来就算修好,状态没人改也一样),一行两个编号的认不出;窗口在做、停着等他、关了、在别的
-    机器上各是一种;标着修好、这台没有的,只算别的机器标的。"""
+    """还没修的按提交认(带编号的合进来就算修好,状态没人改也一样),一行两个编号的认不出;标成修好的,在哪台标的都算;窗口
+    在做、停着等他、关了、在别的机器上各是一种。"""
     rounds = tb.rounds_dir_of(repo)
     names = ("没归过", "在做", "等他", "关了", "别处", "合了", "一行俩", "别的机器修的", "本机标的")
     e = {n: _said(repo, n) for n in names}
@@ -300,13 +300,13 @@ def test_board_sorts_the_list_by_commits_and_by_window(repo, home, monkeypatch):
     got = {x["summary"]: x for x in b.entries}
     assert [x["summary"] for x in b.left] == ["没归过", "在做", "等他", "关了", "别处", "一行俩"]
     assert [b.state(got[n]) for n in names[:5]] == [None, F.WORKING, F.WAITING, F.CLOSED, F.ELSEWHERE]
-    assert [n for n in names if b.lacking(got[n])] == ["别的机器修的"]
+    assert [n for n in names if b.done(got[n])] == ["合了", "别的机器修的", "本机标的"]
     assert b.is_window("s-idle") and not b.is_window("not-a-window") and not b.is_window(None)
     text = "\n".join(F.list_lines(b, in_window=False))
     first, second = text.index("在维修窗口里的 3 条"), text.index("14 天内修好的 3 条")
     assert text.startswith("没修的 3 条\n") and text.index(" 关了（") < first < text.index("| 等他（") < second < text.index("| 合了")
     assert F.OPEN in text and F.OPEN not in "\n".join(F.list_lines(b, in_window=True))
-    assert "upc 上修的，这台的代码里还没有" in text and "在 upc 上修着，12-20" in text
+    assert "在 upc 上修着，12-20" in text
     assert f"`{tb.TRAILER_KEY}: <编号>`" in F.repair_lines(b)[-1] and len(F.repair_lines(b)) == 8
     monkeypatch.setattr(F, "RECENT_DAYS", -1)                       # 当成都是很久以前修好的:不再列
     assert "天内修好的" not in "\n".join(F.list_lines(b, in_window=False))
