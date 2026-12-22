@@ -278,7 +278,7 @@ approve / reject 同样:只认 drop / later / choice 的版本读到它整个目
 - 必有:id、symbol、pattern(标注里的 pattern 名)、app_id、app_ver(取见到的段时的 app 版本)、node、
   seen(见到的段 [[start, end], …],同行首挂的 node 的 seen);
 - 可有:start、end(动过的那一头,绝对日期;认可的那一头也存在这里,是不是认可看它等不等于见到的段那一头,
-  不另加字段);deny(否认,只存 true);add(补认,只存 true);ref(这次形状的基准 event 起止 [start, end],
+  不另加字段;各段在那一头不同天时没有认可,heads.agrees);deny(否认,只存 true);add(补认,只存 true);ref(这次形状的基准 event 起止 [start, end],
   取不到时不带);note(可选的一句话,非空);sample_date(说这份补认的那个正样本的样本日,只跟 add 一起出现)。
 - 三种写法:拨过或认可过的——seen 非空,start、end 至少一个;否认——seen 非空(否认的是哪一个 event),
   不带 start、end;补认——seen 为空数组(不绑事件组),start、end 都带或都不带,sample_date 可带可不带(不带的

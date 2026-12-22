@@ -57,6 +57,7 @@
  * - 改名(stores/annotation.ts 的「开着的草稿跟着改名」):面板开着时照样能改名,草稿里主动引用它的字跟着换成新名字、
  *   撤销改名时换回;
  * - save(choice):保存条件满足才存(存了就关面板),返回存没存;problems 是还缺什么(面板里标出来)。
+ *   dirty 为真表示有没存的改动(内容和存下的那条不一样,或有切法记录要写;面板据它写 unsaved、让 save 变灰);
  *   要问 all / only_this 而 choice 没给时不存。all 把那个 issue(旧形状)或那一行(新形状)的各处在同一批里一起改;
  * - resize(id, start, end):改一条已有反馈的起止(点亮 feedback 工具、拖选中那条竖带的左右边;手势在
  *   components/annotateGestures.ts),note、node、所属的 issue 不变,不经面板直接存;说明见函数;
@@ -98,7 +99,7 @@ import type { CutDraft } from '../annotate/headCuts'
 import { buyDaysOf } from '../render/fold'
 import { createEscLayers, type EscLayer } from '../annotate/escLayers'
 import { useAtomPeekStore } from './atomPeek'
-import type { FeedbackReference } from '../annotate/model'
+import type { AnnFeedback, FeedbackReference } from '../annotate/model'
 import type { CutCheck, HitDict } from '../types'
 import { useAnnotationStore } from './annotation'
 import { coveredIds, saidOn } from '../annotate/saidSamples'
@@ -133,6 +134,20 @@ function oldContent(p: FeedbackPanel): { note: string; nodes: string[]; note_exi
   const out: { note: string; nodes: string[]; note_exits?: NoteExit[] } = { note: draftText(p.lines), nodes: p.legacy }
   if (exits.length) out.note_exits = exits
   return out
+}
+
+/** 一条已有的反馈摊成面板草稿(取法见 openRecord 的说明)。 */
+function panelOf(symbol: string, fb: AnnFeedback): FeedbackPanel {
+  const lines = fb.lines ? fromStored(fb.lines) : fromNote(fb.note ?? '', fb.note_exits)
+  const p: FeedbackPanel = {
+    symbol, start: fb.start, end: fb.end, target: fb.target,
+    editingId: fb.id, lines, cur: lines.length - 1, legacy: fb.lines ? [] : [...(fb.nodes ?? [])], link: issueKey(fb),
+    cuts: [],
+  }
+  if (fb.lines) p.storedNew = true
+  if (fb.target === 'family' && fb.family_start) p.family_start = fb.family_start
+  if (fb.reference) p.reference = fb.reference
+  return p
 }
 
 /** 眼下用着的全部 issue 值:旧形状的顶层 issue 与各行上的共享标识(取新值时不能撞上任何一个)。 */
@@ -336,17 +351,7 @@ export const useFeedbackStore = defineStore('feedback', () => {
     openedFrom = null
     const hit = ann.state ? findFeedback(ann.state, id) : null
     if (!hit || !isOwnFeedback(hit.feedback) || hit.feedback.pattern !== ann.currentPattern) return false
-    const fb = hit.feedback
-    const lines = fb.lines ? fromStored(fb.lines) : fromNote(fb.note ?? '', fb.note_exits)
-    const p: FeedbackPanel = {
-      symbol: hit.chart.symbol, start: fb.start, end: fb.end, target: fb.target,
-      editingId: fb.id, lines, cur: lines.length - 1, legacy: fb.lines ? [] : [...(fb.nodes ?? [])], link: issueKey(fb),
-      cuts: [],
-    }
-    if (fb.lines) p.storedNew = true
-    if (fb.target === 'family' && fb.family_start) p.family_start = fb.family_start
-    if (fb.reference) p.reference = fb.reference
-    panel.value = p
+    panel.value = panelOf(hit.chart.symbol, hit.feedback)
     opens.value++
     return true
   }
@@ -390,6 +395,23 @@ export const useFeedbackStore = defineStore('feedback', () => {
     else Object.assign(d, oldContent(p))
     return d
   }
+
+  /** 面板里会存下的内容(比有没有没存的改动用):范围、连着的旧 issue、各行(旧形状的 note 存时去首尾空白,照样去)。
+   *  行首的切法草稿另看 cutWrites。 */
+  function contentOf(p: FeedbackPanel): string {
+    const old = oldContent(p)
+    return JSON.stringify([p.start, p.end, p.target, p.family_start ?? null, p.reference ?? null, p.link ?? null,
+                           p.storedNew || needsLines(p.lines) ? toStoredLines(p.lines) : { ...old, note: old.note.trim() }])
+  }
+  /** 有没存的改动:内容和存下的那条(新建的和一张空面板)不一样,或有切法记录要写。只比存下的内容,不比
+   *  反馈自己的 app 版本:app 换了版、只是打开看看不算改动(动过行首的块,块换成了当前版的,就算)。 */
+  const dirty = computed(() => {
+    const p = panel.value
+    if (!p) return false
+    const rec = editingRecord(p)
+    const saved = rec ? panelOf(p.symbol, rec) : { ...p, lines: [blankLine()], legacy: [], link: undefined, storedNew: undefined }
+    return contentOf(p) !== contentOf(saved) || lineDraft.cutWrites(p).length > 0
+  })
 
   /** 面板改的是题带出的作答(答「不是」的那条):附的话可以不写(面板上 note 的占位字随它)。 */
   const panelAsked = computed(() => !!panel.value && editingRecord(panel.value)?.source === 'asked')
@@ -695,7 +717,7 @@ export const useFeedbackStore = defineStore('feedback', () => {
   })
   return {
     statusById, loading, error, app, appVer, reason, reasonBi, refresh,
-    panel, opens, selectedId, editRequest, problems, panelPosInside, panelNodes, panelCurNodes: lineDraft.curNodes,
+    panel, opens, selectedId, editRequest, problems, dirty, panelPosInside, panelNodes, panelCurNodes: lineDraft.curNodes,
     panelNew, panelAsked, panelUnplaced, panelLeaves, canAttach: lineDraft.canAttach, panelHeads: lineDraft.heads, panelClash: lineDraft.clash,
     cutChecks,
     dialHead: lineDraft.dialHead, dialToHead: lineDraft.dialToHead, agreeHead: lineDraft.agreeHead,

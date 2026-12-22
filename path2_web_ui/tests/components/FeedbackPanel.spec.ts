@@ -205,8 +205,7 @@ describe('FeedbackPanel · 样子', () => {
     expect(ways()).toEqual([
       'click its node; leave the dates that show up alone (mostly a where)',
       'click both nodes onto one line (mostly the relation between them)',
-      'click its node, then move the date that shows up (the detector; read what that date says first: an end that follows the '
-        + 'buy point means something else)',
+      'click its node, then move the date that shows up (the detector)',
       'click its node, then deny (the detector)',
       '+stretch, then drag those days; if they all lie in one segment you may put its node on too',
       'node or no node, both fine; you cannot tell which',
@@ -454,6 +453,37 @@ describe('FeedbackPanel · 样子', () => {
     expect(fake.batches).toEqual([[{ kind: 'feedback', id: 'f-pc-1', base: 'r1', value: {
       id: 'f-pc-1', symbol: 'AAA', pattern: 'p', app_id: 'app1', app_ver: 'v1', start: '2025-01-08', end: '2025-01-09',
       target: 'range', source: 'picked', note: '关系不对', nodes: ['step'] } }]])
+  })
+
+  it('重新打开一条存过的:没改动时 save 灰、点不了,悬停写没有要存的,不写 unsaved;改了字写 unsaved、save 能点;改回去又灰', async () => {
+    const { fb } = await setup(withRecord())
+    fb.open({ id: 'f-pc-1' })
+    await mountPanel()
+    const save = () => w!.get('[data-testid="feedback-save"]')
+    const note = () => w!.get('[data-testid="feedback-note"]')
+    expect(save().attributes('disabled')).toBeDefined()
+    expect(save().attributes('title')).toBe('no changes to save; Esc closes')
+    expect(has('feedback-unsaved')).toBe(false)
+    await note().setValue('太高了，也太快')
+    expect(save().attributes('disabled')).toBeUndefined()
+    expect(w!.get('[data-testid="feedback-unsaved"]').text()).toBe('unsaved')
+    await note().setValue('太高了')
+    expect(save().attributes('disabled')).toBeDefined()
+    await note().setValue('太高了 ')                                      // 存时去首尾空白:多个空格不算改动
+    expect(save().attributes('disabled')).toBeDefined()
+    expect(has('feedback-unsaved')).toBe(false)
+  })
+
+  it('新建的:一个字没写时不写 unsaved,只挂了 node 也不写(还缺字、存不了);写了字才写', async () => {
+    const { fb } = await setup()
+    fb.open({ symbol: 'AAA', start: '2025-01-08', end: '2025-01-09', target: 'range' })
+    await mountPanel()
+    expect(has('feedback-unsaved')).toBe(false)
+    fb.toggleNode('step')
+    await nextTick()
+    expect(has('feedback-unsaved')).toBe(false)
+    await w!.get('[data-testid="feedback-note"]').setValue('太高了')
+    expect(has('feedback-unsaved')).toBe(true)
   })
 
   it('delete:删掉那条并关面板', async () => {

@@ -1167,8 +1167,8 @@ def _cut_change_lines(changes: list[Mapping]) -> list[str]:
             moved = f"（转成了 {'、'.join(c['to_stretch'])} 的现象时段）" if c.get("to_stretch") else ""
             out.append(f"  - {_CUT_FORM[c['form']]}，`{c['node']}`{moved}")
             continue
-        agree = {True: "（认可：等于见到的段这一头）", False: "", None: "（见到的段这一头各段不同，分不开认可还是拨过）"}
-        out.append(f"  - `{c['change']}`：{_value_text(c['old'])} → {_value_text(c['new'])}{agree.get(c.get('agree'), '')}")
+        agree = "（认可：等于见到的段这一头）" if c.get("agree") else ""
+        out.append(f"  - `{c['change']}`：{_value_text(c['old'])} → {_value_text(c['new'])}{agree}")
     return out
 
 
@@ -1403,10 +1403,8 @@ def _cut_end_text(cut: Mapping, key: str) -> str:
         return f"{word}没动"
     ends = heads.seen_ends(cut, key)
     v = cut[key]
-    if len(ends) == 1 and v == ends[0]:
+    if heads.agrees(cut, key):
         return f"{word}认可（{v}，等于见到的段这一头）"
-    if v in ends:
-        return f"{word} {v}（见到的段这一头各段不同：{'、'.join(ends)}；等于其中一段，分不开是认可还是拨过）"
     return f"{word}拨到 {v}（见到的段这一头：{'、'.join(ends) or '没有'}）"
 
 

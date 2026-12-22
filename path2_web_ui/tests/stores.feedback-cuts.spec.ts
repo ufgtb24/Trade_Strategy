@@ -274,12 +274,12 @@ describe('几种 node', () => {
     fb.cycleGroup(0, 0)                                                // 面板已关:什么都不做
   })
 
-  it('开口那一头:写 …,第一次拨从第一个买点日那段起(D4),认可存的也是它', async () => {
+  it('开口那一头:写 …,第一次拨从第一个买点日那段起(D4);拨到那天也存得下、是拨过;空格不起作用', async () => {
     // 一族:两个 hit 的 mark 起点都在 01-08,终点不同 → 终点开口
     const M48 = ev('mark', 4, 4), M49 = { ...ev('mark', 4, 5), instance_id: 'mark_4_5#0' }
     const Q4 = ev('plateau', 0, 4, { step: [S2.instance_id], today: [T4.instance_id], mark: [M48.instance_id] })
     const Q5 = ev('plateau', 0, 5, { step: [S2.instance_id], today: [T6.instance_id], mark: [M49.instance_id] })
-    const { fb, view } = await setup()
+    const { ann, fb, view } = await setup()
     const r = run()
     r.analysis = { events: [S2, T4, T6, M48, M49, Q4, Q5], hits: [hit('q4', Q4), hit('q5', Q5)] }
     r.pattern_spec.topology.nodes[3].is_point = false
@@ -292,13 +292,52 @@ describe('几种 node', () => {
     fb.dialHead(0, 0, 'end', 1)
     expect(fb.panelHeads[0][0].end).toEqual({ day: '2025-01-09', state: 'moved', app: '2025-01-08' })
     fb.dialHead(0, 0, 'end', -1)
-    expect(fb.panelHeads[0][0].end?.state).toBe('app')
+    expect(fb.panelHeads[0][0].end).toEqual({ day: '2025-01-08', state: 'moved', app: '2025-01-08' })
+    fb.resetHead(0, 0, 'end')
+    expect(fb.panelHeads[0][0].end).toEqual({ day: null, state: 'app', app: '2025-01-08' })
     fb.agreeHead(0, 0, 'end')
-    expect(fb.panelHeads[0][0].end).toEqual({ day: '2025-01-08', state: 'agree', app: '2025-01-08' })
+    expect(fb.panelHeads[0][0].end).toEqual({ day: null, state: 'app', app: '2025-01-08' })
+    fb.dialHead(0, 0, 'end', 1)
+    fb.dialHead(0, 0, 'end', -1)
+    write(fb, '到这天为止')
+    fb.save()
+    await ann.flushed()
+    expect(cutOps().map((o: AnnOp) => o.value?.end)).toEqual(['2025-01-08'])
+    // 重新打开:还是拨到的那天,没有没存的改动
+    fb.open({ symbol: 'AAA', start: '2025-01-08', end: '2025-01-09', target: 'range' })
+    expect(fb.panelHeads[0][0].end).toEqual({ day: '2025-01-08', state: 'moved', app: '2025-01-08' })
+    expect(fb.dirty).toBe(false)
+    fb.dialHead(0, 0, 'end', 1)
+    expect(fb.dirty).toBe(true)
+    fb.dialHead(0, 0, 'end', -1)
+    expect(fb.dirty).toBe(false)
   })
 })
 
 describe('一份记录盖住几组', () => {
+  it('从几次买入不同天的地方拨到第一次买的那天,再从只有那一次买入的块上动它:还是拨过,不变成认可,拨开再拨回也不删', async () => {
+    const { ann, fb } = await setup()
+    fb.open({ symbol: 'AAA', start: '2025-01-08', end: '2025-01-10', target: 'range' })
+    fb.toggleNode('plateau')                                           // 见到的段是 h4、h6 两段,终点开口
+    fb.dialHead(0, 0, 'end', 1)
+    fb.dialHead(0, 0, 'end', -1)
+    write(fb, '到 01-08 就结束了')
+    fb.save()
+    await ann.flushed()
+    fb.open({ symbol: 'AAA', start: '2025-01-08', end: '2025-01-08', target: 'point' })
+    fb.toggleNode('plateau')                                           // 只有 h4 一段,终点正是 01-08
+    expect(fb.panel!.lines[0].nodes[0].seen).toEqual([['2025-01-02', '2025-01-08']])
+    fb.dialHead(0, 0, 'end', -1)
+    fb.dialHead(0, 0, 'end', 1)
+    expect(fb.panelHeads[0][0].end).toMatchObject({ day: '2025-01-08', state: 'moved' })
+    fb.dialHead(0, 0, 'start', 1)
+    expect(fb.panelHeads[0][0].end).toMatchObject({ day: '2025-01-08', state: 'moved' })
+    write(fb, '起点晚一天')
+    fb.save()
+    await ann.flushed()
+    expect(cutOps().at(-1)!.value).toMatchObject({ start: '2025-01-03', end: '2025-01-08',
+      seen: [['2025-01-02', '2025-01-08'], ['2025-01-02', '2025-01-10']] })
+  })
   it('第一组拨到第二组那天:换到第二组后显示的是同一份、按记录自己的见到的段判,是拨过不是认可', async () => {
     const { fb } = await setup()
     fb.open({ symbol: 'AAA', start: '2025-01-08', end: '2025-01-09', target: 'range' })

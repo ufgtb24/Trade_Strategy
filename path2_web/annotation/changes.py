@@ -82,8 +82,7 @@
 - 反馈只有一边、那一边带 lines 的:change 为 added / removed。
 - 共享的一行:kind issue、change all,places 是原话改过的那几处反馈编号。
 - 切法记录:added / removed 带 node 与 form(cut 拨过或认可的 / deny 否认 / add 补认),删掉的可带 to_stretch
-  (["<反馈编号>/<行号>"]);字段改动带 old、new,start、end 两项另带 agree(新值等于见到的段这一头:True;不等:
-  False;见到的段各段这一头不同、新值又是其中之一,分不开是认可还是拨过:None)。
+  (["<反馈编号>/<行号>"]);字段改动带 old、new,start、end 两项另带 agree(新值是不是认可,heads.agrees)。
 按 pattern、特征、样本、框、反馈、共享的一行、切法记录的次序排;特征按编号、同一特征照 diff_definitions 的次序;
 其余同类按编号,同一个对象里先是字段改动(按 change 排),再是逐行的几项(按行的先后)。会话代写的几项排在最后(见下)。
 
@@ -301,16 +300,6 @@ def _line_items(kind: str, rid: str, old: Mapping, new: Mapping, cuts_old: Mappi
     return out
 
 
-def _end_agree(cut: Mapping, key: str) -> Optional[bool]:
-    """切法记录 start / end 的值是不是等于见到的段这一头(见模块说明末尾 agree)。"""
-    ends = heads.seen_ends(cut, key)
-    if cut.get(key) is None or not ends:
-        return False
-    if len(ends) == 1:
-        return cut[key] in ends
-    return None if cut[key] in ends else False
-
-
 def _cut_items(cuts_old: Mapping, cuts_new: Mapping, moved: Mapping) -> list[dict]:
     """切法记录的增删改(模块说明「每条变化」末两条);moved 是 {切法记录编号: ["<反馈编号>/<行号>"]}(转成现象时段的)。"""
     out = []
@@ -328,7 +317,7 @@ def _cut_items(cuts_old: Mapping, cuts_new: Mapping, moved: Mapping) -> list[dic
             if old.get(k) != new.get(k):
                 item = {"kind": "annotated_cut", "id": cid, "change": k, "old": old.get(k), "new": new.get(k)}
                 if k in ("start", "end"):
-                    item["agree"] = _end_agree(new, k)
+                    item["agree"] = heads.agrees(new, k)
                 out.append(item)
     return out
 

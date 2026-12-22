@@ -257,12 +257,12 @@ def test_dialed_agreed_denied_and_added_cuts_each_reported():
     assert [c["form"] for c in got[2:]] == ["cut", "deny", "add"]
 
 
-def test_agree_is_unknown_when_seen_spans_differ_at_that_end():
-    """见到的段各段这一头不同(开口)、新值又是其中之一:分不开是认可还是拨过,agree 为 None。"""
+def test_no_agree_when_seen_spans_differ_at_that_end():
+    """见到的段各段这一头不同(开口)时没有认可:新值等于其中一天也是拨到了那天。"""
     seen = (("2025-07-25", "2025-07-30"), ("2025-07-25", "2025-08-01"))
     got = pattern_changes(_lstate(cuts=[_lcut("c-pc-1", seen=seen, start="2025-07-28")]),
                           _lstate(cuts=[_lcut("c-pc-1", seen=seen, start="2025-07-28", end="2025-07-30")]), "p")
-    assert [(c["change"], c["agree"]) for c in got] == [("end", None)]
+    assert [(c["change"], c["agree"]) for c in got] == [("end", False)]
 
 
 def test_to_stretch_reported_once_and_cut_removal_points_back():

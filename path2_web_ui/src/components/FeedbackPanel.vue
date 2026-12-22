@@ -113,6 +113,7 @@
     <!-- 连着的 issue 还有别的处、内容又改了:save 换成二选一,点哪个就按哪个存 -->
     <div v-if="fb.panelNeedsChoice" class="ann-hdr fb-foot" data-testid="feedback-share">
       <span class="ann-sym" data-testid="feedback-share-count" :title="tipText(shareTitle)">shared by {{ fb.panelPlaces }} places</span>
+      <span v-if="!saveOff" class="ann-sym" data-testid="feedback-unsaved" :title="tipText(UNSAVED_TIP)">unsaved</span>
       <span class="ann-grow" />
       <button type="button" class="ann-btn" data-testid="feedback-share-all" :disabled="!!saveOff"
               :title="tipText(saveOff ?? (fb.panelNew ? SHARE_ALL_LINES : SHARE_ALL_ISSUE))"
@@ -122,6 +123,7 @@
               @mousedown.prevent @click="trySave('only_this')">only this</button>
     </div>
     <div v-else class="ann-hdr fb-foot">
+      <span v-if="!saveOff" class="ann-sym" data-testid="feedback-unsaved" :title="tipText(UNSAVED_TIP)">unsaved</span>
       <span class="ann-grow" />
       <button type="button" class="ann-btn" data-testid="feedback-save" :disabled="!!saveOff" :title="tipText(saveOff ?? SAVE_TIP)"
               @mousedown.prevent @click="trySave(null)">save</button>
@@ -211,7 +213,9 @@
  *   随时写在面板里,免得按了 Enter 看不出为什么没存。条件都满足却没存成时兜底写 not saved,草稿一改就撤掉
  *   (否则补齐缺的东西之后它会一直挂着)。原话还没有一行有字、或面板里正写着存不进去的原因(not saved 除外)时,
  *   save(与 all / only this)是灰的、点不了,悬停写原因;Enter 照旧试存、标出缺什么(规格
- *   `.scratch/def-nearby-gray-disabled/spec.md` D14、D17)。
+ *   `.scratch/def-nearby-gray-disabled/spec.md` D14、D17);
+ * - 没有没存的改动(fb.dirty 为假)时 save 也是灰的;save 点得了时旁边写 `unsaved`(还缺字时不写,免得和灰的 save 连着读成
+ *   「没存、又存不了」)。重新打开一条存过的,看这里就知道存没存上。
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useFeedbackStore, type PanelProblem } from '../stores/feedback'
@@ -266,6 +270,8 @@ const PLACES_TIP = bi('places sharing this issue', '共享这条 issue 的处数
 const NEED_TIP = bi('missing before it can be saved', '存之前还缺这一项')
 const CHOICE_TIP = bi('this issue is shared and you changed it: pick all or only this',
   '这条 issue 是共享的，你改了它：在 all 和 only this 里选一个')
+const UNSAVED_TIP = bi('what is here is not saved yet', '这里的内容还没存')
+const NOTHING_NEW_TIP = bi('no changes to save; Esc closes', '没有要存的改动；Esc 关面板')
 const SAVE_TIP = bi('save (Enter); Shift+Enter starts a new line; Esc closes without saving',
   '保存（Enter）；Shift+Enter 另起一行；Esc 不保存直接关')
 /** 打开面板先要选的那件事:想说的是哪一种,就用哪个操作(写在 nodes 的悬停里)。括号里是这种话多半落到哪;最后改哪里由
@@ -275,7 +281,7 @@ const WHICH_TIP = bi('Which of these do you want to say? Do what its line says:\
   + 'alone (mostly a where)\n'
   + '- two segments do not fit together → click both nodes onto one line (mostly the relation between them)\n'
   + '- the segment is there, but the app starts or ends it on the wrong day → click its node, then move the date that shows up '
-  + '(the detector; read what that date says first: an end that follows the buy point means something else)\n'
+  + '(the detector)\n'
   + '- there is no such segment here, the app took something else for it → click its node, then deny (the detector)\n'
   + '- what your reason is about happened only on certain days → +stretch, then drag those days; '
   + 'if they all lie in one segment you may put its node on too\n'
@@ -284,7 +290,7 @@ const WHICH_TIP = bi('Which of these do you want to say? Do what its line says:\
   '你想说的是哪一种，就照哪一行做：\n'
   + '- 这一段 app 没认错，只是走势不好（如太久、太乱）→ 点它的 node，点上后出现的日期不动（多半是 where 的问题）\n'
   + '- 两段比起来不对 → 两段的 node 都点、挂在同一行（多半是两段之间关系的问题）\n'
-  + '- 有这一段，但 app 把它的开头或结尾切错了 → 点它的 node，再拨点上后出现的日期（detector 的问题；拨之前先看那个日期的说明：跟着 buy point 走的结尾，拨它是另一个意思）\n'
+  + '- 有这一段，但 app 把它的开头或结尾切错了 → 点它的 node，再拨点上后出现的日期（detector 的问题）\n'
   + '- 这里没有这一段，app 把别的走势认成了它 → 点它的 node，再点 deny（detector 的问题）\n'
   + '- 理由讲的走势只出在某几天 → 点 +stretch，再在主图上拖出那几天；这几天都在某一段里的，它的 node 也可以一起挂\n'
   + '- 话里已经说清是哪一段 → 挂不挂 node 都行；说不清是哪一段 → 不挂\n'
@@ -466,7 +472,7 @@ const reason = computed<Reason | null>(() => {
   return failed.value && !fb.problems.length ? 'not saved' : null
 })
 /**
- * save(与 all / only this)此刻点不了的原因,点得了为 null。只看面板上此刻就看得见、点了一定存不进去的两样
+ * save(与 all / only this)此刻点不了的原因,点得了为 null。只看面板上此刻就看得见的:没有没存的改动,和点了一定存不进去的两样
  * (规格 `.scratch/def-nearby-gray-disabled/spec.md` D14):原话还没有一行有字(problems 的 note,和 save 用同一份判据),
  * 存不进去的原因正写在面板里(app 还在跑等;not saved 不算,它只说上次没存成)。别的缺项照旧试过保存才标出来,按钮不灰。
  * 灰着时 Enter 照旧试存、标出缺什么(D17)。
@@ -474,7 +480,7 @@ const reason = computed<Reason | null>(() => {
 const saveOff = computed<Bi | null>(() => {
   const why = fb.problems.includes('note') ? PROBLEM_HINT.note
     : reason.value && reason.value !== 'not saved' ? REASON_HINT[reason.value] : null
-  return why ? cannotSaveYet(why) : null
+  return why ? cannotSaveYet(why) : fb.dirty || fb.panelNeedsChoice ? null : NOTHING_NEW_TIP
 })
 
 /** `+stretch` 的悬停:等着拖时写等什么;当前行挂着时写再点拿掉;否则写它是什么、怎么挂 */

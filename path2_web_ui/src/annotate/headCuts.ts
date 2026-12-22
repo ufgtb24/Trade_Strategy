@@ -7,11 +7,14 @@
  * - 没动(app):跟着 app 走,不存;块上写 app 那天,开口的那一头写 `…`;
  * - 认可(agree):这一头 app 切对了;存成等于「app 那天」的日期。认可与否由日期推出(存储不另加字段):等于这份
  *   记录见到的段的这一头就是认可。拨的时候记录的见到的段跟着被拨的那一块走(spec 第 3 节「见到的段」),所以一份
- *   记录从见到的段不同的另一块上拨过以后,另一头的日期不变、标签可能跟着变;
+ *   记录从见到的段不同的另一块上拨过以后,另一头的日期不变、标签可能跟着变。开口的那一头没有认可:各次买入的日子
+ *   不同,没有哪一天可认,存下的日期一律是拨过;
  * - 拨过(moved):存成用户拨到的那天。
  * 「app 那天」:这一块见到的段在这一头只有一个日子时就是它;各段不同(开口)时取第一个买点日那一段的这一头
- * (agent 默认 D4,pivotSpan)——开口那一头第一次拨从它起,拨回它等于没动,空格认可存的也是它。
- * 拨回 app 那天等于没动、不存;两头都没动的记录不存(已有的那份就删掉)。
+ * (agent 默认 D4,pivotSpan)——开口那一头第一次拨从它起。
+ * 只有一个日子的那一头,拨回 app 那天等于没动、不存。开口的那一头拨到哪天都存:「到第一个买点日的前一天为止」正是
+ * 最常要说的那天,当成没动就永远拨不到它;回到没动只有 Backspace(reset)。
+ * 两头都没动的记录不存(已有的那份就删掉)。
  * 点事件 node(拓扑声明 is_point)只有一个日子,起止一起挪、一起认可、一起回到没动。
  *
  * 挪动一格一根 K 线(交易日,不是日历日),按住 Shift 一格 SHIFT_STEP 根(agent 默认 D3);不越过这张图的首尾、
@@ -168,7 +171,7 @@ export function pivotSpan(places: readonly HitShape[], range: { start: string; e
 /**
  * 块上一头的样子(规则见模块说明):没动的那一头写这一块自己的 app 那天(ctx);动过的那一头是认可还是拨过,按它对着的
  * 那份记录自己的见到的段判(anchor,缺省同 ctx;app 也取它的):一份记录显示在见到的段不同的另一块上时(一句切法
- * 盖住几组),那一块没碰过的头不会被说成认可。
+ * 盖住几组),那一块没碰过的头不会被说成认可。那份记录见到的段在这一头开口时一律是拨过。
  */
 export function endView(moves: HeadMoves | null, ctx: HeadCtx, which: HeadEnd, anchor: HeadCtx = ctx): EndView {
   const v = moves?.[ownEnd(ctx, which)]
@@ -177,7 +180,7 @@ export function endView(moves: HeadMoves | null, ctx: HeadCtx, which: HeadEnd, a
     return { day: isOpen(ctx.seen, ownEnd(ctx, which)) ? null : app, state: 'app', app }
   }
   const app = appDay(anchor, which)
-  return { day: v, state: v === app ? 'agree' : 'moved', app }
+  return { day: v, state: v === app && canAgree(anchor, which) ? 'agree' : 'moved', app }
 }
 
 /** 第一个不早于 day 的交易日下标(都早于它时为最后一根之后)。 */
@@ -194,7 +197,7 @@ function upperIndex(dates: readonly string[], day: string): number {
 }
 
 /**
- * 拨一头 steps 根(正数往后、负数往前):返回动过的头的新值。拨回 app 那天的那一头拿掉(等于没动)。
+ * 拨一头 steps 根(正数往后、负数往前):返回动过的头的新值。拨回 app 那天的那一头拿掉(等于没动;开口的那一头不拿)。
  * dates 是这张图的交易日(升序),lastDay 是能拨到的最后一天(训练段末日);到边就停在边上。
  */
 export function dial(moves: HeadMoves | null, ctx: HeadCtx, which: HeadEnd, steps: number,
@@ -211,7 +214,7 @@ export function dial(moves: HeadMoves | null, ctx: HeadCtx, which: HeadEnd, step
 
 /**
  * 把一头直接拨到 day(副图 band 上拖横杠的端头,松手那根 K 线;不是交易日时取它后面第一根):返回动过的头的新值。
- * 拦法同 dial——不越过这张图的首尾、不越过训练段末日、起点不越过终点,到边就停在边上;拨到 app 那天等于没动。
+ * 拦法同 dial——不越过这张图的首尾、不越过训练段末日、起点不越过终点,到边就停在边上;拨到 app 那天也同 dial。
  */
 export function dialTo(moves: HeadMoves | null, ctx: HeadCtx, which: HeadEnd, day: string,
                        dates: readonly string[], lastDay: string): HeadMoves {
@@ -234,17 +237,21 @@ function dialRange(out: HeadMoves, ctx: HeadCtx, which: HeadEnd, dates: readonly
   return hi < lo ? null : [lo, hi]
 }
 
-/** 把这一头设成 day(拨回 app 那天就拿掉);点事件起止一起设。 */
+/** 把这一头设成 day(只有一个日子的那一头拨回 app 那天就拿掉,开口的照存);点事件起止一起设。 */
 function setEnd(moves: HeadMoves, ctx: HeadCtx, which: HeadEnd, day: string): HeadMoves {
   const out = { ...moves }
-  const back = day === appDay(ctx, which)
+  const back = canAgree(ctx, which) && day === appDay(ctx, which)
   for (const k of touched(ctx, which)) { if (back) delete out[k]; else out[k] = day }
   return out
 }
 
-/** 空格:认可这一头(存成 app 那天);点事件起止一起认可。 */
+/** 这一头认可得了:见到的各段在这一头是同一天。 */
+export const canAgree = (ctx: HeadCtx, which: HeadEnd): boolean => !isOpen(ctx.seen, ownEnd(ctx, which))
+
+/** 空格:认可这一头(存成 app 那天);点事件起止一起认可。开口的那一头认可不了,原样返回。 */
 export function agree(moves: HeadMoves | null, ctx: HeadCtx, which: HeadEnd): HeadMoves {
   const out: HeadMoves = { ...(moves ?? {}) }
+  if (!canAgree(ctx, which)) return out
   for (const k of touched(ctx, which)) out[k] = appDay(ctx, k)
   return out
 }

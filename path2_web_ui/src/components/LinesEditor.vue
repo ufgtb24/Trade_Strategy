@@ -356,7 +356,7 @@ import SeenCounts from './SeenCounts.vue'
 import type { DefAnchor } from './definitionPanel'
 import { SEEN_KIND_TIP } from './seenTips'
 import { zoomOf } from './textScale'
-import { SHIFT_STEP, type AddView, type HeadEnd, type HeadView } from '../annotate/headCuts'
+import { isOpen, SHIFT_STEP, type AddView, type HeadEnd, type HeadView } from '../annotate/headCuts'
 import { isAtomPart, isExitPart, partText, type AnnLineNode } from '../annotate/model'
 import { isComposingKey, NOTE_MAX_H, noteHeight } from './feedbackPanel'
 
@@ -548,16 +548,14 @@ const SHOW_OFF_HINT = bi("dates: show this block's dates again (they are only hi
 /** 拨一头日期是在说什么(feedback、positive sample、cut 面板共用) */
 const DIAL_SAYS = bi('moved: the app cut this end wrong, it should be on your day; left alone: nothing said about it (no need to agree on purpose)',
   '拨了：说 app 把这一头切错了，该在你拨到的那天；不动：没表态（也不用特意 agree）')
-/** 结束那一头在见到的各段里不止一个日子时补的一句。前端认不出这一头是 app 按形状切的还是跟着 buy point 走的(同一次阶跃在
- *  几个 hit 里终点也会差几天),所以只写「如果」;怎么读见 annotation-round 的 references/line-heads.md 第 4 节 */
-const END_FOLLOWS_SAYS = bi('this end differs across the hits here. If it simply follows the buy point (the later the buy, the later it '
-  + 'is), moving it to an earlier day says the segment is over on that day, not that the app cut it wrong',
-  '这一头在这里的几个 hit 里不同天。如果它本来就跟着 buy point 走（买得越晚它越晚），拨到更早的一天说的是这一段到那天就结束了，'
-  + '不算说 app 切错')
-const DIAL_HOW = bi(`click a date, then wheel or ↑ / ↓ to move it one bar (Shift: ${SHIFT_STEP}); `
-  + "Space: the app cuts this end right (agree); Backspace: take it back to the app's day",
-  `点一下日期，再滚轮或 ↑ / ↓ 拨一根（Shift：一次 ${SHIFT_STEP} 根）；Space：app 这一头切得对（agree）；`
-  + 'Backspace：撤回，回到 app 的那天')
+const DIAL_KEYS = bi(`click a date, then wheel or ↑ / ↓ to move it one bar (Shift: ${SHIFT_STEP}); `,
+  `点一下日期，再滚轮或 ↑ / ↓ 拨一根（Shift：一次 ${SHIFT_STEP} 根）；`)
+const DIAL_HOW = biJoin([DIAL_KEYS, bi("Space: the app cuts this end right (agree); Backspace: take it back to the app's day",
+  'Space：app 这一头切得对（agree）；Backspace：撤回，回到 app 的那天')])
+/** 开口的那一头(见到的各段在这一头不同天)怎么拨:拨到哪天都算数,回到没动只有 Backspace,空格认可不了 */
+const DIAL_HOW_OPEN = biJoin([DIAL_KEYS, bi('Backspace: take it back to …; Space (agree) does nothing here: the hits differ, '
+  + 'so there is no one day to agree with',
+  'Backspace：撤回，回到 …；Space（agree）在这里不起作用：几个 hit 不同天，没有哪一天可认')])
 
 const BUY_HINT = bi('the buy point node can be put on a line but not moved: to say which days it should buy, '
   + 'put a positive sample on them',
@@ -642,17 +640,20 @@ const NOT_RUN_HINT = bi('can be moved once the app has run on this symbol', '等
 function dateTitle(b: AnnLineNode, h: HeadView, which: HeadEnd): Bi {
   const e = h[which]!
   const name = h.point ? 'day' : which
-  const now = e.state === 'moved' ? bi(`${name}: yours ${e.day}; the app's day here ${e.app}`,
+  const open = isOpen(b.seen, h.point ? 'start' : which)
+  // 拨过却和 app 那天相同:那份切法是从几次买入不同天的地方拨的,不说「app 的那天」是同一天
+  const now = e.state === 'moved' && (open || e.day === e.app) ? bi(`${name}: yours ${e.day}; the app's own day differs from hit to hit here`,
+                                               `${name}：你的 ${e.day}；app 自己切的日子，这里每个 hit 不同`)
+    : e.state === 'moved' ? bi(`${name}: yours ${e.day}; the app's day here ${e.app}`,
                                        `${name}：你的 ${e.day}；app 在这里的那天 ${e.app}`)
     : e.state === 'agree' ? bi(`${name}: agree, the app cuts it right here (${e.app})`,
                                `${name}：agree，app 这里切得对（${e.app}）`)
-      : e.day === null ? bi(`${name}: the app cuts this end differently across the hits here; the first move starts from ${e.app}`,
-                            `${name}：这里几个 hit 里 app 对这一头切得不一样；第一次拨从 ${e.app} 开始`)
+      : e.day === null ? bi(`${name}: the app cuts this end differently across the hits here; the first move goes one bar before or after ${e.app}, where the first buy here has it`,
+                            `${name}：这里几个 hit 里 app 对这一头切得不一样；第一次拨到 ${e.app} 的前一根或后一根（这里最早那次买入切在 ${e.app}）`)
         : bi(`${name}: ${e.app}, cut by app ${b.ver}`, `${name}：${e.app}，app ${b.ver} 切的`)
   if (h.buy) return biJoin([now, BUY_HINT], '\n')
   if (h.deny || !h.dialable) return biJoin([now, h.deny ? DENIED_HINT : NOT_RUN_HINT], '\n')
-  const follows = which === 'end' && new Set(b.seen.map(s => s[1])).size > 1
-  return biJoin([now, DIAL_SAYS, follows ? END_FOLLOWS_SAYS : null, DIAL_HOW], '\n')
+  return biJoin([now, DIAL_SAYS, open && e.state !== 'agree' ? DIAL_HOW_OPEN : DIAL_HOW], '\n')
 }
 /** ×n 的悬停 */
 function groupsTitle(node: string, h: HeadView): Bi {
@@ -662,7 +663,7 @@ function groupsTitle(node: string, h: HeadView): Bi {
                  bi('. Click to bind the next one', '。点一下换绑下一组')])
 }
 
-/** 日期上的按键:↑↓ 拨(Shift 加速)、空格认可、Backspace 回到没动、←/→ 什么都不做;别的照常(Enter 存、Esc 归面板)。 */
+/** 日期上的按键:↑↓ 拨(Shift 加速)、空格认可(开口的那一头不起作用)、Backspace 回到没动、←/→ 什么都不做;别的照常(Enter 存、Esc 归面板)。 */
 function onDateKey(i: number, j: number, which: HeadEnd, e: KeyboardEvent) {
   if (isComposingKey(e) || e.ctrlKey || e.metaKey || e.altKey || !props.headOps) return
   if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
