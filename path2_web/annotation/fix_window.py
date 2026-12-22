@@ -3,7 +3,8 @@
 - 标注对话:正在走 annotation-round 的对话。它只记毛病(tool_bug.py said,记下就自己交过去),从不改工具。
 - 维修窗口:调起 /annotation-fix 的对话,由 fix_launch.py 弹出来。一台机器最多一个,他说过的一件接一件都归它。哪条归它记在
   那一条的 window 字段(tool_bugs.py),按对话编号认:关了再重开,进程号、收信地址都变,编号不变。活没活、在不在忙,每次现查;
-  别的机器上的查不到,只报机器和时刻。
+  别的机器上的查不到,只报机器和时刻。手上还一条都没有的(他要从头看一遍的那种)也得认出来,不然会弹出第二个:开着的按窗口名
+  (look),正在跑命令的这一个看它调没调过 /annotation-fix(is_window)。
 
 Board(look):清单命令、开轮、交还、改工具前跑的 open、开窗的脚本、页头的两个数(page_items),都从这一份取,免得各认各的。
 - left 还没修的:没修完(tool_bugs.open_entries),这台的代码里也没有带它编号的提交。
@@ -123,8 +124,11 @@ def waits(e: dict) -> Optional[str]:
 
 
 def is_window(entries: Iterable[dict], session: Optional[str]) -> bool:
-    """session 是不是一个维修窗口(entries 里有哪条归过它)。"""
-    return bool(session) and any(owner(e) == session for e in entries)
+    """session 是不是一个维修窗口:entries 里有哪条归过它,或它调过 /annotation-fix。调过 annotation-round 的是标注对话,不算。"""
+    if not session or any(owner(e) == session for e in entries):
+        return bool(session)
+    f = transcript_of(session)
+    return _skill_text(f, "annotation-fix") is not None and _skill_text(f, "annotation-round") is None
 
 
 def look(rounds_dir: Path, repo: Callable[[], Path], machine: str, running: Optional[dict] = None) -> Board:
@@ -136,7 +140,7 @@ def look(rounds_dir: Path, repo: Callable[[], Path], machine: str, running: Opti
     mine = {e["window"]["session"] for e in entries if e.get("window", {}).get("machine") == machine}
     if running is None:
         running = mine and agents() or {}
-    live = {s: rows for s, rows in running.items() if s in mine}
+    live = {s: rows for s, rows in running.items() if s in mine or any(r.get("name") == NAME for r in rows)}
     return Board(machine, entries, [e for e in tb.open_entries(entries) if e["id"] not in fixed], fixed, live,
                  bool(open_now(rounds_dir)), reading.unreadable)
 
@@ -394,8 +398,8 @@ def _unrecorded(transcript: Optional[Path], since: Optional[dt.datetime]) -> lis
     return list(dict.fromkeys(out))[-MAX_SAID:]
 
 
-def stale_rules(transcript: Optional[Path], repo: Callable[[], Path], skill: str = "annotation-round") -> bool:
-    """这段对话手上的 skill 是不是旧的(模块说明)。没调过的、找不到记录的不算。"""
+def _skill_text(transcript: Optional[Path], skill: str) -> Optional[str]:
+    """这段对话最近一次调起 skill 时拿到的整份正文(模块说明);没调过、找不到记录为 None。"""
     records = [d for d in _records(transcript) if d.get("uuid") and not d.get("isSidechain")]
     by_id = {d["uuid"]: d for d in records}
     d = records[-1] if records else None
@@ -404,6 +408,13 @@ def stale_rules(transcript: Optional[Path], repo: Callable[[], Path], skill: str
         seen.add(d["uuid"])
         head, _, body = _text(d).partition("\n") if d.get("isMeta") else ("", "", "")
         if head.startswith("Base directory for this skill:") and head.rstrip().endswith(f"/skills/{skill}"):
-            return (repo() / ".claude/skills" / skill / "SKILL.md").read_text(encoding="utf-8").split("---\n", 2)[2].strip() not in body
+            return body
         d = by_id.get(d.get("parentUuid") or d.get("logicalParentUuid"))      # 压缩处 parentUuid 为空
-    return False
+    return None
+
+
+def stale_rules(transcript: Optional[Path], repo: Callable[[], Path], skill: str = "annotation-round") -> bool:
+    """这段对话手上的 skill 是不是旧的(模块说明)。没调过的、找不到记录的不算。"""
+    body = _skill_text(transcript, skill)
+    return body is not None and (
+        repo() / ".claude/skills" / skill / "SKILL.md").read_text(encoding="utf-8").split("---\n", 2)[2].strip() not in body

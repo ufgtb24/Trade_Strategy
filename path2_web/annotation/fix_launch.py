@@ -70,7 +70,7 @@ def _deliver(rounds: Path, main: Path, machine: str, ids: Iterable[str], read_th
         todo += [e for e in b.loose if e not in todo]
         if not todo and not read_through:
             return Sent()
-        alive = next((s for s in _windows(b, b.entries) if s in b.live), None)
+        alive = next((s for s in [*_windows(b, b.entries), *b.live] if s in b.live), None)
         if alive:
             return _hand_over(b, alive, todo, main, rounds, read_through, dry_run)
         return _open(b, todo, main, rounds, read_through, dry_run)
