@@ -189,10 +189,11 @@ describe('页头 · 流程导航', () => {
     expect(chip(w).exists()).toBe(false)
     await again({ page_changed: 200.25 })
     expect(chip(w).text()).toBe('page outdated')
-    expect(chip(w).attributes('title')).toBe('page outdated: the tool was changed after this page was opened; refresh the page to get the new version')
+    expect(chip(w).attributes('title')).toBe('page outdated: the tool was changed after this page was opened; refresh the page to get the new version '
+      + '(the browser asks first when something here is not saved yet)')
     setTipLang('zh')
     await flushPromises()
-    expect(chip(w).attributes('title')).toBe('page outdated：这个页面打开以后，工具又换过新的；刷新页面就是新的')
+    expect(chip(w).attributes('title')).toBe('page outdated：这个页面打开以后，工具又换过新的；刷新页面就是新的（有没存的，浏览器会先问一句）')
     setTipLang('en')
     await again({ page_changed: null })                            // 读不出当没变:不熄
     expect(chip(w).exists()).toBe(true)

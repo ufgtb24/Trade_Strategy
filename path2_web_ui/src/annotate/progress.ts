@@ -180,8 +180,8 @@ export const NOTED_TIP = bi('tool_noted: problems of the annotation tool written
 /** 等他的两种各要他做什么(面板 tool_waiting 节里写出来,也是那一行 look / answer 的悬停)。 */
 export const WAITS_TODO: Record<FixWaits, Bi> = {
   look: bi('look: fixed. Look at the screenshots of the result in the 「修标注工具」 window; the change goes in only after you '
-           + 'say "ok" there, and until then this page is still the old version',
-           'look：改好了。到「修标注工具」窗口看改好后的截图，你在那里回「好」之后才换上；在那之前这个页面还是旧的'),
+           + 'say "ok" there, so refreshing now does not show it yet',
+           'look：改好了。到「修标注工具」窗口看改好后的截图，你在那里回「好」之后才换上，现在刷新还看不到'),
   answer: bi('answer: there is more than one way to change it. Say in the 「修标注工具」 window which one you want',
              'answer：有不止一种改法。到「修标注工具」窗口里说你要哪种'),
 }
