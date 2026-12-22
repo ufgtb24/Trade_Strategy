@@ -515,15 +515,21 @@ def test_opening_does_not_call_a_big_one_fixed_by_its_first_ticket(ask, rounds, 
     assert "先改后端一半" not in out and "工具这处拆成 2 张票，做完 1 张，停着。" in out
 
 
-def test_opening_does_not_ask_about_what_he_went_off_to_settle(ask, rounds, repo):
-    """他答应去走 wayfinder 的,放着时写了缘由:开轮照实报一句,不说成在等他回要不要修;交还也不提。"""
-    e = _noted(rounds, "要先定方向的")
+def test_opening_does_not_ask_about_what_he_put_aside_himself(ask, rounds, repo):
+    """他说了先放着的(交给过窗口,或写了缘由,如去走 wayfinder 了)不说成在等他回要不要修;开轮、交还提一次,提过不再提。"""
+    e, later = _noted(rounds, "要先定方向的"), _noted(rounds, "不急的")
+    _in_window(rounds, later)
     tb.put_aside(rounds, e["id"], "在走 wayfinder")
-    out = ask()
-    assert "工具还有 1 件没好，不耽误开轮。先放着：「要先定方向的」（在走 wayfinder）。\n" in out and "要修就说一声" not in out
+    tb.put_aside(rounds, later["id"])
     b = F.look(rounds, lambda: repo, "pc", {})
-    assert "要先定方向的" not in F.handback_line(b) and "（先放着：在走 wayfinder）" in "\n".join(F.list_lines(b, in_window=False))
-    tb.put(rounds, [e["id"]], held="CBUS 要拨到 01-31")
+    line = "先放着：1）「要先定方向的」（在走 wayfinder）；2）「不急的」；要接着弄就说一声。"
+    assert F.handback_line(b).startswith(f"工具那边还有没好的。{line}要不要我")
+    assert "（先放着：在走 wayfinder）" in "\n".join(F.list_lines(b, in_window=False))
+    out = ask()
+    assert f"工具还有 2 件没好，不耽误开轮。{line}\n" in out and "要修就说一声" not in out
+    S.clear_opened(rounds / P)
+    assert "先放着" not in ask()
+    tb.put(rounds, [e["id"]], held="CBUS 要拨到 01-31", raised=None)
     S.clear_opened(rounds / P)
     out = ask()
     assert "工具这处先放着（在走 wayfinder）。" in out and "把先不修的交过去" not in out

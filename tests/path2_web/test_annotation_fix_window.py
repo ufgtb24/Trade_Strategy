@@ -439,7 +439,7 @@ def test_show_marks_them_and_tells_him_once(window, repo, home, capsys):
     assert [F.waits(_now(repo, e)) for e in (a, b, c)] == [tb.LOOK, tb.LOOK, None]
     assert (home / "notified").read_text(encoding="utf-8") == (
         "-- 修标注工具 2 处改好了，请到「修标注工具」窗口看图（网页还没换）：「拨不到 1-31」「存过了 save 还能点」\n")
-    assert "**2 处改好了，请看图，现在就可以回「好」，不用等测试。** 哪处不对" in out and "没带编号" not in out
+    assert "**2 处改好了，请看图：都对就回一个「好」，不用等测试；哪处不对，说第几处、哪里不对。**\n" in out and "没带编号" not in out
     assert "\n网页上还是旧的：你回了「好」、测试也过了，我就换上。\n1. " in out
     assert "1. 拨不到 1-31。换上后" in out and "2. 存过了 save 还能点。换上后" in out and "出题的规矩" not in out
     assert window.main(["here", b["id"], "--redo"]) == 0 and F.waits(_now(repo, b)) is None
@@ -448,7 +448,8 @@ def test_show_marks_them_and_tells_him_once(window, repo, home, capsys):
     capsys.readouterr()
     assert window.main(["show", "fix-1"]) == 0
     out = capsys.readouterr().out
-    assert "**1 处改好了" in out and "1. 存过了 save 还能点" in out and "拨不到 1-31" not in out
+    assert "**1 处改好了，请看图：对就回「好」，不用等测试；不对，说哪里不对。**\n" in out
+    assert "1. 存过了 save 还能点" in out and "拨不到 1-31" not in out
     assert "第 1 处还改了出题的规矩，要等这一轮的新版 app 交给你以后才换" in out
     (window.copy / PAGE).write_text("照审查补的\n", encoding="utf-8")
     _git(window.copy, "commit", "-qam", "照审查补的，混着两件")
@@ -519,7 +520,7 @@ def test_merge_only_what_he_has_seen(window, repo, home, capsys):
     _git(window.copy, "switch", "-q", "-c", "fix-2")                 # 等他看时副本已经换去改下一批:照样合得进
     assert window.main(["merge", "fix-1"]) == 0
     out = capsys.readouterr().out
-    assert "\n**修好换上了，刷新页面就是新的：**「拨不到 1-31」「存过了 save 还能点」\n" in out
+    assert "\n**修好换上了，刷新页面就是新的：**「拨不到 1-31」「存过了 save 还能点」\n还不对，在这里或标注对话里说都行。\n" in out
     got = _now(repo, a)
     assert got["status"] == tb.FIXED and "waits" not in got["window"] and (repo / PAGE).is_file()
     assert "你放下的事现在能弄了：CBUS 要拨到 01-31" in (home / "notified").read_text(encoding="utf-8")

@@ -558,7 +558,8 @@ Applies to every ticket that changes the annotation tool (`.claude/skills/annota
   `恢复：调度会话后台跑 round_step.py open --wait，返回后叫醒本票，从合回第 2 步接着做`.
 - **Dispatcher.** For a ticket stopped that way, run that `--wait` command in the
   background like a job wait (hang it again if it times out) and wake the ticket when it
-  returns. The user has nothing to do, so keep it out of the report.
+  returns; if its agent can no longer be woken (the dispatcher was reopened), hand the
+  ticket to a new agent, which resumes from the marker. The user has nothing to do, so keep it out of the report.
 - **No `Tool-Bug:` trailer.** The one `round_step.py open` asks for is for ordinary fixes;
   for tickets the problem list reads their `Status` and `Progress` instead.
 
