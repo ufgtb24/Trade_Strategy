@@ -1,16 +1,18 @@
-"""题的另两种结束(他答了、点「不问了 / 先放着」之外)的会话侧命令:他后来的话盖掉了这道题问的那句;换图。结束记录
+"""题的另几种结束(他答了、点「不问了 / 先放着」之外)的会话侧命令:他后来的话盖掉了这道题问的那句;引的标注他全改过;换图。结束记录
 存在哪、长什么样见 path2_web/annotation/questions.py 的模块说明「题的结束」,依据怎么核见 path2_web/annotation/
-backlog.py 的 supersede、replace;这里只是外壳。第四种(问某一天的题那天这一版不再买)由交还前的检查(check.py
-handback)自己写,不经这条命令。
+backlog.py 的 supersede、outdate、replace;这里只是外壳。问某一天的题那天这一版不再买的由交还前的检查(check.py
+handback)自己写,分了条的题、逐天题引的标注他全改过的由定格自己写,都不经这条命令。
 
     P=.claude/skills/annotation-round/scripts/question_end.py
     uv run python $P superseded <pattern> <题号> --quote 他的原话 --said YYYY-MM-DD
                          (--transcript 对话记录.jsonl [--transcript …] | --record 标注里的记录编号) [--round R]
+    uv run python $P outdated   <pattern> <题号> [--round R]
     uv run python $P replaced   <pattern> <题号> --by 接替它的题号 [--round R]
 
 - superseded:他后来的话盖掉了这道题问的那句(盖不盖由你照 references/questions.md 判)。--quote 是盖掉它的那句他的
   原话,--said 是他说这话的日子;原话在这次对话里说的给 --transcript(在他打的字里逐字找),在页面上写的给 --record
   (那条反馈、样本、框、特征或 pattern 现在的文字里逐字找)。找不到就不写。
+- outdated:没分条的旧题、该不该买的题,引的标注他全改过或删了,不用再问;脚本核过真的全改过才写。
 - replaced:题举的图这一版变了,另摆好接替它的题(questions.py place)之后,写这道题由它接替;接替的题要还摆着。
 - --round:哪一轮写的(round 文件名去掉 .json);两轮之间写的不带。
 - 试跑用:--rounds-dir(轮次目录,缺省是本仓库的 outputs/annotation_rounds)、--annotation-dir(标注目录,--record
@@ -41,6 +43,7 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("--said", required=True, help="他说这话的日子 YYYY-MM-DD")
     p.add_argument("--transcript", action="append", default=[], help="对话记录(原话在这次对话里说的)")
     p.add_argument("--record", help="标注里那条记录的编号(原话在页面上写的)")
+    sub.add_parser("outdated", parents=[common], help="没分条的题引的标注他全改过、不用再问")
     p = sub.add_parser("replaced", parents=[common], help="换图:另摆好的题接替它")
     p.add_argument("--by", required=True, help="接替它的题号")
     return ap
@@ -63,6 +66,9 @@ def main(argv=None) -> int:
             e = backlog.supersede(rounds, a.pattern, a.question, a.quote, a.said, machine=machine_name(cfg),
                                   transcripts=[Path(t) for t in a.transcript], record=a.record, cfg=cfg, rnd=a.round)
             print(f"写了：{a.question} 由他 {e['said']} 的话盖掉「{e['quote']}」")
+        elif a.cmd == "outdated":
+            e = backlog.outdate(rounds, a.pattern, a.question, machine=machine_name(cfg), cfg=cfg, rnd=a.round)
+            print(f"写了：{a.question} 引的 {'、'.join(e['refs'])} 他都改过，不再问")
         else:
             e = backlog.replace(rounds, a.pattern, a.question, a.by, machine=machine_name(cfg), rnd=a.round)
             print(f"写了：{a.question} 由 {e['by']} 接替")

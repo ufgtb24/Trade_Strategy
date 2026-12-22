@@ -11,6 +11,7 @@
 """
 from __future__ import annotations
 
+import datetime as dt
 import json
 import re
 
@@ -767,7 +768,8 @@ def test_questions_route_projects_question_files(snapshot, adir, tmp_path):
     rounds = tmp_path / "rounds"
     cfg = {**data_cfg(snapshot), "annotation_dir": str(adir), "machine": "pc", "rounds_dir": str(rounds)}
     client = TestClient(create_app(config_override=cfg, outputs_root=str(tmp_path / "outputs")))
-    assert client.get("/questions").json() == {"questions": [], "chat_answers": [], "problems": [], "problems_bi": []}
+    assert client.get("/questions").json() == {"questions": [], "chat_answers": [], "outdated": [], "problems": [],
+                                               "problems_bi": []}
     b = placed(rounds, "p", {"symbol": "AAA", "date": "2025-12-03", "unannotated": True, "rank": 2}, machine="pc")
     a = placed(rounds, "p", {"symbol": "AAA", "date": "2025-12-04", "unannotated": False, "about": "放量够不够"},
                 machine="pc")
@@ -779,6 +781,38 @@ def test_questions_route_projects_question_files(snapshot, adir, tmp_path):
     assert zh == pair["zh"] and zh.startswith("p/questions/2026-12-14-q-pc-9.json：读不出")
     assert pair["en"].startswith("p/questions/2026-12-14-q-pc-9.json: 读不出")
     assert sorted(p.name for p in (rounds / "p" / "questions").iterdir()) == before
+
+
+def test_questions_route_lists_outdated(snapshot, adir, tmp_path):
+    """GET /questions 另带 outdated:引的标注后来被他改过的题,各条过没过时、改成了什么、整道还摆不摆;没过时的题不列;标注
+    读不出时为空、题照列。"""
+    from path2_web.annotation import question_refs as R
+    rounds = tmp_path / "rounds"
+    cfg = {**data_cfg(snapshot), "annotation_dir": str(adir), "machine": "pc", "rounds_dir": str(rounds)}
+    client = TestClient(create_app(config_override=cfg, outputs_root=str(tmp_path / "outputs")))
+    fb = {"id": "f-pc-1", "symbol": "AAA", "pattern": "p", "app_id": "a", "app_ver": "v", "start": "2025-12-03",
+          "end": "2025-12-03", "target": "point", "source": "picked", "note": "放量不够大",
+          "reference": {"node": "bo", "spans": [["2025-12-01", "2025-12-02"]]}}
+    write = lambda base, year, **kw: store.append_batch(   # noqa: E731
+        cfg, [{"kind": "feedback", "id": "f-pc-1", "base": base, "value": {**fb, **kw}}],
+        now=dt.datetime(year, 1, 1, tzinfo=dt.timezone.utc))
+    write(None, 2026)
+    ask = lambda rows: placed(rounds, "p", {   # noqa: E731
+        "type": "escalation", "topic": "还在买", "text": "{asked} 差在哪？", "options": ["甲", "乙"], "recommendation": "a",
+        "symbol": "AAA", "date": "2025-12-03", "items": R.build(rows, "p", store.record_history(cfg))}, machine="pc")
+    whole, part = ask([{"ref": "f-pc-1"}]), ask([{"ref": "f-pc-1"}, {"chart": "AAA 2025-12-04"}])
+    ask([{"chart": "AAA 2025-12-05"}])
+    assert client.get("/questions").json()["outdated"] == []
+    write(store.read_annotations(cfg)["revs"]["feedback"]["f-pc-1"], 2099, note="平台超涨")
+    body = client.get("/questions").json()["outdated"]
+    assert [(x["pattern"], x["question"], x["gone"]) for x in body] == [("p", whole["id"], True), ("p", part["id"], False)]
+    first, chart = body[1]["items"]
+    side = lambda words: {"start": "2025-12-03", "end": "2025-12-03", "target": "point", "lines": [{"body": words}]}   # noqa: E731
+    assert (first["ref"], first["outdated"], first["was"], first["now"]) == ("f-pc-1", True, side("放量不够大"), side("平台超涨"))
+    assert chart["outdated"] is False and "now" not in chart
+    (adir / "pc-20991231T000000.000Z-99.json").write_text("{", encoding="utf-8")
+    body = client.get("/questions").json()
+    assert body["outdated"] == [] and len(body["questions"]) == 3
 
 
 def test_questions_route_lists_answers_said_in_chat(snapshot, adir, tmp_path, mapping_file):

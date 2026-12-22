@@ -13,7 +13,7 @@
 - 挪一处:打印「挪出去：…」、记下的毛病编号、旁注编号与「这一轮挪出去 N 处」。这一轮已挪过同一处的,不重记,旁注不在
   就补上,打印「这一处这一轮已挪出去了」。
 - 第二次(这一处上一轮挪出去、这一轮回来了又出毛病):不挪,记下这一次的毛病(没挪的那种),打印「没挪（第二次）：…」
-  和一条摆 deferral 题的命令(贴着那一处的图),以 1 退出;照它用业务话摆题,交还前的检查要这道题。
+  和一条摆 deferral 题的命令(引着那一处),以 1 退出;照它用业务话摆题,交还前的检查要这道题。
 - --not-moved:工具在这一处出了毛病,你绕过去照常做了(如查内部词把正当的词拦了、换个说法发了出去):只记毛病,不贴
   旁注、不计数、不要题;没有贴的地方的(交还那几句被拦错)不给贴的地方,记成整轮。
 - --whole-round:挪出去的正是这一轮要做的(定格失败、改过的 app 处处跑崩、剩下没有可问的),这一轮提前结束。记一条
@@ -67,14 +67,14 @@ def _pin(a) -> dict:
     return {"symbol": a.chart[0], "date": a.chart[1]}
 
 
-def _deferral_command(R: Path, chart) -> str:
-    """第二次时给会话的摆题命令:贴着那一处的图;题面由会话用业务话写。先写成稿(--hold),照 references/agents.md 核过
+def _deferral_command(R: Path, chart, ref=None) -> str:
+    """第二次时给会话的摆题命令:引着那一处(ref 是反馈、样本的编号,别的写那张图);题面由会话用业务话写。先写成稿(--hold),照 references/agents.md 核过
     事实再 --from 摆(会话写的选择题都要过事实核对)。"""
     words = ["uv", "run", "python", QUESTIONS, "place", R.parent.name, "--type", "deferral", "--topic", "<关于哪件事>",
              "--text", "<这一处是什么、工具在这里做不了什么、请你定怎么办>", "--option", "<推荐的做法>",
              "--option", "<另一种做法>", "--recommendation", "a"]
     if chart is not None:
-        words += ["--symbol", chart[0], "--date", chart[1]]
+        words += ["--items", f"[{{ref: {ref}}}]" if ref else f"[{{chart: {chart[0]} {chart[1]}}}]"]
     words += ["--round", R.stem, "--hold", "<稿>"]
     return shlex.join(words)
 
@@ -114,7 +114,7 @@ def run(a, cfg: dict | None = None) -> tuple[str, int]:
         head = "没挪（第二次）：" + "；".join(e.reasons)
         if e.bug is not None:
             head += f"\n- 记下这一次的毛病 {e.bug['id']}(没挪)"
-        return head + "\n" + _deferral_command(R, e.chart), 1
+        return head + "\n" + _deferral_command(R, e.chart, a.feedback or a.sample), 1
     lines = [f"这一处这一轮已挪出去了：{m.place}" if m.already else f"挪出去：{m.place}"]
     if m.bug is not None:
         lines.append(f"- 记下毛病 {m.bug['id']}")

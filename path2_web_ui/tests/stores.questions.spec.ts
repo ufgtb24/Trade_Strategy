@@ -2,14 +2,15 @@
  * 答题那一块的 store(src/stores/questions.ts)里答过的题:点开就是存着的答案;点别的选项当场原地改那条记录(编号不变、只有
  * 一条);undo 退回改之前;附的话要 save 才存;第一次答的照旧关上那一格、undo 又摆回来;对话里答的在页面上改成页面记录;
  * 没存成的退回存着的答案;写进定义的起草题不让改;改答案不换位置;「不是」的反馈在侧栏里写过的,改成别的要 save 才存;
- * 逐天题的答案是在反馈面板上改判的,只能在还算 / 不算之间改。后端换成内存里的假实现(同 stores.feedback-deny-add.spec.ts)。
+ * 逐天题的答案是在反馈面板上改判的,只能在还算 / 不算之间改。引的标注改过的:他改了反馈、存好就重取一次题,当场标得出;
+ * 只存别的(答题、画框)不重取;要他判的全过时的题收走、不算还摆着,正开着的等他收起再收,改回来就回来。后端换成内存里的假实现(同 stores.feedback-deny-add.spec.ts)。
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { setActivePinia, createPinia } from 'pinia'
 import type { AnnOp, AnnRead } from '../src/annotate/model'
 import type { ChoiceQuestion, DraftQuestion } from '../src/annotate/questions'
 
-const fake = vi.hoisted(() => ({ read: null as any, batches: [] as any[], n: 0, questions: [] as any[], chat: [] as any[], refuse: false }))
+const fake = vi.hoisted(() => ({ read: null as any, batches: [] as any[], n: 0, questions: [] as any[], chat: [] as any[], outdated: [] as any[], fetched: 0, refuse: false }))
 
 vi.mock('../src/api', async (orig) => {
   const m: Record<string, any> = await orig()
@@ -19,7 +20,10 @@ vi.mock('../src/api', async (orig) => {
   return {
     ...out,
     getAnnotations: async () => structuredClone(fake.read),
-    getQuestions: async () => structuredClone({ questions: fake.questions, chat_answers: fake.chat, problems: [], problems_bi: [] }),
+    getQuestions: async () => {
+      fake.fetched += 1
+      return structuredClone({ questions: fake.questions, chat_answers: fake.chat, outdated: fake.outdated, problems: [], problems_bi: [] })
+    },
     postAnnotationBatch: async (ops: AnnOp[]) => {
       if (fake.refuse) throw new Error('refused')
       fake.batches.push(structuredClone(ops))
@@ -63,7 +67,7 @@ const rev = (hh: number) => `pc-20261219T${hh}0000.000Z-1#0`
 
 beforeEach(() => {
   setActivePinia(createPinia())
-  Object.assign(fake, { batches: [], n: 0, refuse: false })
+  Object.assign(fake, { batches: [], n: 0, outdated: [], fetched: 0, refuse: false })
 })
 
 describe('答过的题', () => {
@@ -175,5 +179,72 @@ describe('答过的题', () => {
     qs.choose('upheld')
     await ann.flushed()
     expect(replies()).toEqual([{ ...verdict, question: 'q-pc-8', value: 'upheld' }])
+  })
+})
+
+describe('引的标注改过', () => {
+  const fb = { id: 'f-pc-1', pattern: P, app_id: 'new_step', app_ver: 'v', start: '2024-01-02', end: '2024-01-02', target: 'point',
+               source: 'picked', note: '旧话' }
+  const item = { role: 'asked', symbol: 'AAA', start: '2024-01-02', end: '2024-01-02', ref: 'f-pc-1', outdated: true,
+                 was: { start: '2024-01-02', end: '2024-01-02', lines: [{ body: '旧话' }] }, now: null }
+  const mark = (n: number, gone: boolean) => ({ pattern: P, question: `q-pc-${n}`, gone, items: [item] })
+  const withFeedback = () => setup({ charts: [{ symbol: 'AAA', boxes: [], samples: [], feedback: [fb] }],
+                                     revs: { feedback: { 'f-pc-1': rev(10) } } as any })
+  const ids = (xs: { id: string }[]) => xs.map(q => q.id)
+
+  it('删了反馈、存好 → 重取一次,那道题标得出;别的题没有;选选项(不动标注)不重取', async () => {
+    const { ann, qs } = await withFeedback()
+    expect(fake.fetched).toBe(1)
+    expect(qs.outdatedOf(qs.shown[0])).toBeNull()
+    await qs.select(qs.shown[1])
+    qs.chooseOption('a')
+    qs.save()
+    await ann.flushed()
+    expect([fake.batches.length, fake.fetched]).toEqual([1, 1])
+    fake.outdated = [mark(1, false)]
+    ann.deleteFeedback('f-pc-1')
+    await ann.flushed()
+    await vi.waitFor(() => expect(qs.outdatedOf(qs.shown[0])?.items).toEqual([item]))
+    expect(fake.fetched).toBe(2)
+    expect(qs.outdatedOf(qs.shown[1])).toBeNull()
+    expect(ids(qs.shown)).toEqual(['q-pc-1', 'q-pc-3'])         // 还有有效的,照摆
+  })
+
+  it('要他判的全过时:收走、不算还摆着;正开着的那道留着(点的、写的都在),收起才收走;改回来就回来', async () => {
+    const { ann, qs } = await withFeedback()
+    await qs.select(qs.shown[0])
+    qs.chooseOption('b')
+    qs.setNote('写了一半')
+    fake.outdated = [mark(1, true), mark(2, true)]
+    ann.deleteFeedback('f-pc-1')
+    await ann.flushed()
+    await vi.waitFor(() => expect(ids(qs.withdrawn)).toEqual(['q-pc-2']))
+    expect(ids(qs.shown)).toEqual(['q-pc-1', 'q-pc-3'])
+    expect(qs.draft).toMatchObject({ choice: 'option', option: 'b', note: '写了一半' })
+    await qs.select(qs.shown[0])                                // 收起
+    expect([ids(qs.shown), ids(qs.withdrawn)]).toEqual([['q-pc-3'], ['q-pc-1', 'q-pc-2']])
+    await qs.select(qs.withdrawn[0])                            // 从收走的那一段里点开,不跳回上面
+    await qs.refresh()
+    expect(ids(qs.withdrawn)).toEqual(['q-pc-1', 'q-pc-2'])
+    expect(qs.withdrawnOpen).toBe(true)
+    fake.outdated = []
+    await qs.refresh()
+    expect([ids(qs.shown), qs.withdrawn]).toEqual([['q-pc-1', 'q-pc-2', 'q-pc-3'], []])
+  })
+
+  it('开着时全过时了还照答,再撤回:题到收走的那一段,点它就展开那一段,不会开着却看不见', async () => {
+    const { ann, qs } = await withFeedback()
+    await qs.select(qs.shown[0])
+    fake.outdated = [mark(1, true)]
+    await qs.refresh()
+    expect(ids(qs.shown)).toContain('q-pc-1')
+    qs.chooseOption('a')
+    qs.save()
+    await ann.flushed()
+    qs.undo()
+    await ann.flushed()
+    expect([ids(qs.shown), ids(qs.withdrawn), qs.withdrawnOpen]).toEqual([['q-pc-2', 'q-pc-3'], ['q-pc-1'], false])
+    await qs.select(qs.withdrawn[0])
+    expect([qs.current?.id, qs.withdrawnOpen]).toEqual(['q-pc-1', true])
   })
 })

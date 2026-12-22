@@ -1,11 +1,11 @@
 # 题与回答
 
-第 2 步摆题、第 4 步读回与交还前读。题摆在页面左栏的 `questions` 页（答题那一块），他点开一道就落到那张图上、当前日竖线停在题问的那天，就地点答、可附一句。题和回答存在哪、长什么样，见 `path2_web/annotation/questions.py` 的模块说明；你只经下面的命令读写，不手写轮次目录里的题文件、不碰标注里的回答（红线 4、9）。
+第 2 步摆题、第 4 步读回与交还前读。题摆在页面左栏的 `questions` 页（答题那一块），他点开一道就落到那张图上、当前日竖线停在题问的那天，就地点答、可附一句。题和回答存在哪、长什么样，见 `path2_web/annotation/questions.py` 的模块说明；你只经下面的命令读写（红线 4、9）。
 
 ```bash
 P=.claude/skills/annotation-round/scripts/questions.py
 uv run python $P place <P> --symbol S --date D [--about 题问的毛病] [--text 题干补一句] [--unannotated] [--recommendation yes|no] [--rank N] [--round <R 去掉 .json>] --hold <稿>
-uv run python $P place <P> --type <来源> --topic 关于哪件事 --text 题干 --option 选项 --option 选项 [--option 选项] --recommendation a|b|c [--symbol S --date D] [--rank N] [--round R] --hold <稿>
+uv run python $P place <P> --type <来源> --topic 关于哪件事 --text 题干 --option 选项 --option 选项 [--option 选项] --recommendation a|b|c [--items <几条.yaml>] [--rank N] [--round R] --hold <稿>
 uv run python $P place <P> --from <稿> --factcheck <核对结果> [--factcheck <核对结果> …]   # 核过再摆
 uv run python $P open <P>          # 还摆着的题
 uv run python $P answers <P>       # 已答的题与现在的作答
@@ -19,7 +19,7 @@ uv run python $P answers <P>       # 已答的题与现在的作答
 - **问的是哪个毛病**：题是冲着某个毛病问的，写进 `--about`（一句白话，用他的说法）；页面上就多一个 `other`——「不该买，但不是这个毛病、是别的」，他在附话里写是什么。没冲着哪个毛病问的不带 `--about`，他答 `no` 时附话就是理由。这样每道题都有「不是这个毛病、但有别的毛病」的去处，他不被逼着在不对的选项里挑。
 - **没标过的买点**：带 `--unannotated`。其余题有推荐的带 `--recommendation`，页面上推荐的排第一、标 `rec`。
 - **要紧程度**：`--rank` 1 最要紧；挡着别的事的、会动他东西的、碰到他正样本的给小的数，没那么要紧的给大的。页面按它排，前几道摆开、其余折起，不设题数上限。
-- **关于某条反馈的题，贴着它那几天里的一天**（`--symbol`、`--date` 落在这条反馈的起止里）：交还前的检查按图认一道题牵涉哪条反馈，不带图的题不算牵涉任何一条。
+- **关于某条反馈的题，要认得出是哪条**：该不该买的题贴着它那几天里的一天，选择题在 `--items` 里引它的编号。交还前的检查照这个认，认不出的不算牵涉任何一条。
 - **还摆着的不重摆**：题跨轮常驻，上一轮没答的照旧在页面上；摆之前先 `open` 看一遍，同一件事已经有题摆着就不再摆一道。
 
 ## 选择题
@@ -32,7 +32,7 @@ uv run python $P answers <P>       # 已答的题与现在的作答
 - **`--text` 问「该怎样」**，不问「你什么意思」；不让他定门槛、不让他在 node 和 where 之间选、不问拓扑和 detector 选型。
 - **`--option` 两三个，每个是一句白话**，写清选了它之后会怎样（「按阶跃冲高时看：这几天不再买」），不写内部词。
 - **要他给名字或说法的选项**（如「新起一个特征」），选项里写明「名字写在附话里」；他点了却没附话，在会话里问一句，他没答再照 `chat` 摆，不替他起名。
-- **能贴图就贴**：说的是某只股票某天的，带 `--symbol`、`--date`，页面上点开落到那张图、当前日竖线停在那天；说的是一句话、一条规矩的，不带。
+- **引的股票、标注分条写进 `--items`**，题干里也点名（写法见 `place --help`）。他改过哪条，答案就不用在哪条上；说的是一句话、一条规矩的，不带。
 - **会话里当场问过、他没答的**：他下一条话没回这道题，就把它照原样摆成 `chat`，回他时一句「刚才那道题我摆到页面上了」；不再在会话里追问，也不替他定。
 
 ## 读回

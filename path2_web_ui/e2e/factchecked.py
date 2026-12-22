@@ -53,7 +53,9 @@ def main() -> int:
         fh.write(f"{FC.mark(FC.read_hold(hold).stamp)}\n- 核过、对的：页面测试替核对员写的\n\n")
     second = ["place" if script == "questions.py" else "post", pattern, "--from", str(hold), "--factcheck", str(result),
               "--rounds-dir", rounds]
-    if script != "questions.py":
+    if script == "questions.py":
+        second += [x for v in [_value(argv, "--annotation-dir")] if v is not None for x in ("--annotation-dir", v)]
+    else:
         second += [x for flag in _COMMON if (v := _value(argv, flag)) is not None for x in (flag, v)]
     return mod.main(second)
 

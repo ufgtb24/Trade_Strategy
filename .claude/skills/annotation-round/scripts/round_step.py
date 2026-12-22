@@ -70,7 +70,8 @@ def _how_many(cfg: dict, R: Path) -> tuple[str, Optional[str]]:
     from path2_web.annotation import draft
     from path2_web.annotation import questions as Q
     from path2_web.annotation.round_checks import ONE_THING, WAIT_IF_ABOUT_IT, load_round
-    from path2_web.annotation.store import read_annotations
+    from path2_web.annotation.question_refs import waiting
+    from path2_web.annotation.store import read_annotations, record_history
     pattern = R.parent.name
     try:
         task = (load_round(R).get("backlog") or {}).get("single_task")
@@ -79,8 +80,8 @@ def _how_many(cfg: dict, R: Path) -> tuple[str, Optional[str]]:
         except (draft.Refused, LookupError, ValueError, OSError):      # 还没有 app、账本读不出:只按页面上的作答算
             session = None
         reading = Q.read(R.parent.parent, pattern)
-        rows = Q.unanswered(reading.questions, Q.current_answers(read_annotations(cfg), session, pattern,
-                                                                 reading.questions))
+        rows, _gone = waiting(Q.unanswered(reading.questions, Q.current_answers(read_annotations(cfg), session, pattern,
+                                                                                reading.questions)), record_history(cfg))
     except (ValueError, OSError) as e:
         return f"页面上摆着几道数不出（{e}）：跑 questions.py open {pattern} 看", ""
     new = sum(q.get("round") == R.stem for q in rows)

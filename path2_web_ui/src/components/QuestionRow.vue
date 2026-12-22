@@ -1,16 +1,17 @@
 <template>
   <div :class="['q', { current: isCurrent(q), done: !!saved }]" :data-testid="saved ? 'answered-row' : 'question-row'" :data-question="q.id"
-       :data-symbol="chartOf(q)?.symbol" :data-date="chartOf(q)?.date">
+       :data-symbol="chart?.symbol" :data-date="chart?.date">
     <div class="head" :title="tipText(headTip(q))" @click="onHead(q)">
       <QuestionId :id="q.id" data-testid="question-id" />
-      <button v-if="chartOf(q) && isCurrent(q)" type="button" class="back" data-testid="question-chart" :title="tipText(BACK_TIP)"
-              @click.stop="backTo(q)">{{ chartOf(q)!.symbol }} <span class="num">{{ chartOf(q)!.date }}</span></button>
-      <template v-else-if="chartOf(q)">
-        <span class="chip">{{ chartOf(q)!.symbol }}</span>
-        <span class="num">{{ chartOf(q)!.date }}</span>
+      <button v-if="chart && isCurrent(q)" type="button" class="back" data-testid="question-chart" :title="tipText(BACK_TIP)"
+              @click.stop="backTo(q)">{{ chart.symbol }} <span class="num">{{ chart.date }}</span></button>
+      <template v-else-if="chart">
+        <span class="chip">{{ chart.symbol }}</span>
+        <span class="num">{{ chart.date }}</span>
       </template>
       <PatternNames :patterns="[q.pattern]" />
       <span class="key" data-testid="question-type" :title="tipText(TYPE_TIP[q.type])">{{ q.type }}</span>
+      <span v-if="outdatedMark" class="key need" data-testid="question-outdated" :title="tipText(allOutdated ? OUTDATED_ALL_TIP : OUTDATED_TIP)">{{ outdatedMark }}</span>
       <span v-if="'topic' in q && !isCurrent(q)" class="ann-biz clip" data-testid="question-head-topic">{{ q.topic }}</span>
       <span v-if="saved && !isCurrent(q)" :class="['picked', 'clip', { key: !optionSaid }]" data-testid="question-head-answer"
             :title="tipText(HEAD_ANSWER_TIP)">{{ optionSaid ?? saved.choice }}</span>
@@ -20,9 +21,12 @@
       <template v-if="isChoice(q)">
         <div class="kv">
           <span class="key" :title="tipText(TOPIC_TIP)">topic</span>
-          <ChartRefText class="ann-biz say" data-testid="question-topic" :text="q.topic" :pattern="q.pattern" :context="wordsOf(q)" />
+          <ChartRefText class="ann-biz say" data-testid="question-topic" :text="q.topic" :pattern="q.pattern" :context="wordsOf(q)" :stale="stale" />
         </div>
-        <ChartRefText class="ann-biz say" data-testid="question-text" :text="q.text" :pattern="q.pattern" :context="wordsOf(q)" />
+        <ChartRefText class="ann-biz say" data-testid="question-text" :text="questionText(q, items)" :pattern="q.pattern" :context="wordsOf(q)" :stale="stale" />
+        <div v-if="items.length" class="items" data-testid="question-items">
+          <QuestionItem v-for="x in items" :key="`${x.role}/${x.ref}/${x.symbol}/${x.start}`" :item="x" :pattern="q.pattern" :answered="!!saved" :all-outdated="allOutdated" />
+        </div>
         <div class="opts">
           <button v-for="o in optionOrder(q)" :key="o.key" type="button"
                   :class="['ann-btn', 'word', 'opt', { on: qs.draft.choice === 'option' && qs.draft.option === o.key }]"
@@ -101,11 +105,14 @@
           <span class="ann-biz say" data-testid="day-line-body">{{ ln.body }}</span>
           <span v-if="ln.nodes?.length" class="key" data-testid="day-line-nodes" :title="tipText(NODES_TIP)">nodes {{ ln.nodes.join(', ') }}</span>
           <span v-if="ln.stretch" class="key" data-testid="day-line-stretch" :title="tipText(STRETCH_TIP)">stretch
-            <span class="num">{{ ln.stretch.to_day ? `${ln.stretch.start} …` : spanOf(ln.stretch.start, ln.stretch.end ?? ln.stretch.start) }}</span></span>
+            <span class="num">{{ stretchOf(ln.stretch) }}</span></span>
         </div>
         <div v-for="w in q.features ?? []" :key="w.id" class="kv" data-testid="day-feature">
           <span class="chip" :title="tipText(FEATURE_TIP)">{{ w.name }}</span>
           <ChartRefText class="ann-biz say" data-testid="day-feature-definition" :text="w.definition || '—'" :pattern="q.pattern" />
+        </div>
+        <div v-if="items.length" class="items" data-testid="question-items">
+          <QuestionItem v-for="x in items" :key="`${x.role}/${x.ref}/${x.symbol}/${x.start}`" :item="x" :pattern="q.pattern" :answered="!!saved" :all-outdated="allOutdated" />
         </div>
         <div class="row">
           <button v-for="c in DAY_CHOICES" :key="c" type="button" :class="['ann-btn', { on: qs.draft.choice === c }]"
@@ -119,12 +126,15 @@
       </template>
 
       <template v-else>
-        <ChartRefText v-if="q.text" class="ann-biz say" data-testid="question-text" :text="q.text" :pattern="q.pattern" :context="wordsOf(q)" />
+        <ChartRefText v-if="q.text" class="ann-biz say" data-testid="question-text" :text="q.text" :pattern="q.pattern" :context="wordsOf(q)" :stale="stale" />
         <div v-if="q.about" class="kv">
           <span class="key" :title="tipText(ABOUT_TIP)">about</span>
-          <ChartRefText class="ann-biz say" data-testid="question-about" :text="q.about" :pattern="q.pattern" :context="wordsOf(q)" />
+          <ChartRefText class="ann-biz say" data-testid="question-about" :text="q.about" :pattern="q.pattern" :context="wordsOf(q)" :stale="stale" />
         </div>
 
+        <div v-if="items.length" class="items" data-testid="question-items">
+          <QuestionItem v-for="x in items" :key="`${x.role}/${x.ref}/${x.symbol}/${x.start}`" :item="x" :pattern="q.pattern" :answered="!!saved" :all-outdated="allOutdated" />
+        </div>
         <div class="row">
           <button v-for="c in choiceOrder(q)" :key="c" type="button" :class="['ann-btn', { on: qs.draft.choice === c }]"
                   :data-testid="`question-choice-${c}`" :disabled="blocked(c)" :title="tipText(choiceTip(c))"
@@ -190,6 +200,9 @@
  * annotate/questions.ts)。
  * - 行头:题号(点一下复制,components/QuestionId.vue)、股票、题问的那天(不带图的没有这两样)、pattern、题型,选择题再跟一句
  *   关于哪件事(题开着时这句只在答题那一格里显示整句,行头不重复);答过的题另跟他答的(选项原文或答法);
+ * - 题引的每只股票、每条标注一条一条列(components/QuestionItem.vue),排在题干后面;题干里写着哪几只;早先摆的题没分条,股票和原话在
+ *   题干里。他后来改过、删过引的标注的:那一条划掉(没分条的只列过时的那几条,题干里指到它们的日期也划掉),行头标 outdated
+ *   (问到不止一条的带过时几条;答过的题不标);贴着的图过时了、还有别的有效的,点开落到第一条有效的;
  * - 点行头:贴着图的落到那张图(compare、当前日竖线停在那天),行下面摆开答题的那一格。
  *   · 该不该买:题干、题问的毛病(about)、答法(yes / no,带了 about 再加 other;推荐的排第一、标 rec,没标过的买点
  *     不标)、drop / later;no、other 再点 point(这一天)/ family(这一族),缺省都不点;
@@ -213,8 +226,9 @@
 import { computed, toRef } from 'vue'
 import { counted, mentions } from '../annotate/mentions'
 import {
-  DAY_CHOICES, DRAFT_CHOICES, addedSegs, chartOf, choiceOrder, draftRows, isChoice, isDay, isDraft, optionOrder, optionText,
-  shownRecommendation, type AnswerProblem, type DraftPart, type Question, type QuestionChoice, type SavedAnswer,
+  DAY_CHOICES, DRAFT_CHOICES, addedSegs, choiceOrder, draftRows, isChoice, isDay, isDraft, itemText, itemsOf, landingOf, optionOrder,
+  optionText, questionText, shownRecommendation, type AnswerProblem, type DayLine, type DraftPart, type Question,
+  type QuestionChoice, type SavedAnswer,
 } from '../annotate/questions'
 import { useAnnotationStore } from '../stores/annotation'
 import { useQuestionsStore } from '../stores/questions'
@@ -225,6 +239,7 @@ import ChartRefText from './ChartRefText.vue'
 import { landTip } from './landTip'
 import PatternNames from './PatternNames.vue'
 import QuestionId from './QuestionId.vue'
+import QuestionItem from './QuestionItem.vue'
 import RemarkItem from './RemarkItem.vue'
 import { bi, biJoin, tipText, type Bi } from '../i18n/tipText'
 
@@ -280,6 +295,28 @@ const FEATURE_TIP = bi('a 特征 your words refer to; its 定义 as it was when 
                        '你原话引用到的特征；后面是摆题时它的定义原文')
 /** 两头的日期写成一段(同一天只写一个)。 */
 const spanOf = (a: string, b: string) => (a === b ? a : `${a} … ${b}`)
+/** 现象时段写成一段:标到买点当天的结尾留空。 */
+const stretchOf = (s: NonNullable<DayLine['stretch']>) => (s.to_day ? `${s.start} …` : spanOf(s.start, s.end ?? s.start))
+const OUTDATED_TIP = bi('outdated: after this question was put here you changed some of the feedback or samples it asks about; they are crossed '
+                        + 'out below, and your answer is used only for the rest. 1/2: it asks about 2, 1 of them is outdated',
+                        'outdated：这道题摆出来以后，你改过它问的 feedback 或 sample；改过的在下面划掉了，你的回答只用在其余的上。1/2：问到 2 条，'
+                        + '1 条过时')
+const OUTDATED_ALL_TIP = bi('outdated: after this question was put here you changed every feedback or sample it asks about. You do not have to '
+                            + 'answer; if you do, annotation-round uses your answer unless it disagrees with what you say now',
+                            'outdated：这道题摆出来以后，它问的 feedback 或 sample 你全改过了。可以不答；答了的话，回答照用，和你改后的对不上时'
+                            + '以改后的为准')
+/** 题引的标注里他后来改过的(没有为 null),与卡片上摆的几条。 */
+const seen = computed(() => qs.outdatedOf(q.value))
+const items = computed(() => itemsOf(q.value, seen.value))
+/** 要他判的几条全过时了。 */
+const allOutdated = computed(() => !!seen.value && seen.value.items.every(x => x.role !== 'asked' || x.outdated))
+const stale = computed(() => seen.value?.items.filter(x => x.outdated) ?? [])
+/** 行头标的过时:要他判的里过时几条,不止一条时写「1/2」;没有、答过的题为 null。 */
+const outdatedMark = computed(() => {
+  const asked = seen.value?.items.filter(x => x.role === 'asked') ?? []
+  const old = asked.filter(x => x.outdated).length
+  return props.saved || !old ? null : asked.length > 1 ? `outdated ${old}/${asked.length}` : 'outdated'
+})
 const DRAFT_PATTERN_TIP = bi('pattern: this change goes into the 定义 of this pattern', 'pattern：这一处改的是这个 pattern 的定义')
 const DRAFT_FEATURE_TIP = bi('feature: this change goes into the 定义 of this 特征', 'feature：这一处改的是这个特征的定义')
 const DRAFT_NEW_TIP = bi('new_feature: this 特征 does not exist yet; approving creates it under a name you said',
@@ -376,22 +413,25 @@ const changed = computed(() => {
   return x && x.question.pattern === q.value.pattern && x.question.id === q.value.id ? x : null
 })
 /** 一道题的字连起来:题面里省了年份的日期照它补(annotate/chartRefs.ts)。 */
-const wordsOf = (q: Question): string => ['topic', 'text', 'about'].map(k => (q as unknown as Record<string, unknown>)[k] ?? '').join('\n')
+const wordsOf = (q: Question): string => [...['topic', 'text', 'about'].map(k => (q as unknown as Record<string, unknown>)[k] ?? ''),
+                                          ...('items' in q ? q.items ?? [] : []).map(itemText)].join('\n')
+/** 点开落到的那张图(不带图的为 null)。 */
+const chart = computed(() => landingOf(q.value, seen.value))
 /** 回到开着的那道题自己的图(点题面里的股票日期会换图):题不收起,已填的不变。 */
 async function backTo(q: Question): Promise<void> {
-  const c = chartOf(q)
+  const c = chart.value
   if (!c) return
   const problem = await useDirectLinkStore().openCompare({ kind: 'compare', symbol: c.symbol, date: c.date, pattern: q.pattern })
   if (isCurrent(q)) qs.landProblem = problem
 }
 /** 题开着,图却停在别的股票上(落不成的不算)。 */
-const away = (q: Question): boolean => isCurrent(q) && !qs.landProblem && !!chartOf(q) && view.symbol !== chartOf(q)!.symbol
+const away = (q: Question): boolean => isCurrent(q) && !qs.landProblem && !!chart.value && view.symbol !== chart.value.symbol
 /** 点题头:没开的打开,开着的收起;开着、但图在别的股票上时先回到它的图(收起会丢掉已填的)。 */
 function onHead(q: Question): void {
   if (away(q)) void backTo(q)
   else void qs.select(q)
 }
-const headTip = (q: Question): Bi => (!chartOf(q) ? ROW_BARE_TIP : away(q) ? BACK_TIP : ROW_TIP)
+const headTip = (q: Question): Bi => (!chart.value ? ROW_BARE_TIP : away(q) ? BACK_TIP : ROW_TIP)
 /** 附的那句里按名字认到的特征(自动匹配,同反馈原话的认法)。 */
 const refs = computed<string[]>(() => {
   const st = ann.state
@@ -436,6 +476,7 @@ const refs = computed<string[]>(() => {
 .piece { display: flex; flex-direction: column; gap: 2px; padding-left: 8px; }
 .at { align-self: flex-start; }
 .fresh { padding-left: 6px; border-left: 3px solid var(--ink); }   /* 新句和不动的字挨着排,靠这道黑线分开 */
+.items { display: flex; flex-direction: column; gap: 6px; padding: 2px 0; }
 .added { text-decoration: underline; text-decoration-style: double; text-underline-offset: 3px; }
 /* 行头里的业务字只露一截,整句在答题那一格里 */
 .clip { max-width: 16em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

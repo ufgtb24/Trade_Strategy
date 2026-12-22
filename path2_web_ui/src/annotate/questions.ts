@@ -62,8 +62,20 @@ export interface BuyQuestion extends QuestionBase {
   about?: string
   recommendation?: 'yes' | 'no'
 }
+/** 题引的一条标注(反馈、样本)在某一刻的样子:起止(样本同一天)、样本的正负、反馈的范围与该不该买、原话一行一个;一行另带他拨过的头尾
+ *  cuts [node, cut / deny / add, 拨到的起, 拨到的止](没拨的那一头为 null)。 */
+export interface RefSide {
+  start: string; end: string; judgment?: 'pos' | 'neg'; target?: 'point' | 'family' | 'range'; answer?: 'pos' | 'neg'; other?: boolean
+  lines: (DayLine & { cuts?: [string, string, string | null, string | null][] })[]
+}
+/** 分了条的题的一条(后端 path2_web/annotation/question_refs.py「一条」):role 是要他判的(asked)还是拿来比的(compare);
+ *  ref 是引的标注编号,没有标注可指的不带;quote 是他的原话,text 是会话写的一句事实;was 是写稿那一刻这条标注的样子。 */
+export interface QuestionItem {
+  role: 'asked' | 'compare'; symbol: string; start: string; end: string
+  ref?: string; quote?: string; text?: string; was?: RefSide
+}
 /** 选择题:topic 关于哪件事、text 题干、options 两三个选项(键依次 a、b、c)、recommendation 推荐的选项键;
- *  symbol、date 两个都带(贴着那张图)或都不带。 */
+ *  symbol、date 两个都带(贴着那张图)或都不带;items 是题引的几条(早先摆的题没有,股票和原话都写在 text 里)。 */
 export interface ChoiceQuestion extends QuestionBase {
   type: ChoiceType
   topic: string
@@ -72,6 +84,7 @@ export interface ChoiceQuestion extends QuestionBase {
   recommendation: OptionKey
   symbol?: string
   date?: string
+  items?: QuestionItem[]
 }
 /** 起草题里的一条改动:at 是特征定义里那一条的位置;old 被换掉的旧句、new 新句(只有一边的是删掉或新加);特征定义的
  *  一条另带它新挂的出处 sources 与会话加的字 added。 */
@@ -167,6 +180,44 @@ export interface ChatAnswer {
   value: 'yes' | 'no' | Exclude<AnnReply['value'], 'wrong'>
   at?: string; option?: OptionKey; scope?: QuestionScope | 'range'; other?: true; note?: string
 }
+
+/** 题的一条,连同它过没过时:outdated 是摆题以后他改过、删过引的标注,now 是现在的样子(删掉了为 null)。 */
+export interface ItemState extends QuestionItem { outdated: boolean; now?: RefSide | null }
+/** 引的标注有过时的一道题(GET /questions 的 outdated;怎么算见后端 question_refs.py):items 是它引的几条——分了条的题
+ *  先后同题里的 items,逐天题就是它问的那条反馈,别的旧题是照题面认出来的;gone 是要他判的全过时了,没答就不摆。 */
+export interface OutdatedQuestion { pattern: string; question: string; gone: boolean; items: ItemState[] }
+
+/** 题卡片上摆的几条:分了条的题每条都摆,过时的排在最后;别的题只摆过时的(没过时的已经写在题面里)。 */
+export function itemsOf(q: Question, seen: OutdatedQuestion | null): ItemState[] {
+  if ('items' in q && q.items) {
+    const all = seen?.items ?? q.items.map(x => ({ ...x, outdated: false }))
+    return [...all.filter(x => !x.outdated), ...all.filter(x => x.outdated)]
+  }
+  return seen?.items.filter(x => x.outdated) ?? []
+}
+/** 点开一道题落到哪张图:它贴着的那张;那张图上要他判的那条过时了、还有别的有效的,落到第一条有效的。 */
+export function landingOf(q: Question, seen: OutdatedQuestion | null): { symbol: string; date: string } | null {
+  const own = chartOf(q)
+  if (!own || !seen || !('items' in q && q.items)) return own
+  const asked = seen.items.filter(x => x.role === 'asked')
+  const mine = asked.find(x => x.symbol === own.symbol && x.start <= own.date && own.date <= x.end)
+  const next = mine?.outdated ? asked.find(x => !x.outdated) : undefined
+  return next ? { symbol: next.symbol, date: next.start } : own
+}
+/** 题干给他看的样子:{asked}、{compare} 换成要他判的、拿来比的那几只股票(同一只有几条的带日子),过时的不列(全过时的照列);
+ *  没分条的题照原样。和后端 question_refs.filled 一个写法。 */
+export function questionText(q: ChoiceQuestion, items: readonly ItemState[]): string {
+  if (!q.items) return q.text
+  return q.text.replace(/\{(asked|compare)\}/g, (_mark, role) => {
+    const mine = items.filter(x => x.role === role)
+    const left = mine.filter(x => !x.outdated)
+    return [...new Set((left.length ? left : mine).map(x => (items.filter(y => y.symbol === x.symbol).length > 1 ? itemWhere(x) : x.symbol)))].join('、')
+  })
+}
+const itemWhere = (x: QuestionItem): string => `${x.symbol} ${x.start}${x.end === x.start ? '' : `～${x.end}`}`
+/** 一条写成一行字:股票、日子、原话(说明一览里带上题干时用)。 */
+export const itemText = (x: QuestionItem): string =>
+  `${itemWhere(x)}${x.quote ? `「${x.quote}」` : ''}${x.text ? ` ${x.text}` : ''}`
 
 /** 对话里答过的题的键(questionKey):后端照账本对好(逐天题对他在对话里说过的那一天),页面不再判。 */
 export function chatAnsweredKeys(chat: readonly ChatAnswer[] | undefined): Set<string> {
