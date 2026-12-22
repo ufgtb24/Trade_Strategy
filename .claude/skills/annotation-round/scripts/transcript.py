@@ -1,12 +1,12 @@
-"""读对话记录:把 Claude Code 的一份或几份对话记录(.jsonl)按时间排成一条好读的时间线,给找毛病代理读。
+"""读对话记录:把 Claude Code 的一份或几份对话记录(.jsonl)按时间排成一条好读的时间线,找他哪里用得不顺时读。
 
     P=.claude/skills/annotation-round/scripts/transcript.py
     uv run python $P 对话记录.jsonl [对话记录.jsonl …] [--rounds-dir D] [--full N:A-B]
 
 列什么
-- 他打的字:整段原样列出,标「他」。哪些字算他的,直接取毛病记录凭据关用的那个函数
+- 他打的字:整段原样列出,标「他」。哪些字算他的,直接取核原话用的那个函数
   (path2_web.annotation.verbatim 的 texts):他发的消息、会话正忙时他打的字、选择题里他自己打的字;从这里照抄的
-  引文,凭据关一定认。本脚本自己解析的只有不算他的话的那几样(会话的话、选择题、报错等)。
+  引文,核原话时一定认。本脚本自己解析的只有不算他的话的那几样(会话的话、选择题、报错等)。
 - 会话的话:只列开头 CLIP 字,后面注明共几字;要看全文用 --full。
 - 选择题:题面、选项全文,作答逐题写他点了哪个选项(选项标签是会话写的,不能当他的原话引)或他自己打了什么字,
   附从问到答隔了多久;他没作答的写出来。
@@ -15,7 +15,7 @@
 - 两条之间会话调了几次工具,合成一行。
 - 他回退到先前某处重新发话的(和先前一条他的话挂在同一处):字和那一条差不多(相似度不低于 REWRITE)的标「改写重发」,
   那是同一句话改了再发,不是说了两遍;字不一样的标「回退重说」。
-- 他的话里已被毛病记录某条引过的,标「已记 <编号>」:找毛病代理记的按位置(uuid)认,他说的、挪出去的按字认。
+- 他的话里已被毛病记录某条引过的,标「已记 <编号>」:引文带位置的(旧条目才有)按位置(uuid)认,其余按字认。
   毛病记录在 --rounds-dir 给的轮次目录下,缺省是主目录的 outputs/annotation_rounds。
 
 几份记录里同一条(同一 uuid;分叉出来的会话带着分叉前的整段)只列一次,行号取命令行里排在前面的那份。
@@ -235,13 +235,13 @@ class _Reader:
 
 
 def _recorded_marks(entries: list[dict], verbatim) -> tuple[dict[str, list[str]], list[tuple[str, str]]]:
-    """毛病记录里引过的他的话:按 uuid 认的(找毛病代理记的带位置)与按字认的(他说的、挪出去的,不带位置;
+    """毛病记录里引过的他的话:按 uuid 认的(引文带位置的旧条目)与按字认的(不带位置的;
     去掉空白后不到 verbatim.MIN_CHARS 个字的不认,太短的字到处都有)。"""
     by_uuid: dict[str, list[str]] = {}
     by_text: list[tuple[str, str]] = []
     for e in entries:
         for q in e.get("quotes") or []:
-            if q.get("kind") != verbatim.WORDS:
+            if q.get("kind") != "words":
                 continue
             locs = q.get("locations") or []
             for loc in locs:
@@ -253,9 +253,9 @@ def _recorded_marks(entries: list[dict], verbatim) -> tuple[dict[str, list[str]]
 
 
 def _his_words(path: Path, verbatim) -> dict[int, list[tuple[str, str]]]:
-    """第几行 → 这一行里他打的字 [(哪部分, 字)],取凭据关用的同一个函数。"""
+    """第几行 → 这一行里他打的字 [(哪部分, 字)],取核原话用的同一个函数。"""
     words: dict[int, list[tuple[str, str]]] = {}
-    for loc, text in verbatim.texts(path, verbatim.WORDS):
+    for loc, text in verbatim.texts(path):
         words.setdefault(loc.line, []).append((loc.part, text))
     return words
 

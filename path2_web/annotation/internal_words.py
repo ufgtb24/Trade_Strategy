@@ -12,8 +12,8 @@
 算内部词的(spec D29;按种类报)
 ------------------------------
 - 记录编号:反馈 `f-<机器名>-<n>`、样本 `s-…`、特征 `w-…`、切法记录 `c-…`、框 `b-…`、回答记录 `r-…`、
-  「读成 X」说明 `x-…`,带不带「/<行号>」都算;待办 `t-<n>`;标注批次 `<机器名>-<时刻>-<序号>`;工具的毛病与开头说明
-  `<机器名>-<时刻>`(path2_web/annotation/tool_bugs.py、tool_fixes.py);
+  「读成 X」说明 `x-…`,带不带「/<行号>」都算;待办 `t-<n>`;标注批次 `<机器名>-<时刻>-<序号>`;工具的毛病
+  `<机器名>-<时刻>`(path2_web/annotation/tool_bugs.py);
 - 脚本名、文件名:以 .py / .yaml / .yml / .json / .jsonl / .md / .ts / .vue / .txt / .csv / .pkl / .sh 结尾的词;
   命令:`uv run`、`python`、`--参数`;
 - 内部字段名:带下划线的标识符(by_session、option_text)、点连起来的标识符(plateau.no_dump,node 上的 where)、

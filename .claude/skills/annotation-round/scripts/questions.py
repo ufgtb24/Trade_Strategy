@@ -17,7 +17,7 @@ path2_web/annotation/questions.py 的模块说明里;这里只是外壳。
   --topic、--option)里查到内部词(记录编号、脚本名、内部字段名、四步之外的步骤号;词表里的词、pattern 名与这个
   pattern 的 node 名不算,path2_web/annotation/internal_words.py)同样拒摆,改写后再摆;起草题查关于哪件事、--text
   与各处会话加的那几段(added),出处与他的原话不查。
-  · 该不该买的题与选择题(修工具转成的题除外)摆之前要过事实核对(path2_web/annotation/factcheck.py):先带 --hold
+  · 该不该买的题与选择题摆之前要过事实核对(path2_web/annotation/factcheck.py):先带 --hold
     把这道题写成稿(字段与内部词照样核,不上页面,打印指纹);派核对员照稿核(factcheck.py show 给它看稿),结果写进
     轮次目录 <pattern>/factcheck/;再 place <pattern> --from 稿 --factcheck 结果 摆。没给结果、结果里没有这一份
     (稿改过之后要重核)、核对报了问题,都拒摆(「没摆：」加原因)。不带 --hold、--from 直接摆这两种题也拒。
@@ -59,7 +59,7 @@ import sys
 from pathlib import Path
 
 
-# 选择题的来源 → 什么事出成这种题(页面上同一种画法,读的人靠它分来源);修工具转的 fix 已停用,不列
+# 选择题的来源 → 什么事出成这种题(页面上同一种画法,读的人靠它分来源)
 TYPE_FROM = {
     "reading": "他原话有两种读法、结果不同,或原话没说到眼前这种情形",
     "supersession": "分不清他的新话是改口、补充还是例外(「盖掉 X / 两句都留」)",
@@ -115,7 +115,7 @@ def _parser() -> argparse.ArgumentParser:
 
 _TYPE_NAME = {"buy": "该不该买", "reading": "读法", "supersession": "盖掉还是两句都留", "granularity": "粒度",
               "placement": "挂哪个特征", "cap": "上限那层意思", "collision": "和正样本相撞", "orphan": "没去处的反馈",
-              "escalation": "连着两轮还在买", "deferral": "第二次挪出去", "fix": "修工具转的", "chat": "会话里问过没答的",
+              "escalation": "连着两轮还在买", "deferral": "第二次挪出去", "chat": "会话里问过没答的",
               "draft": "起草", "day": "逐天"}
 
 

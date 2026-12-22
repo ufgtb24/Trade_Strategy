@@ -23,7 +23,7 @@ path2_web/annotation/pattern_write.py 换到新文字上，没动到的引用、
 --transcript：核「对话 <日期>「原话」」出处用的对话记录（可给几次）；起草题摆题时用过的、这次对话的记录自动带上。
 --mapping：核「账本 …」出处时直接给某个 pattern 的 mapping 文件（试跑用，可给几次；缺省按注册表找写了它的 app）。
 --rounds-dir：轮次目录（试跑用；缺省是配置的 rounds_dir，与页面后端同一份）。
---annotation-dir 给重放与修的运行用,平时不带:这一次读和写的标注改成那个目录(标注副本),配置里的标注目录碰都
+--annotation-dir 试跑用,平时不带:这一次读和写的标注改成那个目录(标注副本),配置里的标注目录碰都
 不碰;相对路径按当前目录解析,目录不存在就不写,不回落到配置里那份。核对与写入的规矩和写真标注时一样。
 
 拒写时打印「没写：<原因>」（同 ledger.py 等写入脚本），文件一个字没动，以 1 退出。原因是「有冲突或还没同步到的修改」
@@ -38,7 +38,7 @@ from pathlib import Path
 from path2_web.annotation import draft
 from path2_web.annotation import questions as Q
 from path2_web.annotation.pattern_write import mark_lines, rewrite
-from path2_web.annotation.store import FixRunRefused, append_batch, read_annotations
+from path2_web.annotation.store import append_batch, read_annotations
 from path2_web.config import load_config, rounds_dir, with_annotation_dir
 
 REREAD = "规则：上下文压缩过或记不清时，重读 .claude/skills/annotation-round/SKILL.md 与 references/between-rounds.md"
@@ -63,7 +63,7 @@ def _run(argv, cfg) -> int:
                     help="核「账本 …」出处时直接给某个 pattern 的 mapping 文件（试跑用，可给几次）")
     ap.add_argument("--rounds-dir", help="轮次目录（试跑用；缺省是配置的 rounds_dir）")
     ap.add_argument("--annotation-dir", metavar="DIR",
-                    help="改读写这个标注目录（标注副本），不碰配置里的那份；给重放与修的运行用，平时不带")
+                    help="改读写这个标注目录（标注副本），不碰配置里的那份；试跑用，平时不带")
     a = ap.parse_args(argv)
 
     cfg = cfg if cfg is not None else load_config()
@@ -150,12 +150,8 @@ def _run(argv, cfg) -> int:
     if pending:
         print(f"没写：这个 pattern 有冲突或还没同步到的修改，请用户先在页面上处理：{pending}")
         return 1
-    try:
-        name = append_batch(cfg, [{"kind": "pattern", "id": a.pattern,
-                                   "base": r["revs"]["pattern"].get(a.pattern), "value": done.value}], drafted=q["id"])
-    except FixRunRefused as e:
-        print(f"没写：{e}")
-        return 1
+    name = append_batch(cfg, [{"kind": "pattern", "id": a.pattern,
+                               "base": r["revs"]["pattern"].get(a.pattern), "value": done.value}], drafted=q["id"])
     print(f"已写入批次文件 {name}（会话代写、起草题 {q['id']}）；请刷新页面")
     return 0
 

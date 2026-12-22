@@ -927,16 +927,6 @@ def _local_fingerprint(cfg: dict) -> tuple[str | None, dict | None]:
 
 # ---------------------------------------------------------------- 写
 
-# 修的运行的标记(spec §5.5 第 ③ 道):起修的运行时设在它的环境里(path2_web/annotation/fix_run.py),值是他的真标注目录。
-# 带着它的进程要写的标注目录解析后就是真标注(或在它里面)时,append_batch 写之前就拒;他的页面后端与他的会话不带它。
-# 修的运行有权改这段代码:改动碰到它时,独立审查要核这道拦和它的测试(test_annotation_fix_run.py)都还在。
-FIX_RUN_ENV = "PATH2_FIX_RUN_REAL_ANNOTATIONS"
-
-
-class FixRunRefused(PermissionError):
-    """修的运行要写真标注,写之前拒(什么也没写)。"""
-
-
 # check: verdict
 def append_batch(cfg: dict, ops, *, now: dt.datetime | None = None, drafted: str | None = None) -> str:
     """校验一批操作 [{kind, id, base, value}],通过就在标注目录里新写一个批次文件,返回它的文件名。
@@ -944,11 +934,9 @@ def append_batch(cfg: dict, ops, *, now: dt.datetime | None = None, drafted: str
     now:保存时刻(带时区),缺省取当前 UTC 时刻;测试用它模拟两台机器的钟。
     drafted:会话代写定义时给起草题的题号,这一批带上会话代写的标记(模块说明「会话代写的批次」;形状不对整批拒收,
     code bad_drafted);页面保存不给。
-    没通过 → BatchRejected(一条也不写);标注目录不存在 → AnnotationDirMissing;机器名不合格 → ValueError;
-    带着修的运行的标记(FIX_RUN_ENV)、要写的又是真标注 → FixRunRefused(一条也不写)。
+    没通过 → BatchRejected(一条也不写);标注目录不存在 → AnnotationDirMissing;机器名不合格 → ValueError。
     """
     adir = annotation_dir(cfg)
-    _refuse_real_annotations(adir)
     machine = machine_name(cfg)
     reasons = _envelope_reasons(ops)
     if not reasons and drafted is not None:
@@ -971,20 +959,6 @@ def append_batch(cfg: dict, ops, *, now: dt.datetime | None = None, drafted: str
                "ops": [{"ts": ts, "machine": machine, **{k: op[k] for k in _OP_KEYS}} for op in ops]}
         _write_new(adir / name, json.dumps(doc, ensure_ascii=False, indent=1) + "\n")
     return name
-
-
-# check: verdict
-def _refuse_real_annotations(adir: Path) -> None:
-    """带着修的运行的标记时,要写的目录(解析相对路径与软链后)就是真标注或在它里面 → FixRunRefused。不带标记什么也不做。"""
-    real = os.environ.get(FIX_RUN_ENV)
-    if not real:
-        return
-    target, real_path = Path(adir).resolve(), Path(real).resolve()
-    same = target == real_path or real_path in target.parents
-    if not same and target.exists() and real_path.exists():
-        same = os.path.samefile(target, real_path)
-    if same:
-        raise FixRunRefused(f"修的运行不写他的真标注:要写的标注目录 {adir} 就是 {real}")
 
 
 def _reason(code: str, en: str, zh: str, **context) -> dict:

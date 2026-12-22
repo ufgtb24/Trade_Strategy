@@ -15,7 +15,7 @@ round 文件里另记定格时 skill 目录与会话侧代码各自的提交号,
 回来的那几处与各数。--single-task 记下这一轮是只做一件事的一轮(references/other-rounds.md「只做一件事的一轮」;cut 只改切法、tuning
 只调参):交还前的检查据此不要求按设计不碰的反馈有去处、不把它算进「连着两轮」。
 
---annotation-dir 给重放与修的运行用,平时一轮不带:这一次读的标注改成那个目录(标注副本),配置里的标注目录
+--annotation-dir 给重放用,平时一轮不带:这一次读的标注改成那个目录(标注副本),配置里的标注目录
 碰都不碰;相对路径按当前目录解析,目录不存在就不定格,不回落到配置里那份。它只改指标注:mapping.yaml 照旧写
 这份代码里 app 的那份,round 文件写在给的路径。
 
@@ -44,7 +44,7 @@ def main(argv=None) -> int:
     ap.add_argument("--single-task", choices=("cut", "tuning"),
                     help="只做一件事的一轮做的那件事:cut 只改切法(开头判断说「新开一轮（只改切法）」时带)、tuning 只调参")
     ap.add_argument("--annotation-dir", metavar="DIR",
-                    help="改读这个标注目录(标注副本),不碰配置里的那份;给重放与修的运行用,平时一轮不带")
+                    help="改读这个标注目录(标注副本),不碰配置里的那份;给重放用,平时一轮不带")
     a = ap.parse_args(argv)
     root = Path(__file__).resolve().parents[4]
     if str(root) not in sys.path:

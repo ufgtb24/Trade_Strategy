@@ -21,16 +21,14 @@
   改完 app 的自查。会话经 annotation-round skill 的 round_state.py、check.py selfcheck 调它。
 - factcheck:摆题、贴说明之前的事实核对闸——题和说明先写成稿,核对员照稿核,核过、没报问题的才上页面。
 - round_step:一轮走到四步里的哪一步(定格进第 2 步,会话记出题完、答题完、改版完,交还回到第 1 步),也是「开着的轮」
-  唯一的认法(合工具修改、挪出去、定格、开头判断都照它)。会话经 annotation-round skill 的 round_step.py 记步,页头
+  唯一的认法(改好的工具合不合得进来、挪出去、定格、开头判断都照它)。会话经 annotation-round skill 的 round_step.py 记步,页头
   「下一步」一格经 GET /progress 读。
-- tool_bugs:毛病记录——标注工具本身的毛病,所有 pattern 共用一份,放在主目录轮次目录里随 Syncthing 同步;三种来源
-  (他说的、挪出这一轮的、找毛病代理找出来的,后者过凭据关)、状态、「已生效」按分支上带编号的提交认。命令行外壳是
+- tool_bugs:毛病记录——标注工具本身的毛病,所有 pattern 共用一份,放在主目录轮次目录里随 Syncthing 同步;来源
+  (他说的、挪出这一轮的、开轮时数出来的)、状态、「已生效」按分支上带编号的提交认。命令行外壳是
   annotation-round skill 的 tool_bug.py。
 - move_out:挪出去——工具出毛病时把受影响的那一处挪出这一轮(记一条毛病、页面上贴旁注、认第二次改成问他一题),或
   这一轮提前结束;交还前的检查(backlog)核回来的那一处有没有着落。命令行外壳是 annotation-round skill 的 move_out.py。
-- tool_fixes:修好的工具修改怎样生效、怎样撤——开轮时给他看的一小段说明、他回「好」后按毛病编号 cherry-pick 进主目录
-  当前检出的分支(他说不要的不合)、他说不对的单条反向提交;有开着的轮时只合、只撤只改页面的,要碰的文件不干净就不合。命令行
-  外壳是 annotation-round skill 的 tool_fixes.py。
-- verbatim:在 cc 对话记录里逐字找用户的原话(只认他自己打的字)或工具输出里的报错,报找到的位置;毛病记录的
-  凭据关用它。
+- fix_window:毛病各归哪个维修窗口、到哪了(只读),和各处要跟他说的话。
+- fix_launch:把毛病交给维修窗口——弹一个、重开,或转给开着的那个。
+- verbatim:在 cc 对话记录里逐字找用户的原话(只认他自己打的字),报找到的位置。
 """

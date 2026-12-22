@@ -1,6 +1,6 @@
-"""读对话记录的命令(skill 脚本 transcript.py):找毛病代理读的时间线。
+"""读对话记录的命令(skill 脚本 transcript.py):找他哪里用得不顺时读的时间线。
 
-要守住的是两件事:标成「他」的字和毛病记录凭据关认的字是同一个尺度(照抄一定过关,不是他的字不标成他);
+要守住的是两件事:标成「他」的字和核原话认的字是同一个尺度(照抄一定核得过,不是他的字不标成他);
 同一句话不被当成说了两遍(几份记录里的同一条只列一次,改写重发单独标出)。
 
 夹具:tests/path2_web/fixtures/ 下——
@@ -88,7 +88,7 @@ def _write(path: Path, entries: list[dict]) -> Path:
     return path
 
 
-# ---------------------------------------------------------------- 他的字 = 凭据关认的字
+# ---------------------------------------------------------------- 他的字 = 核原话认的字
 
 def test_every_his_line_passes_the_gate_and_nothing_else_is_his():
     """真对话记录节选:标成「他」的每一段照抄去核原话都找得到;他打的字一段不漏。"""
@@ -192,13 +192,14 @@ def test_session_words_are_clipped_and_full_shows_all(tmp_path):
 
 def test_words_already_in_the_bug_record_are_marked(tmp_path):
     rounds = tmp_path / "rounds"
-    spotted = tb.record_spotted(rounds, rnd="new_step/2026-12-11-1", step="两轮之间", transcripts=[MAIN],
-                                quotes=[UNJUDGED], cost="多懂一个词", machine="pc", now=T0)
+    old = tb.record_said(rounds, rnd="new_step/2026-12-11-1", step="两轮之间", quotes=[UNJUDGED], machine="pc", now=T0)
+    [loc] = verbatim.check_quote([MAIN], UNJUDGED).locations                # 旧条目的引文带着位置:只认那一处
+    tb.put(rounds, [old["id"]], quotes=[{"kind": "words", "text": "换了字的", "locations": [loc.to_dict()]}])
     said = tb.record_said(rounds, rnd="new_step/2026-12-11-1", step="两轮之间", quotes=["现在需要我干啥"],
                           machine="pc", now=T0 + dt.timedelta(seconds=1))
     lines = _lines([MAIN], recorded=tb.read(rounds).entries)
     at = {x.split(" ")[1]: i for i, x in enumerate(lines) if x[:1].isdigit()}
-    assert lines[at["[1:5]"] + 1].strip() == f"(已记 {spotted['id']})"
+    assert lines[at["[1:5]"] + 1].strip() == f"(已记 {old['id']})"
     assert lines[at["[1:2]"] + 1].strip() == f"(已记 {said['id']})"
     assert not lines[at["[1:3]"] + 1].strip().startswith("(已记")
 

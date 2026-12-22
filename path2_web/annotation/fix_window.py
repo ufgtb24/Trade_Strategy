@@ -38,7 +38,7 @@ from functools import cached_property
 from pathlib import Path
 from typing import Callable, Iterable, Optional
 
-from path2_web.annotation import internal_words, verbatim
+from path2_web.annotation import internal_words
 from path2_web.annotation import tool_bugs as tb
 from path2_web.annotation.round_step import open_now
 
@@ -342,10 +342,10 @@ def page_items(b: Board) -> dict:
 
 
 def _told(e: dict) -> str:
-    """这条毛病说的事:他说的、代理找的是他的原话(几段各一行;只引了报错时用 cost),挪出来的是为什么挪,数出来的是脚本写的说明。"""
+    """这条毛病说的事:他说的、从对话里找出来的是他的原话(几段各一行;只引了报错时用 cost),挪出来的是为什么挪,数出来的是脚本写的说明。"""
     if e["source"] in (tb.MOVED_OUT, tb.COUNTED):                   # 没挪的那种可以不带为什么挪,写它引的话
         return internal_words.without_records(e["reason"] or "\n".join(q["text"] for q in e["quotes"]))
-    words = [q["text"].strip() for q in e["quotes"] if q["kind"] == verbatim.WORDS]
+    words = [q["text"].strip() for q in e["quotes"] if q["kind"] == tb.WORDS]
     return "\n".join(words) or internal_words.without_records(e["cost"] or "")
 
 

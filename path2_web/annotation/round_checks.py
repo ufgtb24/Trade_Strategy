@@ -469,7 +469,7 @@ def opening(pattern: Optional[str] = None, *, cfg=None, registry=None, rounds_di
     pattern 不给时,标注里只有一个 pattern 就是它。today 缺省今天(只用来起下一轮 round 文件的名字)。
     没走完的一轮 = 开着的轮(还没交还,round_step.closing)。新开的结论照 SKILL.md 第 2 步的
     先后:先记开轮、记话,再定格,定格后才挑图;记了开轮、还没定格的(round_step 的开轮记号),结论照旧是新开的做法,
-    判断依据多一行(记过的不重做;还在等他对工具修改回话时再多一行)。"""
+    判断依据多一行(记过的不重做)。"""
     import datetime as dt
     cfg, registry = _defaults(cfg, registry)
     rounds_dir = Path(rounds_dir)
@@ -583,23 +583,13 @@ def opening(pattern: Optional[str] = None, *, cfg=None, registry=None, rounds_di
 
 
 def _opened_lines(rounds_dir: Path, pattern: str) -> list[str]:
-    """记了开轮、还没定格时给判断依据的一行(结论照旧是新开的做法,记过的不重做);还在等他对工具修改回话时再加一行
-    (round_step 的等回话记号:续跑的会话照它接着等他,不直接往下定格)。"""
+    """记了开轮、还没定格时给判断依据的一行(结论照旧是新开的做法,记过的不重做)。"""
     try:
         mark = round_step.pending_opened(rounds_dir, pattern)
     except ValueError as e:
         return [f"开轮记号 {round_step.OPENED_FILE} 读不出({e}):先弄清是谁写坏的,不要手修"]
-    if mark is None:
-        return []
-    out = [f"开轮已记({mark['at']},{mark['machine']}),还没定格:这一轮已在第 2 步,记过的话不重做"]
-    try:
-        wait = round_step.pending_waiting(rounds_dir, pattern, mark)
-    except ValueError as e:
-        return out + [f"等回话记号 {round_step.WAITING_FILE} 读不出({e}):按没在等他算;先弄清是谁写坏的,不要手修"]
-    if wait is not None:
-        out.append(f"工具修改的说明 {wait['brief']} 已发给他、在等他回话(页头该他;每条消息开头说该他回话):他回了话"
-                   f"跑 apply {wait['brief']};不跑 apply 就往下走时(他没表态,或没合之后他说照旧开)先跑 round_step.py replied {pattern}")
-    return out
+    return [] if mark is None else [
+        f"开轮已记({mark['at']},{mark['machine']}),还没定格:这一轮已在第 2 步,记过的话不重做"]
 
 
 def _old_name_unfinished(rounds_dir: Path, patterns: list, app: str) -> list[Path]:
