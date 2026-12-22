@@ -12,7 +12,8 @@
 open:--dry-run 给改这几份代码的人在真弹窗之前核对,只打印会怎么开。
 here:还没修、没在活着的窗口手上、也不是先不修的都认下(不是他说的那几种来源也算),带编号的不管在不在里面都认。平常带编号跑
 不动「在等他看」的标记(窗口压缩后会照开场白的编号再跑一次);他答了、他说不对要重改、他看过之后又改了那处的,带 --redo 才清掉。
-show:几个分支一起给他看就一起写,提醒只发一条。已经在等他看的不再列(只有改过的那处要再看);全都已经在等的,全列。
+show:几个分支一起给他看就一起写,提醒只发一条。已经在等他看的不再列(只有改过的那处要再看);全都已经在等的,全列。有没带编号的提交时
+提醒一句,不拦。
 merge:不合的几种——分支上有他没点头的;工作分支没并进来(测过的不是合出来的样子);规则总量超了上限;开着一轮而动到页面以外
 的文件(等交还)。合好把这个分支的副本删掉(里面还有没提交的就留着)。一个分支合的是给他看过的全部:他不要的那件,先把它的每个提交逐个 git revert,清单就认得出没生效。
 
@@ -35,7 +36,6 @@ from path2_web.annotation import fix_launch as L  # noqa: E402
 from path2_web.annotation import fix_window as F  # noqa: E402
 from path2_web.annotation import tool_bugs as tb  # noqa: E402
 from path2_web.annotation.round_step import open_now  # noqa: E402
-from path2_web.annotation.tool_fixes import PAGE_DIR, PAGE_TESTS  # noqa: E402
 
 RULES = ".claude/skills/annotation-fix/scripts/rules.py"
 SELF = "uv run python .claude/skills/annotation-fix/scripts/window.py"
@@ -46,14 +46,6 @@ def _git(repo: Path, *args: str, check: bool = True) -> subprocess.CompletedProc
     if check and r.returncode != 0:
         raise tb.Refused([f"git {' '.join(args[:2])} 没做成：{(r.stderr or r.stdout).strip()}"])
     return r
-
-
-def _notify(text: str) -> None:
-    """桌面提醒;发不出去不碍事(页头和标注对话也看得到)。"""
-    try:
-        subprocess.run(["notify-send", F.NAME, text], capture_output=True, timeout=5)
-    except (OSError, subprocess.TimeoutExpired):
-        pass
 
 
 # ---------------------------------------------------------------- 分支上有什么
@@ -79,7 +71,7 @@ def _where(main: Path) -> dict[str, str]:
 def _beyond_page(main: Path, branch: str) -> list[str]:
     """这个分支动到的页面以外的文件(规则、脚本、后端):开着一轮时换上,前后半轮就不是一套。"""
     files = _git(main, "diff", "--name-only", f"{tb.checked_out_branch(main)}...{branch}").stdout.splitlines()
-    return [f for f in files if not f.startswith(PAGE_DIR) and f != PAGE_TESTS]
+    return [f for f in files if not f.startswith(F.PAGE_DIR) and f != F.PAGE_TESTS]
 
 
 def _copies(main: Path) -> dict[str, Path]:
@@ -123,6 +115,7 @@ def _here(a, main: Path, rounds: Path, machine: str) -> int:
     b = F.look(rounds, lambda: main, machine, running)
     mine = [e for e in b.left if F.owner(e) == me and "aside" not in e]
     where = _where(main)
+    copies = {br: d for br, d in _copies(main).items() if d.name.startswith(f"fix-{me[:8]}")}
     print(f"归这个窗口的 {len(mine)} 条（`{F.BUG} show <编号>` 看原话和当时的情况）：")
     for e in mine:
         now = {tb.LOOK: "在等他看", tb.ANSWER: "在等他定", tb.OK: "他点过头，还没合"}.get(F.waits(e))
@@ -132,24 +125,29 @@ def _here(a, main: Path, rounds: Path, machine: str) -> int:
             print(f"  他因此放下的事：{e['held']}")
         if said_in := F.transcript_of(e.get("session")):
             print(f"  出自对话记录：{said_in}")
-    first = main / ".claude" / "worktrees" / f"fix-{me[:8]}"
-    copies = [f"{d}（分支 {br}）" for br, d in _copies(main).items() if d.name.startswith(first.name)]
-    print(f"副本：{'；'.join(copies)}。在副本里改，不在主目录里改" if copies else
-          f"还没有副本：动手前从工作分支建一份，`git -C {main} worktree add {first} -b <分支>`，照 CLAUDE.md「在 git worktree 里开发」补齐；"
-          "每批一份，下一批的目录名后面加 -2、-3")
+    print(f"这个窗口的副本 {len(copies)} 份（都在副本里改，不在主目录里改）：")
+    for br, d in copies.items():
+        print(f"- {d} | 分支 {br} | " + ("；".join(F.what(e) for e in mine if where.get(e["id"]) == br) or "还没有带编号的提交"))
+    base, used = main / ".claude" / "worktrees" / f"fix-{me[:8]}", {d.name for d in copies.values()}
+    free = next(d for n in range(1, 100) if (d := base.with_name(base.name + (f"-{n}" if n > 1 else ""))).name not in used and not d.exists())
+    print(f"新的一批另建一份：`git -C {main} worktree add {free} -b <分支> <从哪长出来>`（上一批的分支；没有上一批、或要和它分开合的，工作分支 "
+          f"{tb.checked_out_branch(main)}），再照 CLAUDE.md「在 git worktree 里开发」补齐")
     now = open_now(rounds)
-    print(f"有开着的轮（{'、'.join(now)}）：动到页面以外的，从工作分支另起一份副本改，等交还才合得进" if now else "没有开着的轮")
+    print(f"有开着的轮（{'、'.join(now)}）：动到页面以外的，这一轮交还才合得进。和只改页面的各用一份副本，都从工作分支建"
+          if now else "没有开着的轮")
     return 0
 
 
-def _mark(rounds: Path, ids, waits) -> None:
-    """标上(去掉)这几条在等什么;没归过窗口的不标。"""
+def _mark(rounds: Path, ids, waits, beyond: bool = False) -> None:
+    """标上(去掉)这几条在等什么;没归过窗口的不标。beyond:那一批动到页面以外(tool_bugs 的 window.beyond)。"""
+    new = {**({"waits": waits} if waits else {}), **({"beyond": True} if beyond else {})}
     for i in ids:
         if w := tb.get(rounds, i).get("window"):
-            tb.put(rounds, [i], window={**{k: v for k, v in w.items() if k != "waits"}, **({"waits": waits} if waits else {})})
+            tb.put(rounds, [i], window={**{k: w[k] for k in ("session", "machine", "at")}, **new})
 
 
 def _show(a, main: Path, rounds: Path, machine: str) -> int:
+    work = tb.checked_out_branch(main)
     on = {br: _on_branch(main, br) for br in a.branch}
     ids = list(dict.fromkeys(i for xs in on.values() for i in xs))
     if not ids:
@@ -159,23 +157,28 @@ def _show(a, main: Path, rounds: Path, machine: str) -> int:
     L.own(rounds, [e for e in entries.values() if "window" not in e], os.environ.get("CLAUDE_CODE_SESSION_ID") or "?", machine)
     _mark(rounds, ids, tb.LOOK)
     names = [F.what(entries[i]) for i in ids]
-    _notify(f"{len(ids)} 处改好了，请到「{F.NAME}」窗口看图；网页还没换。{'；'.join(names)}")
+    L.notify(f"{len(ids)} 处改好了，请到「{F.NAME}」窗口看图；网页还没换。{'；'.join(names)}")
+    if bare := [ln for br in a.branch for ln in _git(main, "log", "--no-merges", "--format=%h %s%x1f%n%b%x1e", br, f"^{work}").stdout.split("\x1e")
+                if ln.strip() and not tb.ids_in_message(ln) and "This reverts commit" not in ln]:
+        print("分支上有没带编号的提交，他不要其中一件时退不干净；是补哪一件的，拆开、各带编号再合："
+              + "；".join(ln.partition("\x1f")[0].strip() for ln in dict.fromkeys(bare)))
     print("标成在等他看了，桌面提醒也发了。这条消息照下面写（尖括号里的换成你的）：")
-    print(f"**{len(ids)} 处改好了，请看图。网页上还是旧的，你回「好」、测试也过了才换。** 哪处不对，说第几处、哪里不对。")
+    print(f"**{len(ids)} 处改好了，请看图，现在就可以回「好」，不用等测试。** 哪处不对，说第几处、哪里不对。\n"
+          "网页上还是旧的：你回了「好」、测试也过了，我就换上。")
     for n, name in enumerate(names, 1):
         print(f"{n}. {name}。换上后，<现在是什么样>。<图，或消息原文>")
     later = [i for br, xs in on.items() if open_now(rounds) and _beyond_page(main, br) for i in xs if i in ids]
     if later:
         print(f"第 {'、'.join(str(ids.index(i) + 1) for i in later)} 处还改了出题的规矩，要等这一轮的新版 app 交给你以后才换；"
               "别的测试过了就换。")
-    print("测试大约还要 <几> 分钟，过了我就换，不用你等。中间可能再补边上的小处：你看到的样子不变，就不再叫你，换上时列给你。")
+    print("测试大约还要 <几> 分钟。中间可能再补边上的小处：你看到的样子不变，就不再叫你，换上时列给你。")
     return 0
 
 
 def _ask(a, main: Path, rounds: Path, machine: str) -> int:
     entries = [tb.get(rounds, i) for i in a.id]
     _mark(rounds, a.id, tb.ANSWER)
-    _notify(f"有 {len(entries)} 处要你定，请到「{F.NAME}」窗口回一句。{'；'.join(F.what(e) for e in entries)}")
+    L.notify(f"有 {len(entries)} 处要你定，请到「{F.NAME}」窗口回一句。{'；'.join(F.what(e) for e in entries)}")
     print(f"标成在等他定了，桌面提醒也发了。他答了就跑 {SELF} here {' '.join(a.id)} --redo。别的几件照常改")
     return 0
 
@@ -184,7 +187,7 @@ def _ok(a, main: Path, rounds: Path, machine: str) -> int:
     entries = [tb.get(rounds, i) for i in _on_branch(main, a.branch)]
     if unseen := [F.what(e) for e in entries if F.waits(e) not in (tb.LOOK, tb.OK)]:
         raise tb.Refused([f"还没给他看过、或他看过又重改的：{'；'.join(unseen)}。先跑 {SELF} show {a.branch}，他说的「好」不包括它"])
-    _mark(rounds, [e["id"] for e in entries], tb.OK)
+    _mark(rounds, [e["id"] for e in entries], tb.OK, bool(_beyond_page(main, a.branch)))
     print(f"记下他点过头的 {len(entries)} 处：{'；'.join(F.what(e) for e in entries)}。测试过了就跑 {SELF} merge {a.branch}")
     return 0
 
@@ -223,9 +226,10 @@ def _merge(a, main: Path, rounds: Path, machine: str) -> int:
         dirty = _git(copy, "status", "--porcelain").stdout.strip()
         gone = not dirty and _git(main, "worktree", "remove", "--force", str(copy), check=False).returncode == 0
         print(f"副本 {copy} " + ("删了" if gone else f"没删：{'里面还有没提交的改动' if dirty else 'git 删不掉'}"))
-    print("告诉他：**<第几处>换上了，刷新页面就是新的。** 他看过之后又补的小处，逐条列出来；有还在等交还的，说一句我自己换")
+    print(f"告诉他，第一句就写换上了哪几处（他平时那个空闲提醒只显示开头）：\n**换上了：{'；'.join(names)}。刷新页面就是新的。**\n"
+          "他看过之后又补的小处，逐条列出来；有还在等交还的，说一句那几处等这一轮交完，我自己换")
     if held := [e["held"] for e in entries if e.get("held")]:
-        _notify(f"换上了，刷新页面就是新的。你放下的事现在能弄了：{'；'.join(held)}")
+        L.notify(f"换上了，刷新页面就是新的。你放下的事现在能弄了：{'；'.join(held)}")
         print(f"他因此放下的事现在能弄了，也告诉他（提醒已发）：{'；'.join(held)}")
     return 0
 

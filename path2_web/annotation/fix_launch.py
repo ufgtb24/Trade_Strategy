@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import datetime as dt
 import fcntl
+import html
 import os
 import re
 import shlex
@@ -34,7 +35,7 @@ from path2_web.annotation import tool_bugs as tb
 
 WAIT = 10.0                   # 弹窗之后等对话登记多少秒(正常不到半秒;待验证:机器很忙时)
 STILL, PATIENCE = 2.0, 20.0   # 弹窗之前等他的手停下几秒、最多等几秒(待验证)
-GHOSTTY_ENV = "ANNOTATION_FIX_GHOSTTY"        # 弹窗改用这个命令:测试一律指到假的(tests/path2_web/conftest.py),否则真会弹到他桌面上
+BIN_ENV = "ANNOTATION_FIX_BIN"                # 设了就只用这个目录里的 ghostty、notify-send:测试的总闸(tests/conftest.py)
 HERE = "uv run python .claude/skills/annotation-fix/scripts/window.py here"
 
 
@@ -181,12 +182,26 @@ def _script(args: list[str]) -> str:
     return f'rm -f -- "${{0:?}}"\n{shlex.join(["claude", *args])}\nexec bash\n'
 
 
+def _program(name: str) -> str:
+    """动他桌面的命令用哪个:BIN_ENV 指了目录就只用那里的;否则优先用装在 home 目录里的,PATH 里的 ghostty 可能是临时挂载的,它重启后
+    就没了。"""
+    if only := os.environ.get(BIN_ENV):
+        return str(Path(only) / name)
+    installed = Path.home() / ".local" / "bin" / name
+    return str(installed) if installed.exists() else name
+
+
+def notify(text: str) -> None:
+    """发一条桌面提醒;发不出去不碍事(页头和标注对话也看得到)。正文认标记写法,引他的话要转义。"""
+    try:
+        subprocess.run([_program("notify-send"), "--", F.NAME, html.escape(text, quote=False)], capture_output=True, timeout=5)
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+
+
 def _command(main: Path, script: str) -> list[str]:
-    """弹窗的命令。优先用装在 home 目录里的那个 ghostty:PATH 里的可能是临时挂载的,ghostty 重启后就没了。用交互的 bash 跑
-    脚本:代理和 claude 的启动参数都写在 ~/.bashrc 里。"""
-    installed = Path.home() / ".local" / "bin" / "ghostty"
-    exe = os.environ.get(GHOSTTY_ENV) or (str(installed) if installed.exists() else "ghostty")
-    return [exe, "+new-window", f"--working-directory={main}", "-e", "bash", "-i", script]
+    """弹窗的命令。用交互的 bash 跑脚本:代理和 claude 的启动参数都写在 ~/.bashrc 里。"""
+    return [_program("ghostty"), "+new-window", f"--working-directory={main}", "-e", "bash", "-i", script]
 
 
 def _launch(main: Path, args: list[str], session: str) -> Optional[str]:
