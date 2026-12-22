@@ -170,6 +170,9 @@ function flush(): void {
   if (draft.value.trim() !== w.was.trim()) emit('write', w.name, w.fid, draft.value)
 }
 
+/** 正写着的这次改动不要了:接下来面板关掉时不写(作答面板的 cancel;没在写时什么都不做) */
+function drop(): void { if (writing) cancelled = true }
+
 /**
  * 点页头的 `rename` 时先叫(D12b):正写着定义的,照「离开就存」写给原来那个特征(还没有记录的这时建出),焦点还给进这一格
  * 之前的那一行原话,并把那一行交给改名的确认(改完、取消后还给它);没在写时什么都不做、返回 null(焦点本来就在原话里,
@@ -260,6 +263,7 @@ onMounted(() => {
   window.addEventListener('resize', onResize)
 })
 onUpdated(measure)
+defineExpose({ drop })
 onBeforeUnmount(() => {
   flush()
   endDrag()
