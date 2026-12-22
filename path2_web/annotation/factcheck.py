@@ -147,6 +147,8 @@ def show(hold: Hold, name: str) -> str:
         from path2_web.annotation.question_refs import filled      # 推迟导入:questions 引到这里
         content |= {k: filled(content, key=k) for k in ("app", "text") if k in content}     # 照他看到的样子给:记号换成股票名
         content["items"] = [{k: v for k, v in x.items() if k != "was"} for x in content["items"]]
+    if "items" in content or "words" in content:      # 页面照两边写「前后说法不一致」「该买的和不该买的，app 分不开」
+        what += "；role 是哪一边：asked 要他判的，compare 拿来比的（他标的相反），against 他另一处对不上的说法。放错边也算错"
     body = yaml.safe_dump(content, allow_unicode=True, sort_keys=False, width=1000).rstrip()
     return "\n".join([f"## {name}", mark(hold.stamp), "", f"（一份{what}，pattern {hold.pattern}）", "```yaml", body, "```", ""])
 

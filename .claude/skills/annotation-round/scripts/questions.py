@@ -26,23 +26,24 @@ path2_web/annotation/questions.py 的模块说明里;这里只是外壳。
   · --type 是一种选择题的来源(各是什么见 place --help 的 --type,TYPE_FROM)。题面分格,页面自上而下是:哪类题(照下面两边
     自动写)、--topic 一句关于哪件事、几条事实、--app 现状、--text 问话、--option 照先后两三个选项(键依次是 a、b、c;
     --recommendation 推荐的那个键)。--text 只写一句问话;他说过什么写成 --items 里的条,app 怎样写进 --app。
-    --items 是一份 YAML(一两条的可直接写成 '[{ref: f-pc-110}]'),每条写在哪边(role),页面在两边中间隔一行 VS:
+    --items 是一份 YAML(一两条的可直接写成 '[{ref: f-pc-110}]'),每条用 role 写在哪边,页面在两边中间隔一行 VS。三种样子:
+      他标了不该买、又标了该买,app 分不开(拿来比的例子写 compare;不写 role 就是要他判的 asked):
         - ref: f-pc-110            # 引他的哪条标注(反馈或样本编号);股票、日期、原话、他写的日子由脚本照标注抄
           text: 第 3 轮改过前后都买这 1 天   # 只属于这一条的一句事实(可不写)
-          quote: 下跌还没稳定      # 只引原话的一截(不写就引整条)
-        - ref: s-pc-7
-          role: compare            # 拿来比的例子,他标的相反(一只该买、一只不该买);不写就是要他判的(asked)
-        - source: 对话 2026-11-22「不算派发」   # 他在对话里说的;账本记着的写「账本 <pattern> <日期>「原话」」。逐字核;
-                                   # 特征定义里有这条出处的,照抄那一行
-          role: against            # 他另一处的说法,和要他判的对不上(同一件事说了两样)
-        - chart: AAPL 2024-05-10   # 他没标过的图;一段写「AAPL 2024-05-10～2024-05-20」
-        - text: 派发的定义把这三天列成「不算」的例图       # 不带股票的一句事实
-    compare 与 against 一道题只用一种。问的是一句话、一条规矩的,只写 source,不引股票。
+        - {ref: s-pc-7, role: compare}
+      他两处说法对不上(另一处写 against):
+        - {ref: f-pc-104, quote: 机构已经派发获利}      # quote 只引原话的一截(不写就引整条)
+        - {source: 对话 2026-11-22「不算派发」, role: against}   # 他在对话里说的;账本记着的写「账本 <pattern> <日期>
+                                   # 「原话」」。逐字核;特征定义里有这条出处的,照抄那一行
+        - {text: 派发的定义把这天列成「不算」的例图, role: against}   # 不带股票的一句事实
+      只问他一句话、一条规矩:只写 source,不引股票。
+    他没标过的图写 chart: AAPL 2024-05-10(一段写「AAPL 2024-05-10～2024-05-20」)。一道题里 compare 与 against 只用一种。
     他后来改了哪条标注(字、日期、挂的 node、拨的起止、正负,或删了),那一条页面上划掉;要他判的全改过,或对不上的那边全改过,
-    整道收走,下一轮定格时自动结束。答案只用在没过时的那几条上(answers 逐条写)。--text、--app 提到它们时写 {asked}(要他判的
-    几只)、{compare}(拿来比的几只)、{against},页面换成股票名、去掉他改过的,如:
+    整道收走,下一轮定格时自动结束。答案只用在没过时的那几条上(answers 逐条写)。引了股票的,--text
+    里必须写 {asked}(要他判的几只),有拿来比的还要 {compare}(against 那边的几只是 {against},可不写),--app 里提到也这么写,
+    页面换成股票名、去掉他改过的,如:
         --app '{asked}、{compare} 都买：企稳只看当天没创新平台以来的收盘新低'  --text '{asked} 比 {compare} 差在哪，才不该买？'
-    直接写股票和日期、不写这几个记号的不摆;
+    直接写股票和日期的不摆;
   · --type draft:起草题(写进定义之前摆给他看,他点「好」才写;模块说明「起草题」)。--draft 是一份 YAML:
         topic: 一句关于哪件事
         parts:                      # 同一次谈话里的几处合成一道题,每处改一个定义
@@ -104,7 +105,8 @@ def _parser() -> argparse.ArgumentParser:
     common.add_argument("--annotation-dir", help="标注目录(试跑用;缺省是配置里的)")
     ap = argparse.ArgumentParser(description="题与回答")
     sub = ap.add_subparsers(dest="cmd", required=True)
-    p = sub.add_parser("place", parents=[common], help="摆一道题")
+    p = sub.add_parser("place", parents=[common], help="摆一道题", formatter_class=argparse.RawDescriptionHelpFormatter,
+                       epilog=__doc__[__doc__.index("  · --type 是一种选择题的来源"):__doc__.index("  · --type draft:起草题")])
     p.add_argument("pattern")
     p.add_argument("--type", default="buy",
                    help="题型:buy(缺省,该不该买)、draft(起草题),或一种选择题的来源——"
@@ -117,15 +119,11 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("--about", help="该不该买:题问的是哪个毛病(一句白话)")
     p.add_argument("--topic", help="选择题:一句关于哪件事")
     p.add_argument("--option", action="append", help="选择题:一个选项(照先后给两三次,键依次是 a、b、c)")
-    p.add_argument("--text", help="该不该买:题干补一句;选择题(必有):只写最后那一句问话,以「？」结尾,提到几条时写 {asked}、"
-                        "{compare}、{against},页面换成股票名,如「{asked} 比 {compare} 差在哪，才不该买？」")
+    p.add_argument("--text", help="该不该买:题干补一句;选择题(必有):只写最后那一句问话,以「？」结尾,股票名写成 {asked}、"
+                        "{compare},如「{asked} 比 {compare} 差在哪，才不该买？」")
     p.add_argument("--app", help="选择题:app 现在怎样——这几处买不买、为什么分不开(带 --items 的必有;股票名同样写成 {asked} 这些)")
     p.add_argument("--items", metavar="YAML", 
-                   help="选择题:几条事实,一份 YAML 列表(文件,或直接写成 '[{ref: …}, …]')。每条写四种之一:ref(他的标注编号,股票、"
-                        "日期、原话由脚本照标注抄;可带 quote 只引一截)、chart(他没标过的图:「股票 日期」或「股票 起～止」)、source(他在"
-                        "对话里说的:「对话 <日期>「原话」」或「账本 <pattern> <日期>「原话」」)、只写 text(一句事实);ref、chart 也可带 "
-                        "text。role 写它在哪边:asked(要他判的,缺省)、compare(拿来比的例子,他标的相反)、against(他另一处的说法,和要他"
-                        "判的对不上);页面在两边中间隔一行 VS,并照它写明是哪类题。--transcript 也用来核 source")
+                   help="选择题:几条事实,一份 YAML 列表(文件,或直接写成 '[{ref: …}, …]');写法见末尾。--transcript 也用来核 source")
     p.add_argument("--draft", help="起草题:写着各处改动的 YAML(见上)")
     p.add_argument("--transcript", action="append", default=[], help="核对话出处的对话记录(可给几次;这次对话的自动带上)")
     p.add_argument("--mapping", action="append", default=[], metavar="PATTERN=FILE",
@@ -296,6 +294,7 @@ def _open_help(pattern: str, rows: list, gone: list, looks: dict) -> list[str]:
     old = [q["id"] for q in rows if q["type"] in TYPE_FROM and q["schema"] == 1]
     if old:
         out.append(f"题面没分格的旧题 {len(old)} 道（{'、'.join(old)}）：开轮出题时照新样子重摆（写法见 place --help，--topic 一字不差，"
+                   "旧题贴着图、新题没引股票的带 --symbol、--date，"
                    "他改过意思、问不着了的那条不放），再 uv run python .claude/skills/annotation-round/scripts/question_end.py "
                    f"replaced {pattern} <旧题号> --by <新题号>；引的他全改过、不用再问的，用 outdated {pattern} <旧题号> 结束。两轮之间不用动")
     split = [q["id"] for q in rows if "items" in q and any(x["outdated"] for x in looks[q["id"]])]
@@ -362,7 +361,7 @@ def _split(a, q: dict, cfg: dict) -> str:
         except (OSError, ValueError, yaml.YAMLError) as e:
             return f"--items 读不出（{e}）"
         q.update({k: v for k, v in (("items", items), ("words", words)) if v})
-        first = next((x for x in items if x["role"] == Q.ASKED), items[0] if items else None)
+        first = next((x for role in Q.JUDGED for x in items if x["role"] == role), None)
         if first and "symbol" not in q and "date" not in q:
             q.update(symbol=first["symbol"], date=first["start"])
     elif "symbol" in q or "date" in q:

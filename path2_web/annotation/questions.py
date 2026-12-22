@@ -51,7 +51,7 @@
     算见 path2_web/annotation/question_refs.py;
   · app:app 现在怎样,与为什么分不开(带 items 的必有);text:只有最后那一句问话。两样里提到几条时写 {asked}、{compare}、
     {against},显示时换成股票名、过时的不列(question_refs.filled、页面 annotate/questions.ts 的 filledText);
-  · 哪类题不存:页面照两边算(annotate/questions.ts 的 kindText),会话不用选,也就选不错。
+  · 哪类题不存:有两边的页面照两边算(annotate/questions.ts 的 kindText),会话不用选,也就选不错;只有一边的照 type 写。
   早先摆的(schema 为 1)没有这几格,题干是一整段字,照原样摆。
 - 起草题(draft):会话照他的原话起草的定义改动,他点「好」才经写定义脚本写进定义(spec §2.5;path2_web/annotation/
   draft.py)。topic:一句关于哪件事(如「你 12-14 说的『阶跃涨得特别猛的先站几天』写进定义」);parts:一处或几处
@@ -515,6 +515,8 @@ def _layout_problems(q: Mapping, out: list) -> None:
     if not must <= used or (used | set(re.findall(r"\{[^{}]*\}", q.get("app", "")))) - {PLACES[r] for r in stocks}:
         out.append(f"问话里要写 {'、'.join(sorted(must)) or '（没有）'} 代股票名(页面换成那一边的股票名、去掉他改过的),"
                    "问话和 app 里不写这几条没有的花括号")
+    if any(m in x for x in written_words({**q, "text": "", "app": ""}) for m in PLACES.values()):
+        out.append(f"{'、'.join(PLACES.values())} 只在问话和 app 里换成股票名,topic、选项和几条事实里不写")
 
 
 def _is_date(d) -> bool:

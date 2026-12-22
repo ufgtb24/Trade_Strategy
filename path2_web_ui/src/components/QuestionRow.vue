@@ -1,5 +1,5 @@
 <template>
-  <div lang="zh-CN" :class="['q', { current: isCurrent(q), done: !!saved }]" :data-testid="saved ? 'answered-row' : 'question-row'" :data-question="q.id"
+  <div :lang="isLaid(q) ? 'zh-CN' : undefined" :class="['q', { current: isCurrent(q), done: !!saved }]" :data-testid="saved ? 'answered-row' : 'question-row'" :data-question="q.id"
        :data-symbol="chart?.symbol" :data-date="chart?.date">
     <div class="head" :title="tipText(headTip(q))" @click="onHead(q)">
       <QuestionId :id="q.id" data-testid="question-id" />
@@ -30,11 +30,11 @@
         <QuestionFacts v-if="isLaid(q)" :question="q" :items="items" :context="wordsOf(q)" :stale="stale" :answered="!!saved" :all-outdated="allOutdated" />
         <div v-if="isLaid(q) && q.app" class="laid ruled">
           <span class="key" :title="tipText(APP_TIP)">app</span>
-          <ChartRefText class="ann-biz say" data-testid="question-app" :text="filledText(q.app, items)" :pattern="q.pattern" :context="wordsOf(q)" :stale="stale" />
+          <ChartRefText class="ann-biz say" data-testid="question-app" :text="filledText(q.app, items)" :pattern="q.pattern" :context="wordsOf(q)" />
         </div>
         <div :class="{ laid: isLaid(q), ruled: isLaid(q) }">
           <span v-if="isLaid(q)" class="key" :title="tipText(ASK_TIP)">ask</span>
-          <ChartRefText class="ann-biz say" data-testid="question-text" :text="filledText(q.text, items)" :pattern="q.pattern" :context="wordsOf(q)" :stale="stale" />
+          <ChartRefText class="ann-biz say" data-testid="question-text" :text="filledText(q.text, items)" :pattern="q.pattern" :context="wordsOf(q)" :stale="isLaid(q) ? [] : stale" />
         </div>
         <div v-if="!isLaid(q) && items.length" class="items" data-testid="question-items">
           <QuestionItem v-for="x in items" :key="`${x.role}/${x.ref}/${x.symbol}/${x.start}`" :item="x" :pattern="q.pattern" :answered="!!saved" :all-outdated="allOutdated" />
@@ -319,7 +319,7 @@ const OUTDATED_ALL_TIP = bi('outdated: after this question was put here you chan
                             + 'VS). You do not have to answer; if you do, annotation-round uses your answer unless it disagrees with what you say now',
                             'outdated：这道题摆出来以后，它问的 feedback 或 sample 你全改过了（或 VS 的一边全改过了）。可以不答；答了的话，回答照用，'
                             + '和你改后的对不上时以改后的为准')
-const KIND_TIP = bi('kind: what sort of question this is, worked out from what is below', 'kind：这是哪类题，照下面几条自动写的')
+const KIND_TIP = bi('kind: what sort of question this is', 'kind：这是哪类题')
 const APP_TIP = bi('app: what the app did here when this question was put here', 'app：摆这道题时，app 在这几处怎样')
 const ASK_TIP = bi('ask: what you are asked to decide', 'ask：要你定的事')
 /** 题引的标注里他后来改过的(没有为 null),与卡片上摆的几条。 */

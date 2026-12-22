@@ -3,7 +3,7 @@
     <div class="line">
       <ChartRefText data-testid="item-chart" :text="`${item.symbol} ${item.start}`" :pattern="pattern" :stale="item.outdated ? [item] : []" />
       <span v-if="item.end !== item.start" :class="['num', { gone: item.outdated }]">… {{ item.end }}</span>
-      <span v-if="item.was?.judgment && (!under || under === 'you')" class="key" data-testid="item-judgment" :title="tipText(JUDGMENT_TIP)">{{ item.was.judgment }}</span>
+      <span v-if="mark" class="key" data-testid="item-judgment" :title="tipText(JUDGMENT_TIP)">{{ mark }}</span>
       <span v-else-if="item.was && !under" class="key" data-testid="item-feedback" :title="tipText(FEEDBACK_TIP)">feedback</span>
       <button v-if="item.outdated" type="button" :class="['ann-btn', { on: open }]" data-testid="item-outdated" :data-open="String(open)"
               :title="tipText(outdatedTip)"
@@ -43,7 +43,7 @@
  * 「原来 → 现在」。没分条的旧题只列过时的,原话取摆题时的。
  */
 import { computed, ref } from 'vue'
-import type { DayLine, FactGroup, ItemState, RefSide } from '../annotate/questions'
+import { markOf, type DayLine, type FactGroup, type ItemState, type RefSide } from '../annotate/questions'
 import { bi, tipText } from '../i18n/tipText'
 import ChartRefText from './ChartRefText.vue'
 
@@ -52,7 +52,7 @@ const props = withDefaults(defineProps<{ item: ItemState; pattern: string; under
                            { answered: false, allOutdated: false })
 const open = ref(false)
 
-const JUDGMENT_TIP = bi('pos / neg: the sample you marked on this day', 'pos / neg：你在这天标的 sample')
+const JUDGMENT_TIP = bi('pos / neg: you marked this day as one to buy / not to buy', 'pos / neg：你在这天标了该买 / 不该买')
 const FEEDBACK_TIP = bi('feedback: one of your feedback; quote is what you wrote on it', 'feedback：你的一条 feedback；quote 是你在上面写的话')
 const QUOTE_TIP = bi('quote: your own words', 'quote：你的原话')
 const FACT_TIP = bi('fact: what annotation-round says about this one only', 'fact：annotation-round 只对这一条说的一句')
@@ -84,6 +84,9 @@ const outdatedTip = computed(() => (props.answered ? OUTDATED_ANSWERED_TIP : pro
   : props.allOutdated ? OUTDATED_ALL_TIP : OUTDATED_TIP))
 const wordsOf = (s?: RefSide): string => s?.lines.map(ln => ln.body).filter(Boolean).join('\n') ?? ''
 const quote = computed(() => props.item.quote ?? wordsOf(props.item.was))
+/** 该买 / 不该买:左边标签没写的样本,和没写字的反馈(光有股票和日子看不出他标的是什么)。 */
+const mark = computed(() => (props.under && props.under !== 'you' ? null
+  : props.item.was?.judgment ?? (props.under && !quote.value ? markOf(props.item) : null)))
 /** 两头的日期写成一段(同一天只写一个)。 */
 const spanOf = (a: string, b: string) => (a === b ? a : `${a} … ${b}`)
 /** 现象时段写成一段:标到买点当天的结尾留空。 */

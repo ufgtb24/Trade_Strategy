@@ -35,7 +35,7 @@
   他选的选项原文;
 - 待办:挂在原话、做什么点名的特征,与它管的那几条反馈点名的。待办盖不盖不按特征判(spec §2.4「不挂特征的」),
   列出来只为会话看得见;
-- 还摆着、没答的题:挂在题面(questions.written_words)点名的特征,与它问到的那几条反馈(backlog.covers 同一个认法)
+- 还摆着、没答的题:挂在题面(questions.written_words,与不带股票的几句原话)点名的特征,与它问到的那几条反馈(backlog.covers 同一个认法)
   点名的。题被他后来的话盖掉,会话要先找到它问的是哪一句;
 - skill 自己的(账本 by_session,不是他的话):条件挂在出自哪些特征(sources)、读哪个特征的条目(reads)、理由与读的
   pattern 定义原句点名的,以及由哪几条反馈推出(from)、那几条原话点名的;
@@ -233,7 +233,7 @@ def _object_fids(ctx: _Ctx, key: str, questions: Mapping) -> tuple:
 
 def _question_fids(ctx: _Ctx, q: Mapping) -> tuple:
     """一道题挂在哪:题面点名的,与它问到的那几条反馈(backlog.covers)点名的。"""
-    fids = ctx.text_fids(*written_words(q))
+    fids = ctx.text_fids(*written_words(q), *(w["quote"] for w in q.get("words") or () if "quote" in w))
     covered = tuple(fid for rid, fb in ctx.ranges.items() if covers(rid, fb, q) for fid in ctx.record_fids.get(rid, ()))
     return ctx.resolve((*fids, *covered))
 

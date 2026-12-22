@@ -81,10 +81,17 @@ describe('题引的几条', () => {
     expect((await row(null)).text('question-kind')).toBe('该买的和不该买的，app 分不开')
     expect((await row(null, { q: { ...Q, items: [CBUS], text: '{asked} 差在哪？', app: undefined } })).text('question-kind')).toBe('改了两轮还在买')
     const chart = { role: 'asked' as const, symbol: 'AAA', start: '2024-01-02', end: '2024-01-02' }
-    expect((await row(null, { q: { ...Q, items: [chart, KULR] } })).text('question-kind')).toBe('和标过的放在一起比')
+    expect((await row(null, { q: { ...Q, items: [chart, KULR] } })).text('question-kind')).toBe('放在一起比，差在哪')
     const { has } = await row(null, { q: PLAIN })
     expect([has('question-kind'), has('question-facts'), has('question-type')]).toEqual([false, false, true])
     expect((await row(null)).has('question-type')).toBe(false)                       // kind 写了哪类题,行头不再写题型
+  })
+
+  it('没写字的反馈放在「他说的」那一格:写出他标的是不该买;写了字的不写', async () => {
+    const mute: ItemState = { ...CYPH, quote: undefined, said: '2026-11-15', was: { ...CYPH.was!, lines: [] } }
+    const { w } = await row(null, { q: { ...Q, items: [{ ...CBUS, said: '2026-11-15' }, mute], text: '{asked} 差在哪？', app: '都买' } })
+    expect(w.findAll('[data-testid="question-item"]').map(x => x.find('[data-testid="item-judgment"]').exists())).toEqual([false, true])
+    expect(w.find('[data-testid="item-judgment"]').text()).toBe('neg')
   })
 
   it('改过的那条划掉,点 outdated 才写现在的样子;行头写过时几条;开着的题换到第一条有效的图', async () => {

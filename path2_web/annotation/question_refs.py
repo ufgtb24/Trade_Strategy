@@ -34,7 +34,7 @@ _recognised:题面里写着这条反馈的股票(或题就贴在这只股票上)
 到),不判,当没过时。
 
 题还摆不摆:问的事不在了(gone)就收走——要他判的那边全过时,或和它对不上的那边(against)全过时(两处已经不打架了);一边
-有一条没过时(没有标注可比的也算)就照摆。compare 的不算在内,旧样子的题不收。页面随时照现在的标注算;下一轮定格时由脚本给还收着的写结束记录(backlog.close_outdated),此后会话那一侧也不再当它摆着。
+有一条没过时(没有标注可比的原话、图也算,会话写的事实不算)就照摆。compare 的不算在内,旧样子的题不收。页面随时照现在的标注算;下一轮定格时由脚本给还收着的写结束记录(backlog.close_outdated),此后会话那一侧也不再当它摆着。
 """
 from __future__ import annotations
 
@@ -120,6 +120,13 @@ def _same_names(renames: Sequence[tuple]) -> list[tuple[str, str]]:
     return [(n, f"\x00{sorted(group).index(min(group[n]))}\x00") for n in sorted(group, key=len, reverse=True)]
 
 
+def _one_name(body: str, names: Sequence[tuple[str, str]]) -> str:
+    """一个特征叫过的几个名字换成同一个记号(names 是 _same_names 的结果)。"""
+    for name, mark in names:
+        body = body.replace(name, mark)
+    return body
+
+
 def differs(was: Mapping, now: Optional[Mapping], renames: Sequence[tuple] = ()) -> bool:
     """这条标注从 was 到 now 改没改过(模块说明「过时」);now 为 None 是删了、挪走了。"""
     if now is None:
@@ -127,9 +134,7 @@ def differs(was: Mapping, now: Optional[Mapping], renames: Sequence[tuple] = ())
     names = _same_names(renames)
 
     def words(body: str) -> str:
-        for name, mark in names:
-            body = body.replace(name, mark)
-        return "".join(body.split())
+        return "".join(_one_name(body, names).split())
 
     def content(s: Mapping) -> tuple:                    # 旧写法几行话在一个 body 里:拆开比
         return s["start"], s["end"], [s.get(k) for k in _MARKS], [
@@ -174,7 +179,7 @@ def look(q: Mapping, history: Mapping, until: Optional[str] = None) -> dict:
         now = _side_at(it["ref"], q["pattern"], history, by) if "ref" in it else None
         old = "ref" in it and differs(it["was"], now, history["renames"]) and _was_here(it, q["pattern"], history)
         out.append({**it, "outdated": old, **({"now": now} if old else {})})
-    lasting = {w["role"] for w in q.get("words") or ()} | {it["role"] for it in out if not it["outdated"]}
+    lasting = {w["role"] for w in q.get("words") or () if "quote" in w} | {it["role"] for it in out if not it["outdated"]}
     return {"items": out, "gone": is_split(q) and any(it["role"] in JUDGED and it["role"] not in lasting for it in out)}
 
 
@@ -240,9 +245,10 @@ def describe(it: Mapping) -> str:
 # ---------------------------------------------------------------- 写稿时备齐
 
 def _said(ref: str, quote: str, history: Mapping) -> str:
-    """他写下标注 ref 上这截原话的日子(本机日期):最早一版带着它的;没有原话的取第一版。"""
+    """他写下标注 ref 上这截原话的日子(本机日期):最早一版带着它的(给特征改名时页面换的字当同一个字);没有原话的取第一版。"""
+    words = lambda s: squeeze(_one_name(s, _same_names(history["renames"])))   # noqa: E731
     ts = next(ts for ts, v in history["records"][ref] if v is not None
-              and squeeze(quote) in squeeze("\n".join(ln["body"] for ln in side(v)["lines"])))
+              and words(quote) in words("\n".join(ln["body"] for ln in side(v)["lines"])))
     return dt.datetime.strptime(ts[:15], "%Y%m%dT%H%M%S").replace(tzinfo=dt.timezone.utc).astimezone().date().isoformat()
 
 

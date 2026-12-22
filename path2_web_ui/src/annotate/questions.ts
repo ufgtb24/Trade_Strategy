@@ -232,7 +232,7 @@ export const itemText = (x: QuestionItem): string =>
   `${itemWhere(x)}${x.quote ? `「${x.quote}」` : ''}${x.text ? ` ${x.text}` : ''}`
 
 /** 一条标的是该买还是不该买:样本的正负,反馈缺省是不该买;没有标注的为 null。 */
-const markOf = (x: QuestionItem): 'pos' | 'neg' | null => (x.was ? x.was.judgment ?? x.was.answer ?? 'neg' : null)
+export const markOf = (x: QuestionItem): 'pos' | 'neg' | null => (x.was ? x.was.judgment ?? x.was.answer ?? 'neg' : null)
 
 /** 题面里挨着的几条,左边共用一个标签:you 他说的(said 是哪天)、pos / neg 他标的该买 / 不该买、chart 他没标过的图、fact 会话
  *  写的一句事实。 */
@@ -259,9 +259,9 @@ export function sidesOf(q: ChoiceQuestion, items: readonly ItemState[]): FactGro
   }).filter(side => side.length)
 }
 
-/** 选择题是哪类题,照题面的两边算;只有一边的照题型(后端 CHOICE_TYPES)。 */
+/** 选择题是哪类题:有两边的照两边算,只有一边的照题型(后端 CHOICE_TYPES)。 */
 const KIND_OF: Record<ChoiceType, string> = {
-  reading: '你的话有两种读法，或没说到这种情形',
+  reading: '这种情形该怎样',
   supersession: '新话盖不盖旧话',
   granularity: '说的是一个特征，还是整天',
   placement: '这句话挂在哪',
@@ -270,7 +270,7 @@ const KIND_OF: Record<ChoiceType, string> = {
   orphan: '标了不该买，还没处理',
   escalation: '改了两轮还在买',
   deferral: '两次挪到下一轮',
-  chat: '对话里问过、还没答',
+  chat: '这种情形该怎样',
 }
 export function kindText(q: ChoiceQuestion): string {
   const on = (role: ItemRole) => [...(q.items ?? []), ...(q.words ?? [])].filter(x => x.role === role)
@@ -279,7 +279,7 @@ export function kindText(q: ChoiceQuestion): string {
   const marks = (role: ItemRole) => new Set((q.items ?? []).filter(x => x.role === role).map(markOf))
   const [a, b] = [marks('asked'), marks('compare')]
   return a.size === 1 && b.size === 1 && ![...a, ...b].includes(null) && ![...a].some(m => b.has(m))
-    ? '该买的和不该买的，app 分不开' : '和标过的放在一起比'
+    ? '该买的和不该买的，app 分不开' : '放在一起比，差在哪'
 }
 
 /** 对话里答过的题的键(questionKey):后端照账本对好(逐天题对他在对话里说过的那一天),页面不再判。 */

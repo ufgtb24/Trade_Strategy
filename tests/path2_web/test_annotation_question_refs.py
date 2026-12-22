@@ -189,6 +189,8 @@ def test_a_contradiction_is_gone_when_either_side_is():
     said = {"source": "对话 2026-11-22「不算派发」"}
     assert gone([{**said, "role": "against"}], "f-pc-3") is False
     assert gone([said], "f-pc-1", "f-pc-2") is False
+    fact = [{"text": "会话写的一句"}, {"text": "另一句", "role": "against"}]                # 会话写的事实不让题留着
+    assert [gone(fact, *x) for x in (("f-pc-1", "f-pc-2"), ("f-pc-3",))] == [True, True]
 
 
 def test_until_the_moment_he_answered():
@@ -220,6 +222,8 @@ def test_the_day_he_wrote_it():
             "s-pc-1": [(first, _smp())]})
     (a, b), _ = R.build([{"ref": "f-pc-1", "quote": "已经派发"}, {"ref": "s-pc-1"}], P, h)
     assert (a["said"], b["said"]) == (day(later), day(first))
+    renamed = _h({"f-pc-1": [(first, _fb("新平台很稳定")), (BEFORE, _fb("新平台很企稳"))]}, renames=[(BEFORE, "稳定", "企稳")])
+    assert R.build([{"ref": "f-pc-1"}], P, renamed)[0][0]["said"] == day(first)            # 改名时页面换的字不算重写
 
 
 @pytest.mark.parametrize("rows, why", [
@@ -265,6 +269,7 @@ def test_question_file_with_items(tmp_path):
     ({"text": "差在哪？"}, "问话里要写 {asked}"),
     ({"app": "{compare} 也买"}, "不写这几条没有的花括号"),
     ({"items": [], "words": [{"role": "against", "text": "一句"}]}, "至少一条是要他判的"),
+    ({"topic": "{asked} 还在买"}, "topic、选项和几条事实里不写"),
     ({"words": [{"role": "against", "text": "一句"}, {"role": "compare", "text": "一句"}]}, "另一边只有一种"),
 ])
 def test_what_the_layout_asks_for(extra, why):
@@ -506,6 +511,25 @@ def test_cli_words_already_kept_in_a_definition_need_no_other_proof(desk):
     assert code == 0 and "对不上的 2026-11-22「CBUS 那天不算派发」" in out and "app「都在买」" in out
     q, = desk.questions()
     assert q["words"] == [{"role": "against", "quote": "CBUS 那天不算派发", "source": src, "said": "2026-11-22"}]
+
+
+def test_cli_help_shows_items_that_can_be_placed(desk, capsys):
+    """place --help 末尾的写法例子照抄就摆得上(换成这里有的标注)。"""
+    with pytest.raises(SystemExit):
+        _cli().main(["place", "--help"])
+    out = capsys.readouterr().out
+    assert "三种样子" in out and "{ref: s-pc-7, role: compare}" in out and "必须写 {asked}" in out
+    rows = "[{ref: f-pc-1, quote: 没有真的稳定}, {ref: f-pc-2, role: against}, {text: 定义把这天列成「不算」的例图, role: against}]"
+    assert desk.place("--items", rows, text="{asked} 还作不作数？")[0] == 0
+
+
+def test_cli_a_question_without_his_stock_is_not_pinned_to_the_example(desk):
+    """要他判的只是一句话、拿来比的才有股票:题不贴到例子那张图上。"""
+    src = "对话 2026-11-22「刚止跌的不算稳」"
+    store.append_batch(desk.cfg, [{"kind": "feature", "id": "w-pc-1", "base": None, "value": {
+        "id": "w-pc-1", "name": "稳定", "definition": f"站住了。\n  出处：{src}"}}])
+    assert desk.place("--items", f"[{{source: {src}}}, {{ref: s-pc-3, role: compare}}]", text="{compare} 照这句算不算稳？")[0] == 0
+    assert "symbol" not in desk.questions()[0]
 
 
 def test_cli_dropped_answer_is_used_nowhere(desk):
