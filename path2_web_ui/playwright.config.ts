@@ -17,6 +17,8 @@ import { KEEP_DAYS, pruneOld, removeIfPassed } from './e2e/runOutputs'
  */
 
 process.env.PLAYWRIGHT_HTML_OUTPUT_DIR ??= reportDir
+// 总闸:测试与截图工具起的后端、会话侧命令弹不出真的维修窗口、发不出真的桌面提醒(同 tests/conftest.py)
+process.env.ANNOTATION_FIX_BIN ??= '/nonexistent/测试里没有真的'
 
 // 只在主进程里收输出目录(配置文件也会在每个 worker 里求值)
 if (process.env.TEST_WORKER_INDEX === undefined) {

@@ -276,7 +276,7 @@ describe('页头 · 流程面板', () => {
       .toEqual(['noted as: 现在我该干啥\ncost: 多问一句', 'cost: not recorded'])
     setTipLang('zh')
     await flushPromises()
-    expect(todo()[1]).toBe('answer：有不止一种改法。到「修标注工具」窗口里说你要哪种')
+    expect(todo()[1]).toBe('answer：有不止一种改法，等你定。到「修标注工具」窗口里说要哪种')
     setTipLang('en')
     w.unmount()
     setActivePinia(createPinia())
