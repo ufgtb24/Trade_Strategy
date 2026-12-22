@@ -205,8 +205,7 @@ describe('FeedbackPanel · 样子', () => {
     expect(ways()).toEqual([
       'click its node; leave the dates that show up alone (mostly a where)',
       'click both nodes onto one line (mostly the relation between them)',
-      'click its node, then move the date that shows up (the detector; read what that date says first: an end that follows the '
-        + 'buy point means something else)',
+      'click its node, then move the date that shows up (the detector)',
       'click its node, then deny (the detector)',
       '+stretch, then drag those days; if they all lie in one segment you may put its node on too',
       'node or no node, both fine; you cannot tell which',

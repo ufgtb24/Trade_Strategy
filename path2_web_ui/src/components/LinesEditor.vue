@@ -548,12 +548,6 @@ const SHOW_OFF_HINT = bi("dates: show this block's dates again (they are only hi
 /** 拨一头日期是在说什么(feedback、positive sample、cut 面板共用) */
 const DIAL_SAYS = bi('moved: the app cut this end wrong, it should be on your day; left alone: nothing said about it (no need to agree on purpose)',
   '拨了：说 app 把这一头切错了，该在你拨到的那天；不动：没表态（也不用特意 agree）')
-/** 结束那一头在见到的各段里不止一个日子时补的一句。前端认不出这一头是 app 按形状切的还是跟着 buy point 走的(同一次阶跃在
- *  几个 hit 里终点也会差几天),所以只写「如果」;怎么读见 annotation-round 的 references/line-heads.md 第 4 节 */
-const END_FOLLOWS_SAYS = bi('this end differs across the hits here. If it simply follows the buy point (the later the buy, the later it '
-  + 'is), moving it to an earlier day says the segment is over on that day, not that the app cut it wrong',
-  '这一头在这里的几个 hit 里不同天。如果它本来就跟着 buy point 走（买得越晚它越晚），拨到更早的一天说的是这一段到那天就结束了，'
-  + '不算说 app 切错')
 const DIAL_HOW = bi(`click a date, then wheel or ↑ / ↓ to move it one bar (Shift: ${SHIFT_STEP}); `
   + "Space: the app cuts this end right (agree); Backspace: take it back to the app's day",
   `点一下日期，再滚轮或 ↑ / ↓ 拨一根（Shift：一次 ${SHIFT_STEP} 根）；Space：app 这一头切得对（agree）；`
@@ -651,8 +645,7 @@ function dateTitle(b: AnnLineNode, h: HeadView, which: HeadEnd): Bi {
         : bi(`${name}: ${e.app}, cut by app ${b.ver}`, `${name}：${e.app}，app ${b.ver} 切的`)
   if (h.buy) return biJoin([now, BUY_HINT], '\n')
   if (h.deny || !h.dialable) return biJoin([now, h.deny ? DENIED_HINT : NOT_RUN_HINT], '\n')
-  const follows = which === 'end' && new Set(b.seen.map(s => s[1])).size > 1
-  return biJoin([now, DIAL_SAYS, follows ? END_FOLLOWS_SAYS : null, DIAL_HOW], '\n')
+  return biJoin([now, DIAL_SAYS, DIAL_HOW], '\n')
 }
 /** ×n 的悬停 */
 function groupsTitle(node: string, h: HeadView): Bi {
