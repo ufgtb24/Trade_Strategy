@@ -319,7 +319,7 @@ def _show(a, main: Path, rounds: Path, machine: str) -> int:
     print(f"**{len(ids)} 处改好了，{look}。**{rest}\n"
           "网页上还是旧的：你回了「好」、测试也过了，我就换上。")
     for n, name in enumerate(names, 1):
-        print(f"{n}. {name}。换上后，<现在是什么样>。<图，或消息原文>")
+        print(f"{n}. {name}。换上后，<现在是什么样>。<它那张图的链接，或消息原文>")
     later = [i for br, xs in on.items() if open_now(rounds) and _beyond_page(main, br) for i in xs if i in ids]
     if later:
         print(f"第 {'、'.join(str(ids.index(i) + 1) for i in later)} 处还改了出题的规矩，要等这一轮的新版 app 交给你以后才换；"
