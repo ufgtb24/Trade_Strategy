@@ -261,7 +261,7 @@ describe('页头 · 流程面板', () => {
     expect(source.attributes('title')).toMatch(/^spotted：你没说它是毛病/)
   })
 
-  it('tool_noted 里问过他、他还没应的(aside):行首写 not_fixing,悬停写你说要修才修,仍算在条数里;节名的悬停写有几处', async () => {
+  it('tool_noted 里先不修的(aside:他说了不急,或问过他没应):行首写 not_fixing,悬停写你说要修才修,仍算在条数里;节名的悬停写有几处', async () => {
     const w = await mountIt(atLook, { fixes: { fixing: 2, waiting: 0 }, fix_items: {
       fixing: [item('said', '日期拨不过去'), { ...item('said', '这个以后再说吧'), aside: true }], waiting: [] } })
     const head = () => w.get('[data-testid="flow-noted"]').attributes('title')
@@ -272,10 +272,10 @@ describe('页头 · 流程面板', () => {
     expect(w.get('[data-testid="flow-aside-todo"]').text()).toBe(tipText(ASIDE_TIP))
     const words = () => w.findAll('[data-testid="flow-noted-item"] .key').map((x: any) => x.attributes('title'))
     expect(words()[0]).toMatch(/^said: /)
-    expect(words()[1]).toMatch(/^not_fixing: nobody is fixing this one\. You were asked/)
+    expect(words()[1]).toMatch(/^not_fixing: nobody is fixing this one; it gets fixed only when you say so\./)
     setTipLang('zh')
     await flushPromises()
-    expect(words()[1]).toBe('not_fixing：这处没在修。以前问过你要不要修，你还没说要；想修，在标注对话里说一声就去修')
+    expect(words()[1]).toBe('not_fixing：这处没在修，你说要修才修。想修，在标注对话里说一声就去修')
     expect(head()).toBe('tool_noted：记下、还没修好的标注工具毛病。not_fixing 的 1 处没在修，你说一声才修；别的现在不用你做什么。'
                         + '又碰到哪里不对，在标注对话里直接说就行')
   })

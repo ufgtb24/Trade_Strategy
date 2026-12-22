@@ -145,7 +145,7 @@ export interface FixItem {
   quote?: string | null
   /** 让他多花了什么;没写为 null */
   cost: string | null
-  /** 问过他要不要修、他还没应(或说了不急):没在修,他说要修才修。只有 fixing 里的会带;仍算在 tool_noted 的条数里 */
+  /** 先不修的(他说了不急,或问过他、他还没应):没在修,他说要修才修。只有 fixing 里的会带;仍算在 tool_noted 的条数里 */
   aside?: boolean
 }
 /** 等他做什么:look 改好了等他看图,answer 有不止一种改法等他定 */
@@ -174,11 +174,11 @@ export function fixItemTip(x: FixItem): Bi {
                  x.cost ? bi(`cost: ${x.cost}`, `代价：${x.cost}`) : bi('cost: not recorded', '代价：没记')])
 }
 
-/** 问过他、他还没应的(FixItem.aside)在行首写的词,代替来源:不标出来,会以为已经有人在修。 */
+/** 先不修的(FixItem.aside:他说了不急,或问过他、他还没应)在行首写的词,代替来源:不标出来,会以为已经有人在修。 */
 export const ASIDE_WORD = 'not_fixing'
-export const ASIDE_TIP = bi('not_fixing: nobody is fixing this one. You were asked whether to fix it and have not said yes; to have it '
-                            + 'fixed, say so in the annotation session',
-                            'not_fixing：这处没在修。以前问过你要不要修，你还没说要；想修，在标注对话里说一声就去修')
+export const ASIDE_TIP = bi('not_fixing: nobody is fixing this one; it gets fixed only when you say so. To have it fixed, say so in the '
+                            + 'annotation session',
+                            'not_fixing：这处没在修，你说要修才修。想修，在标注对话里说一声就去修')
 
 /** tool_noted 的悬停(导航与面板 tool_noted 节共用):里面有他说了才修的,写有几处。 */
 export function notedTip(items: readonly FixItem[]): Bi {
