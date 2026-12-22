@@ -18,18 +18,15 @@
     </div>
 
     <div v-if="isCurrent(q)" class="card" data-testid="question-card">
-      <div v-if="items.length && !isChoice(q)" class="items" data-testid="question-items">
-        <QuestionItem v-for="(x, i) in items" :key="i" :item="x" :pattern="q.pattern" :answered="!!saved" :all-outdated="allOutdated" />
-      </div>
       <template v-if="isChoice(q)">
         <div class="kv">
           <span class="key" :title="tipText(TOPIC_TIP)">topic</span>
           <ChartRefText class="ann-biz say" data-testid="question-topic" :text="q.topic" :pattern="q.pattern" :context="wordsOf(q)" :stale="stale" />
         </div>
+        <ChartRefText class="ann-biz say" data-testid="question-text" :text="questionText(q, items)" :pattern="q.pattern" :context="wordsOf(q)" :stale="stale" />
         <div v-if="items.length" class="items" data-testid="question-items">
           <QuestionItem v-for="(x, i) in items" :key="i" :item="x" :pattern="q.pattern" :answered="!!saved" :all-outdated="allOutdated" />
         </div>
-        <ChartRefText class="ann-biz say" data-testid="question-text" :text="q.text" :pattern="q.pattern" :context="wordsOf(q)" :stale="stale" />
         <div class="opts">
           <button v-for="o in optionOrder(q)" :key="o.key" type="button"
                   :class="['ann-btn', 'word', 'opt', { on: qs.draft.choice === 'option' && qs.draft.option === o.key }]"
@@ -114,6 +111,9 @@
           <span class="chip" :title="tipText(FEATURE_TIP)">{{ w.name }}</span>
           <ChartRefText class="ann-biz say" data-testid="day-feature-definition" :text="w.definition || '—'" :pattern="q.pattern" />
         </div>
+        <div v-if="items.length" class="items" data-testid="question-items">
+          <QuestionItem v-for="(x, i) in items" :key="i" :item="x" :pattern="q.pattern" :answered="!!saved" :all-outdated="allOutdated" />
+        </div>
         <div class="row">
           <button v-for="c in DAY_CHOICES" :key="c" type="button" :class="['ann-btn', { on: qs.draft.choice === c }]"
                   :data-testid="`question-choice-${c}`" :disabled="blocked(c)" :title="tipText(choiceTip(c))"
@@ -132,6 +132,9 @@
           <ChartRefText class="ann-biz say" data-testid="question-about" :text="q.about" :pattern="q.pattern" :context="wordsOf(q)" :stale="stale" />
         </div>
 
+        <div v-if="items.length" class="items" data-testid="question-items">
+          <QuestionItem v-for="(x, i) in items" :key="i" :item="x" :pattern="q.pattern" :answered="!!saved" :all-outdated="allOutdated" />
+        </div>
         <div class="row">
           <button v-for="c in choiceOrder(q)" :key="c" type="button" :class="['ann-btn', { on: qs.draft.choice === c }]"
                   :data-testid="`question-choice-${c}`" :disabled="blocked(c)" :title="tipText(choiceTip(c))"
@@ -197,7 +200,7 @@
  * annotate/questions.ts)。
  * - 行头:题号(点一下复制,components/QuestionId.vue)、股票、题问的那天(不带图的没有这两样)、pattern、题型,选择题再跟一句
  *   关于哪件事(题开着时这句只在答题那一格里显示整句,行头不重复);答过的题另跟他答的(选项原文或答法);
- * - 题引的每只股票、每条标注一条一条列(components/QuestionItem.vue),排在关于哪件事与题干之间;早先摆的题没分条,股票和原话在
+ * - 题引的每只股票、每条标注一条一条列(components/QuestionItem.vue),排在题干后面;题干里写着哪几只;早先摆的题没分条,股票和原话在
  *   题干里。他后来改过、删过引的标注的:那一条划掉(没分条的只列过时的那几条,题干里指到它们的日期也划掉),行头标 outdated
  *   (问到不止一条的带过时几条;答过的题不标);贴着的图过时了、还有别的有效的,点开落到第一条有效的;
  * - 点行头:贴着图的落到那张图(compare、当前日竖线停在那天),行下面摆开答题的那一格。
@@ -224,7 +227,7 @@ import { computed, toRef } from 'vue'
 import { counted, mentions } from '../annotate/mentions'
 import {
   DAY_CHOICES, DRAFT_CHOICES, addedSegs, choiceOrder, draftRows, isChoice, isDay, isDraft, itemText, itemsOf, landingOf, optionOrder,
-  optionText, shownRecommendation, type AnswerProblem, type DayLine, type DraftPart, type Question,
+  optionText, questionText, shownRecommendation, type AnswerProblem, type DayLine, type DraftPart, type Question,
   type QuestionChoice, type SavedAnswer,
 } from '../annotate/questions'
 import { useAnnotationStore } from '../stores/annotation'

@@ -329,7 +329,7 @@ def test_cli_choice_questions(tmp_path, capsys):
     choice = ["--topic", "你 11-17 说的「上方有前高」", "--text", "前高按哪段看？",
               "--option", "按阶跃冲高时看", "--option", "按之前的下跌横盘里看"]
     assert cli_place(cli.main, ["place", "new_step", "--type", "reading", *choice, "--recommendation", "a", *base[:2]], rounds, tmp_path) == 0
-    assert cli_place(cli.main, ["place", "new_step", "--type", "chat", *choice, "--recommendation", "b", "--items",
+    assert cli_place(cli.main, ["place", "new_step", "--type", "chat", *choice, "--text", "{asked} 的前高按哪段看？", "--recommendation", "b", "--items",
                      "[{chart: AAPL 2024-03-08}]", "--rank", "2", *base], rounds, tmp_path) == 0
     out = capsys.readouterr().out
     assert f"摆好了：q-{me}-1  读法  不带图  rank 1  关于「你 11-17 说的「上方有前高」」  「前高按哪段看？」  " \

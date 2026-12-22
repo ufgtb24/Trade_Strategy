@@ -40,7 +40,7 @@ from typing import Mapping, Optional, Sequence
 
 from path2_web.annotation import store
 from path2_web.annotation.heads import agrees, block_cut, cut_form, record_day
-from path2_web.annotation.questions import ASKED, COMPARE, DAY, DRAFT, ITEM_ROLES, Refused
+from path2_web.annotation.questions import ASKED, COMPARE, DAY, DRAFT, ITEM_ROLES, PLACES, Refused
 from path2_web.annotation.skill_days import lines_of
 from path2_web.annotation.verbatim import squeeze
 
@@ -184,6 +184,23 @@ def waiting(questions: Sequence[Mapping], history: Mapping) -> tuple[list, list]
     """没答的题分成 (页面上还摆着的, 收走的)(先后照给的)。questions 是 questions.unanswered 的结果。"""
     gone = [q for q in questions if look(q, history)["gone"]]
     return [q for q in questions if q not in gone], gone
+
+
+def filled(q: Mapping, items: Optional[Sequence[Mapping]] = None) -> str:
+    """题干给人看的样子:{asked}、{compare} 换成那几条的股票名(同一只股票有几条的带日子)。items 是 look 的 items:过时的
+    不列,全过时的照列;不给就当都有效。没分条的题照原样。"""
+    if "items" not in q:
+        return q.get("text") or ""
+    rows = [{"outdated": False, **x} for x in (q["items"] if items is None else items)]
+
+    def names(role: str) -> str:
+        mine = [x for x in rows if x["role"] == role]
+        left = [x for x in mine if not x["outdated"]] or mine
+        return "、".join(dict.fromkeys(where(x) if sum(y["symbol"] == x["symbol"] for y in rows) > 1 else x["symbol"] for x in left))
+    text = q["text"]
+    for role, mark in PLACES.items():
+        text = text.replace(mark, names(role))
+    return text
 
 
 def where(it: Mapping) -> str:

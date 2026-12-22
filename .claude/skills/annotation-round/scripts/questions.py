@@ -34,7 +34,10 @@ path2_web/annotation/questions.py 的模块说明里;这里只是外壳。
           role: compare            # 拿来比的(如他的正样本);不写就是要他判的(asked)
         - chart: KULR 2022-11-25   # 他没标过的图:「股票 日期」或「股票 起～止」
     他后来改了哪条标注(字、日期、挂的 node、拨的起止、正负,或删了),那一条页面上划掉;要他判的全改过,整道收走,下一轮
-    定格时自动结束。答案只用在没过时的那几条上(answers 逐条写)。题干只写几条公共的背景和问法,写着股票和日期的不摆;
+    定格时自动结束。答案只用在没过时的那几条上(answers 逐条写)。题干里提到它们时写 {asked}(要他判的几只)、{compare}(拿来
+    比的几只),页面换成股票名、去掉他改过的;每一边他标的是该买还是不该买、app 现在买不买、要他说什么,都写出来,如:
+        {asked} 你标了不该买，app 还在买；{compare} 你标了该买，app 也在买。{asked} 和 {compare} 差在哪，才不该买？
+    直接写股票和日期、不写这两个记号的不摆;
   · --type draft:起草题(写进定义之前摆给他看,他点「好」才写;模块说明「起草题」)。--draft 是一份 YAML:
         topic: 一句关于哪件事
         parts:                      # 同一次谈话里的几处合成一道题,每处改一个定义
@@ -113,7 +116,9 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("--items", metavar="YAML", 
                    help="选择题:题引的几条,一份 YAML 列表(文件,或直接写成 '[{ref: …}, …]'),一只股票、一条标注写一条。每条写 ref(标注编号,股票、日期、原话由脚本照"
                         "标注抄)或 chart(他没标过的图:「股票 日期」或「股票 起～止」);可带 quote(只引原话的一截)、"
-                        "text(只属于这一条的一句事实)、role: compare(拿来比的,如他的正样本;不写就是要他判的)")
+                        "text(只属于这一条的一句事实)、role: compare(拿来比的,如他的正样本;不写就是要他判的)。--text 里提到它们写 "
+                        "{asked}(要他判的几只)、{compare}(拿来比的几只),页面换成股票名;并写清每一边他标的是该买还是不该买、app 现在买不买、"
+                        "要他说什么,如「{asked} 你标了不该买，app 还在买；{compare} 你标了该买，app 也在买。差在哪，{asked} 才不该买？」")
     p.add_argument("--draft", help="起草题:写着各处改动的 YAML(见上)")
     p.add_argument("--transcript", action="append", default=[], help="起草题:核对话出处的对话记录(可给几次)")
     p.add_argument("--mapping", action="append", default=[], metavar="PATTERN=FILE",
@@ -166,11 +171,12 @@ def _show(q: dict) -> str:
         bits += [f"{'pattern' if p['target'] == 'pattern' else '特征'}「{p['name']}」{len(p['pieces'])} 处改动"
                  for p in q["parts"]]
     else:
+        from path2_web.annotation.question_refs import filled
         from path2_web.annotation.store import OPTION_KEYS
         bits.append(f"关于「{q['topic']}」")
         bits += [("拿来比的 " if x["role"] != Q_ASKED else "") + _ref(x) + (f"「{x['quote']}」" if x.get("quote") else "")
                  + (f"（{x['text']}）" if x.get("text") else "") for x in q.get("items") or ()]
-        bits.append(f"「{q['text']}」")
+        bits.append(f"「{filled(q)}」")
         bits += [f"{k}「{o}」" + ("（推荐）" if k == q["recommendation"] else "")
                  for k, o in zip(OPTION_KEYS, q["options"])]
     return "  ".join(bits)
@@ -344,7 +350,7 @@ def _split(a, q: dict, cfg: dict) -> str:
     elif "symbol" in q or "date" in q:
         return "贴着图的选择题要分条：引的每只股票、每条标注各写一条，用 --items 给（写法见 --help）"
     m = _CHART.search(q.get("text") or "")
-    return f"题干里写着「{m.group()}」：股票和日期写进 --items 的那一条，题干只留几条公共的背景和问法" if m else ""
+    return f"题干里写着「{m.group()}」：股票和日期写进 --items 的那一条，题干里用 {{asked}}、{{compare}} 代股票名" if m else ""
 
 
 def _reminders(a, q: dict, cfg: dict) -> list[str]:
@@ -370,10 +376,11 @@ def _reminders(a, q: dict, cfg: dict) -> list[str]:
         out.append("这几条他写的话不一样：说的不是同一个毛病，就分开各摆一道。并在一起的，选项管不到每一条")
     words = "\n".join([q["topic"], q["text"], *q["options"]])
     if m := _COUNTED.search(words):
-        out.append(f"写着「{m.group()}」：他改掉一条，数就对不上了，换成「还有效的几处」这种不带数的")
+        out.append(f"写着「{m.group()}」：他改掉一条，数就对不上了，也看不出是哪几只，题干里换成 {{asked}}")
     named = sorted(s for s in {x["symbol"] for x in q["items"]} if re.search(rf"(?<![A-Za-z]){re.escape(s)}(?![A-Za-z])", words))
     if named:
-        out.append(f"几条以外的字里提到 {'、'.join(named)}：那条过时了这句还留着，只说它的话挪进它那一条的 text")
+        out.append(f"几条以外的字里直接写了 {'、'.join(named)}：那条过时了这句还留着。题干里写 {{asked}}、{{compare}}，只说它的话挪进它"
+                   "那一条的 text")
     return out
 
 

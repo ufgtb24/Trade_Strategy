@@ -45,8 +45,9 @@
   第一」;页面上它排第一、标 rec);symbol、date:贴着的那张图(两个都带或都不带;带了页面上点开落到那张图的 compare、
   当前日竖线停在那天,不带就只答不落图)。选择题没有「不是这个毛病」(other):那是「该不该买」的题专有的。
   items:题引的每只股票、每条标注各一条(他 2026-12-22 定:分条摆,不混成一大段;他改过哪条就标过时,要他判的全过时就
-  收走,答案只用在没过时的上),一条的字段、过时怎么算见 path2_web/annotation/question_refs.py;text 就只写几条公共的
-  背景与问法,不写股票和日期。早先摆的没有 items,题干是一整段字。
+  收走,答案只用在没过时的上),一条的字段、过时怎么算见 path2_web/annotation/question_refs.py。text 写几条公共的背景与
+  问法,提到它们时写 {asked}(要他判的几只)、{compare}(拿来比的几只),显示时换成股票名、过时的不列(question_refs.filled、
+  页面 annotate/questions.ts 的 questionText):他读题干就知道谁是谁(他 2026-12-22 定)。早先摆的没有 items,题干是一整段字。
 - 起草题(draft):会话照他的原话起草的定义改动,他点「好」才经写定义脚本写进定义(spec §2.5;path2_web/annotation/
   draft.py)。topic:一句关于哪件事(如「你 12-14 说的『阶跃涨得特别猛的先站几天』写进定义」);parts:一处或几处
   (同一次谈话里的几处合成一道题),每处改一个 pattern 定义或一个特征定义,形状见 draft.py「一处(part)存成什么」:
@@ -151,6 +152,7 @@ SCHEMA = 1
 SPLIT_SCHEMA = 2                               # 题面分了条(带 items)的选择题
 ASKED, COMPARE = "asked", "compare"            # 一条是要他判的,还是拿来比的
 ITEM_ROLES = (ASKED, COMPARE)
+PLACES = {r: f"{{{r}}}" for r in ITEM_ROLES}     # 题干里代股票名的两个记号
 _ITEM_KEYS = (("role", "symbol", "start", "end"), ("ref", "quote", "text", "was"))
 DIR_NAME = "questions"
 SUFFIX = ".json"
@@ -451,6 +453,8 @@ def _choice_problems(q: Mapping, out: list) -> None:
         _chart_problems(q, out)
     if "items" in q:
         _item_problems(q["items"], out)
+        if not out:
+            _naming_problems(q, out)
 
 
 # check: form
@@ -471,6 +475,15 @@ def _item_problems(items, out: list) -> None:
             out.append(f"items 第 {i} 条的 ref 与 was 要一起带,ref、quote、text 应为非空字符串")
     if not any(x.get("role") == ASKED for x in items):
         out.append("items 里至少一条是要他判的(role: asked)")
+
+
+# check: form
+def _naming_problems(q: Mapping, out: list) -> None:
+    """分了条的题,题干里要写明问的是哪几只、拿哪几只来比(PLACES 的两个记号)。"""
+    want = {PLACES[x["role"]] for x in q["items"]}
+    if set(re.findall(r"\{[^{}]*\}", q["text"])) != want:
+        out.append(f"题干里要写 {'、'.join(sorted(want))} 代股票名({PLACES[ASKED]} 是要他判的几只,{PLACES[COMPARE]} 是拿来比的几只,"
+                   "页面换成股票名、去掉他改过的),不写别的花括号;并写清每一边他标的是该买还是不该买、app 现在买不买、要他说什么")
 
 
 def _is_date(d) -> bool:

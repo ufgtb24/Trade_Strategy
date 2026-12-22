@@ -42,7 +42,7 @@ async function say(i: number, note: string) {
 }
 function place(topic: string, items: string): string {
   const out = python(join(REPO, 'path2_web_ui/e2e/factchecked.py'), 'questions.py', 'place', PATTERN, '--type', 'escalation',
-                     '--topic', topic, '--text', '还有效的几处，和你的正样本差在哪？', '--option', '差在幅度', '--option', '差在天数',
+                     '--topic', topic, '--text', items.includes('compare') ? '{asked} 不该买，{compare} 该买，差在哪？' : '{asked} 差在哪？', '--option', '差在幅度', '--option', '差在天数',
                      '--recommendation', 'a', '--items', items)
   return /摆好了：(q-\S+)/.exec(out)![1]
 }

@@ -798,7 +798,7 @@ def test_questions_route_lists_outdated(snapshot, adir, tmp_path):
         now=dt.datetime(year, 1, 1, tzinfo=dt.timezone.utc))
     write(None, 2026)
     ask = lambda rows: placed(rounds, "p", {   # noqa: E731
-        "type": "escalation", "topic": "还在买", "text": "差在哪？", "options": ["甲", "乙"], "recommendation": "a",
+        "type": "escalation", "topic": "还在买", "text": "{asked} 差在哪？", "options": ["甲", "乙"], "recommendation": "a",
         "symbol": "AAA", "date": "2025-12-03", "items": R.build(rows, "p", store.record_history(cfg))}, machine="pc")
     whole, part = ask([{"ref": "f-pc-1"}]), ask([{"ref": "f-pc-1"}, {"chart": "AAA 2025-12-04"}])
     ask([{"chart": "AAA 2025-12-05"}])

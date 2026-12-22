@@ -196,7 +196,8 @@ def _items_q(env, *rows, **extra) -> dict:
     """一道分了条的题(照现在的标注备齐)的字段。"""
     from path2_web.annotation import question_refs as QR
     items = QR.build(list(rows), P, store.record_history(env.cfg))
-    return _reading_q(items=items, symbol=items[0]["symbol"], date=items[0]["start"], **extra)
+    text = "{asked} 和 {compare} 差在哪?" if any(x["role"] == "compare" for x in items) else "{asked} 差在哪?"
+    return _reading_q(items=items, symbol=items[0]["symbol"], date=items[0]["start"], text=text, **extra)
 
 
 def _edit(env, oid: str, *, now=None, **changes) -> None:

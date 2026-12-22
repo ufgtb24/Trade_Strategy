@@ -4,6 +4,7 @@
       <ChartRefText data-testid="item-chart" :text="`${item.symbol} ${item.start}`" :pattern="pattern" :stale="item.outdated ? [item] : []" />
       <span v-if="item.end !== item.start" :class="['num', { gone: item.outdated }]">… {{ item.end }}</span>
       <span v-if="item.was?.judgment" class="key" data-testid="item-judgment" :title="tipText(JUDGMENT_TIP)">{{ item.was.judgment }}</span>
+      <span v-else-if="item.was" class="key" data-testid="item-feedback" :title="tipText(FEEDBACK_TIP)">feedback</span>
       <span v-if="item.role === 'compare'" class="key" data-testid="item-compare" :title="tipText(COMPARE_TIP)">compare</span>
       <button v-if="item.outdated" type="button" :class="['ann-btn', { on: open }]" data-testid="item-outdated" :data-open="String(open)"
               :title="tipText(outdatedTip)"
@@ -52,6 +53,7 @@ const props = withDefaults(defineProps<{ item: ItemState; pattern: string; answe
 const open = ref(false)
 
 const JUDGMENT_TIP = bi('pos / neg: the sample you marked on this day', 'pos / neg：你在这天标的 sample')
+const FEEDBACK_TIP = bi('feedback: one of your feedback; quote is what you wrote on it', 'feedback：你的一条 feedback；quote 是你在上面写的话')
 const COMPARE_TIP = bi('compare: only here to compare with; the question does not ask you to judge it', 'compare：只是拿来比的，这道题不问它')
 const QUOTE_TIP = bi('quote: your own words', 'quote：你的原话')
 const FACT_TIP = bi('fact: what annotation-round says about this one only', 'fact：annotation-round 只对这一条说的一句')

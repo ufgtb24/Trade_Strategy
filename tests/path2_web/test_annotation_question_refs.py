@@ -52,7 +52,7 @@ def _q(text="CBUS 2023-01-20～03-15 你写「波动率一直很大没有真的�
 
 def _split(rows, h) -> dict:
     """照标注那一刻(h)分好条的一道题。"""
-    return {"type": "escalation", "pattern": P, "created": PUT, "topic": "还在买", "text": "差在哪？", "items": R.build(rows, P, h)}
+    return {"type": "escalation", "pattern": P, "created": PUT, "topic": "还在买", "text": "{asked} 差在哪？", "items": R.build(rows, P, h)}
 
 
 def _ids(q, h) -> list:
@@ -202,14 +202,26 @@ def test_build_refuses(rows, why):
 
 def test_question_file_with_items(tmp_path):
     """带 items 的题格式版本是 2(没更新的那台会说先更新);不带的仍是 1;形状不对的摆不下去。"""
-    base = {"type": "reading", "topic": "t", "text": "差在哪？", "options": ["甲", "乙"], "recommendation": "a"}
+    base = {"type": "reading", "topic": "t", "text": "{asked} 差在哪？", "options": ["甲", "乙"], "recommendation": "a"}
     items = R.build([{"ref": "f-pc-1"}], P, _h({"f-pc-1": [(BEFORE, _fb())]}))
     q = placed(tmp_path, P, {**base, "items": items}, machine="pc")
     assert (q["schema"], Q.read(tmp_path, P).questions) == (2, [q])
-    assert placed(tmp_path, P, base, machine="pc")["schema"] == 1
+    assert placed(tmp_path, P, {**base, "text": "差在哪？"}, machine="pc")["schema"] == 1
     for bad in ([], [{**items[0], "role": "x"}], [{k: v for k, v in items[0].items() if k != "was"}],
                 [{**items[0], "end": "2022-01-01"}], [{**items[0], "role": "compare"}]):
         assert Q.check(P, {**base, "items": bad})
+
+
+def test_the_question_names_its_stocks():
+    """题干里的 {asked}、{compare} 换成股票名:过时的不列,全过时的照列,同一只股票有几条的带日子。"""
+    h = _h({"f-pc-1": [(BEFORE, _fb())], "f-pc-2": [(BEFORE, _fb("别的话", symbol="AAA"))], "s-pc-1": [(BEFORE, _smp())]})
+    q = {**_split([{"ref": "f-pc-1"}, {"ref": "f-pc-2"}, {"ref": "s-pc-1", "role": "compare"}], h), "text": "{asked} 和 {compare} 差在哪？"}
+    assert R.filled(q) == "CBUS、AAA 和 KULR 差在哪？"
+    look = lambda *gone: R.look(q, _h({k: v + ([(AFTER, None)] if k in gone else []) for k, v in h["records"].items()}))["items"]   # noqa: E731
+    assert R.filled(q, look("f-pc-1")) == "AAA 和 KULR 差在哪？"
+    assert R.filled(q, look("f-pc-1", "f-pc-2")) == "CBUS、AAA 和 KULR 差在哪？"
+    two = _split([{"ref": "f-pc-1"}, {"chart": "CBUS 2024-01-02"}], h)
+    assert R.filled(two) == "CBUS 2023-01-20～2023-03-15、CBUS 2024-01-02 差在哪？"
 
 
 # ---------------------------------------------------------------- 旧样子的题照题面认
@@ -309,7 +321,9 @@ def desk(tmp_path, capsys):
             code = cli.main([*argv, *base])
             return code, capsys.readouterr().out
 
-        def place(self, *extra, text="还有效的几处，和你的正样本差在哪？"):
+        def place(self, *extra, text=None):
+            items = extra[extra.index("--items") + 1] if "--items" in extra else ""
+            text = text or ("{asked} 不该买，{compare} 该买，差在哪？" if "compare" in items else "{asked} 差在哪？" if items else "差在哪？")
             code = cli_place(cli.main, ["place", P, "--type", "escalation", "--topic", "你标的「稳定」还在买", "--text", text,
                                         "--option", "差在幅度", "--option", "差在天数", "--recommendation", "a", *extra, *base],
                              rounds, tmp_path)
@@ -372,6 +386,8 @@ def test_cli_withdrawn_question_is_not_waiting(desk):
 
 @pytest.mark.parametrize("extra, text, why", [
     (("--symbol", "CBUS", "--date", "2023-01-20"), "差在哪？", "要分条"),
+    (("--items", THREE), "两边差在哪？", "题干里要写 {asked}、{compare} 代股票名"),
+    (("--items", "[{ref: f-pc-1}]"), "{asked} 和 {compare} 差在哪？", "题干里要写 {asked} 代股票名"),
     (("--items", THREE), "CBUS 2023-01-20 那处差在哪？", "题干里写着「CBUS 2023-01-20」"),
     (("--items", "[{ref: f-pc-9}]"), "差在哪？", "没有这条反馈或样本"),
     (("--items", "没有这个文件.yaml"), "差在哪？", "读不出"),
@@ -383,8 +399,8 @@ def test_cli_refuses_a_question_not_split(desk, extra, text, why):
 
 
 def test_cli_reminds_of_words_that_break_when_one_is_outdated(desk):
-    out = desk.place("--items", "[{ref: f-pc-1}, {ref: f-pc-2}]", text="这两条差在哪？CYPH 那天呢？")[1]
-    assert "写着「这两条」" in out and "提到 CYPH" in out
+    out = desk.place("--items", "[{ref: f-pc-1}, {ref: f-pc-2}]", text="{asked} 这两条差在哪？CYPH 那天呢？")[1]
+    assert "写着「这两条」" in out and "直接写了 CYPH" in out
     out = desk.place(text="按哪种算？")[1]
     assert "没分条：" in out                                    # 不带图的照样摆得上,只提醒
 
@@ -404,7 +420,7 @@ def test_cli_a_held_question_he_changed_meanwhile_is_not_placed(desk, tmp_path):
     from path2_web.annotation import factcheck as FC
     from tests.path2_web.factcheck_helpers import vouch
     hold = tmp_path / "h.json"
-    argv = ["place", P, "--type", "escalation", "--topic", "t", "--text", "差在哪？", "--option", "甲", "--option", "乙",
+    argv = ["place", P, "--type", "escalation", "--topic", "t", "--text", "{asked} 差在哪？", "--option", "甲", "--option", "乙",
             "--recommendation", "a", "--items", "[{ref: f-pc-1}]", "--hold", str(hold)]
     place = lambda: desk.run("place", P, "--from", str(hold), "--factcheck", str(   # noqa: E731
         vouch(tmp_path / "rounds", P, FC.read_hold(hold).content)[0]))

@@ -201,9 +201,20 @@ export function landingOf(q: Question, seen: OutdatedQuestion | null): { symbol:
   const next = mine?.outdated ? asked.find(x => !x.outdated) : undefined
   return next ? { symbol: next.symbol, date: next.start } : own
 }
+/** 题干给他看的样子:{asked}、{compare} 换成要他判的、拿来比的那几只股票(同一只有几条的带日子),过时的不列(全过时的照列);
+ *  没分条的题照原样。和后端 question_refs.filled 一个写法。 */
+export function questionText(q: ChoiceQuestion, items: readonly ItemState[]): string {
+  if (!q.items) return q.text
+  return q.text.replace(/\{(asked|compare)\}/g, (_mark, role) => {
+    const mine = items.filter(x => x.role === role)
+    const left = mine.filter(x => !x.outdated)
+    return [...new Set((left.length ? left : mine).map(x => (items.filter(y => y.symbol === x.symbol).length > 1 ? itemWhere(x) : x.symbol)))].join('、')
+  })
+}
+const itemWhere = (x: QuestionItem): string => `${x.symbol} ${x.start}${x.end === x.start ? '' : `～${x.end}`}`
 /** 一条写成一行字:股票、日子、原话(说明一览里带上题干时用)。 */
 export const itemText = (x: QuestionItem): string =>
-  `${x.symbol} ${x.start}${x.end === x.start ? '' : `～${x.end}`}${x.quote ? `「${x.quote}」` : ''}${x.text ? ` ${x.text}` : ''}`
+  `${itemWhere(x)}${x.quote ? `「${x.quote}」` : ''}${x.text ? ` ${x.text}` : ''}`
 
 /** 对话里答过的题的键(questionKey):后端照账本对好(逐天题对他在对话里说过的那一天),页面不再判。 */
 export function chatAnsweredKeys(chat: readonly ChatAnswer[] | undefined): Set<string> {

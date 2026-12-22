@@ -45,7 +45,7 @@ const MAPPING = [
 ].join('\n')
 const TYPES = ['reading', 'supersession', 'granularity', 'placement', 'cap', 'collision', 'orphan', 'escalation',
                'deferral', 'chat']
-const FIRST = { topic: '你 11-17 说的「上方有前高」', text: '前高按哪段看？',
+const FIRST = { topic: '你 11-17 说的「上方有前高」', text: '{asked} 的前高按哪段看？和 {compare} 那次比。',
                 options: ['按阶跃冲高时看：这几天不再买', '按之前的下跌横盘里看：照旧买', '两段都看'], rec: 'b' }
 const NOTE = '横盘里那段在派发'
 
@@ -152,7 +152,7 @@ test.describe('选择题(new_step + 手写 mapping)', () => {
 
     // ── 第一道(贴着图):落到 compare、当前日竖线停在那天;点不是推荐的 a、附一句带特征名的话 → save ──
     await expect(card(page).getByTestId('question-topic')).toHaveText(FIRST.topic)
-    await expect(card(page).getByTestId('question-text')).toHaveText(FIRST.text)
+    await expect(card(page).getByTestId('question-text')).toHaveText(`${SYMBOL} 的前高按哪段看？和 AAPL 那次比。`)
     await expect.poll(() => view(page, 'mode'), { timeout: 60_000 }).toBe('compare')
     await expect.poll(() => view(page, 'symbol')).toBe(SYMBOL)
     await expect.poll(() => page.evaluate(() => {

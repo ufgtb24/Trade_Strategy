@@ -116,7 +116,7 @@ test.describe('贴在页面上的说明(new_step + 手写 mapping)', () => {
       id: fid, symbol: SYMBOL, pattern: PATTERN, app_id: APP, app_ver: 'v0', source: 'picked', start: DAY, end: DAY,
       target: 'point', reference: { node: 'step', spans: [[DAY, DAY]] }, note: '放量不够' } }])
     qid = /摆好了：(q-\S+)/.exec(checked('questions.py', 'place', PATTERN, '--type', 'reading', '--topic', TOPIC,
-                                       '--text', '前高按哪段看？', '--option', OPTIONS[0], '--option', OPTIONS[1],
+                                       '--text', '{asked} 的前高按哪段看？', '--option', OPTIONS[0], '--option', OPTIONS[1],
                                        '--recommendation', 'a', '--items', `[{chart: ${SYMBOL} ${DAY}}]`,
                                        '--rounds-dir', rounds()))![1]
     const rid = `r-${MACHINE}-${await nextSeq(backend)}`
@@ -155,7 +155,7 @@ test.describe('贴在页面上的说明(new_step + 手写 mapping)', () => {
     await expect(q.getByTestId('remark-pin')).toHaveText('question')
     await expect(q.getByTestId('remark-question-id')).toHaveText(qid)
     await expect(q.getByTestId('remark-topic')).toHaveText(TOPIC)
-    await expect(q.getByTestId('remark-question-text')).toHaveText(`${SYMBOL} ${DAY} 前高按哪段看？`)
+    await expect(q.getByTestId('remark-question-text')).toHaveText(`${SYMBOL} 的前高按哪段看？ ${SYMBOL} ${DAY}`)
     await expect(q.getByTestId('remark-answer')).toHaveText(OPTIONS[0])
     await expect(q.getByTestId('remark-read')).toHaveText(READ)
     await expect(q.getByTestId('remark-change')).toHaveText(CHANGE)
