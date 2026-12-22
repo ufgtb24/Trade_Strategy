@@ -168,7 +168,7 @@ describe('FeedbackPanel · 样子', () => {
     expect(w!.get('[data-testid="feedback-symbol"]').text()).toBe('AAA')
     expect(w!.get('[data-testid="feedback-span"]').text()).toBe('2025-01-08 – 2025-01-10')
     expect(w!.get('[data-testid="feedback-target"]').text()).toBe('range')
-    expect(w!.findAll('button').map(b => b.text())).toEqual(['plateau', 'step一步', 'today', '+stretch', '+line', 'to feature', 'to text', 'def', 'places', 'locate', 'save'])
+    expect(w!.findAll('button').map(b => b.text())).toEqual(['plateau', 'step一步', 'today', '+stretch', '+line', 'to feature', 'to text', 'def', 'places', 'locate', 'cancel', 'save'])
     expect(w!.findAll('.fb-kv > .ann-k').map(k => k.text())).toEqual(['nodes', 'stretch', 'lines'])  // 没有可挑的 issue:不出 issues 行
     // +stretch 不混在 node 按钮里:单独一行,行名 stretch,紧接在 nodes 一行下面,这一行只有它
     const nodesRow = w!.get('[data-testid="feedback-nodes"]')
@@ -474,6 +474,26 @@ describe('FeedbackPanel · 样子', () => {
     expect(has('feedback-unsaved')).toBe(false)
   })
 
+  it('cancel:改了的都不存、面板关掉;没改动时也点得了;重新打开是存下的样子', async () => {
+    const { fb } = await setup(withRecord())
+    fb.open({ id: 'f-pc-1' })
+    await mountPanel()
+    expect(w!.get('[data-testid="feedback-cancel"]').attributes('disabled')).toBeUndefined()
+    await w!.get('[data-testid="feedback-note"]').setValue('改成别的')
+    fb.toggleNode('step')
+    fb.dialHead(0, 0, 'end', 1)
+    await nextTick()
+    await w!.get('[data-testid="feedback-cancel"]').trigger('click')
+    await settle()
+    expect(fb.panel).toBeNull()
+    expect(fake.batches).toEqual([])
+    fb.open({ id: 'f-pc-1' })
+    await nextTick()
+    expect((w!.get('[data-testid="feedback-note"]').element as HTMLTextAreaElement).value).toBe('太高了')
+    expect(fb.panel!.lines[0].nodes).toEqual([])
+    expect(fb.dirty).toBe(false)
+  })
+
   it('新建的:一个字没写时不写 unsaved,只挂了 node 也不写(还缺字、存不了);写了字才写', async () => {
     const { fb } = await setup()
     fb.open({ symbol: 'AAA', start: '2025-01-08', end: '2025-01-09', target: 'range' })
@@ -592,7 +612,7 @@ describe('FeedbackPanel · issue', () => {
     expect(w!.get('[data-testid="feedback-share-count"]').text()).toBe('shared by 2 places')
     expect(w!.get('[data-testid="feedback-share-count"]').attributes('title'))
       .toBe('places using this issue, this one included; the note or nodes here differ from the other places')
-    expect(w!.get('[data-testid="feedback-share"]').findAll('button').map(b => b.text())).toEqual(['all', 'only this'])
+    expect(w!.get('[data-testid="feedback-share"]').findAll('button').map(b => b.text())).toEqual(['cancel', 'all', 'only this'])
     expect(w!.get('[data-testid="feedback-share-all"]').attributes('title'))
       .toBe('change every place of this issue to the note and nodes written here')
     expect(has('feedback-problems')).toBe(false)                  // 还没试过保存:不标

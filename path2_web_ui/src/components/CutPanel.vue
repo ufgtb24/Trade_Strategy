@@ -19,6 +19,8 @@
     <div class="ann-hdr cut-foot">
       <span v-if="bc.dirty" class="ann-sym" data-testid="cut-unsaved" :title="tipText(UNSAVED_TIP)">unsaved</span>
       <span class="ann-grow" />
+      <button type="button" class="ann-btn" data-testid="cut-cancel" :title="tipText(CANCEL_TIP)"
+              @mousedown.prevent @click="bc.close()">cancel</button>
       <button type="button" class="ann-btn" data-testid="cut-save" :disabled="!!saveOff" :title="tipText(saveOff ?? SAVE_TIP)"
               @mousedown.prevent @click="trySave">save</button>
     </div>
@@ -36,7 +38,7 @@
  *   Backspace 回到没动、`deny`,和反馈行首里的块一样;这次形状上已经存着一份补认时块上还有 `add`(亮着,点掉、点日期
  *   重新在主图上拖一段;没存着补认的块不给,新补认只在正样本上补);副图这个 node 的 band 上这一块的横杠端头照样拖。
  *   下面一句话可写可不写(占位字 optional),存进这个面板存的每一份切法记录的 note;
- * - 页脚:有没存的改动时写 `unsaved`;save。试过保存之后存不了时 need 一行写缺什么:`end`(这一块什么都没说:先拨、
+ * - 页脚:有没存的改动时写 `unsaved`;cancel(关掉不存)、save。试过保存之后存不了时 need 一行写缺什么:`end`(这一块什么都没说:先拨、
  *   认可一头,或 deny)、`cut`(拨到、补认的日期和同一个 node 上另一份相交);这一块还什么都没说时 save 是灰的、
  *   点不了,悬停写原因,Enter 照旧试存(规格 `.scratch/def-nearby-gray-disabled/spec.md` D14、D17);
  * - 位置、点面板外就关(点一下才关,拖动不关;按在副图当前行横杠的端头上不算,./pressKeep.ts;等你在主图上拖一段时
@@ -67,6 +69,8 @@ const SYMBOL_TIP = bi('symbol', '股票代码')
 const NEED_TIP = bi('missing before it can be saved', '存之前还缺这一项')
 const NOT_SAVED_TIP = bi('not saved; reload the page and try again', '没存上；刷新页面再试')
 const UNSAVED_TIP = bi('the 切法 here differs from what is saved', '这里的切法和存下的不一样')
+const CANCEL_TIP = bi('cancel: close and drop every change made here since it was opened (same as Esc)',
+  'cancel：关掉面板，这次打开后在这里改的都不保存（同 Esc）')
 const SAVE_TIP = bi('save (Enter); Esc closes without saving', '保存（Enter）；Esc 不保存直接关')
 const CUT_HINT = bi('cut: how this node is cut on this shape here (a 切法记录). A record of its own, '
   + 'not tied to any feedback: a feedback or a positive sample here with the same node shows this same one',

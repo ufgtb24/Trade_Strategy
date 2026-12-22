@@ -208,7 +208,7 @@ test.describe('原话里的引用:在定义面板里看、写、改定义(new_st
     await cancelFeedback(page)
   })
 
-  test('2. 新标、点开 def 不写、取消:特征清单一字不差', async ({ page }) => {
+  test('2. 新标、点开 def 不写、取消:特征清单一字不差;正写着定义时点 cancel,这次写的也不要', async ({ page }) => {
     const before = JSON.stringify((await stored()).features)
     await openPanel(page)
     await page.keyboard.type('试标一下')
@@ -219,6 +219,17 @@ test.describe('原话里的引用:在定义面板里看、写、改定义(new_st
     await input(page).click()
     await note(page).click()
     await cancelFeedback(page)
+    expect(JSON.stringify((await stored()).features)).toBe(before)
+    await openPanel(page)
+    await page.keyboard.type('试标一下')
+    await mark(page, 'feedback', 0, 2)
+    await select(page, 'feedback', 2)
+    await defBtn(page).click()
+    await input(page).click()
+    await page.keyboard.type('写到一半的定义')
+    await panel(page).getByTestId('feedback-cancel').click()
+    await expect(panel(page)).toHaveCount(0)
+    await page.waitForTimeout(300)
     expect(JSON.stringify((await stored()).features)).toBe(before)
   })
 
