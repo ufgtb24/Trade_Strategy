@@ -1,5 +1,5 @@
 """/annotation-fix 的说明(.claude/skills/annotation-fix/SKILL.md)靠 annotation-round 的脚本干活,却不抄它们的内容:
-说明和 CLAUDE.md 里写到的脚本、子命令、选项、毛病状态、指过去的那一节都还在。哪一样改了名,这里不过,照着改说明。
+说明和 CLAUDE.md 里写到的脚本、子命令、选项、指过去的那一节都还在。哪一样改了名,这里不过,照着改说明。
 意思变了、名字没变的,这里看不出来。
 """
 from __future__ import annotations
@@ -11,8 +11,6 @@ from pathlib import Path
 
 import pytest
 import yaml
-
-from path2_web.annotation import tool_bugs
 
 ROOT = Path(__file__).resolve().parents[2]
 SKILL = ROOT / ".claude/skills/annotation-fix/SKILL.md"
@@ -66,11 +64,9 @@ def test_every_script_it_names_is_still_there(path, least):
 
 
 def test_words_it_leans_on_are_still_there():
-    """单独写的子命令、毛病状态、它指过去的那一节,也都还在。"""
+    """单独写的子命令、它指过去的那一节,也都还在。"""
     text = SKILL.read_text(encoding="utf-8")
-    assert "逐条 `show`" in text and _help(_script("tool_bug"), "show")
-    assert re.findall(r"--status (\w+)", text) == ["fixed"] and "`unfounded " in text
-    assert {"fixed", "unfounded"} <= set(tool_bugs.STATUSES)
+    assert "`show` 看原话" in text and _help(_script("tool_bug"), "show")
     rounds = ROOT / ".claude/skills/annotation-round/SKILL.md"
     assert "「他说到标注工具」" in text and "\n## 他说到标注工具\n" in rounds.read_text(encoding="utf-8")
 

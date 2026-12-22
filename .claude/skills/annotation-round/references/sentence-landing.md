@@ -51,11 +51,11 @@ uv run python $S <P> --record <记录编号> [--line N] [--place "<一处的键>
 
 ## 4. 误盖之后
 
-他说你认成改口的那句其实不是（「这不是改口」「改回去」）：照第 3 节改回，再记一条毛病，类写「误盖」：
+他说你认成改口的那句其实不是（「这不是改口」「改回去」）：照第 3 节改回，再记一条毛病：
 
 ```bash
 uv run python .claude/skills/annotation-round/scripts/tool_bug.py said --round <P>/<R 去掉 .json> --step "<第几步或两轮之间>" \
-    --quote "<他的原话>" --category 误盖 --cost "<误盖了哪句、让他多做了什么>"
+    --quote "<他的原话>" --ask --category 误盖 --cost "<误盖了哪句、让他多做了什么>"
 ```
 
 ## 5. 题被他后来的话盖掉

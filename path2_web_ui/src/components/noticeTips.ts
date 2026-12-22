@@ -23,6 +23,11 @@ export const DORMANT_TIP = bi('dormant_drafts: Working Copy drafts left from an 
                               'dormant_drafts：上次会话遗留、还没扫描过的 Working Copy 草稿，没有生效。restore 装回，discard 丢掉；'
   + '也可以在参数抽屉里 Save As 存盘')
 
+export const PAGE_TIP = bi('page outdated: the tool was changed after this page was opened; refresh the page to get the '
+  + 'new version. If the browser asks first, something here is not saved yet: press Cancel and look for the box you left '
+  + 'half-written',
+                           'page outdated：这个页面打开以后，工具又换过新的；刷新页面就是新的。要是浏览器先问一句，就是还有东西没存：'
+  + '点取消，回去找写到一半的那格')
 export const OTHER_TIP = bi('other: another pattern has a round going (its name and the step it is at); the round and steps on '
   + 'the left are only about the current pattern. Click to list them; this does not switch pattern',
                             'other：别的 pattern 有轮在走（写它的名字和走到哪一步）；左边的 round 和各步只说当前 pattern。'
@@ -71,6 +76,7 @@ export function useNoticeTips(): { urlTip: ComputedRef<Bi | null>; fingerprintTi
   function chipTip(kind: ChipKind): Bi | null {
     switch (kind) {
       case 'save': return SAVE_REJECTED_TIP
+      case 'page': return PAGE_TIP
       case 'fingerprint': return fingerprintTip.value
       case 'conflict': return CONFLICT_TIP
       case 'same_name': return SAME_NAME_TIP

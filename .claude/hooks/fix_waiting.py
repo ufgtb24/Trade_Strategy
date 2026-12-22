@@ -1,0 +1,93 @@
+"""每次收到用户的话时跑(UserPromptSubmit):他在这段对话里说过的标注工具毛病,有改好了在等他看的、没有人在改的,递一行给会话。
+
+只用标准库(导入 path2_web 要一秒多,他每说一句都得等),所以毛病记录怎么读、什么算断了,照抄 path2_web/annotation/fix_window.py
+模块说明里的认法:那边改了,这里一起改,tests/path2_web/test_annotation_fix_hook.py 拿两边对。维修窗口自己不递。出错、超时一律
+什么也不打印、以 0 退出:不能因为它挡住他说话。
+"""
+import json
+import re
+import socket
+import subprocess
+import sys
+from pathlib import Path
+
+NAME = "修标注工具"
+OPEN = "uv run python .claude/skills/annotation-fix/scripts/window.py open"
+
+
+def main_checkout() -> Path:
+    """主目录:清单只在那里(worktree 里的 .git 是一个指回去的文件)。"""
+    root = Path(__file__).resolve().parents[2]
+    git = root / ".git"
+    return Path(git.read_text().split("gitdir:", 1)[1].strip()).parents[2] if git.is_file() else root
+
+
+def machine(main: Path) -> str:
+    """这台机器的名字,同 path2_web/config.py 的 machine_name。"""
+    conf = main / "configs" / "path2_web.yaml"
+    named = re.search(r"^machine:[ \t]*([A-Za-z0-9_]+)", conf.read_text(encoding="utf-8"), re.M) if conf.exists() else None
+    return named[1] if named and named[1] != "null" else socket.gethostname()
+
+
+def alive() -> dict:
+    """活着的对话 {编号: 状态们};没查成抛出(静默放行)。"""
+    r = subprocess.run(["claude", "agents", "--json"], capture_output=True, text=True, timeout=2)
+    out: dict = {}
+    for x in json.loads(r.stdout):
+        out.setdefault(x["sessionId"], set()).add(x.get("status"))
+    return out
+
+
+def lines(main: Path, me: str) -> list:
+    """递给会话的几行;没有要说的为空。"""
+    entries = []
+    for f in sorted((main / "outputs/annotation_rounds/_tool_bugs").glob("[!.]*.bug")):
+        try:
+            e = json.loads(f.read_text(encoding="utf-8"))
+        except ValueError:
+            continue
+        # 写坏的、两台同时改留下的冲突副本(里面写的编号是正本的):清单命令会报,这里跳过
+        if isinstance(e, dict) and e.get("id") == f.stem and isinstance(e.get("window", {}), dict):
+            entries.append(e)
+    if any(e.get("window", {}).get("session") == me for e in entries):
+        return []
+    mine = [(e, e.get("window", {})) for e in entries if e.get("status") == "recorded" and e.get("source") == "said"
+            and e.get("session") == me and not {"aside", "tickets"} & e.keys()]
+    if not mine:
+        return []
+    here = machine(main)
+    live = alive() if any(w.get("machine") == here for _, w in mine) else {}
+    in_round = any(f for f in main.glob("outputs/annotation_rounds/[!_.]*/*") if f.name == "opened.yaml"
+                   or re.fullmatch(r"\d{4}-\d{2}-\d{2}-\d+\.json", f.name)
+                   and not any(f.with_name(f.stem + x).exists() for x in (".handback.md", ".report.md")))
+
+    def loose(w: dict) -> bool:
+        if w and w.get("machine") != here:
+            return False
+        now = live.get(w.get("session"), set())
+        return not now or not (now & {"busy", "waiting"} or w.get("waits") in ("look", "answer") or in_round and w.get("beyond"))
+    broken = [e for e, w in mine if loose(w)]
+    look, answer = ([e for e, w in mine if w.get("waits") == k and e not in broken] for k in ("look", "answer"))
+    if not (broken or look or answer):
+        return []
+    done = subprocess.run(["git", "-C", str(main), "log", "HEAD", "--fixed-strings", "--grep=Tool-Bug:", "--format=%B"],
+                          capture_output=True, text=True, timeout=2).stdout
+    broken, look, answer = ([e for e in es if f"Tool-Bug: {e['id']}\n" not in done] for es in (broken, look, answer))
+    what, out = [], []
+    for at in dict.fromkeys(e["window"].get("machine") for e in look + answer):          # 在另一台的,写明是哪台
+        n, m = (sum(e["window"].get("machine") == at for e in es) for es in (look, answer))
+        parts = [f"有 {n} 处改好了，等你看图"] * bool(n) + [f"有 {m} 处要你定"] * bool(m)
+        what.append(f"{'' if at == here else f'{at} 上的'}「{NAME}」窗口{'，'.join(parts)}")
+    if what:
+        out.append(f"（自动看到的，不是用户说的）这条回话的结尾带半句：（不急：{'；'.join(what)}。）")
+    if broken:
+        out.append(f"（自动看到的，不是用户说的）他说过的标注工具毛病有 {len(broken)} 处没有人在改了。答完他就跑 `{OPEN} "
+                   f"{' '.join(e['id'] for e in broken)}`，照打印的做，不用跟他提")
+    return out
+
+
+if __name__ == "__main__":
+    try:
+        print("\n".join(lines(main_checkout(), json.load(sys.stdin)["session_id"])), end="")
+    except Exception:                            # noqa: BLE001  见模块说明:宁可不说
+        pass

@@ -6,7 +6,8 @@ V3.3 B 方案严值。把 load_params 临时替成 Params.default 保测试稳�
 yaml SSoT 热加载语义不变(由 tests/path2/apps/test_params.py::test_load_params_reads_default_yaml 覆盖)。
 
 `_no_live_sessions` autouse:维修窗口那几处(path2_web/annotation/fix_window.py)碰不到真对话——跑测试的多半就是一段
-Claude Code 对话,环境里带着它的编号,不去掉会读到它的真记录;查活着的对话换成一问就失败,要用的测试自己给假的。
+Claude Code 对话,环境里带着它的编号,不去掉会读到它的真记录;查活着的对话换成一问就失败,要用的测试自己给假的。真窗口、真提醒由
+tests/conftest.py 关着。
 
 `data_cfg`:测试配置里网页读行情的目录那一项(view_dataset_dir,见 path2_web/api.py)。
 """
@@ -14,7 +15,7 @@ import pytest
 
 import path2_apps.bottom_burst as _bbb
 import path2_apps.bottom_burst.dag_spec as _bbb_dag
-from path2_web.annotation import fix_window
+from path2_web.annotation import fix_launch, fix_window
 
 TRAIN_END = "2025-12-31"
 
@@ -31,6 +32,7 @@ def _stub_load_params_to_default(monkeypatch):
 def _no_live_sessions(monkeypatch):
     def real():
         raise AssertionError("测试问到了真的活着的对话:先把 fix_window.agents 换成假的")
+    monkeypatch.setattr(fix_launch, "PATIENCE", 0)
     monkeypatch.delenv("CLAUDE_CODE_SESSION_ID", raising=False)
     monkeypatch.setattr(fix_window, "agents", real)
 

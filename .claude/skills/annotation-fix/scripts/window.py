@@ -1,223 +1,455 @@
-"""另开窗口改标注工具:弹出、认领维修窗口。哪条归哪个窗口、窗口活没活怎么认,在 path2_web/annotation/fix_window.py 的
-模块说明里;一台机器最多一个维修窗口,几处毛病在里面排队。
+"""维修窗口的几条命令:交给它、认领、给他看、问他、记他点了头、合、把大件交给调度窗口。哪条归哪个窗口、窗口活没活怎么认,在 path2_web/annotation/fix_window.py 的
+模块说明里;弹窗与转交在 path2_web/annotation/fix_launch.py。
 
     P=.claude/skills/annotation-fix/scripts/window.py
-    uv run python $P open [<编号>…] [--dry-run]    # 标注窗口跑:他回了「修」
-    uv run python $P here [<编号>…] [--only]       # 维修窗口跑:认领,打印副本该在哪
+    uv run python $P open [<编号>…] [--dry-run]    # 别的对话跑:把这几条和断了的交过去;不带编号另叫它从头看一遍标注时的对话
+    uv run python $P here [<编号>…] [--redo]       # 维修窗口跑:认领,打印每件到哪了、副本在哪、有没有开着的轮
+    uv run python $P show <分支>…                  # 给他看之前跑:标成在等他看、发桌面提醒,打印那条消息的开头
+    uv run python $P ask <编号>…                   # 有一处要他定,问之前跑:标成在等他回、发桌面提醒
+    uv run python $P ok <分支>                     # 他点了头:当场跑,不再算在等他
+    uv run python $P merge <分支>                  # 核过就合进来(测试过没过也由它核),把合进来的几条标成修好
+    uv run python $P dispatch <编号>… [<实施目录>]  # 拆成票的大件:弹一个调度窗口去做;停着的接着做也是它(哪个对话都能跑)
 
-open:不带编号是他没点哪一件(交还那句之后回的「修」),照手打的 /annotation-fix 收齐了谈。
-- 维修窗口还开着:归它,打印要发给它的话;同一段对话开着两个窗口时不发(发给旧的那个,对话记录会岔成两支)。
-- 关了、手上还有没修完的:带编号时用原来的对话重开,查好的都还在,归它的全部没修完的编号一起带上。
-- 其余弹一个新的。
-开没开成只看预先定好的对话编号 WAIT 秒内有没有登记。没开成给一条能粘贴的命令,以 1 退出,不自动重试(会开出两个)。代理端口
-连不上的不开(窗口看着正常、其实一直在重试)。--dry-run 给改这份脚本的人在真弹窗
-之前核对:只打印弹窗的命令和窗口里跑的脚本,什么也不做。
+open:--dry-run 给改这几份代码的人在真弹窗之前核对,只打印会怎么开。
+here:还没修、没在活着的窗口手上、也不是先不修的都认下(不是他说的那几种来源也算),带编号的不管在不在里面都认;拆成票在做的除外,
+要收回来自己改,先标成先不修(tool_bug.py update <编号> --aside)再带编号跑。平常带编号跑
+不动「在等他看」的标记(窗口压缩后会照开场白的编号再跑一次);他答了、他说不对要重改、他看过之后又改了那处的,带 --redo 才清掉。
+show:几个分支一起给他看就一起写,提醒只发一条。已经在等他看的不再列(只有改过的那处要再看);全都已经在等的,全列。有没带编号的提交时
+提醒一句,不拦。
+ok:这一批里在等他看的几条记成点过头。前一批(这个分支从它的末尾长出来)的、还没给他看过的、他说先不修的不算在他那句「好」里,列出来。
+merge:不合的几种——分支上有他不要的、说先不修的、拆成票在做的、没点头的、没带编号的提交;主目录里有人合到一半;工作分支没并进来(测过的不是合出来的样子);规则总量超了上限;全量、挑出的页面测试在分支
+现在的内容上没有一遍跑完、都过的记录(_untested);开着一轮而动到页面以外的文件(等交还)。合好把这个分支的副本删掉(里面还有没提交的就留着)。一个分支合的是给他看过的全部:他不要的那件,先把它的每个提交逐个 git revert,清单就认得出没生效。他点头
+之后又加的提交,合好时逐条列出来给他。合的那几秒拿着 parallel-tickets 的合并锁(_locked):票的执行者在锁里核过分支没变才合,中间不能
+插进来别的合并。
+dispatch:实施目录记进这几条(tool_bugs 的 tickets),省略时用记着的。弹不弹、怎么告诉他,照它打印的。
 
-here:不带编号时,没在别的窗口手上的都认下,标注窗口再说「修」才认得出它开着;带编号时这几条归它,原来归它的照旧。--only 才把
-没点到的放回清单:缺省就放回的话,窗口压缩后照开场白的编号再跑一次,后来转进来的会悄悄丢掉。副本的位置定死成
-.claude/worktrees/fix-<对话编号前 8 位>:窗口重开后多半落在主目录里,靠它找回来。
-
-查不成现在开着哪些对话时,两样都不做:当成一个都没开,会开出第二个、抢走别的窗口手上的。
---rounds-dir(试跑用):轮次目录,缺省是主目录的 outputs/annotation_rounds(从哪个 worktree 跑都一样)。
+--rounds-dir(试跑用):轮次目录,缺省是主目录的 outputs/annotation_rounds(从哪个 worktree 跑都一样);给了别的目录就不弹窗。
 """
 from __future__ import annotations
 
 import argparse
-import datetime as dt
+import json
 import os
-import shlex
-import socket
 import subprocess
 import sys
 import tempfile
-import time
-import uuid
+from contextlib import contextmanager
+from datetime import datetime
 from pathlib import Path
-from urllib.parse import urlsplit
 
 _ROOT = Path(__file__).resolve().parents[4]
 if str(_ROOT) not in sys.path:      # 从仓库根以外的目录调起时也找得到 path2_web
     sys.path.insert(0, str(_ROOT))
 
 from path2_web import config  # noqa: E402
+from path2_web.annotation import fix_launch as L  # noqa: E402
 from path2_web.annotation import fix_window as F  # noqa: E402
 from path2_web.annotation import tool_bugs as tb  # noqa: E402
+from path2_web.annotation.round_step import open_now  # noqa: E402
 
-WAIT = 10.0          # 弹窗之后等对话登记多少秒(正常不到半秒;待验证:机器很忙时)
+RULES = ".claude/skills/annotation-fix/scripts/rules.py"
+SUITE = "~/.claude/skills/test-suite/scripts"
+PASSED = {"ok", "known", "conflict?", "flaky?", "ok-after-oom"}       # 测试文件的这几种结果算过(run_suite.py);known 是登记过的旧失败
+LOCK_WAIT = 60                       # 有票正往主目录合时等多少秒:锁里只做几秒的事
+TAG = "他不要其中一件时退不干净，合了也没人告诉他。拆开、各带编号重新提交（`git reset --soft`；内容没变的，测试不用重跑）"
+RUN_KEYS = {"commit", "dirty", "complete", "unrun", "only", "collected_files", "collected_whole", "files"}
+SELF = "uv run python .claude/skills/annotation-fix/scripts/window.py"
 
 
-# ---------------------------------------------------------------- 弹窗
+def _git(repo: Path, *args: str, check: bool = True) -> subprocess.CompletedProcess:
+    r = subprocess.run(["git", "-C", str(repo), "-c", "core.quotepath=off", *args], capture_output=True, text=True)
+    if check and r.returncode != 0:
+        raise tb.Refused([f"git {' '.join(args[:2])} 没做成：{(r.stderr or r.stdout).strip()}"])
+    return r
 
-def _proxy_down() -> str | None:
-    """代理的端口连不上时说一句;连得上为 None。地址照新窗口会用的认:~/.bashrc 里设的(它自己会先打一行字,取末行)。"""
-    url = ""
+
+# ---------------------------------------------------------------- 分支上有什么
+
+def _on_branch(main: Path, branch: str) -> dict[str, list[str]]:
+    """这个分支比工作分支多出来的、还算数的修改 {编号: 它的提交},先改的在前。"""
+    found = tb.live_fix_commits(main, [branch, f"^{tb.checked_out_branch(main)}"])
+    out: dict[str, list[str]] = {}
+    for sha in reversed(found):
+        for i in found[sha]:
+            out.setdefault(i, []).append(sha)
+    return out
+
+
+def _bare(main: Path, branch: str) -> list[str]:
+    """这个分支上没带编号的提交,每个一行「提交号 标题」;合并、退掉别的提交的不算。"""
+    log = _git(main, "log", "--no-merges", "--format=%h %s%x1f%n%b%x1e", branch, f"^{tb.checked_out_branch(main)}").stdout
+    return [ln.partition("\x1f")[0].strip() for ln in log.split("\x1e")
+            if ln.strip() and not tb.ids_in_message(ln) and "This reverts commit" not in ln]
+
+
+def _since_ok(main: Path, branch: str, entries: list[dict], on: dict[str, list[str]]) -> list[str]:
+    """他点头之后这几条又加的提交(window.tip 之后的)的标题;只改了说明、换了位置的不算。"""
+    out: dict[str, str] = {}
+    for e in entries:
+        if not e["window"].get("tip"):
+            continue
+        new = _git(main, "log", "--no-merges", "--reverse", "--right-only", "--cherry-pick", "--format=%H %s", f"{e['window']['tip']}...{branch}",
+                   check=False).stdout.splitlines()
+        out.update(ln.split(" ", 1) for ln in new if ln.split(" ", 1)[0] in on[e["id"]])
+    return list(out.values())
+
+
+def _where(main: Path) -> dict[str, str]:
+    """还没合的修改各在哪个分支 {编号: 分支}:后一批从前一批的末尾长出来,也带着前一批的,取带的件数最少的那个。件数一样(后一批刚长出来、
+    还没改)取提交多的:审查以后补的都在前一批上。"""
+    work = tb.checked_out_branch(main)
+    refs = _git(main, "for-each-ref", "refs/heads", "--no-merged", work, f"--format=%(ahead-behind:{work}) %(refname:short)").stdout
+    found = []
+    for ahead, _, br in map(str.split, refs.splitlines()):
+        on = _on_branch(main, br)
+        found.append((len(on), -int(ahead), br, on))
+    return {i: br for _, _, br, on in sorted(found, key=lambda x: x[:3], reverse=True) for i in on}
+
+
+@contextmanager
+def _locked(main: Path):
+    """拿着主目录的合并锁(模块说明);有人拿着就等,等不到不合。没装 parallel-tickets 的不用拿。"""
+    lock = Path(F.TICKET_LOCK).expanduser()
+    if not lock.exists():
+        yield
+        return
+    r = subprocess.run([sys.executable, str(lock), "-C", str(main), "acquire", "fix", "--who", F.NAME, "--op", "merge", "--wait", str(LOCK_WAIT)],
+                       capture_output=True, text=True)
+    if r.returncode:
+        raise tb.Refused([f"有一张票正往主目录合，等了 {LOCK_WAIT} 秒还没完：{(r.stdout or r.stderr).strip()}。过一会儿再跑这条；"
+                          "写着「已退出」的是那边中断留下的，请他到调度窗口说「继续」，由那边收拾"])
     try:
-        r = subprocess.run(["bash", "-ic", 'echo; echo "$https_proxy"'], capture_output=True, text=True, timeout=20,
-                           start_new_session=True)
-        url = (r.stdout.splitlines() or [""])[-1]
-        where = urlsplit(url)
-        socket.create_connection((where.hostname, where.port), timeout=2).close()
-    except (OSError, ValueError, TypeError, subprocess.TimeoutExpired) as e:
-        return f"代理没开（{url or '没设 https_proxy'}：{e}）"
-    return None
+        yield
+    finally:
+        subprocess.run([sys.executable, str(lock), "-C", str(main), "release", "fix"], capture_output=True)
 
 
-def _script(args: list[str]) -> str:
-    """窗口里跑的脚本:起对话,退出后留在 shell 里,报错看得见;一开头删掉自己。"""
-    return f'rm -f -- "${{0:?}}"\n{shlex.join(["claude", *args])}\nexec bash\n'
+def _beyond_page(main: Path, branch: str) -> list[str]:
+    """这个分支动到的页面以外的文件(规则、脚本、后端):开着一轮时换上,前后半轮就不是一套。"""
+    files = _git(main, "diff", "--name-only", f"{tb.checked_out_branch(main)}...{branch}").stdout.splitlines()
+    return [f for f in files if not f.startswith(F.PAGE_DIR) and f != F.PAGE_TESTS]
 
 
-def _command(main: Path, script: str) -> list[str]:
-    """弹窗的命令。优先用装在 home 目录里的那个 ghostty:PATH 里的可能是临时挂载的,ghostty 重启后就没了。用交互的 bash 跑
-    脚本:代理和 claude 的启动参数都写在 ~/.bashrc 里。"""
-    exe = Path.home() / ".local" / "bin" / "ghostty"
-    return [str(exe) if exe.exists() else "ghostty", "+new-window", f"--working-directory={main}", "-e", "bash", "-i", script]
+def _copies(main: Path) -> dict[str, Path]:
+    """各副本 {检出的分支: 目录}(主目录不算)。"""
+    out = {}
+    for block in _git(main, "worktree", "list", "--porcelain").stdout.split("\n\n"):
+        f = dict(ln.partition(" ")[::2] for ln in block.splitlines())
+        if "branch" in f and Path(f["worktree"]) != main:
+            out[f["branch"].removeprefix("refs/heads/")] = Path(f["worktree"])
+    return out
 
 
-def _launch(main: Path, args: list[str], session: str) -> str | None:
-    """弹窗,等这段对话登记。开成了为 None;没开成给要他做的:肯定没弹出来的直接贴命令,弹没弹说不准的先看一眼。"""
-    fd, path = tempfile.mkstemp(prefix="annotation-fix-", suffix=".sh")
-    with os.fdopen(fd, "w", encoding="utf-8") as f:
-        f.write(_script(args))
-    try:
-        sent = subprocess.run(_command(main, path), capture_output=True, timeout=WAIT).returncode == 0
-    except subprocess.TimeoutExpired:        # 命令没返回,窗口可能还是弹出来了:照样等它登记
-        sent = True
-    except OSError:
-        sent = False
-    if not sent:
-        os.unlink(path)
-        return "窗口没弹出来。请他"
-    end = time.monotonic() + WAIT
-    while time.monotonic() < end:
-        if session in (F.agents() or {}):
-            return None
-        time.sleep(0.2)
-    return "窗口里的对话没起来。请他看一眼有没有弹出新窗口：有就照它的提示按完，不用再贴命令；没有就"
+# ---------------------------------------------------------------- 测试过没过
+
+def _runs(main: Path, branch: str) -> list[dict]:
+    """在这个分支现在的内容上跑的那几遍,新的在前。run_suite.py 每跑一遍都记一份(挑页面测试的 select_tests.py 也经它跑),写着
+    跑完时的提交、有没有没提交的改动。只看内容一不一样:改了提交说明、并进来的一个字没变,都不用重跑。跑到一半才提交的不算。"""
+    born = min(map(int, _git(main, "log", "--format=%at", f"{tb.checked_out_branch(main)}..{branch}").stdout.split()))
+    runs = []
+    for f in sorted(Path.home().glob(".cache/test-suite/*/runs/*.json"), key=lambda f: f.name, reverse=True):
+        try:
+            started = datetime.strptime(f.name[:15], "%Y%m%dT%H%M%S").timestamp()
+            if started < born:                      # 比分支上最早的改动还早
+                break
+            r = json.loads(f.read_text(encoding="utf-8"))
+        except ValueError:                          # 别的文件,或正写到一半
+            continue
+        if RUN_KEYS <= r.keys() and r["commit"] and not r["dirty"]:
+            runs.append((started, r))
+    if not runs:
+        return []
+    tree = _git(main, "rev-parse", f"{branch}^{{tree}}").stdout.strip()
+    log = _git(main, "log", "--no-walk", "--ignore-missing", "--format=%T %H %ct", *{r["commit"] for _, r in runs}).stdout
+    same = {sha: int(at) for of, sha, at in map(str.split, log.splitlines()) if of == tree}
+    return [r for started, r in runs if started >= same.get(r["commit"], float("inf"))]
 
 
-# ---------------------------------------------------------------- open
+def _page_units(main: Path, branch: str) -> set[str]:
+    """这个分支动到的,该跑哪几份页面测试:照分支上的清单,由 select_tests.py 挑(同一条命令加 --run 就是跑它们)。"""
+    files = _git(main, "diff", "--name-only", f"{tb.checked_out_branch(main)}...{branch}").stdout.splitlines()
+    manifest = _git(main, "show", f"{branch}:{F.PAGE_TESTS}", check=False)
+    if manifest.returncode or not files:
+        return set()
+    with tempfile.NamedTemporaryFile("w", encoding="utf-8") as f:
+        f.write(manifest.stdout)
+        f.flush()
+        r = subprocess.run([sys.executable, str(Path(SUITE).expanduser() / "select_tests.py"), "--root", str(main), "--manifest", f.name,
+                            "--files", *files], capture_output=True, text=True)
+    if r.returncode not in (0, 3, 4):               # 3、4:有挑不准的、一个也没挑中,都不是出错
+        raise tb.Refused([f"挑不出该跑哪些页面测试：{(r.stderr or r.stdout).strip()}"])
+    return {ln.removeprefix("pick: ") for ln in r.stdout.splitlines() if ln.startswith("pick: ")}
 
-def _open(a, b: F.Board, main: Path, rounds: Path) -> int:
-    """open 子命令(模块说明)。"""
-    entries = [tb.get(rounds, i) for i in dict.fromkeys(a.id)]
-    if alive := next((s for s in _windows(b, b.entries) if s in b.live), None):
-        return _hand_over(a, b, alive, entries, rounds)
-    old = next((s for s in _windows(b, b.left) if entries and F.transcript_of(s)), None)
-    entries += [e for e in b.left if old and F.owner(e) == old and e["id"] not in a.id]
-    session = old or str(uuid.uuid4())
-    prompt = " ".join(["/annotation-fix", *(e["id"] for e in entries)])
-    args = ["-r", old, prompt] if old else ["--session-id", session, "--name", F.NAME, prompt]
-    if a.dry_run:
-        print(f"{'重开原来的' if old else '弹一个新的'}维修窗口：\n{shlex.join(_command(main, '<脚本>'))}\n<脚本>：\n{_script(args)}", end="")
-        return 0
-    if down := _proxy_down():
-        print(f"窗口没开：{down}。请他先把代理打开，再说一次「修」")
+
+def _untested(main: Path, branch: str) -> list[str]:
+    """合之前还差哪几样测试,每样一句、带该跑的命令;全量和挑出的页面测试都过了为空。"""
+    if not Path(SUITE).expanduser().is_dir():
+        return [f"这台没装 test-suite（{SUITE}），没有测试记录可核，认不出测试过没过：装上它，再跑一遍测试"]
+    if (copy := _copies(main).get(branch)) and (new := _git(copy, "ls-files", "--others", "--exclude-standard").stdout.splitlines()):
+        return [f"副本里有没加进提交的新文件：{'、'.join(new[:3])}{' 等' if len(new) > 3 else ''}。测的时候带着它，合进来就没有了："
+                "要的提交、重新测，不要的删掉"]
+    runs, left = _runs(main, branch), []
+
+    def say(what: str, results: list[dict], cmd: str) -> None:
+        bad = list(dict.fromkeys(x["file"] for x in results if x["final"] not in PASSED | {"not-run"}))
+        why = f"没过：{'、'.join(bad)}" if bad else "没跑完" if results else "没跑过（跑的时候还有没提交的改动、跑过又补了提交的，都不算）"
+        left.append(f"{what}{why}。在副本里跑 `python3 {SUITE}/{cmd}`")
+    whole = [r for r in runs if not r["only"] and r["collected_files"] == r["collected_whole"] > 0]
+    if not any(r["complete"] and not r["unrun"] and all(x["final"] in PASSED for x in r["files"]) for r in whole):
+        say("全量", whole[0]["files"] if whole else [], "run_suite.py run")
+    pages, seen = _page_units(main, branch), [x for r in runs for x in r["files"]]
+    if todo := pages - {x["file"] for x in seen if x["final"] in PASSED}:                  # 只补没过的那几份就行:一遍要十来分钟
+        say("页面测试", [x for x in seen if x["file"] in todo], f"select_tests.py --manifest {F.PAGE_TESTS} --run" if todo == pages
+            else f"run_suite.py --manifest {F.PAGE_TESTS} run --only {' '.join(sorted(todo))}")
+    return left
+
+
+# ---------------------------------------------------------------- 各条命令
+
+def _open(a, main: Path, rounds: Path, machine: str) -> int:
+    sent = L.deliver(rounds, main, machine, a.id, read_through=not a.id, dry_run=a.dry_run)
+    if sent.manual:
+        print(f"没交过去。把这句告诉他：{sent.manual}")
         return 1
-    if todo := _launch(main, args, session):
-        by_hand = shlex.join(["claude", *(args if old else args[2:])])       # 不带预先定的编号:这次可能已经占用了它
-        print(f"{todo}另开一个终端，粘贴这一行：\n"
-              f"cd {shlex.quote(str(main))} && {by_hand}")
-        return 1
-    tb.put(rounds, [e["id"] for e in entries], window=_owned(b, session))
-    first = (f"先改这件：{F.what(entries[0])}。它查好原因会在那边跟你说" if entries
-             else "它先看一遍记着的和你标注时的对话，再在那边跟你说推荐怎么改")
-    print(f"窗口开好了。跟他说：维修窗口开在 {b.machine} 上，叫「{F.NAME}」，{first}。结尾照旧写他现在该接着做的那一件")
+    print("\n".join(sent.lines or ["不用交：这几条已经修好，或者已经在改了"]))
+    if sent.lines and not a.dry_run:
+        print(f"是他刚应了的，跟他说一句：交给「{F.NAME}」窗口了，" + ("改好了弹桌面提醒叫你看" if a.id else "找到的会在那边列给你挑"))
     return 0
 
 
-def _windows(b: F.Board, entries: list[dict]) -> list[str]:
-    """entries 归过的、这台机器上的维修窗口,后交给它的在前。"""
-    mine = [e["window"] for e in entries if e.get("window", {}).get("machine") == b.machine]
-    return [w["session"] for w in sorted(mine, key=lambda w: w["at"], reverse=True)]
-
-
-def _hand_over(a, b: F.Board, alive: str, entries: list[dict], rounds: Path) -> int:
-    """窗口开着:这几条归它,打印要发给它的话,和跟他说的。他没点哪一件(不带编号)的,没在窗口手上的都归它。"""
-    if a.dry_run:
-        print(f"维修窗口开着（{alive}）：不弹窗，把这几条转给它")
-        return 0
-    if entries:
-        order = "他说过要修这几条，不用再问他要不要一起修，和开窗时带进来的一样做"
-    else:
-        entries, order = b.free(), "他想改清单里还记着的，没点哪一件：照不带编号的做，收齐了讲给他听，他点头才动手"
-    tb.put(rounds, [e["id"] for e in entries], window={**_owned(b, alive), **({"handed": True} if a.id else {})})
-    rows = b.live[alive]
-    print("已经有一个维修窗口开着，这几条归它了。")
-    if len(rows) == 1:
-        names = "\n".join(f"- {e['id']} {F.what(e)}" for e in entries)
-        print(f"用 SendMessage 发给 `uds:/run/user/{os.getuid()}/cc-socks/{rows[0]['pid']}.sock`，原样发：\n"
-              f"标注窗口转来 {len(entries)} 条，已归这个窗口，排在手上那件后面：\n{names}\n{order}。"
-              f"先跑 `{F.BUG} show <编号>` 看原话。不用回这条消息。\n"
-              "（没送到也不要紧：它合之前会再看一遍清单。请他去那个窗口看一眼）")
-    else:
-        print("那段对话开着两个窗口，不发消息：它合之前会再看一遍清单，请他去那边说一声")
-    print("跟他说：交给已经开着的维修窗口了，排在手上那件后面；改好在那边给你看。")
-    return 0
-
-
-def _owned(b: F.Board, session: str) -> dict:
-    return {"session": session, "machine": b.machine, "at": tb._iso(dt.datetime.now(dt.timezone.utc))}
-
-
-# ---------------------------------------------------------------- here
-
-def _here(a, b: F.Board, main: Path, rounds: Path) -> int:
-    """here 子命令(模块说明)。"""
+def _here(a, main: Path, rounds: Path, machine: str) -> int:
     me = os.environ.get("CLAUDE_CODE_SESSION_ID")
     if not me:
-        print("认不出这段对话的编号（环境里没有 CLAUDE_CODE_SESSION_ID）：在 Claude Code 的对话里跑")
-        return 1
-    others = [s for s in b.live if s != me]
-    if others:
+        raise tb.Refused(["认不出这段对话的编号（环境里没有 CLAUDE_CODE_SESSION_ID）：在 Claude Code 的对话里跑"])
+    running = F.agents()
+    if running is None:
+        raise tb.Refused(["查不到现在开着哪些对话（`claude agents --json` 没跑成），怕抢了别的窗口手上的。再跑一次"])
+    b = F.look(rounds, lambda: main, machine, running)
+    if others := [s for s in b.live if s != me]:
         names = "；".join(F.what(e) for e in b.left if F.owner(e) in others)
         print(f"已经有一个维修窗口开着（「{F.NAME}」，手上：{names or '没有没修完的'}）：先请他去那边说。他坚持就在这边做，各用各的副本")
-    own = [e for e in b.left if F.owner(e) == me]
-    if a.id:
-        new = [e for e in (tb.get(rounds, i) for i in dict.fromkeys(a.id)) if F.owner(e) not in (me, *others)]
-    else:
-        new = [e for e in b.free() if e not in own]
-    back = [e for e in own if e["id"] not in a.id] if a.only else []
-    tb.put(rounds, [e["id"] for e in new], window=_owned(b, me))
-    tb.put(rounds, [e["id"] for e in back], window=None)
-    for e in back:
-        handed = "（标注窗口后来转进来的，他说过要修：没跟他说好不修的，再带上它的编号跑一次 here）"
-        print(f"放回清单：{e['id']} {F.what(e)}{handed if e['window'].get('handed') else ''}")
-    take = [e for e in own + new if e not in back]
-    print(f"归这个窗口的 {len(take)} 条（`{F.BUG} show <编号>` 看原话和当时的情况）：")
-    for e in take:
-        print(f"- {e['id']} {F.what(e)}")
+    named = [tb.get(rounds, i) for i in dict.fromkeys(a.id)]
+    big = [e for e in named if "tickets" in e and "aside" not in e]
+    if big:
+        print(f"拆成票在做的，不认领：{'；'.join(F.what(e) for e in big)}")
+    L.own(rounds, [e for e in named if F.owner(e) not in others and e not in big] + [e for e in b.free() if e["id"] not in a.id], me, machine)
+    if a.redo:
+        _mark(rounds, a.id)
+    b = F.look(rounds, lambda: main, machine, running)
+    mine = [e for e in b.left if F.owner(e) == me and "aside" not in e]
+    where = _where(main)
+    copies = {br: d for br, d in _copies(main).items() if d.name.startswith(f"fix-{me[:8]}")}
+    print(f"归这个窗口的 {len(mine)} 条（`{F.BUG} show <编号>` 看原话和当时的情况）：")
+    for e in mine:
+        now = {tb.LOOK: "在等他看", tb.ANSWER: "在等他定", tb.OK: "他点过头，还没合"}.get(F.waits(e))
+        now = now or ("改过了，还没给他看" if e["id"] in where else "还没动")
+        print(f"- {e['id']} {F.what(e)} | {now}" + (f" | 分支 {where[e['id']]}" if e["id"] in where else ""))
         if e.get("held"):
             print(f"  他因此放下的事：{e['held']}")
         if said_in := F.transcript_of(e.get("session")):
             print(f"  出自对话记录：{said_in}")
-    copy = main / ".claude" / "worktrees" / f"fix-{me[:8]}"
-    print(f"副本在 {copy}：先进这个副本再动手，不在主目录里改" if copy.is_dir()
-          else f"还没有副本：动手前先建在 {copy}，不在主目录里改")
+    for line in F.resume_lines(b):
+        print(line)
+    print(f"这个窗口的副本 {len(copies)} 份（都在副本里改，不在主目录里改）：")
+    for br, d in copies.items():
+        print(f"- {d} | 分支 {br} | " + ("；".join(F.what(e) for e in mine if where.get(e["id"]) == br) or "还没有带编号的提交"))
+    base, used = main / ".claude" / "worktrees" / f"fix-{me[:8]}", {d.name for d in copies.values()}
+    free = next(d for n in range(1, 100) if (d := base.with_name(base.name + (f"-{n}" if n > 1 else ""))).name not in used and not d.exists())
+    print(f"新的一批另建一份：`git -C {main} worktree add {free} -b <分支> <从哪长出来>`（上一批的分支；没有上一批、或要和它分开合的，工作分支 "
+          f"{tb.checked_out_branch(main)}），再照 CLAUDE.md「在 git worktree 里开发」补齐")
+    now = open_now(rounds)
+    print(f"有开着的轮（{'、'.join(now)}）：动到页面以外的，这一轮交还才合得进。和只改页面的各用一份副本，都从工作分支建"
+          if now else "没有开着的轮")
     return 0
 
 
+def _mark(rounds: Path, ids, **new) -> None:
+    """换上这几条在等什么(tool_bugs 的 window.waits、beyond、tip,没给的去掉);没归过窗口的不标。"""
+    for i in ids:
+        if w := tb.get(rounds, i).get("window"):
+            tb.put(rounds, [i], window={**{k: w[k] for k in ("session", "machine", "at")}, **new})
+
+
+def _dropped(entries: list[dict]) -> list[str]:
+    """他不要的、说先不修的、拆成票在做的,提交却在分支上:每种一句。"""
+    no = [F.what(e) for e in entries if e["status"] in (tb.UNFOUNDED, tb.DECLINED)]
+    later = [e for e in entries if "aside" in e and e["status"] == tb.RECORDED]
+    big = [f"{F.what(e)}（{e['tickets']['dir']}）" for e in entries if "tickets" in e and e not in later]
+    out = []
+    if no:
+        out.append(f"他不要的，提交却还在分支上：{'；'.join(no)}。它的每个提交都要逐个 `git revert`")
+    if later:
+        out.append(f"他说先不修的，提交却还在分支上：{'；'.join(F.what(e) for e in later)}。它的每个提交都逐个 `git revert`；或者问他要不要修，"
+                   f"他应了跑 {SELF} here {' '.join(e['id'] for e in later)}，再给他看")
+    if big:
+        out.append(f"拆成票在做的，这个分支的提交却写着它的编号：{'；'.join(big)}。票的事不在这里改，去掉提交说明里的那一行")
+    return out
+
+
+def _show(a, main: Path, rounds: Path, machine: str) -> int:
+    on = {br: _on_branch(main, br) for br in a.branch}
+    ids = list(dict.fromkeys(i for xs in on.values() for i in xs))
+    if not ids:
+        raise tb.Refused(["分支上没有带 `Tool-Bug: <编号>` 的提交：没有编号就认不出给他看的是哪几条"])
+    entries = {i: tb.get(rounds, i) for i in ids}
+    if no := _dropped(list(entries.values())):
+        raise tb.Refused(no)
+    ids = [i for i in ids if F.waits(entries[i]) not in (tb.LOOK, tb.OK)] or ids
+    L.own(rounds, [e for e in entries.values() if "window" not in e], os.environ.get("CLAUDE_CODE_SESSION_ID") or "?", machine)
+    for br, xs in reversed(on.items()):
+        _mark(rounds, [i for i in xs if i in ids], waits=tb.LOOK, **({"beyond": True} if _beyond_page(main, br) else {}))
+    names = [F.what(entries[i]) for i in ids]
+    L.notify(f"{len(ids)} 处改好了，请到「{F.NAME}」窗口看图（网页还没换）：{''.join(F.named(entries[i]) for i in ids)}")
+    if bare := list(dict.fromkeys(ln for br in a.branch for ln in _bare(main, br))):
+        print(f"分支上有没带编号的提交，合不进：{'；'.join(bare)}。{TAG}")
+    print("标成在等他看了，桌面提醒也发了。这条消息照下面写（尖括号里的换成你的）：")
+    look = ("请看图：对就回「好」，不用等测试；不对，说哪里不对" if len(ids) == 1 else
+            "请看图：都对就回一个「好」，不用等测试；哪处不对，说第几处、哪里不对")
+    print(f"**{len(ids)} 处改好了，{look}。**\n"
+          "网页上还是旧的：你回了「好」、测试也过了，我就换上。")
+    for n, name in enumerate(names, 1):
+        print(f"{n}. {name}。换上后，<现在是什么样>。<图，或消息原文>")
+    later = [i for br, xs in on.items() if open_now(rounds) and _beyond_page(main, br) for i in xs if i in ids]
+    if later:
+        print(f"第 {'、'.join(str(ids.index(i) + 1) for i in later)} 处还改了出题的规矩，要等这一轮的新版 app 交给你以后才换；"
+              "别的测试过了就换。")
+    print("测试大约还要 <几> 分钟。中间可能再补边上的小处：你看到的样子不变，就不再叫你，换上时列给你。")
+    return 0
+
+
+def _ask(a, main: Path, rounds: Path, machine: str) -> int:
+    entries = [tb.get(rounds, i) for i in a.id]
+    _mark(rounds, a.id, waits=tb.ANSWER)
+    L.notify(f"有 {len(entries)} 处要你定，请到「{F.NAME}」窗口回一句：{''.join(map(F.named, entries))}")
+    print(f"标成在等他定了，桌面提醒也发了。他答了就跑 {SELF} here {' '.join(a.id)} --redo。别的几件照常改")
+    return 0
+
+
+def _ok(a, main: Path, rounds: Path, machine: str) -> int:
+    entries = [tb.get(rounds, i) for i in _on_branch(main, a.branch)]
+    left = _dropped(entries)
+    entries = [e for e in entries if not _dropped([e])]
+    where = _where(main)
+
+    def of_this_batch(e: dict) -> bool:
+        """没有更早的分支带着它;刚长出下一批、还没改时,两个分支末尾是同一个提交,也算。"""
+        return not _git(main, "rev-list", "-1", f"{where[e['id']]}..{a.branch}").stdout
+    look = [e for e in entries if F.waits(e) == tb.LOOK]
+    seen = [e for e in look if of_this_batch(e)]
+    _mark(rounds, [e["id"] for e in seen], waits=tb.OK, tip=_git(main, "rev-parse", a.branch).stdout.strip(),
+          **({"beyond": True} if _beyond_page(main, a.branch) else {}))
+    if seen:
+        print(f"记下他点过头的 {len(seen)} 处：{'；'.join(F.what(e) for e in seen)}")
+    for branch in dict.fromkeys(where[e["id"]] for e in look if e not in seen):
+        left.append(f"前一批的、他还没点头的：{'；'.join(F.what(e) for e in look if where[e['id']] == branch)}。他那句「好」说的也有它，就跑 "
+                    f"{SELF} ok {branch}；没说到，先问他")
+    if unseen := [F.what(e) for e in entries if F.waits(e) not in (tb.LOOK, tb.OK)]:
+        left.append(f"还没给他看过、或他看过又重改的：{'；'.join(unseen)}。他说的「好」不包括它，改好了跑 {SELF} show {a.branch}")
+    print("还合不了：\n- " + "\n- ".join(left) if left else f"测试跑过了就 {SELF} merge {a.branch}")
+    return 1 if left else 0
+
+
+def _up_to_date(main: Path, work: str, branch: str) -> None:
+    if _git(main, "merge-base", "--is-ancestor", work, branch, check=False).returncode:
+        raise tb.Refused([f"{work} 上有这个分支还没有的提交：先在副本里把它并进来，重新测过再合"])
+
+
+def _merge(a, main: Path, rounds: Path, machine: str) -> int:
+    work, on = tb.checked_out_branch(main), _on_branch(main, a.branch)
+    entries = [tb.get(rounds, i) for i in on]
+    if not entries:
+        raise tb.Refused(["分支上没有带 `Tool-Bug: <编号>`、还算数的提交"])
+    if no := _dropped(entries):
+        raise tb.Refused(no)
+    if unseen := [F.what(e) for e in entries if F.waits(e) != tb.OK]:
+        raise tb.Refused([f"他还没点头的：{'；'.join(unseen)}。给他看过（{SELF} show {a.branch}）、他说了好，跑 {SELF} ok {a.branch} 再合"])
+    if bare := _bare(main, a.branch):
+        raise tb.Refused([f"有没带编号的提交：{'；'.join(bare)}。{TAG}"])
+    _up_to_date(main, work, a.branch)
+    count = subprocess.run([sys.executable, "-", "count", "--rev", a.branch], cwd=main, capture_output=True, text=True,
+                           input=_git(main, "show", f"{a.branch}:{RULES}").stdout)       # 上限照这个分支上写的
+    if count.returncode:
+        raise tb.Refused([(count.stdout + count.stderr).strip()])
+    if left := _untested(main, a.branch):
+        raise tb.Refused(["测试还没过，不合：\n- " + "\n- ".join(left)])
+    if (now := open_now(rounds)) and (files := _beyond_page(main, a.branch)):
+        print(f"先不合：有开着的轮（{'、'.join(now)}），这个分支动到页面以外（{'、'.join(files[:3])}{' 等' if len(files) > 3 else ''}）。"
+              f"后台跑 `{F.STEP} open --wait`（timeout 给 7200000），它结束就是交还了，再跑这条；到时间没等到就再挂一次，"
+              "不用他来说。这期间照常改下一件")
+        return 1
+    names, later = [F.what(e) for e in entries], _since_ok(main, a.branch, entries, on)
+    with _locked(main):
+        _up_to_date(main, work, a.branch)                 # 等锁的时候可能又合进来一张
+        if _git(main, "rev-parse", "-q", "--verify", "MERGE_HEAD", check=False).returncode == 0:
+            raise tb.Refused(["主目录里有人合到一半，还没提交：等那边弄完再合。不是你起的，别替他取消"])
+        r = _git(main, "merge", "--no-ff", "-m", f"合并 {a.branch}：{'；'.join(names)}", a.branch, check=False)
+        if r.returncode:
+            if _git(main, "rev-parse", "-q", "--verify", "MERGE_HEAD", check=False).returncode == 0:         # 起合并之前没有:是这一次的
+                _git(main, "merge", "--abort", check=False)
+            raise tb.Refused([f"git 没合成，什么也没动：{(r.stderr or r.stdout).strip()}\n主目录里有没提交的改动挡着的，先查清是哪段对话"
+                              "写的，带着推荐问他"])
+    _mark(rounds, on)
+    for e in entries:
+        tb.update(rounds, e["id"], machine=machine, status=tb.FIXED)
+    print(f"合好了，这几条标成修好了：{'；'.join(names)}")
+    if (copy := _copies(main).get(a.branch)) and copy.is_relative_to(main / ".claude" / "worktrees"):
+        dirty = _git(copy, "status", "--porcelain").stdout.strip()
+        gone = not dirty and _git(main, "worktree", "remove", "--force", str(copy), check=False).returncode == 0
+        print(f"副本 {copy} " + ("删了" if gone else f"没删：{'里面还有没提交的改动' if dirty else 'git 删不掉'}"))
+    print(f"告诉他，第一句就写换上了哪几处（他平时那个空闲提醒只显示开头）：\n**修好换上了，刷新页面就是新的：**{''.join(map(F.named, entries))}\n"
+          + "".join(f"你点头以后又补了（你看过的样子没变，不用再看）：{x}\n" for x in later) + "还不对，在这里或标注对话里说都行。\n\n有还在等交还的，说一句那几处等这一轮交完，我自己换")
+    held_up = {e["id"] for e in tb.read(rounds).entries if F.waits(e) == tb.OK and "beyond" in e["window"]}
+    for branch in dict.fromkeys(br for i, br in _where(main).items() if i in held_up):
+        print(f"{branch} 在等交还：现在就在它的副本里把 {work} 并进去、把测试重跑一遍，交还后直接能合")
+    if held := [e["held"] for e in entries if e.get("held")]:
+        L.notify(f"换上了，刷新页面就是新的。你放下的事现在能弄了：{'；'.join(held)}")
+        print(f"他因此放下的事现在能弄了，也告诉他（提醒已发）：{'；'.join(held)}")
+    return 0
+
+
+def _dispatch(a, main: Path, rounds: Path, machine: str) -> int:
+    ids = [x for x in dict.fromkeys(a.what) if tb.BUG_ID.fullmatch(x)]
+    folders = [x for x in a.what if x not in ids]
+    entries = [tb.get(rounds, i) for i in ids]
+    if not folders:
+        folders = list(dict.fromkeys(e["tickets"]["dir"] for e in entries if "tickets" in e))
+    if not ids or len(folders) != 1:
+        raise tb.Refused(["给毛病编号和它们的实施目录（一次一套；以前交过的，目录可以不写）"])
+    folder = os.path.relpath(main / folders[0], main)
+    (todo, done), _ = F.tickets_of(main, folder)
+    if todo == done:
+        raise tb.Refused([f"{main / folder}/issues 里没有要做的票：{'都做完了' if todo else '目录不对、还没拆，或都标了 wontfix'}"])
+    sent = L.dispatch(rounds, main, machine, ids, folder)
+    print("\n".join(sent.lines) if not sent.manual else f"没弹成。把这句告诉他：{sent.manual}")
+    return 1 if sent.manual else 0
+
+
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(description="弹出、认领改标注工具的窗口")
+    ap = argparse.ArgumentParser(description="维修窗口:交给它、认领、给他看、问他、合")
     sub = ap.add_subparsers(dest="cmd", required=True)
-    p = sub.add_parser("open", help="标注窗口跑:他回了「修」")
+    p = sub.add_parser("open", help="别的对话跑:交给维修窗口;不带编号另叫它从头看一遍标注时的对话")
     p.add_argument("--dry-run", action="store_true", help="只打印会怎么开,不弹窗、什么也不写")
-    h = sub.add_parser("here", help="维修窗口跑:认领,打印副本该在哪")
-    h.add_argument("--only", action="store_true", help="只留这几条,原来归这个窗口、没点到的放回清单")
-    for x in (p, h):
-        x.add_argument("id", nargs="*", help="毛病编号")
+    h = sub.add_parser("here", help="维修窗口跑:认领,打印每件到哪了")
+    h.add_argument("--redo", action="store_true", help="这几条要重改(他答了、他说不对、他看过又改了):不再算在等他")
+    k = sub.add_parser("ask", help="有一处要他定,问之前跑")
+    for x, n in ((p, "*"), (h, "*"), (k, "+")):
+        x.add_argument("id", nargs=n, help="毛病编号")
+    s = sub.add_parser("show", help="给他看之前跑:标成在等他看、发桌面提醒")
+    s.add_argument("branch", nargs="+", help="改好的分支")
+    o = sub.add_parser("ok", help="他点了头:当场跑,不再算在等他")
+    m = sub.add_parser("merge", help="他点了头:核过测试就合进来")
+    for x in (o, m):
+        x.add_argument("branch", help="给他看过的分支")
+    d = sub.add_parser("dispatch", help="拆成票的大件:弹一个调度窗口去做")
+    d.add_argument("what", nargs="+", help="毛病编号…,和实施目录(以前交过的可以不写)")
+    for x in (p, h, k, s, o, m, d):
         x.add_argument("--rounds-dir", help="轮次目录(试跑用;缺省是主目录的 outputs/annotation_rounds)")
     a = ap.parse_args(argv)
     top = tb.main_checkout(_ROOT)
     rounds = Path(a.rounds_dir).resolve() if a.rounds_dir else tb.rounds_dir_of(top)
+    run = {"open": _open, "here": _here, "show": _show, "ask": _ask, "ok": _ok, "merge": _merge, "dispatch": _dispatch}[a.cmd]
     try:
-        running = F.agents()
-        if running is None:
-            print("没做：查不到现在开着哪些对话（`claude agents --json` 没跑成），怕开出第二个窗口、抢了别的窗口手上的。再跑一次；"
-                  f"还不行就告诉他，请他说一声有没有「{F.NAME}」这个窗口开着")
-            return 1
-        b = F.look(rounds, lambda: top, config.machine_name(config.load_config()), running)
-        return (_open if a.cmd == "open" else _here)(a, b, top, rounds)
+        return run(a, top, rounds, config.machine_name(config.load_config()))
     except tb.Refused as e:
         print("没做：" + "；".join(e.reasons))
         return 1

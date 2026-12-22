@@ -20,6 +20,7 @@ import datetime as dt
 import importlib.util
 import json
 import os
+import re
 import subprocess
 from pathlib import Path
 
@@ -27,6 +28,7 @@ import pytest
 import yaml
 from fastapi.testclient import TestClient
 
+from path2_web.annotation import fix_launch as L
 from path2_web.annotation import fix_window as F
 from path2_web.annotation import move_out as MO
 from path2_web.annotation import questions as Q
@@ -371,8 +373,8 @@ def _noted(rounds, summary, **kw):
     return tb.record_said(rounds, rnd=f"{P}/2026-12-13-1", step="两轮之间", quotes=["原话"], machine="pc", summary=summary, **kw)
 
 
-def _in_window(rounds, e, session="s-fix", at="2026-12-14T01:00:00.000Z"):
-    tb.put(rounds, [e["id"]], window={"session": session, "machine": "pc", "at": at})
+def _in_window(rounds, e, **waits):
+    tb.put(rounds, [e["id"]], window={"session": "s-fix", "machine": "pc", "at": "2026-12-14T01:00:00.000Z", **waits})
 
 
 def _ask(cli, capsys, *more) -> str:
@@ -386,56 +388,68 @@ def _ask(cli, capsys, *more) -> str:
 
 @pytest.fixture
 def ask(rounds, tmp_path, monkeypatch, repo, capsys):
-    """在临时的轮次目录、临时的主目录上跑 opened;活着的对话是 ask.live(缺省没有)。"""
+    """在临时的轮次目录、临时的主目录上跑 opened;活着的对话是 ask.live(缺省没有)。交给维修窗口的那一步换成假的:断了的都归
+    s-fix、那个窗口在忙,交了哪几条记在 ask.handed。"""
     _cli_config(rounds, tmp_path, monkeypatch)
     monkeypatch.setattr(tb, "rounds_dir_of", lambda main: rounds)
     cli = _script()
 
     def go(*more):
         return _ask(cli, capsys, *more)
-    go.live = {}
+
+    def deliver(rounds, main, machine, ids=(), **kw):
+        loose = F.look(rounds, lambda: main, machine, go.live).loose
+        go.handed += [e["summary"] for e in loose]
+        if loose:
+            L.own(rounds, loose, "s-fix", machine)
+            go.live["s-fix"] = [{"status": "busy"}]
+        return L.Sent(["弹出了窗口"] if loose else [])
+    go.live, go.handed = {}, []
     monkeypatch.setattr(F, "agents", lambda: go.live)
+    monkeypatch.setattr(L, "deliver", deliver)
     return go
 
 
-def test_opening_with_nothing_to_ask_just_opens(ask, rounds):
-    """清单空着、标成修好的(在哪台标的都一样)、他说不算的、脚本数出来的:都不问,直接记开轮。"""
+def test_opening_with_nothing_left_just_opens(ask, rounds):
+    """清单空着、标成修好的(在哪台标的都一样)、他说不要的、脚本数出来的:不问、不报、不交。"""
     tb.record_counted(rounds, rnd="p/开轮前", step="第 2 步", place="k", text="没答的题涨了", machine="pc")
-    tb.update(rounds, _noted(rounds, "不算的")["id"], machine="pc", status=tb.UNFOUNDED, note="他说不算")
+    tb.update(rounds, _noted(rounds, "不要的")["id"], machine="pc", status=tb.UNFOUNDED, note="记错了")
     for machine in ("pc", "upc"):
         tb.update(rounds, _noted(rounds, "修好的")["id"], machine=machine, status=tb.FIXED)
-    assert ask().startswith(f"记下：{P} 开轮")
+    out = ask()
+    assert out.startswith(f"记下：{P} 开轮") and "工具还有" not in out and ask.handed == []
 
 
-def test_opening_asks_once_about_what_is_not_fixed(ask, rounds, repo):
-    """只有没修的:推荐直接开,另一项是先修再开;记下之后没写编号的提交打印给会话核。--go 之后记成问过,下次不再问;
-    之后又交给过维修窗口的再问。"""
-    a, b = _noted(rounds, "题干先说「这两条」"), _noted(rounds, "没改动也能点 save")
+def test_opening_reports_the_rest_in_one_line(ask, rounds):
+    """放下的事都弄好了、没有等他看的:不停下来问。断了的先交给维修窗口;没好的在开轮那条消息里报一句,问过没回的只报这一次。"""
+    _noted(rounds, "题干先说「这两条」")
+    _in_window(rounds, _noted(rounds, "要他定的"), waits=tb.ANSWER)
+    tb.put(rounds, [_noted(rounds, "在另一台改的")["id"]], window={"session": "x", "machine": "upc", "at": "2026-12-20T15:03:00.000Z"})
+    tb.put_aside(rounds, _noted(rounds, "旧题不会提醒你")["id"])
+    ask.live = {"s-fix": [{"status": "idle"}]}
+    out = ask()
+    assert ask.handed == ["题干先说「这两条」"] and "没有人在改的毛病，接着交给维修窗口：\n弹出了窗口\n" in out
+    assert "记下：" in out and re.search(
+        r"开轮那条消息里带一句：工具还有 4 件没好，不耽误开轮。在改：1）「题干先说『这两条』」；2）「在另一台改的」（在 upc 上）。"
+        r"等你定：「要他定的」。等你回：「旧题不会提醒你」；要修就说一声。\n", out)
+    S.clear_opened(rounds / P)
+    out = ask()
+    assert "工具还有 3 件没好" in out and "旧题不会提醒你" not in out
+
+
+def test_opening_first_settles_what_he_put_aside(ask, rounds, repo):
+    """他因此放下的事没弄好:停下来问,写明工具这处到哪了,给会话核的带上没写编号的提交;有绕法的写上。问过一次、照旧开了的不再问,
+    工具改好以后(提交早于问他、之后才合进来的也算)再问一次;他说照现在存的走就了结,不再提。"""
+    e = _noted(rounds, "拨到某一天变回 …", held="CBUS 的新平台结尾要的是 01-31")
+    _noted(rounds, "不急的")
     _commit(repo, "页面:save 没改动时灰掉", path="path2_web_ui/src/a.ts")
     _commit(repo, "别处的提交", path="docs/a.md")
     _commit(repo, "写了编号的", "Tool-Bug: pc-20261214T000000.000Z", path="path2_web/a.py")
     out = ask()
-    assert "标注工具还有 2 处没修：1）题干先说「这两条」；2）没改动也能点 save。" in out
-    assert "- 直接开（推荐）——" in out and out.index("（推荐）") < out.index("- 先修再开——") < out.index(f"open {a['id']} {b['id']}")
-    assert "save 没改动时灰掉" in out and "别处的提交" not in out and "写了编号的" not in out
-    assert ask("--go").startswith("记下：") and all(e["raised"] for e in tb.read(rounds).entries)
-    S.clear_opened(rounds / P)
-    assert ask().startswith("记下：")                                    # 问过了,不再问
-    S.clear_opened(rounds / P)
-    _in_window(rounds, a, at="2099-01-01T00:00:00.000Z")                 # 之后又交给过维修窗口,窗口已经关了
-    out = ask()
-    assert "还有 1 处没修：题干先说「这两条」。" in out and b["id"] not in out
-
-
-def test_opening_first_settles_what_he_put_aside(ask, rounds, repo):
-    """他因此放下的事:毛病没修的推荐先修这一处,有绕法的写上;改好了、问过、之后才合进来的(提交早于问他)再问一次,推荐先
-    弄好再开;他说照现在存的走就了结,不再提。"""
-    e = _noted(rounds, "拨到某一天变回 …", held="CBUS 的新平台结尾要的是 01-31")
-    other = _noted(rounds, "不急的")
-    out = ask()
-    assert "先修这一处再开（推荐）" in out and "用绕法存好就开" in out and f"open {e['id']}\n" in out
-    assert "有 1 件要先弄好：CBUS 的新平台结尾要的是 01-31" in out and "没修，不急：不急的" in out
+    assert "开下一轮之前，有 1 件要先弄好：CBUS 的新平台结尾要的是 01-31（写明现在存的是什么），照现在的开会改错。工具这处还在改。\n" in out
+    assert "\n- 先弄好再开（推荐）——改好会叫你，弄完回来说「新一轮」\n- 用绕法存好就开——" in out and "不急的" not in out.split("题面")[1]
     assert f"    {e['id']} CBUS 的新平台结尾要的是 01-31" in out and "--held-done" in out
+    assert "save 没改动时灰掉" in out and "别处的提交" not in out and "写了编号的" not in out
     _commit(repo, "修", tb.trailer_line(e["id"]))                         # 在副本里先提交好,
     fixed = subprocess.run(["git", "-C", str(repo), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
     subprocess.run(["git", "-C", str(repo), "reset", "-q", "--hard", "HEAD~1"], check=True)
@@ -445,11 +459,11 @@ def test_opening_first_settles_what_he_put_aside(ask, rounds, repo):
     S.clear_opened(rounds / P)
     subprocess.run(["git", "-C", str(repo), "merge", "-q", "--ff-only", fixed], check=True)      # 之后才合进来
     out = ask()
-    assert "弄不了的话，多半是这台还没更新代码，先在这台拉一次代码再弄" in out
-    assert "- 先弄好再开（推荐）——先刷新页面，弄好回来说「新一轮」\n- 直接开——" in out and "1 件现在就能弄好：CBUS" in out and "不急的" not in out
+    assert "工具已经改好换上了，刷新页面就能弄（弄不了的话，多半是这台还没更新代码" in out and f"\n- 先弄好再开（推荐）——弄完回来说「新一轮」\n- 直接开——照现在存的走 → 跑 {F.STEP} opened {P} --go\n" in out
     marked = _noted(rounds, "没写编号的", held="GOVX 要补一段")            # 提交没写编号、只把状态标成修好:一样算
     tb.update(rounds, marked["id"], machine="upc", status=tb.FIXED)
-    assert "有 2 件现在就能弄好：1）CBUS 的新平台结尾要的是 01-31；2）GOVX 要补一段" in ask()
+    out = ask()
+    assert "有 2 件要先弄好：1）CBUS" in out and "；2）GOVX 要补一段" in out
     tb.update(rounds, marked["id"], machine="pc", held_done="弄好了")
     assert ask("--go").startswith("记下：")
     got = tb.get(rounds, e["id"])
@@ -459,8 +473,8 @@ def test_opening_first_settles_what_he_put_aside(ask, rounds, repo):
 
 
 def test_a_workaround_he_chose_is_not_asked_about_again(ask, rounds):
-    """他选了「用绕法存好就开」:照打印的核过、关掉放下的事、带 --go,就开了;没修的那处也不再单独问。要核的带上全部有放下的
-    事的那几条,修好了的也算:漏了它,--go 会替他记成「没弄」。"""
+    """他选了「用绕法存好就开」:照打印的核过、关掉放下的事、带 --go,就开了。要核的带上全部有放下的事的那几条,修好了的也算:漏了
+    它,--go 会替他记成「没弄」。"""
     e = _noted(rounds, "拨到某一天变回 …", held="CBUS 要拨到 01-31")
     fixed = _noted(rounds, "修好的", held="GOVX 要补一段")
     tb.update(rounds, fixed["id"], machine="pc", status=tb.FIXED)
@@ -474,29 +488,74 @@ def test_a_workaround_he_chose_is_not_asked_about_again(ask, rounds):
     assert ask().startswith("记下：")
 
 
-@pytest.mark.parametrize("status, lead, where", [
-    ("busy", "- 等它改好再开（推荐）——", "维修窗口正在改"), ("idle", "- 先去回一句再开（推荐）——", "停着等你回话")])
-def test_what_he_put_aside_may_already_be_in_the_window(ask, rounds, status, lead, where):
-    """他放下的事,毛病已经在维修窗口里:不叫他再开窗口,照样说照现在的开会改错。"""
+def test_opening_says_where_the_fix_he_is_held_up_by_is(ask, rounds):
+    """放下的事旁边那半句照实写:改好了等他看、等他定、他说过不急的(选了先弄好就先交过去)。"""
     e = _noted(rounds, "拨到某一天变回 …", held="CBUS 要拨到 01-31")
-    _in_window(rounds, e)
-    ask.live = {"s-fix": [{"status": status}]}
-    out = ask()
-    assert lead in out and f"{where}：拨到某一天变回 …" in out and "window.py open" not in out
-    assert "有 1 件要先弄好：CBUS 要拨到 01-31" in out and "会照存错的去改 app" in out and "用绕法存好就开" in out
-
-
-def test_opening_points_at_a_window_waiting_for_him(ask, rounds):
-    """维修窗口停着等他:推荐先去回一句;还在做的不拦,开轮之后叫会话带一句。"""
-    e = _noted(rounds, "没改动也能点 save")
-    _in_window(rounds, e)
     ask.live = {"s-fix": [{"status": "idle"}]}
+    for waits, words in ((tb.LOOK, "工具这处改好了，在「修标注工具」窗口等你看图。"),
+                         (tb.ANSWER, "工具这处要你定一下，在「修标注工具」窗口等你回。")):
+        _in_window(rounds, e, waits=waits)
+        out = ask()
+        assert words in out and "用绕法存好就开" in out and "处改好了，等你看图：" not in out
+    tb.put_aside(rounds, e["id"])
     out = ask()
-    assert "先去回一句再开（推荐）" in out and "在等你回话的是这 1 处毛病：没改动也能点 save" in out
-    assert "先核" not in out                                              # 没有要核的,不打那半句
-    ask.live = {"s-fix": [{"status": "busy"}]}
+    assert "工具这处还没修，你说要修就修。" in out and f"→ 他选了就把先不修的交过去：{F.OPEN} {e['id']}\n" in out and ask.handed == []
+
+
+def test_opening_does_not_call_a_big_one_fixed_by_its_first_ticket(ask, rounds, repo):
+    """他放下的事等着一件拆成票的大件:先合进来的票按规矩不写编号,不列出来问是不是它修好的——照着标,剩下的票就没人提了。"""
+    e = _noted(rounds, "拨到某一天变回 …", held="CBUS 要拨到 01-31")
+    tb.put(rounds, [e["id"]], tickets={"dir": ".scratch/x-implementation", "machine": "pc"})
+    for n, state in enumerate(("done", "not-started"), 1):
+        f = repo / f".scratch/x-implementation/issues/0{n}-x.md"
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(f"# 0{n}: x\n\nStatus: ready-for-agent\nProgress: {state}\n", encoding="utf-8")
+    _commit(repo, "票 01:先改后端一半", path="path2_web/a.py")
     out = ask()
-    assert out.startswith("记下：") and "没改动也能点 save，维修窗口还在改，改好会在那边叫你" in out
+    assert "先改后端一半" not in out and "工具这处拆成 2 张票，做完 1 张，停着。" in out
+
+
+def test_opening_does_not_ask_about_what_he_put_aside_himself(ask, rounds, repo):
+    """他说了先放着的(交给过窗口,或写了缘由,如去走 wayfinder 了)不说成在等他回要不要修;开轮、交还提一次,提过不再提。"""
+    e, later = _noted(rounds, "要先定方向的"), _noted(rounds, "不急的")
+    _in_window(rounds, later)
+    tb.put_aside(rounds, e["id"], "在走 wayfinder")
+    tb.put_aside(rounds, later["id"])
+    b = F.look(rounds, lambda: repo, "pc", {})
+    line = "先放着：1）「要先定方向的」（在走 wayfinder）；2）「不急的」；要接着弄就说一声。"
+    assert F.handback_line(b).startswith(f"工具那边还有没好的。{line}要不要我")
+    assert "（先放着：在走 wayfinder）" in "\n".join(F.list_lines(b, in_window=False))
+    out = ask()
+    assert f"工具还有 2 件没好，不耽误开轮。{line}\n" in out and "要修就说一声" not in out
+    S.clear_opened(rounds / P)
+    assert "先放着" not in ask()
+    tb.put(rounds, [e["id"]], held="CBUS 要拨到 01-31", raised=None)
+    S.clear_opened(rounds / P)
+    out = ask()
+    assert "工具这处先放着（在走 wayfinder）。" in out and "把先不修的交过去" not in out
+
+
+def test_opening_points_at_what_is_ready_for_him(ask, rounds):
+    """有改好的在等他看:停下来问,推荐先看、等换上再开;没有要核的不打那半句。在另一台等他看的写明是哪台。直接开的那条
+    写明它这一轮里换不换得上。他点过头的不问。"""
+    e = _noted(rounds, "没改动也能点 save")
+    _in_window(rounds, e, waits=tb.LOOK)
+    ask.live = {"s-fix": [{"status": "busy"}]}                            # 窗口在改别的,照样认得出这件在等他
+    out = ask()
+    assert "开下一轮之前，「修标注工具」窗口有 1 处改好了，等你看图：「没改动也能点 save」。\n- 先看再开（推荐）——去那边看图、回「好」，等它说换上了，再回来说「新一轮」" in out
+    assert f"\n- 直接开——这一轮里你看过、说了好，它照样换上 → 跑 {F.STEP} opened {P} --go\n" in out and "先核" not in out
+    assert "等你看图：「没改动也能点 save」。\n" in ask("--go")
+    S.clear_opened(rounds / P)
+    _in_window(rounds, e, waits=tb.LOOK, beyond=True, machine="upc")
+    out = ask()
+    assert "等你看图：「没改动也能点 save」（在 upc 上）。\n" in out and "- 直接开——它改到出题的规矩，要等这一轮交完才换得上 → " in out
+    other = _noted(rounds, "拨不到 1-31")
+    _in_window(rounds, other, waits=tb.LOOK)
+    assert "- 直接开——其中改到出题规矩的，要等这一轮交完才换得上 → " in ask()
+    tb.update(rounds, other["id"], machine="pc", status=tb.FIXED)
+    _in_window(rounds, e, waits=tb.OK)
+    out = ask()
+    assert out.startswith("记下：") and "在改：「没改动也能点 save」。" in out
 
 
 def test_opening_digs_up_what_was_never_written_down(ask, rounds, tmp_path, monkeypatch):
@@ -508,7 +567,7 @@ def test_opening_digs_up_what_was_never_written_down(ask, rounds, tmp_path, monk
     f.parent.mkdir(parents=True)
     said = [("assistant", "2026-12-14T09:00:00.000Z", "定格之前：回「好」我就修 A"),
             ("assistant", "2026-12-14T11:00:00.000Z", "范围从 02-01 开始。\n拨不到是工具的毛病，回「好」我就修拨日期\n"
-             "📝 **记下了**：记过的，也是工具的毛病。推荐现在修"),
+             "📝 **记下了，已经交给「修标注工具」窗口**：记过的，也是工具的毛病。\n" + F.ASK + "\n能加，就在 save 旁边。**要加吗？**"),
             ("user", "2026-12-14T11:01:00.000Z", "这也是工具的毛病？")]
     f.write_text("".join(json.dumps({"type": who, "timestamp": at, "message": {"content": [{"type": "text", "text": t}]}},
                                     ensure_ascii=False) + "\n" for who, at, t in said) + "{写了一半", encoding="utf-8")
@@ -517,6 +576,7 @@ def test_opening_digs_up_what_was_never_written_down(ask, rounds, tmp_path, monk
     out = ask()
     assert "    12-14T11:00 拨不到是工具的毛病，回「好」我就修拨日期\n" in out and "没有要问他的" in out
     assert "我就修 A" not in out and "范围从" not in out and "这也是" not in out and "记过的" not in out
+    assert "要加吗" in out and "要修吗" not in out                        # 问要不要修的,问的那一刻就记下了
     assert ask("--rounds-dir", str(rounds)).startswith("记下：")           # 试跑不翻记录:页面测试就这样跑它
     S.clear_opened(rounds / P)
     assert ask("--go").startswith("记下：")

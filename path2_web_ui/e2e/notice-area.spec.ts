@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { REPO, routeTo, startBackend, stopBackend, type Backend } from './annotateHelpers'
 import { openDisplay } from './displayPopover'
 import { openNotice } from './noticeArea'
+import { apiBase } from './ports'
 import { PAGE_ONE_ROW_MIN } from '../src/components/headerFit'
 
 /**
@@ -153,6 +154,10 @@ test.describe('页头的通知区', () => {
 
   test('来了 same_name、conflict、save rejected、撤销那一行:K 线区上沿与高度、页头高度不变;窄了先合小块、再截撤销那一行', async ({ page }, testInfo) => {
     await openAnnotate(page, backend!)
+    // 导航带上 tool_needs_you:一行的最窄宽度是按导航最长时定的,导航短了通知区放得下、不截
+    await page.route(u => u.href === `${apiBase}/progress`, r => r.fulfill({ json: { patterns: {}, fixes: { fixing: 0, waiting: 12 } } }))
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+    await expect(page.getByTestId('flow-waiting')).toBeVisible()
     const before = await layout(page)
     await page.setViewportSize({ width: PAGE_ONE_ROW_MIN, height: 850 })
     await page.waitForTimeout(300)

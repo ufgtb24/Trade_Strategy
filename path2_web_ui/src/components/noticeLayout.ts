@@ -8,7 +8,7 @@
  * - list(看一眼点掉的清单):conflict、same_name、url。小块只写种类和条数,点开是下拉,明细和 ok 在里面;
  * - undo(撤销那一行):deleted、to text(连同 rename、to current)、merge 三种「最近一次」,同一时刻至多一种。
  *   摊开一行,固定在通知区最右、tip 左边;永远不收进下拉、也不自己消失。
- * 另有两种小块不在这九种里:扫描块的 dormant_drafts(休眠的 Working Copy 草稿,下拉里逐个 restore / discard,
+ * 另有三种小块不在这九种里:page(页面载入以后前端文件又换过新的,page outdated,归 status:刷新就没了);扫描块的 dormant_drafts(休眠的 Working Copy 草稿,下拉里逐个 restore / discard,
  * 归 list);other(别的 pattern 有轮在走,不在第 1 步:other <名字> <步名> ▾,名字是用户起的、浅灰底;不止一个时写
  * 名字排在最前的那个,下拉里全列、写「切到它才看得到它的全貌」;点它不切 pattern,只开下拉),自成一类,只在标注块。
  *
@@ -22,15 +22,16 @@
 import { bi, type Bi } from '../i18n/tipText'
 
 /** 通知区里的一种小块(撤销那一行不是小块) */
-export type ChipKind = 'save' | 'annotations' | 'fingerprint' | 'conflict' | 'same_name' | 'url' | 'other'
+export type ChipKind = 'save' | 'page' | 'annotations' | 'fingerprint' | 'conflict' | 'same_name' | 'url' | 'other'
   | 'dormant_drafts'
-/** 九种提示,外加 dormant_drafts、other 两种小块 */
+/** 九种提示,外加 page、dormant_drafts、other 三种小块 */
 export type NoticeKind = ChipKind | 'deleted' | 'to_text' | 'merge'
 export type NoticeClass = 'rejected' | 'status' | 'list' | 'other' | 'undo'
 
 /** 每种提示落在哪一类 */
 export const NOTICE_CLASS: Readonly<Record<NoticeKind, NoticeClass>> = {
   save: 'rejected',
+  page: 'status',
   annotations: 'status',
   fingerprint: 'status',
   conflict: 'list',
@@ -44,14 +45,14 @@ export const NOTICE_CLASS: Readonly<Record<NoticeKind, NoticeClass>> = {
 }
 
 /** 小块从左到右的先后:被拒最前,其次状态、清单、other(撤销那一行另在最右) */
-const CHIP_ORDER: readonly ChipKind[] = ['save', 'annotations', 'fingerprint', 'conflict', 'same_name', 'url',
+const CHIP_ORDER: readonly ChipKind[] = ['save', 'page', 'annotations', 'fingerprint', 'conflict', 'same_name', 'url',
   'dormant_drafts', 'other']
 
 export interface NoticeChip {
   kind: ChipKind
   /** 小块上写的数:被拒的原因数、清单的条数;状态小块不写数,为 null */
   count: number | null
-  /** 状态小块写的取值(annotations unavailable / load_failed,data_fingerprint mismatched),other 写的步名;
+  /** 状态小块写的取值(page outdated,annotations unavailable / load_failed,data_fingerprint mismatched),other 写的步名;
    *  别的为 undefined */
   value?: string
   /** 用户起的名字(other 写的 pattern 名,浅灰底);别的为 undefined */
@@ -60,7 +61,7 @@ export interface NoticeChip {
 
 /** 小块上的种类词(程序固定文字) */
 const CHIP_KEY: Readonly<Record<ChipKind, string>> = {
-  save: 'save rejected', annotations: 'annotations', fingerprint: 'data_fingerprint', conflict: 'conflict',
+  save: 'save rejected', page: 'page', annotations: 'annotations', fingerprint: 'data_fingerprint', conflict: 'conflict',
   same_name: 'same_name', url: 'url', other: 'other', dormant_drafts: 'dormant_drafts',
 }
 
@@ -110,6 +111,8 @@ export interface NoticeSnapshot {
   scanBlock: boolean
   /** 被拒的原因数;没有被拒为 null */
   saveReasons: number | null
+  /** 页面载入以后前端文件又换过新的(stores/progress.ts 的 pageOutdated) */
+  pageOutdated: boolean
   /** 标注读不到时的状态 */
   annotations: 'unavailable' | 'load_failed' | null
   fingerprintMismatch: boolean
@@ -128,6 +131,7 @@ export function noticeChips(s: NoticeSnapshot): NoticeChip[] {
   if (s.scanBlock) return s.dormantDrafts ? [{ kind: 'dormant_drafts', count: s.dormantDrafts }] : []
   const out: NoticeChip[] = []
   if (s.saveReasons !== null) out.push({ kind: 'save', count: s.saveReasons })
+  if (s.pageOutdated) out.push({ kind: 'page', count: null, value: 'outdated' })
   if (s.annotations) out.push({ kind: 'annotations', count: null, value: s.annotations })
   if (s.fingerprintMismatch) out.push({ kind: 'fingerprint', count: null, value: 'mismatched' })
   if (s.conflicts) out.push({ kind: 'conflict', count: s.conflicts })

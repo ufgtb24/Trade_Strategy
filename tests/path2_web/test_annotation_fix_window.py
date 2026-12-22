@@ -1,8 +1,8 @@
-"""另开窗口修标注工具的毛病:查询(path2_web/annotation/fix_window.py)与开窗、认领的脚本
+"""维修窗口:现在各到哪一步(path2_web/annotation/fix_window.py)、交过去与弹窗(fix_launch.py)、窗口里跑的命令
 (.claude/skills/annotation-fix/scripts/window.py)。
 
 绝不真弹窗、不碰真对话:每条测试都在假的 home 目录里跑(autouse),那里的 ghostty 只记下参数、把要起的对话写进
-「活着的对话」,claude 只照着打印;PATH 里只剩假的命令和系统目录,代理是测试自己开的一个本地端口。
+「活着的对话」,claude 只照着打印,notify-send 只记下正文;PATH 里只剩假的命令和系统目录,代理是测试自己开的一个本地端口。
 """
 from __future__ import annotations
 
@@ -12,17 +12,23 @@ import os
 import re
 import socket
 import subprocess
+import sys
 import tempfile
+import time
 from pathlib import Path
 
 import pytest
 
+from path2_web.annotation import fix_launch as L
 from path2_web.annotation import fix_window as F
 from path2_web.annotation import tool_bugs as tb
 
 REPO = Path(__file__).resolve().parents[2]
 SCRIPT = REPO / ".claude/skills/annotation-fix/scripts/window.py"
 ROUND_SKILL = REPO / ".claude/skills/annotation-round/SKILL.md"
+GATE = os.environ[L.BIN_ENV]      # 总闸指的那个不存在的目录:下面的 home 会换成放假命令的
+SUITE = Path.home() / ".claude/skills/test-suite/scripts"      # 真的那份;home 换掉以前取
+TICKETS = Path.home() / ".claude/skills/parallel-tickets"
 AGENTS = F.agents                 # conftest 换成一问就失败的;这里的 claude 是假的,用回真的那个函数
 ME = "11111111-aaaa-bbbb-cccc-000000000001"
 OLD = "22222222-aaaa-bbbb-cccc-000000000002"
@@ -33,7 +39,8 @@ printf '%s\\n' "$@" > "$HOME/ghostty.args"
 cp "${@: -1}" "$HOME/ghostty.script"
 [ -e "$HOME/up" ] || exit 0
 id=$(grep -oE -- '(--session-id|-r) [0-9a-f-]{36}' "${@: -1}" | cut -d' ' -f2)
-printf '[{"pid": 77, "sessionId": "%s", "status": "busy"}]' "$id" > "$HOME/agents.json"
+name=$(grep -oE -- "--name '[^']*'" "${@: -1}" | cut -d"'" -f2)
+printf '[{"pid": 77, "sessionId": "%s", "name": "%s", "status": "busy"}]' "$id" "$name" > "$HOME/agents.json"
 """
 
 
@@ -42,14 +49,18 @@ def home(tmp_path, monkeypatch):
     """假的 home 目录(见开头);返回它。代理端口开着,ghostty 起得来。"""
     h = tmp_path / "home"
     (h / ".local/bin").mkdir(parents=True)
-    for name, body in (("ghostty", GHOSTTY), ("claude", '#!/bin/bash\ncat "$HOME/agents.json"\n')):
+    for name, body in (("ghostty", GHOSTTY), ("claude", '#!/bin/bash\ncat "$HOME/agents.json"\n'),
+                       ("notify-send", '#!/bin/bash\nprintf "%s\\n" "$*" >> "$HOME/notified"\n')):
         f = h / ".local/bin" / name
         f.write_text(body, encoding="utf-8")
         f.chmod(0o755)
     (h / "agents.json").write_text("[]", encoding="utf-8")
     (h / "up").touch()
+    (h / ".gitconfig").write_text("[user]\n name = t\n email = t@example.invalid\n", encoding="utf-8")
     monkeypatch.setenv("HOME", str(h))
     monkeypatch.setenv("PATH", f"{h / '.local/bin'}:/usr/bin:/bin")
+    monkeypatch.setenv(L.BIN_ENV, str(h / ".local/bin"))             # 总闸(tests/conftest.py)换成上面那几个假的
+    monkeypatch.setattr(L, "WAIT", 0.5)
     monkeypatch.delenv("CLAUDE_CODE_MESSAGING_SOCKET", raising=False)
     monkeypatch.setattr(F, "agents", AGENTS)
     monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))         # 窗口里跑的脚本写在这里:假的不会去跑、不会自己删掉
@@ -71,9 +82,8 @@ def repo(tmp_path, monkeypatch):
     return r
 
 
-def _git(repo: Path, *args: str) -> None:
-    subprocess.run(["git", "-C", str(repo), "-c", "user.email=t@example.invalid", "-c", "user.name=t", "-c",
-                    "commit.gpgsign=false", *args], check=True, capture_output=True)
+def _git(repo: Path, *args: str) -> str:
+    return subprocess.run(["git", "-C", str(repo), *args], check=True, capture_output=True, text=True).stdout
 
 
 @pytest.fixture
@@ -84,7 +94,6 @@ def cli(repo, monkeypatch):
     spec = importlib.util.spec_from_file_location("_annotation_fix_window", SCRIPT)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
-    monkeypatch.setattr(mod, "WAIT", 0.5)
     return mod
 
 
@@ -93,8 +102,16 @@ def _said(repo, summary, **kw):
                           summary=summary, **kw)
 
 
-def _own(repo, e, session, machine="pc", at="2026-12-20T10:00:00.000Z"):
-    tb.put(tb.rounds_dir_of(repo), [e["id"]], window={"session": session, "machine": machine, "at": at})
+def _own(repo, e, session, machine="pc", at="2026-12-20T10:00:00.000Z", **waits):
+    tb.put(tb.rounds_dir_of(repo), [e["id"]], window={"session": session, "machine": machine, "at": at, **waits})
+
+
+def _now(repo, e):
+    return tb.get(tb.rounds_dir_of(repo), e["id"])
+
+
+def _board(repo):
+    return F.look(tb.rounds_dir_of(repo), lambda: repo, "pc")
 
 
 def _owner_of(repo, e):
@@ -113,50 +130,81 @@ def _transcript(home, session, *records):
     return f
 
 
-# ---------------------------------------------------------------- 开窗
+# ---------------------------------------------------------------- 交过去
 
 def test_open_pops_a_new_window_and_hands_it_the_ids(cli, repo, home, capsys):
-    """新开:从主目录弹窗,窗口里用交互的 bash 起对话,开场白带编号;登记了才算开成,这一条归它。脚本一跑就删掉自己。"""
-    e = _said(repo, "拨到某一天会变回 …")
-    assert cli.main(["open", e["id"]]) == 0
-    out = capsys.readouterr().out
+    """新开:从主目录弹窗,窗口里用交互的 bash 起对话,开场白带编号;登记了才算开成,这一条归它。脚本一跑就删掉自己。断了的一起
+    带上,先不修的不带;点到的那条先不修的从此算他要修。"""
+    e, loose, later, asked = (_said(repo, x) for x in ("拨到某一天会变回 …", "上次没弹成的", "不急的", "问过、他应了的"))
+    for x in (later, asked):
+        tb.put_aside(tb.rounds_dir_of(repo), x["id"])
+    assert cli.main(["open", e["id"], asked["id"]]) == 0
+    assert "弹出了「修标注工具」窗口（在 pc 上）" in capsys.readouterr().out
     args = (home / "ghostty.args").read_text(encoding="utf-8").splitlines()
     assert args[:5] == ["+new-window", f"--working-directory={repo}", "-e", "bash", "-i"] and len(args) == 6
     lines = (home / "ghostty.script").read_text(encoding="utf-8").splitlines()
-    session = _owner_of(repo, e)
-    assert lines == ['rm -f -- "${0:?}"', f"claude --session-id {session} --name '修标注工具' '/annotation-fix {e['id']}'", "exec bash"]
-    assert "维修窗口开在 pc 上，叫「修标注工具」，先改这件：拨到某一天会变回 …" in out
-
-
-def test_open_without_ids_always_starts_afresh(cli, repo, home, capsys):
-    """交还那句之后的「修」不带编号:就算有窗口关掉时手上还有没修完的,也新开一个收齐清单的。"""
-    e = _said(repo, "一处")
-    _own(repo, e, OLD)
-    _transcript(home, OLD)
-    assert cli.main(["open"]) == 0
-    assert re.search(r"--session-id \S+ --name '修标注工具' /annotation-fix$",
-                     (home / "ghostty.script").read_text(encoding="utf-8"), re.M)
-    assert _owner_of(repo, e) == OLD and "推荐怎么改" in capsys.readouterr().out
+    session, ids = _owner_of(repo, e), " ".join(x["id"] for x in (e, asked, loose))
+    assert lines == ['rm -f -- "${0:?}"', f"claude --session-id {session} --name '修标注工具' '/annotation-fix {ids}'", "exec bash"]
+    assert _owner_of(repo, loose) == _owner_of(repo, asked) == session and "aside" not in _now(repo, asked)
+    assert _owner_of(repo, later) is None and "aside" in _now(repo, later)
 
 
 def test_open_resumes_a_closed_window_with_everything_it_had_left(cli, repo, home):
-    """窗口关了、手上还有没修完的:用原来的编号重开,开场白带上归它的全部没修完的,不只他刚说的那条;记录找不到的起新的。"""
+    """窗口关了、手上还有没修完的:用原来的编号重开,归它的没修完的一起带上,在等他看的那件标记还在;记录找不到的起新的。"""
     was, now, done = _said(repo, "手上的"), _said(repo, "刚说的"), _said(repo, "修完了的")
-    for e in (was, done):
-        _own(repo, e, OLD)
+    _own(repo, was, OLD, waits=tb.LOOK)
+    _own(repo, done, OLD)
     tb.update(tb.rounds_dir_of(repo), done["id"], machine="pc", status=tb.FIXED)
     _transcript(home, OLD)
     assert cli.main(["open", now["id"]]) == 0
     assert f"claude -r {OLD} '/annotation-fix {now['id']} {was['id']}'" in (home / "ghostty.script").read_text(encoding="utf-8")
-    assert _owner_of(repo, now) == _owner_of(repo, was) == OLD
+    assert _owner_of(repo, now) == _owner_of(repo, was) == OLD and F.waits(_now(repo, was)) == tb.LOOK
     (home / "agents.json").write_text("[]", encoding="utf-8")
     (home / ".claude/projects/-some-dir" / f"{OLD}.jsonl").unlink()
     assert cli.main(["open", now["id"]]) == 0
     assert _owner_of(repo, now) != OLD
 
 
+def test_open_without_ids_asks_it_to_read_through(cli, repo, home, capsys):
+    """他要从头看一遍:开场白不带编号(说明照它分出这件事);窗口开着就转一句。"""
+    assert cli.main(["open"]) == 0
+    assert re.search(r"--session-id \S+ --name '修标注工具' /annotation-fix$",
+                     (home / "ghostty.script").read_text(encoding="utf-8"), re.M)
+    e = _said(repo, "在改的")
+    _own(repo, e, OLD)
+    _alive(home, (OLD, "busy"))
+    capsys.readouterr()
+    assert cli.main(["open"]) == 0
+    out = capsys.readouterr().out
+    assert "照说明第 5 节做" in out and e["id"] not in out
+
+
+def test_a_window_with_nothing_on_its_hands_is_still_the_window(cli, repo, home, monkeypatch, capsys):
+    """从头看一遍的那种窗口,手上一条也没有:标注对话再说一件,转给它,不弹第二个。他自己打 /annotation-fix 开的认不出名字,它自己记的那条
+    归它;标注对话哪怕也调过一次,仍是标注对话。"""
+    assert cli.main(["open"]) == 0
+    popped = json.loads((home / "agents.json").read_text(encoding="utf-8"))[0]["sessionId"]
+    (home / "ghostty.args").unlink()
+    e = _said(repo, "标注时又说的一件")
+    capsys.readouterr()
+    assert cli.main(["open", e["id"]]) == 0
+    assert "cc-socks/77.sock" in capsys.readouterr().out and _owner_of(repo, e) == popped and not (home / "ghostty.args").exists()
+    _alive(home, (ME, "busy"))
+    _transcript(home, ME, _skill("a", None, "正文", name="annotation-fix"))
+    spec = importlib.util.spec_from_file_location("_tool_bug", REPO / ".claude/skills/annotation-round/scripts/tool_bug.py")
+    bug = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(bug)
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", ME)
+    capsys.readouterr()
+    assert bug.main(["said", "--round", "r", "--step", "s", "--quote", "x", "--session", OLD]) == 0
+    assert "归这个窗口了" in capsys.readouterr().out and _board(repo).left[-1]["window"]["session"] == ME
+    assert not (home / "ghostty.args").exists()
+    _transcript(home, OLD, _skill("a", None, "正文", name="annotation-round"), _skill("b", "a", "正文", name="annotation-fix"))
+    assert not F.is_window([], OLD) and not F.is_window([], "没有记录的") and not F.is_window([], None)
+
+
 def test_open_hands_over_to_a_window_that_is_still_open(cli, repo, home, capsys):
-    """窗口开着(哪怕手上的都修完了):不弹第二个,这条归它,打印发给它的话和收信地址。"""
+    """窗口开着(哪怕手上的都修完了):不弹第二个,这条归它,打印发给它的话和收信地址;它手上的说明旧了,叫它先重读。"""
     done, e = _said(repo, "修完了的"), _said(repo, "新说的")
     _own(repo, done, OLD)
     tb.update(tb.rounds_dir_of(repo), done["id"], machine="pc", status=tb.FIXED)
@@ -164,62 +212,72 @@ def test_open_hands_over_to_a_window_that_is_still_open(cli, repo, home, capsys)
     assert cli.main(["open", e["id"]]) == 0
     out = capsys.readouterr().out
     assert f"uds:/run/user/{os.getuid()}/cc-socks/40.sock" in out and f"- {e['id']} 新说的" in out
-    assert "不用再问他要不要一起修" in out
+    assert "不用再问他要不要修" in out and "重读" not in out
     assert _owner_of(repo, e) == OLD and not (home / "ghostty.args").exists()
+    f = repo / ".claude/skills/annotation-fix/SKILL.md"
+    f.parent.mkdir(parents=True)
+    f.write_text("---\nname: x\n---\n\n新的\n", encoding="utf-8")
+    _transcript(home, OLD, _skill("a", None, "旧的", name="annotation-fix"))
+    assert cli.main(["open", _said(repo, "又一件")["id"]]) == 0
+    assert "你手上的说明旧了：先重读 .claude/skills/annotation-fix/SKILL.md" in capsys.readouterr().out
 
 
-def test_open_without_ids_hands_over_everything_not_in_a_window(cli, repo, home, monkeypatch, capsys):
-    """窗口开着、他没点哪一件:没在窗口手上的都归它、逐条列出,叫它收齐了讲给他听;之后收窄放回的不说「他说过要修」。"""
-    a, b, far = _said(repo, "甲"), _said(repo, "乙"), _said(repo, "在另一台修着的")
-    _own(repo, a, OLD)
+def test_a_window_that_stopped_is_told_to_go_on(cli, repo, home, capsys):
+    """窗口开着却停住了:没在忙,这一件也没在等他,就是断了,发一句叫它接着做——同一个窗口里另一件在等他看也一样(转交的那句话没送到时,
+    新的那件才不会一直等着)。开着选择框的、这一件在等他看或等他定的都不算停住;他点过头却没合的算,只有开着轮、那一批动到页面以外的
+    (本来就在等交还)不算。窗口还在忙时,照样认得出有东西在等他。"""
+    e, other = _said(repo, "停在半路的"), _said(repo, "同一个窗口里的另一件")
+    _own(repo, other, OLD, waits=tb.LOOK)
+    for status, waits, stopped in (("idle", None, True), ("busy", None, False), ("waiting", None, False),
+                                   ("idle", tb.LOOK, False), ("idle", tb.ANSWER, False), ("idle", tb.OK, True),
+                                   ("idle", "只动页面的", True), ("idle", "动到页面以外的", False)):
+        if waits == "只动页面的":
+            _open_round(repo)
+        _own(repo, e, OLD, **({"waits": tb.OK if stopped or waits not in tb.WAITS else waits} if waits else {}),
+             **({"beyond": True} if waits == "动到页面以外的" else {}))
+        _alive(home, (OLD, status))
+        assert bool(_board(repo).loose) == stopped, (status, waits)
+        assert cli.main(["open", e["id"]]) == 0
+        out = capsys.readouterr().out
+        assert (f"- {e['id']} 停在半路的" in out and "cc-socks" in out) if stopped else out == "不用交：这几条已经修好，或者已经在改了\n"
+    _alive(home, (OLD, "busy"))
+    _own(repo, e, OLD)
+    assert [e["summary"] for e in _board(repo).left if F.waits(e)] == ["同一个窗口里的另一件"]
+    assert not (home / "ghostty.args").exists()
+
+
+def test_what_is_on_the_other_machine_is_left_alone(cli, repo, home):
+    """在另一台机器的窗口手上的:这台查不到它活没活,不算断了、不抢。"""
+    far = _said(repo, "在另一台修着的")
     _own(repo, far, "s-far", machine="upc")
-    _alive(home, (OLD, "idle"))
-    assert cli.main(["open"]) == 0
-    out = capsys.readouterr().out
-    assert _owner_of(repo, b) == OLD and _owner_of(repo, far) == "s-far"
-    assert f"转来 1 条，已归这个窗口，排在手上那件后面：\n- {b['id']} 乙\n" in out and "他点头才动手" in out
-    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", OLD)
-    assert cli.main(["here", a["id"], "--only"]) == 0
-    assert f"放回清单：{b['id']} 乙\n" in capsys.readouterr().out
-
-
-def test_narrowing_flags_what_was_handed_over_later(cli, repo, home, monkeypatch, capsys):
-    """窗口开着时转进来的,收窄时没点到也放回清单,但单独标明:他说过要修,别悄悄漏掉。"""
-    a, late = _said(repo, "甲"), _said(repo, "后来转来的")
-    _own(repo, a, ME)
-    _alive(home, (ME, "idle"))
-    assert cli.main(["open", late["id"]]) == 0 and _owner_of(repo, late) == ME
-    capsys.readouterr()
-    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", ME)
-    assert cli.main(["here", a["id"], "--only"]) == 0
-    assert f"放回清单：{late['id']} 后来转来的（标注窗口后来转进来的，他说过要修" in capsys.readouterr().out
-    assert _owner_of(repo, late) is None
+    assert _board(repo).loose == [] and cli.main(["open", far["id"]]) == 0
+    assert _owner_of(repo, far) == "s-far" and not (home / "ghostty.args").exists()
 
 
 def test_open_sends_nothing_when_the_same_session_is_open_twice(cli, repo, home, capsys):
-    e = _said(repo, "新说的")
+    e, new = _said(repo, "手上的"), _said(repo, "新说的")
     _own(repo, e, OLD)
     _alive(home, (OLD, "idle"), (OLD, "idle"))
-    assert cli.main(["open", e["id"]]) == 0
+    assert cli.main(["open", new["id"]]) == 0
     out = capsys.readouterr().out
     assert "不发消息" in out and "uds:" not in out and not (home / "ghostty.args").exists()
 
 
 def test_open_that_does_not_come_up_gives_a_line_to_paste(cli, repo, home, capsys):
-    """没开成给一条能粘贴的命令,这一条谁也不归,不再试第二次。对话没登记(停在要他按的页面)的,先请他看一眼弹没弹;弹窗的
-    命令本身失败的肯定没弹,不叫他去找,写给窗口的脚本也不留。"""
+    """没开成给一条能粘贴的命令,这一条谁也不归(下次照样算断了),不再试第二次。对话没登记(停在要他按的页面)的,先请他看一眼弹没
+    弹;弹窗的命令本身失败的肯定没弹,不叫他去找,写给窗口的脚本也不留。"""
     e = _said(repo, "一处")
-    paste = f"cd {repo} && claude --name '修标注工具' '/annotation-fix {e['id']}'"
+    paste = f"`cd {repo} && claude --name '修标注工具' '/annotation-fix {e['id']}'`"
     (home / "up").unlink()
     assert cli.main(["open", e["id"]]) == 1
     out = capsys.readouterr().out
-    assert paste in out and "有就照它的提示按完，不用再贴命令" in out and _owner_of(repo, e) is None
+    assert paste in out and "真有新窗口，就照它的提示按完" in out and _owner_of(repo, e) is None
     (home / "up").touch()
     (home / ".local/bin/ghostty").write_text("#!/bin/bash\nexit 1\n", encoding="utf-8")       # 没有正在跑的 ghostty 时就这样
     before = set(home.parent.glob("annotation-fix-*.sh"))
     assert cli.main(["open", e["id"]]) == 1
     out = capsys.readouterr().out
-    assert paste in out and "看一眼" not in out and _owner_of(repo, e) is None
+    assert paste in out and "看一眼" not in out and _board(repo).loose == [_now(repo, e)]
     assert set(home.parent.glob("annotation-fix-*.sh")) == before
 
 
@@ -242,31 +300,54 @@ def test_nothing_is_done_when_it_cannot_tell_what_is_open(cli, repo, home, monke
     _transcript(home, OLD)
     (home / "agents.json").write_text(answer, encoding="utf-8")
     monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", ME)
-    for args in (["open", e["id"]], ["here"], ["here", e["id"]]):
-        assert cli.main(args) == 1
-        assert "查不到现在开着哪些对话" in capsys.readouterr().out
+    for args, why in ((["open", e["id"]], "没查到维修窗口开没开着"), (["here"], "查不到现在开着哪些对话"),
+                      (["here", e["id"]], "查不到现在开着哪些对话")):
+        assert cli.main(args) == 1 and why in capsys.readouterr().out
     assert _owner_of(repo, e) == OLD and not (home / "ghostty.args").exists()
-    assert F.list_lines(F.look(tb.rounds_dir_of(repo), lambda: repo, "pc"), in_window=False)[0] == "没修的 1 条"
+    assert F.list_lines(_board(repo), in_window=False)[0] == "没修的 1 条"
 
 
-def test_dry_run_only_prints(cli, repo, home, capsys):
+def test_it_never_opens_outside_the_real_rounds_dir(cli, repo, home, tmp_path, capsys):
+    """轮次目录不是主目录那一份(试跑、测试):不弹窗、不改条目。--dry-run 只打印会怎么开。"""
+    e = tb.record_said(tmp_path / "try", rnd="r", step="s", quotes=["x"], machine="pc")
+    assert cli.main(["open", e["id"], "--rounds-dir", str(tmp_path / "try")]) == 0
+    assert "试跑" in capsys.readouterr().out and "window" not in tb.get(tmp_path / "try", e["id"])
     e = _said(repo, "一处")
     assert cli.main(["open", e["id"], "--dry-run"]) == 0
     out = capsys.readouterr().out
     assert f"{home}/.local/bin/ghostty +new-window --working-directory={repo} -e bash -i" in out
     assert f"'/annotation-fix {e['id']}'" in out and "exec bash" in out
     assert not (home / "ghostty.args").exists() and _owner_of(repo, e) is None
-    assert cli.main(["open", "pc-20261214T000000.000Z", "--dry-run"]) == 1        # 没有这一条
+
+
+def test_it_waits_for_his_hands_to_stop(home, monkeypatch):
+    """弹窗之前等键盘鼠标停下几秒;一直不停的也只等到上限;问不出空闲了多久(别的桌面)的不等。"""
+    gdbus, asked = home / ".local/bin/gdbus", home / "asked"
+
+    def times(body, patience) -> int:
+        """gdbus 换成 body(n 是第几次问),跑一遍,返回问了几次。"""
+        gdbus.write_text('#!/bin/bash\necho x >> "$HOME/asked"; n=$(wc -l < "$HOME/asked")\n' + body, encoding="utf-8")
+        gdbus.chmod(0o755)
+        asked.unlink(missing_ok=True)
+        monkeypatch.setattr(L, "PATIENCE", patience)
+        L._hands_off()
+        return len(asked.read_text().splitlines())
+    assert times("[ $n -ge 3 ] && echo '(uint64 2500,)' || echo '(uint64 40,)'\n", 20.0) == 3
+    assert times("echo '(uint64 40,)'\n", 0.01) == 1
+    assert times("exit 1\n", 20.0) == 1
 
 
 # ---------------------------------------------------------------- 认领
 
-def test_here_claims_and_says_where_the_copy_is(cli, repo, home, monkeypatch, capsys):
-    """不带编号:没修的、没归别的活着的窗口的都认下。带编号:这几条归它,原来归它的照旧(压缩后照原编号再跑一次不丢活);
-    --only 才把没点到的放回清单。打印出自哪段记录、他放下的事,副本在就叫先进去,不在就说建在哪。"""
+def test_here_claims_and_says_where_each_one_is(cli, repo, home, monkeypatch, capsys):
+    """没修的、没归别的活着的窗口的都认下(不是他说的那几种来源也算),先不修的不认。打印出自哪段记录、他放下的事、每件到哪了、
+    副本在哪、有没有开着的轮。在等他看的平常再跑一次不动它,带 --redo 才清掉。"""
     monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", ME)
+    rounds = tb.rounds_dir_of(repo)
     a = _said(repo, "甲", session="s-1", held="CBUS 要拨到 01-31")
-    b, other, far = _said(repo, "乙"), _said(repo, "归别的窗口的"), _said(repo, "在另一台修着的")
+    b, other, far, aside = (_said(repo, x) for x in ("乙", "归别的窗口的", "在另一台修着的", "不急的"))
+    moved = tb.record_moved_out(rounds, rnd="r", step="s", place="q-pc-1", reason="检查判错", errors=["x"], machine="pc")
+    tb.put_aside(rounds, aside["id"])
     _own(repo, b, OLD)                                              # 原来的窗口关了
     _own(repo, other, "33333333-x")
     _own(repo, far, "44444444-x", machine="upc")
@@ -274,63 +355,609 @@ def test_here_claims_and_says_where_the_copy_is(cli, repo, home, monkeypatch, ca
     seen = _transcript(home, "s-1")
     assert cli.main(["here"]) == 0
     out = capsys.readouterr().out
-    assert [_owner_of(repo, e) for e in (a, b, other, far)] == [ME, ME, "33333333-x", "44444444-x"]
+    assert [_owner_of(repo, e) for e in (a, b, moved, other, far, aside)] == [ME, ME, ME, "33333333-x", "44444444-x", None]
     assert "已经有一个维修窗口开着" in out and "手上：归别的窗口的" in out
-    assert str(seen) in out and "CBUS 要拨到 01-31" in out
+    assert str(seen) in out and "CBUS 要拨到 01-31" in out and "归这个窗口的 3 条" in out and "没有开着的轮" in out
     copy = repo / ".claude/worktrees/fix-11111111"
-    assert f"还没有副本：动手前先建在 {copy}" in out
-    copy.mkdir(parents=True)
+    assert f"worktree add {copy} -b <分支> <从哪长出来>`" in out and f"- {a['id']} 甲 | 还没动\n" in out
     _alive(home)
+    _fix(repo, copy, "fix-a", a)
+    assert cli.main(["show", "fix-a"]) == 0
+    (rounds / "p").mkdir()
+    (rounds / "p" / "2026-12-19-1.json").write_text("{}", encoding="utf-8")
+    capsys.readouterr()
     assert cli.main(["here", a["id"]]) == 0
     out = capsys.readouterr().out
-    assert _owner_of(repo, a) == _owner_of(repo, b) == ME and "归这个窗口的 2 条" in out and "放回清单" not in out
-    assert cli.main(["here", a["id"], "--only"]) == 0
+    assert f"- {a['id']} 甲 | 在等他看 | 分支 fix-a\n" in out and f"副本 1 份" in out
+    assert f"\n- {copy} | 分支 fix-a | 甲\n" in out and f"worktree add {copy}-2 -b" in out
+    assert "有开着的轮（p 2026-12-19-1）" in out
+    assert cli.main(["here", a["id"], "--redo"]) == 0
+    assert f"- {a['id']} 甲 | 改过了，还没给他看 | 分支 fix-a\n" in capsys.readouterr().out
+
+
+# ---------------------------------------------------------------- 给他看、问他、合
+
+PAGE, RULE = "path2_web_ui/src/a.ts", ".claude/skills/annotation-round/SKILL.md"
+RULES_FILE = ".claude/skills/annotation-fix/scripts/rules.py"
+
+
+def _fix(repo, copy, branch, *entries, path=PAGE) -> list[str]:
+    """在副本 copy(没有就从工作分支建,检出 branch)里一条一个提交;返回提交号。"""
+    if not copy.is_dir():
+        _git(repo, "worktree", "add", "-q", str(copy), "-b", branch)
+    shas = []
+    for e in entries:
+        f = copy / path
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text((f.read_text(encoding="utf-8") if f.exists() else "") + f"{e['id']}\n", encoding="utf-8")
+        _git(copy, "add", ".")
+        _git(copy, "commit", "-q", "-m", "改", "-m", tb.trailer_line(e["id"]))
+        shas.append(_git(copy, "rev-parse", "HEAD").strip())
+    return shas
+
+
+@pytest.fixture
+def window(cli, repo, home, monkeypatch, tmp_path):
+    """维修窗口 ME 手上有三件,工作分支上的规则总量检查放行;副本放在 window.copy。"""
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", ME)
+    f = repo / RULES_FILE
+    f.parent.mkdir(parents=True)
+    f.write_text("import sys\nsys.exit(0)\n", encoding="utf-8")
+    _git(repo, "add", RULES_FILE)
+    _git(repo, "commit", "-q", "-m", "规则总量")
+    cli.three = [_said(repo, x) for x in ("拨不到 1-31", "存过了 save 还能点", "说明写错了")]
+    for e in cli.three:
+        _own(repo, e, ME)
+    cli.copy = repo / ".claude/worktrees/fix-11111111"
+    (home / ".claude/skills/test-suite/scripts").mkdir(parents=True)
+    return cli
+
+
+def _ran(home, copy, **kw) -> None:
+    """在副本现在的提交上跑过一遍全量:照 run_suite.py 的样子记一份(真的那份见 test_the_real_suite_leaves_what_merge_reads)。"""
+    d = home / ".cache/test-suite/main-0123/runs"
+    d.mkdir(parents=True, exist_ok=True)
+    at = kw.pop("at", time.time() + 1)
+    (d / f"{time.strftime('%Y%m%dT%H%M%S', time.localtime(at))}-{len(list(d.iterdir()))}.json").write_text(json.dumps({
+        "commit": _git(copy, "rev-parse", "HEAD").strip(), "dirty": False, "complete": True, "unrun": [], "only": None,
+        "collected_files": 9, "collected_whole": 9, "files": [{"file": "tests/test_a.py", "final": "known"}], **kw}), encoding="utf-8")
+
+
+def _open_round(repo):
+    d = tb.rounds_dir_of(repo) / "p"
+    d.mkdir(exist_ok=True)
+    (d / "2026-12-19-1.json").write_text("{}", encoding="utf-8")
+
+
+def test_show_marks_them_and_tells_him_once(window, repo, home, capsys):
+    """给他看:分支上的几条标成在等他看,桌面提醒一条、正文写要他做什么,打印那条消息的开头。重改过一处再给他看,只列那一处。
+    开着轮、动到页面以外的写明要等交还。分支上没有编号的不给看。"""
+    a, b, c = window.three
+    _fix(repo, window.copy, "fix-1", a, b)
+    assert window.main(["show", "fix-1"]) == 0
     out = capsys.readouterr().out
-    assert "归这个窗口的 1 条" in out
-    assert _owner_of(repo, a) == ME and _owner_of(repo, b) is None and f"放回清单：{b['id']} 乙\n" in out
-    assert f"副本在 {copy}：先进这个副本再动手" in out and "已经有一个维修窗口" not in out
+    assert [F.waits(_now(repo, e)) for e in (a, b, c)] == [tb.LOOK, tb.LOOK, None]
+    assert (home / "notified").read_text(encoding="utf-8") == (
+        "-- 修标注工具 2 处改好了，请到「修标注工具」窗口看图（网页还没换）：「拨不到 1-31」「存过了 save 还能点」\n")
+    assert "**2 处改好了，请看图：都对就回一个「好」，不用等测试；哪处不对，说第几处、哪里不对。**\n" in out and "没带编号" not in out
+    assert "\n网页上还是旧的：你回了「好」、测试也过了，我就换上。\n1. " in out
+    assert "1. 拨不到 1-31。换上后" in out and "2. 存过了 save 还能点。换上后" in out and "出题的规矩" not in out
+    assert window.main(["here", b["id"], "--redo"]) == 0 and F.waits(_now(repo, b)) is None
+    _fix(repo, window.copy, "fix-1", b, path=RULE)
+    _open_round(repo)
+    capsys.readouterr()
+    assert window.main(["show", "fix-1"]) == 0
+    out = capsys.readouterr().out
+    assert "**1 处改好了，请看图：对就回「好」，不用等测试；不对，说哪里不对。**\n" in out
+    assert "1. 存过了 save 还能点" in out and "拨不到 1-31" not in out
+    assert "第 1 处还改了出题的规矩，要等这一轮的新版 app 交给你以后才换" in out
+    (window.copy / PAGE).write_text("照审查补的\n", encoding="utf-8")
+    _git(window.copy, "commit", "-qam", "照审查补的，混着两件")
+    assert window.main(["show", "fix-1"]) == 0
+    out = capsys.readouterr().out
+    assert "没带编号的提交" in out and "照审查补的，混着两件" in out and "**2 处改好了" in out
+    _git(repo, "branch", "空的")
+    assert window.main(["show", "空的"]) == 1 and "没有带 `Tool-Bug: <编号>` 的提交" in capsys.readouterr().out
 
 
-# ---------------------------------------------------------------- 清单与推荐
+def test_nothing_real_can_pop_up_in_a_test():
+    """总闸(tests/conftest.py):没有换成假命令的测试,连同它起的子进程,弹不出真窗口、发不出真提醒。在一个只有总闸的新进程里核。"""
+    code = ("import os; from pathlib import Path; from path2_web.annotation import fix_launch as L; L.WAIT = 0.1; "
+            "L.notify('x'); print(L._program('ghostty')); print(L._program('notify-send')); "
+            "print(L._launch(Path('/'), ['x'], 's'))")
+    env = {**os.environ, L.BIN_ENV: GATE}
+    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, env=env).stdout.splitlines()
+    assert GATE and not Path(GATE).exists()
+    assert out == [f"{GATE}/ghostty", f"{GATE}/notify-send", "请你"]                # 「请你」:命令没跑成,照没弹出来说
 
-def test_noted_line_recommends_by_whether_it_can_be_swapped_in_now():
-    """没有开着的轮:都推荐现在修。开着轮:文件全在页面目录下的推荐现在修,其余(没写文件的也算)推荐先放着。"""
-    def line(rounds_open, *files, **kw):
-        return F.noted_line({"summary": "这个序号\n是谁写的？", "quotes": [], "files": list(files)}, rounds_open, **kw)
-    now = ("📝 **记下了**：这个序号 是谁写的？推荐现在修，回「修」就另开窗口改，你接着标；不回先放着，记错了说「不算」。")
-    page, rule = "path2_web_ui/src/a.vue", ".claude/skills/annotation-round/SKILL.md"
-    assert line(False) == line(False, rule) == line(True, page) == line(True, f"/x/{page}") == now
-    assert line(True) == line(True, page, rule) and "推荐先放着，交还时我再提：这一轮里就算改好了，也要等交还才换得上" in line(True)
-    assert "修" not in line(False, in_window=True) and "说「不算」" in line(False, in_window=True)
+
+def test_the_installed_program_goes_first(home, monkeypatch):
+    """平时(没设总闸):装在 home 目录里的那个在前,没装才用 PATH 里的。只看用哪个命令,不跑。"""
+    monkeypatch.delenv(L.BIN_ENV)
+    assert L._program("ghostty") == str(home / ".local/bin/ghostty") and L._program("没装的") == "没装的"
+
+
+def test_quotes_survive_the_notification(home):
+    """桌面提醒的正文认标记写法:他话里的 < 和 & 转义;以横线开头的不当成参数。"""
+    L.notify("-改 a<b & c")
+    assert (home / "notified").read_text(encoding="utf-8") == "-- 修标注工具 -改 a&lt;b &amp; c\n"
+
+
+def test_ask_marks_what_he_has_to_decide(window, repo, home):
+    a, b, _ = window.three
+    assert window.main(["ask", a["id"]]) == 0
+    assert F.waits(_now(repo, a)) == tb.ANSWER and F.waits(_now(repo, b)) is None
+    assert "有 1 处要你定，请到「修标注工具」窗口回一句：「拨不到 1-31」" in (home / "notified").read_text(encoding="utf-8")
+
+
+def test_merge_only_what_he_has_seen(window, repo, home, capsys):
+    """他没点头的(没给他看过的记不了点头)、工作分支没并进来的、规则总量超了的都不合,什么也不动;合好标成修好、清掉在等他看,不弹提醒;他因此放下
+    事的才弹。"""
+    a, b, _ = window.three
+    tb.put(tb.rounds_dir_of(repo), [a["id"]], held="CBUS 要拨到 01-31")
+    _fix(repo, window.copy, "fix-1", a, b)
+    before = _git(repo, "rev-parse", "HEAD")
+
+    def refused(why):
+        assert window.main(["merge", "fix-1"]) == 1 and why in capsys.readouterr().out
+        assert _git(repo, "rev-parse", "HEAD") == before and _now(repo, a)["status"] == tb.RECORDED
+    refused("他还没点头的：拨不到 1-31；存过了 save 还能点")
+    assert window.main(["ok", "fix-1"]) == 1 and "还没给他看过" in capsys.readouterr().out
+    assert window.main(["show", "fix-1"]) == 0
+    refused("他还没点头的")                                          # 给他看过、他还没回,也不合
+    assert window.main(["ok", "fix-1"]) == 0 and F.waits(_now(repo, a)) == tb.OK
+    capsys.readouterr()
+    (window.copy / RULES_FILE).write_text("import sys\nprint('超过上限 3')\nsys.exit(1)\n", encoding="utf-8")
+    _git(window.copy, "commit", "-qam", "规则变多了", "-m", tb.trailer_line(a["id"]))
+    refused("超过上限 3")
+    _git(window.copy, "revert", "--no-edit", "HEAD")
+    _git(repo, "commit", "-q", "--allow-empty", "-m", "别的对话提交的")
+    before = _git(repo, "rev-parse", "HEAD")
+    refused("work 上有这个分支还没有的提交")
+    _git(window.copy, "merge", "-q", "--no-edit", "work")
+    _ran(home, window.copy)
+    (home / "notified").unlink()
+    _git(window.copy, "switch", "-q", "-c", "fix-2")                 # 等他看时副本已经换去改下一批:照样合得进
+    assert window.main(["merge", "fix-1"]) == 0
+    out = capsys.readouterr().out
+    assert "\n**修好换上了，刷新页面就是新的：**「拨不到 1-31」「存过了 save 还能点」\n还不对，在这里或标注对话里说都行。\n" in out
+    got = _now(repo, a)
+    assert got["status"] == tb.FIXED and "waits" not in got["window"] and (repo / PAGE).is_file()
+    assert "你放下的事现在能弄了：CBUS 要拨到 01-31" in (home / "notified").read_text(encoding="utf-8")
+    assert [e["summary"] for e in _board(repo).left] == ["说明写错了"] and window.copy.is_dir()      # 副本在改 fix-2,不删
+
+
+def test_merge_waits_for_the_round_unless_it_is_only_the_page(window, repo, home, capsys):
+    """开着一轮:动到页面以外的不合,打印怎么等;只动页面的照合,合完提醒把等交还的那份先并好、测好。交还以后同一条命令合得进。"""
+    a, b, _ = window.three
+    _fix(repo, window.copy, "fix-rule", a, path=RULE)
+    _fix(repo, window.copy.with_name("copy-2"), "fix-page", b)
+    _ran(home, window.copy)
+    _ran(home, window.copy.with_name("copy-2"))
+    assert window.main(["show", "fix-rule", "fix-page"]) == window.main(["ok", "fix-rule"]) == window.main(["ok", "fix-page"]) == 0
+    _open_round(repo)
+    capsys.readouterr()
+    assert window.main(["merge", "fix-rule"]) == 1
+    out = capsys.readouterr().out
+    assert "有开着的轮（p 2026-12-19-1）" in out and RULE in out and "round_step.py open --wait" in out
+    assert F.waits(_now(repo, a)) == tb.OK and not (repo / RULE).exists()
+    assert window.main(["merge", "fix-page"]) == 0 and _now(repo, b)["status"] == tb.FIXED
+    assert "\nfix-rule 在等交还：现在就在它的副本里把 work 并进去、把测试重跑一遍，交还后直接能合\n" in capsys.readouterr().out
+    assert window.copy.is_dir() and not window.copy.with_name("copy-2").exists()                   # 合进来的那份副本顺手删掉
+    (tb.rounds_dir_of(repo) / "p" / "2026-12-19-1.handback.md").write_text("交还了\n", encoding="utf-8")
+    _git(window.copy, "merge", "-q", "--no-edit", "work")
+    _ran(home, window.copy)
+    (window.copy / RULE).write_text("跑完以后又改的", encoding="utf-8")
+    capsys.readouterr()
+    assert window.main(["merge", "fix-rule"]) == 0 and _now(repo, a)["status"] == tb.FIXED
+    out = capsys.readouterr().out
+    assert "没删：里面还有没提交的改动" in out and "在等交还：" not in out and window.copy.is_dir()
+
+
+def test_only_what_he_was_told_about_goes_in(window, repo, home, capsys):
+    """没带编号的提交不合;他点头以后又补的提交,合好时逐条列给他,他点头之前的、只改了说明的不列。"""
+    a, b, _ = window.three
+    _fix(repo, window.copy, "fix-1", a, b)
+    assert window.main(["show", "fix-1"]) == window.main(["ok", "fix-1"]) == 0
+    _git(window.copy, "commit", "-q", "--amend", "-m", "只改了说明", "-m", tb.trailer_line(b["id"]))
+    (window.copy / PAGE).write_text("审查提的\n", encoding="utf-8")
+    _git(window.copy, "commit", "-qam", "没带编号就补了一处")
+    _ran(home, window.copy)
+    capsys.readouterr()
+    assert window.main(["merge", "fix-1"]) == 1
+    out = capsys.readouterr().out
+    assert "有没带编号的提交：" in out and " 没带编号就补了一处。" in out and "只改了说明" not in out and _now(repo, a)["status"] == tb.RECORDED
+    _git(window.copy, "commit", "-q", "--amend", "-m", "补齐了对不齐的一处", "-m", tb.trailer_line(a["id"]))
+    assert window.main(["merge", "fix-1"]) == 0
+    out = capsys.readouterr().out
+    assert "\n你点头以后又补了（你看过的样子没变，不用再看）：补齐了对不齐的一处\n" in out and out.count("你点头以后又补了") == 1
+    assert set(_now(repo, a)["window"]) == {"session", "machine", "at"}
+
+
+def test_his_ok_counts_for_what_he_has_seen(window, repo, home, capsys):
+    """一批两处,他说第 2 处不对、第 1 处好:第 1 处当场记成点过头,不再写着在等他;第 2 处改好再给他看,他点头以后才合得进。"""
+    a, b, _ = window.three
+    _fix(repo, window.copy, "fix-1", a, b)
+    assert window.main(["show", "fix-1"]) == window.main(["here", b["id"], "--redo"]) == 0
+    capsys.readouterr()
+    assert window.main(["ok", "fix-1"]) == 1
+    out = capsys.readouterr().out
+    assert "记下他点过头的 1 处：拨不到 1-31\n" in out and "他看过又重改的：存过了 save 还能点。" in out
+    assert (F.waits(_now(repo, a)), F.waits(_now(repo, b))) == (tb.OK, None)
+    first = _now(repo, a)["window"]["tip"]
+    _fix(repo, window.copy, "fix-1", b)
+    _ran(home, window.copy)
+    assert window.main(["merge", "fix-1"]) == 1 and "他还没点头的：存过了" in capsys.readouterr().out
+    assert window.main(["show", "fix-1"]) == window.main(["ok", "fix-1"]) == 0
+    assert _now(repo, a)["window"]["tip"] == first != _now(repo, b)["window"]["tip"]        # 各记各的那一次
+    assert window.main(["merge", "fix-1"]) == 0
+
+
+def test_what_he_put_off_does_not_slip_in(window, repo, home, capsys):
+    """给他看过以后,他在标注对话里说其中一件先不修:那件的提交还在就不合,也不重新给他看;退掉以后别的照合,他应了就再给他看。"""
+    a, b, _ = window.three
+    _, second = _fix(repo, window.copy, "fix-1", a, b)
+    assert window.main(["show", "fix-1"]) == 0
+    tb.put_aside(tb.rounds_dir_of(repo), b["id"])
+    capsys.readouterr()
+    for args in (["ok", "fix-1"], ["show", "fix-1"], ["merge", "fix-1"]):
+        assert window.main(args) == 1
+        assert "他说先不修的，提交却还在分支上：存过了 save 还能点。它的每个提交都逐个 `git revert`" in capsys.readouterr().out
+    assert F.waits(_now(repo, a)) == tb.OK and F.waits(_now(repo, b)) is None
+    _git(window.copy, "revert", "--no-edit", second)
+    _ran(home, window.copy)
+    assert window.main(["merge", "fix-1"]) == 0
+    assert (_now(repo, a)["status"], _now(repo, b)["status"]) == (tb.FIXED, tb.RECORDED) and "aside" in _now(repo, b)
+
+
+def test_he_can_turn_down_one_of_them(window, repo, home, capsys):
+    """他不要其中一件:那件的提交全部退掉再合,它没有标成修好,别的算修好;只退了一个的不合。"""
+    a, b, _ = window.three
+    first, _, second = _fix(repo, window.copy, "fix-1", a, b, a)
+    assert window.main(["show", "fix-1"]) == window.main(["ok", "fix-1"]) == 0
+    tb.update(tb.rounds_dir_of(repo), a["id"], machine="pc", status=tb.UNFOUNDED, note="第 1 处不要")
+    _git(window.copy, "revert", "--no-edit", second)
+    capsys.readouterr()
+    assert window.main(["merge", "fix-1"]) == 1
+    assert "他不要的，提交却还在分支上：拨不到 1-31" in capsys.readouterr().out
+    subprocess.run(["git", "-C", str(window.copy), "revert", "--no-edit", first], capture_output=True)      # 相邻行撞上了,就地解开
+    (window.copy / PAGE).write_text(f"{b['id']}\n", encoding="utf-8")
+    _git(window.copy, "commit", "-qam", f"Revert\n\nThis reverts commit {first}.")
+    _ran(home, window.copy)
+    assert window.main(["merge", "fix-1"]) == 0
+    assert (_now(repo, a)["status"], _now(repo, b)["status"]) == (tb.UNFOUNDED, tb.FIXED)
+    assert (repo / PAGE).read_text(encoding="utf-8") == f"{b['id']}\n"
+
+
+def test_the_next_batch_grows_from_the_one_he_is_looking_at(window, repo, home, capsys):
+    """等他看的时候接着改下一批(从前一批的末尾另起分支,副本换过去):各在哪个分支认得清,给他看只列新的。他只对其中一批点头的,
+    另一批不算他点过头、不跟着合:两批哪批先点都一样,前一批后来又补了几个提交也认得清。"""
+    a, b, _ = window.three
+    _fix(repo, window.copy, "fix-1", a)
+    _ran(home, window.copy)
+    assert window.main(["show", "fix-1"]) == 0
+    _git(window.copy, "switch", "-q", "-c", "fix-2")
+    _fix(repo, window.copy, "fix-2", b)
+    capsys.readouterr()
+    assert window.main(["here"]) == 0
+    out = capsys.readouterr().out
+    assert "拨不到 1-31 | 在等他看 | 分支 fix-1\n" in out and "存过了 save 还能点 | 改过了，还没给他看 | 分支 fix-2\n" in out
+    assert window.main(["show", "fix-2"]) == 0
+    out = capsys.readouterr().out
+    assert "**1 处改好了" in out and "1. 存过了 save 还能点" in out
+    first = window.copy.with_name("first")
+    _git(repo, "worktree", "add", "-q", str(first), "fix-1")
+    _fix(repo, first, "fix-1", a, a)
+    assert window.main(["ok", "fix-2"]) == 1
+    out = capsys.readouterr().out
+    assert "记下他点过头的 1 处：存过了 save 还能点\n" in out and "前一批的、他还没点头的：拨不到 1-31。" in out and " ok fix-1；" in out
+    assert (F.waits(_now(repo, a)), F.waits(_now(repo, b))) == (tb.LOOK, tb.OK)
+    assert window.main(["merge", "fix-2"]) == 1 and "他还没点头的：拨不到 1-31。" in capsys.readouterr().out
+    _ran(home, first)
+    assert window.main(["ok", "fix-1"]) == window.main(["merge", "fix-1"]) == 0
+    assert (_now(repo, a)["status"], F.waits(_now(repo, b))) == (tb.FIXED, tb.OK)
+
+
+def test_ok_right_after_the_next_batch_was_started(window, repo):
+    """刚从前一批长出下一批、还没改,两个分支是同一个提交:他点头的那几处照样当场记下。"""
+    a, b, _ = window.three
+    _fix(repo, window.copy, "fix-2", a, b)
+    _git(repo, "branch", "fix-1", "fix-2")
+    assert window.main(["show", "fix-2"]) == window.main(["ok", "fix-2"]) == 0 and F.waits(_now(repo, a)) == tb.OK
+
+
+def test_merge_reports_what_git_refuses(window, repo, home, capsys):
+    """主目录里同一个文件有没提交的改动:git 不合,照实说,什么也没标。"""
+    a, *_ = window.three
+    _fix(repo, window.copy, "fix-1", a)
+    _ran(home, window.copy)
+    assert window.main(["show", "fix-1"]) == window.main(["ok", "fix-1"]) == 0
+    (repo / PAGE).parent.mkdir(parents=True)
+    (repo / PAGE).write_text("别的对话正在改\n", encoding="utf-8")
+    capsys.readouterr()
+    assert window.main(["merge", "fix-1"]) == 1
+    assert "git 没合成，什么也没动" in capsys.readouterr().out and F.waits(_now(repo, a)) == tb.OK
+    assert (repo / PAGE).read_text(encoding="utf-8") == "别的对话正在改\n"
+
+
+def test_merge_leaves_a_half_done_merge_alone(window, repo, home, capsys):
+    """主目录里别人正解着冲突:不合,他解到一半的一个字不动。这一次合并自己撞上冲突的,退回合并之前。"""
+    a, *_ = window.three
+    _fix(repo, window.copy, "fix-1", a)
+    _ran(home, window.copy)
+    assert window.main(["show", "fix-1"]) == window.main(["ok", "fix-1"]) == 0
+    _git(repo, "branch", "别的")
+    f = repo / "他的.txt"
+    for branch, text in (("work", "一"), ("别的", "二")):
+        _git(repo, "switch", "-q", branch)
+        f.write_text(text, encoding="utf-8")
+        _git(repo, "add", f.name)
+        _git(repo, "commit", "-q", "-m", text)
+    _git(repo, "switch", "-q", "work")
+    _git(window.copy, "merge", "-q", "--no-edit", "work")
+    _ran(home, window.copy)
+    subprocess.run(["git", "-C", str(repo), "merge", "别的"], capture_output=True)
+    f.write_text("手解到一半的", encoding="utf-8")
+    _git(repo, "add", f.name)
+    capsys.readouterr()
+    assert window.main(["merge", "fix-1"]) == 1 and "主目录里有人合到一半" in capsys.readouterr().out
+    assert f.read_text(encoding="utf-8") == "手解到一半的" and (repo / ".git/MERGE_HEAD").exists()
+    _git(repo, "merge", "--abort")
+    assert window.main(["merge", "fix-1"]) == 0
+
+
+def test_merge_checks_that_the_tests_really_passed(window, repo, home, capsys):
+    """全量要在分支现在的内容上跑完、只剩登记过的旧失败;没跑过、跑的是旧提交、带着没提交的改动跑的、跑到一半才提交的、没跑完的、
+    有新失败的、只跑了一部分的都不合,打印该跑的命令。有一遍过了就算。"""
+    a, b, _ = window.three
+    _fix(repo, window.copy, "fix-1", a)
+    _ran(home, window.copy)
+    _fix(repo, window.copy, "fix-1", b)                              # 跑过以后又补了提交
+    assert window.main(["show", "fix-1"]) == window.main(["ok", "fix-1"]) == 0
+    capsys.readouterr()
+
+    def refused(why, **run):
+        if run:
+            _ran(home, window.copy, **run)
+        assert window.main(["merge", "fix-1"]) == 1 and F.waits(_now(repo, a)) == tb.OK
+        out = capsys.readouterr().out
+        assert why in out and out.count("在副本里跑 `python3 ~/.claude/skills/test-suite/scripts/run_suite.py run`") == 1, out
+    refused("全量没跑过")
+    refused("全量没跑过", dirty=True)
+    refused("全量没跑过", at=time.time() - 3600)
+    refused("全量没跑过", only=["tests/test_a.py"])
+    refused("全量没跑过", collected_files=0, collected_whole=0)       # 页面测试的清单整份跑的那一遍
+    refused("全量没跑完", complete=False, files=[{"file": "tests/test_a.py", "final": "not-run"}])
+    refused("全量没过：tests/test_b.py。", at=time.time() + 5, files=[{"file": "tests/test_a.py", "final": "known"},
+                                                             {"file": "tests/test_b.py", "final": "fail"}])
+    _ran(home, window.copy, at=time.time() + 9)
+    (window.copy / "忘了加.py").write_text("x", encoding="utf-8")
+    assert window.main(["merge", "fix-1"]) == 1 and "没加进提交的新文件：忘了加.py" in capsys.readouterr().out
+    (window.copy / "忘了加.py").unlink()
+    _git(window.copy, "commit", "-q", "--amend", "-m", "只改了说明", "-m", tb.trailer_line(b["id"]))      # 内容没变,不用重跑
+    (home / ".claude/skills/test-suite/scripts").rmdir()
+    assert window.main(["merge", "fix-1"]) == 1 and "这台没装 test-suite" in capsys.readouterr().out
+    (home / ".claude/skills/test-suite/scripts").mkdir()
+    assert window.main(["merge", "fix-1"]) == 0
+
+
+@pytest.mark.skipif(not SUITE.is_dir(), reason="这台没装 test-suite")
+def test_the_real_suite_leaves_what_merge_reads(window, repo, home, tmp_path, capsys):
+    """真的 test-suite 在一个小仓库里跑:它记的、挑的就是 merge 核的那些。动到页面的另要挑出的页面测试份份都过;有没过的,只补那几份。"""
+    (home / ".claude/skills/test-suite/scripts").rmdir()
+    (home / ".claude/skills/test-suite/scripts").symlink_to(SUITE)
+    env = {**os.environ, "XDG_RUNTIME_DIR": str(tmp_path)}            # 整机的锁也换一把:外面那一遍全量正拿着
+    (repo / "tests").mkdir()
+    (repo / "tests/test_a.py").write_text("def test_a():\n    pass\n", encoding="utf-8")
+    head = f"python {sys.executable}\nrunner pytest\n"
+    (repo / ".test-suite").write_text(head, encoding="utf-8")
+    (repo / ".gitignore").write_text("__pycache__\n.pytest_cache\n/.claude/worktrees\n", encoding="utf-8")
+    (repo / F.PAGE_TESTS).write_text(f"{head}start path2_web_ui\n" + "".join(
+        f"command {x} {w} {cmd}\n" for x, w, cmd in (("e2e-a", "path2_web_ui/src/*", "true"), ("e2e-c", "别处", "false"),
+                                                    ("e2e-b", "path2_web_ui/**", f"test -e {tmp_path}/好了"))), encoding="utf-8")
+    (repo / "path2_web_ui").mkdir()
+    (repo / "path2_web_ui/x.txt").write_text("", encoding="utf-8")
+    _git(repo, "add", "tests", "path2_web_ui", ".gitignore", ".test-suite", F.PAGE_TESTS)
+    _git(repo, "commit", "-q", "-m", "清单")
+    _fix(repo, window.copy, "fix-1", window.three[0])
+    assert window.main(["show", "fix-1"]) == window.main(["ok", "fix-1"]) == 0
+    capsys.readouterr()
+    time.sleep(1.1 - time.time() % 1)                                 # 记录里的时刻只到秒
+
+    def after(command):
+        """在副本里跑一条命令,再合:返回合的退出码、打印的话。"""
+        r = subprocess.run(["bash", "-c", command], cwd=window.copy, env=env, capture_output=True, text=True)
+        assert "record: " in r.stdout, r.stdout + r.stderr
+        return window.main(["merge", "fix-1"]), capsys.readouterr().out
+
+    def told(out):
+        """打印的那条该跑的命令。"""
+        return re.search("在副本里跑 `(.+)`", out)[1]
+    code, out = after(f"python3 {SUITE}/run_suite.py run")
+    assert code == 1 and "全量" not in out and "页面测试没跑过" in out
+    code, out = after(told(out))
+    assert code == 1 and "页面测试没过：cmd:e2e-b。" in out and told(out).endswith(f"--manifest {F.PAGE_TESTS} run --only cmd:e2e-b")
+    (tmp_path / "好了").touch()
+    assert after(told(out))[0] == 0
+
+
+# ---------------------------------------------------------------- 大件:拆成票,交给调度窗口
+
+BIG_DIR = ".scratch/认出改过的反馈-implementation"
+
+
+def _tickets(repo, *states, folder=BIG_DIR) -> None:
+    """实施目录里的票,一张一个 Progress(wontfix 的写在 Status);有的字段名加粗。"""
+    d = repo / folder / "issues"
+    d.mkdir(parents=True, exist_ok=True)
+    for n, state in enumerate(states, 1):
+        status, progress = (state, "not-started") if state == "wontfix" else ("ready-for-agent", state)
+        text = f"# {n:02d}: 一张\n\nStatus: {status}\n**Progress**: {progress}\nBlocked by: none\n\n## Notes\n\nProgress: 正文里的不算\n"
+        (d / f"{n:02d}-x.md").write_text(text, encoding="utf-8")
+
+
+def _dispatcher(home, repo, doing, pid=None, session="44444444-aaaa-bbbb-cccc-000000000004") -> None:
+    """登记一个调度窗口,在做 doing;pid 不给就是活着的(这个测试进程)。"""
+    if not (home / ".claude/skills/parallel-tickets").exists():
+        (home / ".claude/skills").mkdir(parents=True, exist_ok=True)
+        (home / ".claude/skills/parallel-tickets").symlink_to(TICKETS)
+    d = repo / ".git/parallel-tickets"
+    d.mkdir(exist_ok=True)
+    start = Path("/proc/self/stat").read_text().rsplit(")", 1)[1].split()[19]
+    (d / "dispatcher.json").write_text(json.dumps({"identity": {"pid": pid or os.getpid(), "start": start, "session": session}}),
+                                       encoding="utf-8")
+    _transcript(home, session, *(_rec("a", None, f"<command-message>x</command-message>\n<command-name>/parallel-tickets</command-name>"
+                                      f"\n<command-args>{x}</command-args>") for x in (".scratch/更早的-implementation", doing)))
+
+
+def test_a_big_one_goes_to_a_dispatcher_window(window, repo, home, capsys):
+    """拆成票的大件:弹出「做大件」窗口跑 /parallel-tickets,那条不再归维修窗口。它不算断了、谁也不去抢;改工具前的清单写明提交不写编号。"""
+    a, b, _ = window.three
+    _tickets(repo, "done", "not-started")
+    assert window.main(["dispatch", a["id"], str(repo / BIG_DIR) + "/"]) == 0
+    assert "告诉他：开始了，在「做大件」窗口里做，要你定的也在那边问你。关了它就停下，说一声能接着做。" in capsys.readouterr().out
+    line = (home / "ghostty.script").read_text(encoding="utf-8").splitlines()[1]
+    assert re.fullmatch(rf"claude --session-id \S+ --name '做大件' '/parallel-tickets {BIG_DIR}'", line)
+    got = _now(repo, a)
+    assert got["tickets"] == {"dir": BIG_DIR, "machine": "pc"} and "window" not in got
+    (home / "ghostty.args").unlink()
+    _alive(home, (ME, "idle"))
+    assert a["id"] not in [e["id"] for e in [*_board(repo).loose, *_board(repo).free()]]
+    assert window.main(["open", a["id"]]) == 0 and a["id"] not in capsys.readouterr().out
+    assert window.main(["here", a["id"]]) == 0
+    out = capsys.readouterr().out
+    assert "拆成票在做的，不认领：拨不到 1-31\n" in out and "归这个窗口的 2 条" in out and _now(repo, a) == got
+    lines = F.repair_lines(_board(repo))
+    assert lines[0] == "清单里还没修的 2 条：" and lines[-2].startswith("拆成票在做的 1 条，提交不写编号") and a["id"] in lines[-1]
+    assert not (home / "ghostty.args").exists()
+    tb.put_aside(tb.rounds_dir_of(repo), a["id"])                    # 他说不拆了、直接改:先放下,再点名认领
+    assert window.main(["here", a["id"]]) == 0 and "tickets" not in _now(repo, a) and _owner_of(repo, a) == ME
+
+
+@pytest.mark.parametrize("states, fixed", [(["done", "in-progress"], False), (["done", "done"], True), (["done", "wontfix"], True),
+                                           (["wontfix", "wontfix"], False), (["not-started", "wontfix"], False), ([], False)])
+def test_a_big_one_is_fixed_when_its_tickets_are(window, repo, states, fixed):
+    """大件修没修好看票:不做的以外张张做完、至少做成一张;提交里误写了它的编号也不算。认出来以后标成修好,票归了档也不会又冒出来。"""
+    a, *_ = window.three
+    _tickets(repo, *states)
+    tb.put(tb.rounds_dir_of(repo), [a["id"]], tickets={"dir": BIG_DIR, "machine": "pc"}, window=None)
+    _git(repo, "commit", "-q", "--allow-empty", "-m", "一张票", "-m", tb.trailer_line(a["id"]))
+    b = _board(repo)
+    assert (a["id"] in [e["id"] for e in b.left], bool(b.done(_now(repo, a)))) == (not fixed, fixed)
+    assert (a["id"] in [x["id"] for x in b.halted]) == (not fixed)
+    L.deliver(tb.rounds_dir_of(repo), repo, "pc")
+    assert (_now(repo, a)["status"] == tb.FIXED) == fixed
+
+
+def test_dispatch_needs_tickets_to_do(window, repo, home, capsys):
+    """目录不对、没有要做的票:不记、不弹。没弹成的给一行能粘贴的命令,票记着,下次不用再写目录。"""
+    a, b, _ = window.three
+    assert window.main(["dispatch", a["id"]]) == 1 and "它们的实施目录" in capsys.readouterr().out
+    assert window.main(["dispatch", a["id"], BIG_DIR]) == 1 and "没有要做的票：目录不对" in capsys.readouterr().out
+    _tickets(repo, "done")
+    assert window.main(["dispatch", a["id"], BIG_DIR]) == 1 and "都做完了" in capsys.readouterr().out
+    assert "tickets" not in _now(repo, a) and not (home / "ghostty.args").exists()
+    _tickets(repo, "in-progress")
+    (home / "up").unlink()
+    assert window.main(["dispatch", a["id"], b["id"], BIG_DIR]) == 1
+    assert f"`cd {repo} && claude --name '做大件' '/parallel-tickets {BIG_DIR}'`" in capsys.readouterr().out
+    (home / "up").touch()
+    assert window.main(["dispatch", a["id"], b["id"]]) == 0 and "弹出了「做大件」窗口" in capsys.readouterr().out
+
+
+@pytest.mark.skipif(not TICKETS.is_dir(), reason="这台没装 parallel-tickets")
+def test_only_one_dispatcher_and_a_word_when_it_stopped(window, repo, home, capsys):
+    """已有活着的调度窗口就不弹,照它在做哪一套告诉他;关了就停着,不当成断了,只在开轮、交还、清单里各带一句。刚弹出来、还没登记的也认。"""
+    a, *_ = window.three
+    _tickets(repo, "done", "done", "in-progress", "wontfix", "not-started")
+    _dispatcher(home, repo, ".scratch/别的-implementation")
+    assert window.main(["dispatch", a["id"], BIG_DIR]) == 0
+    assert "已经有一个调度窗口在做别的；它做完了请关掉它，说一声，我再开这个。" in capsys.readouterr().out
+
+    def said() -> list[str]:
+        b = _board(repo)
+        return [F.standing_line(b), F.handback_line(b), "\n".join(F.list_lines(b, in_window=False))]
+    halted = "「拨不到 1-31」拆成 4 张票，做完 2 张，停着；要接着做，在这里说一声。"
+    assert all(halted in x for x in said()) and f"{F.DISPATCH} {a['id']}" in said()[2]
+    _dispatcher(home, repo, f"{BIG_DIR} 限额 80%")
+    assert window.main(["dispatch", a["id"]]) == 0 and "做它的窗口开着，到那边说「继续」就行" in capsys.readouterr().out
+    assert not any("停着" in x for x in said()) and "「拨不到 1-31」（拆成 4 张票，做完 2 张，在「做大件」窗口做）" in said()[0]
+    _dispatcher(home, repo, "")                                      # 他没带目录起的:认不出在做哪一套
+    assert window.main(["dispatch", a["id"]]) == 0 and "认不出开着的那个在做哪一套" in capsys.readouterr().out
+    assert "（拆成 4 张票，做完 2 张，等开着的那个调度窗口做完）" in said()[0] and not any("停着" in x for x in said())
+    assert not (home / "ghostty.args").exists()
+    _dispatcher(home, repo, BIG_DIR, pid=2 ** 22 + 1)               # 窗口关了
+    assert all(halted in x for x in said()) and not any(e["id"] == a["id"] for e in _board(repo).loose)
+    assert window.main(["here"]) == 0 and halted in capsys.readouterr().out
+    assert window.main(["dispatch", a["id"]]) == 0 and (home / "ghostty.args").exists()
+    (home / "ghostty.args").unlink()
+    assert window.main(["dispatch", a["id"]]) == 0 and "没弹" in capsys.readouterr().out and not (home / "ghostty.args").exists()
+    tb.put(tb.rounds_dir_of(repo), [a["id"]], tickets={"dir": BIG_DIR, "machine": "upc"})
+    assert "在 upc 上做" in said()[0] and not any("停着" in x for x in said())
+
+
+@pytest.mark.skipif(not TICKETS.is_dir(), reason="这台没装 parallel-tickets")
+def test_merge_takes_the_lock_the_tickets_use(window, repo, home, monkeypatch, capsys):
+    """有票正往主目录合:等,等不到不合。合的时候自己拿着那把锁,合完放掉。"""
+    _fix(repo, window.copy, "fix-1", window.three[0])
+    _ran(home, window.copy)
+    assert window.main(["show", "fix-1"]) == window.main(["ok", "fix-1"]) == 0
+    _dispatcher(home, repo, BIG_DIR)
+    monkeypatch.setattr(window, "LOCK_WAIT", 0)
+    lock = [sys.executable, str(TICKETS / "scripts/ticket_lock.py"), "-C", str(repo)]
+    subprocess.run([*lock, "acquire", "06", "--who", "ticket-06", "--op", "merge"], check=True, capture_output=True)
+    capsys.readouterr()
+    assert window.main(["merge", "fix-1"]) == 1 and "有一张票正往主目录合" in capsys.readouterr().out
+    subprocess.run([*lock, "release", "06"], check=True, capture_output=True)
+    hook = repo / ".git/hooks/post-merge"
+    hook.parent.mkdir(exist_ok=True)
+    hook.write_text('#!/bin/bash\ncp "$(git rev-parse --git-common-dir)/parallel-tickets.lock/owner" "$HOME/owner"\n', encoding="utf-8")
+    hook.chmod(0o755)
+    assert window.main(["merge", "fix-1"]) == 0
+    assert json.loads((home / "owner").read_text(encoding="utf-8"))["who"] == F.NAME and not (repo / ".git/parallel-tickets.lock").exists()
+
+
+# ---------------------------------------------------------------- 清单与给他看的话
+
+def test_noted_line_says_whether_it_really_got_there():
+    e = {"summary": "这个序号\n是谁写的？", "quotes": []}
+    assert F.noted_line(e) == ("📝 **记下了，已经交给「修标注工具」窗口**：这个序号 是谁写的？你接着标，改好了弹桌面提醒叫你看。"
+                               "记错了说一声。")
+    assert F.noted_line({"summary": "一处。", "quotes": []}, "请你粘贴") == "📝 **记下了，但窗口没弹出来**：一处。请你粘贴"
 
 
 def test_board_sorts_the_list_by_commits_and_by_window(repo, home, monkeypatch):
-    """还没修的按提交认(带编号的合进来就算修好,状态没人改也一样),一行两个编号的认不出;标成修好的,在哪台标的都算;窗口
-    在做、停着等他、关了、在别的机器上各是一种。"""
+    """还没修的按提交认(带编号的合进来就算修好,状态没人改也一样),一行两个编号的认不出;标成修好的,在哪台标的都算;每条写现在
+    到哪了。"""
     rounds = tb.rounds_dir_of(repo)
-    names = ("没归过", "在做", "等他", "关了", "别处", "合了", "一行俩", "别的机器修的", "本机标的")
+    names = ("没归过", "在做", "等他看", "关了", "别处", "合了", "一行俩", "别的机器修的", "本机标的", "不急的")
     e = {n: _said(repo, n) for n in names}
-    for n, s in (("在做", "s-busy"), ("等他", "s-idle"), ("关了", "s-gone")):
-        _own(repo, e[n], s)
+    _own(repo, e["在做"], "s-busy")
+    _own(repo, e["等他看"], "s-busy", waits=tb.LOOK)
+    _own(repo, e["关了"], "s-gone")
     _own(repo, e["别处"], "s-far", machine="upc", at="2026-12-20T15:03:00.000Z")
-    _alive(home, ("s-busy", "busy"), ("s-idle", "idle"), ("not-a-window", "busy"))
+    tb.put_aside(rounds, e["不急的"]["id"])
+    _alive(home, ("s-busy", "busy"), ("not-a-window", "busy"))
     _git(repo, "commit", "-q", "--allow-empty", "-m", "修", "-m", tb.trailer_line(e["合了"]["id"]))
     _git(repo, "commit", "-q", "--allow-empty", "-m", "修", "-m", f"Tool-Bug: {e['一行俩']['id']}, {e['没归过']['id']}")
     tb.update(rounds, e["别的机器修的"]["id"], machine="upc", status=tb.FIXED)
     tb.update(rounds, e["本机标的"]["id"], machine="pc", status=tb.FIXED)
-    b = F.look(rounds, lambda: repo, "pc")
+    b = _board(repo)
     got = {x["summary"]: x for x in b.entries}
-    assert [x["summary"] for x in b.left] == ["没归过", "在做", "等他", "关了", "别处", "一行俩"]
-    assert [b.state(got[n]) for n in names[:5]] == [None, F.WORKING, F.WAITING, F.CLOSED, F.ELSEWHERE]
+    assert [x["summary"] for x in b.left] == ["没归过", "在做", "等他看", "关了", "别处", "一行俩", "不急的"]
+    assert [b.state(got[n]) for n in names[:5]] == [None, F.WORKING, F.WORKING, F.CLOSED, F.ELSEWHERE]
+    assert [x["summary"] for x in b.loose] == ["没归过", "关了", "一行俩"]
     assert [n for n in names if b.done(got[n])] == ["合了", "别的机器修的", "本机标的"]
-    assert [F.is_window(b.entries, s) for s in ("s-idle", "not-a-window", None)] == [True, False, False]
+    assert [F.is_window(b.entries, s) for s in ("s-busy", "not-a-window", None)] == [True, False, False]
     text = "\n".join(F.list_lines(b, in_window=False))
-    first, second = text.index("在维修窗口里的 3 条"), text.index("14 天内修好的 3 条")
-    assert text.startswith("没修的 3 条\n") and text.index(" 关了（") < first < text.index("| 等他（") < second < text.index("| 合了")
-    assert "写明「这件早记着了」" in text and "说「直接改」也一样，不在这个对话里动文件" in text
-    assert F.OPEN in text and F.OPEN not in "\n".join(F.list_lines(b, in_window=True))
-    assert "在 upc 上修着，12-20" in text and "刷新了还是旧的，多半是这台没更新代码" in text
-    assert f"`{tb.TRAILER_KEY}: <编号>`" in F.repair_lines(b)[-1] and len(F.repair_lines(b)) == 8
+    assert text.startswith("没修的 7 条\n")
+    for row in ("没归过（没有人在改）", "在做（正在改）", "等他看（改好了，在「修标注工具」窗口等他看图）", "关了（没有人在改）",
+                "别处（在 upc 上改，12-20", "不急的（先不修，他应了才修）"):
+        assert f"| {row}" in text, row
+    assert "告诉他这件早记着、现在到哪了" in text and "刷新了还是旧的，多半是这台没更新代码" in text and "存好" not in text
+    assert f"{F.OPEN} {' '.join(x['id'] for x in b.loose)}\n" in text and "再问一次要不要修" in text
+    assert F.OPEN not in "\n".join(F.list_lines(b, in_window=True))
+    assert f"`{tb.TRAILER_KEY}: <编号>`" in F.repair_lines(b)[-1] and len(F.repair_lines(b)) == 9
     monkeypatch.setattr(F, "RECENT_DAYS", -1)                       # 当成都是很久以前修好的:不再列
     assert "天内修好的" not in "\n".join(F.list_lines(b, in_window=False))
 

@@ -35,11 +35,14 @@
   直接修、notice 下一轮开头先告诉他会变什么、question 攒成题问他);
 - context:可有可无,记他说的那条时会话写的当时的情况——他在看什么、答案当时写没写、写在哪:事后从对话记录里看不出他
   眼前是什么。只给修的人当线索,不给他看;
-- session、files、held、window、raised:可有可无,另开窗口修、开轮前问一次时用(path2_web/annotation/fix_window.py)。session
-  是在哪个对话里记的(对话编号,修的人从那段记录里读来龙去脉);files 是毛病所在的文件(认是不是只改页面);held 是他因为这处
-  毛病放下、要回来做的事,写明他要的是什么,了结了就去掉(update 的 held_done,原话留在 history 的说明里);window 是
-  {session, machine, at}:归哪台机器上的哪个维修窗口(对话编号)、几时交给它的,窗口开着时才转进去的另带 handed 为真;raised 是开轮前问过他的时刻。还没更新代码的
-  那台机器读得出,只是不认;
+- session、held、aside、window、raised:可有可无,转给维修窗口、开轮前问一次时用(path2_web/annotation/fix_window.py)。session
+  是在哪个对话里记的(对话编号,修的人从那段记录里读来龙去脉);held 是他因为这处毛病放下、要回来做的事,写明他要的是什么,
+  了结了就去掉(update 的 held_done,原话留在 history 的说明里);aside 是先不修的时刻:他说不急,或问过他要不要修、他没回,
+  有它就不自动交给维修窗口,他应了就去掉。时刻后面空一格可以跟缘由(如「在走 wayfinder」):有缘由的不是在等他回一句要不要修;window 是 {session, machine, at, waits?, beyond?, tip?}:归哪台机器上的哪个维修窗口
+  (对话编号)、几时交给它的,waits 取 WAITS——look 改好了等他看,answer 等他定一处,ok 他点过头、等测试或等开着的那一轮交还才合,没有这一格
+  就是在改;beyond 随 look、ok 写,为真是那一批动到页面以外(开着轮时合不进来,等着是正常的);tip 随 ok 写,是他点头时那个分支末尾的提交;raised 是跟他提过一次的时刻。还没更新代码的那台机器读得出,只是不认。旧条目里的 files 不再用;
+- tickets:可有可无,{dir, machine}:一个对话做不完、拆成了实施票的(fix_window.py「大件」),dir 是主目录里的实施目录(.scratch/<名字>-implementation,
+  相对主目录),machine 是在哪台上做。写上它时去掉 window;重新归维修窗口时去掉它;
 - recommend_later:可有可无,改成问他(asked)的那条修的模块推荐「先不做」时写,值是给他看的一句为什么(spec §5.4、
   D20);没有这个字段就是推荐「做」。每次改成 asked 都重定:带了写上,没带去掉。还没更新代码的那台机器读得出(不认
   多出的字段),只是照旧推荐「做」;
@@ -90,10 +93,11 @@ RECORDED, FIXED, DECLINED, ASKED, UNFIXABLE, UNFOUNDED = (
     "recorded", "fixed", "declined", "asked", "unfixable", "unfounded")
 STATUSES = (RECORDED, FIXED, DECLINED, ASKED, UNFIXABLE, UNFOUNDED)
 NEEDS_NOTE = (UNFIXABLE, UNFOUNDED)
+LOOK, ANSWER, OK = WAITS = ("look", "answer", "ok")      # window.waits(模块说明)
 UNFIXABLE_TRIES = 2
 TIERS = ("direct", "notice", "question")
 
-_ID_RE = re.compile(rf"(?:{MACHINE_PATTERN})-\d{{8}}T\d{{6}}\.\d{{3}}Z")
+BUG_ID = re.compile(rf"(?:{MACHINE_PATTERN})-\d{{8}}T\d{{6}}\.\d{{3}}Z")
 _TRAILER_RE = re.compile(rf"^{TRAILER_KEY}:[ \t]*(\S+)[ \t]*$", re.MULTILINE)
 _REVERT_RE = re.compile(r"This reverts commit ([0-9a-f]{40})")
 RECOMMEND_LATER = "recommend_later"     # 可有可无的字段:改成问他的那条推荐先不做时的那句为什么(模块说明)
@@ -154,16 +158,16 @@ def bug_dir(rounds_dir: Path) -> Path:
 
 def record_said(rounds_dir: Path, *, rnd: str, step: str, quotes: Iterable[str], machine: str,
                 cost: str | None = None, category: str | None = None, summary: str | None = None,
-                context: str | None = None, session: str | None = None, files: Iterable[str] = (),
-                held: str | None = None, now: dt.datetime | None = None) -> dict:
-    """记一条他说的(照字面,不核原话);summary 是记的哪件事,一句话;context 是当时的情况,session、files、held 见
-    模块说明。返回写下的条目;缺哪一轮哪一步、没有原话 → Refused。"""
+                context: str | None = None, session: str | None = None, held: str | None = None, aside: bool = False,
+                now: dt.datetime | None = None) -> dict:
+    """记一条他说的(照字面,不核原话);summary 是记的哪件事,一句话;context 是当时的情况,session、held 见模块说明;aside
+    为真时记成先不修(问了他要不要修、还没回)。返回写下的条目;缺哪一轮哪一步、没有原话 → Refused。"""
     qs = [{"kind": verbatim.WORDS, "text": q} for q in quotes]
     _require(round=rnd, step=step, quotes=qs)
     return _write_new(rounds_dir, machine, now, source=SAID, round=rnd, step=step, quotes=qs, moved_out=False,
                       cost=cost, category=category, summary=(summary or "").strip() or None,
-                      context=(context or "").strip() or None, session=session, files=list(files),
-                      held=(held or "").strip() or None)
+                      context=(context or "").strip() or None, session=session,
+                      held=(held or "").strip() or None, aside=aside and _iso(_now(now)))
 
 
 # check: verdict
@@ -266,8 +270,15 @@ def update(rounds_dir: Path, bug_id: str, *, machine: str, status: str | None = 
     return entry
 
 
+def put_aside(rounds_dir: Path, bug_id: str, why: str | None = None) -> dict:
+    """这一条先不修:记成 aside(why 是缘由,模块说明),在窗口里等什么不再算数。返回改后的条目。"""
+    window = {k: v for k, v in get(rounds_dir, bug_id).get("window", {}).items() if k in ("session", "machine", "at")}
+    put(rounds_dir, [bug_id], aside=" ".join([_iso(_now(None)), *(why or "").split()]), window=window or None)
+    return get(rounds_dir, bug_id)
+
+
 def put(rounds_dir: Path, bug_ids: Iterable[str], **fields) -> None:
-    """给几条各写上 window、raised 这类可有可无的字段(值为 None 的去掉),别的不动。"""
+    """给几条各写上 window、aside、raised、tickets 这类可有可无的字段(值为 None 的去掉),别的不动。"""
     for bug_id in bug_ids:
         path = _path(rounds_dir, bug_id)
         entry = {**_load(path), **fields}
@@ -287,7 +298,7 @@ def read(rounds_dir: Path) -> Reading:
         if f.name.startswith(".") or not f.name.endswith(SUFFIX) or not f.is_file():
             continue
         stem = f.name[:-len(SUFFIX)]
-        if not _ID_RE.fullmatch(stem):
+        if not BUG_ID.fullmatch(stem):
             what = "Syncthing 冲突副本(两台机器同时改了同一条)" if ".sync-conflict-" in stem else "文件名不是编号"
             out.unreadable.append((f.name, what))
             continue
@@ -324,14 +335,14 @@ def unfixable_streak(entry: dict) -> int:
 
 def trailer_line(bug_id: str) -> str:
     """修这条毛病的提交说明里要带的那一整行。"""
-    if not _ID_RE.fullmatch(bug_id):
+    if not BUG_ID.fullmatch(bug_id):
         raise ValueError(f"不是毛病编号:{bug_id!r}")
     return f"{TRAILER_KEY}: {bug_id}"
 
 
 def ids_in_message(message: str) -> list[str]:
     """提交说明里整行写着的毛病编号(按出现先后)。"""
-    return [m for m in _TRAILER_RE.findall(message) if _ID_RE.fullmatch(m)]
+    return [m for m in _TRAILER_RE.findall(message) if BUG_ID.fullmatch(m)]
 
 
 def effective_ids(repo: Path, branch: str = "HEAD") -> set[str]:
@@ -426,7 +437,7 @@ def _write_new(rounds_dir: Path, machine: str, now: dt.datetime | None, **fields
                  "cost": fields.get("cost"), "category": fields.get("category"), "status": RECORDED,
                  "summary": fields.get("summary"), "tier": None,
                  "history": [{"at": at, "machine": machine, "status": RECORDED, "note": None}],
-                 **{k: fields[k] for k in ("deferral", "context", "session", "files", "held") if fields.get(k)}}
+                 **{k: fields[k] for k in ("deferral", "context", "session", "held", "aside") if fields.get(k)}}
         path = folder / f"{bug_id}{SUFFIX}"
         tmp = folder / f".{path.name}.{os.getpid()}.tmp"
         tmp.write_text(_dump(entry), encoding="utf-8")
@@ -449,7 +460,7 @@ def _replace(path: Path, entry: dict) -> None:
 
 # check: verdict
 def _path(rounds_dir: Path, bug_id: str) -> Path:
-    if not _ID_RE.fullmatch(bug_id or ""):
+    if not BUG_ID.fullmatch(bug_id or ""):
         raise Refused([f"不是毛病编号:{bug_id!r}"])
     return bug_dir(rounds_dir) / f"{bug_id}{SUFFIX}"
 
@@ -505,14 +516,16 @@ def _shape_problems(e, stem: str) -> list[str]:
         out.append("recommend_later 要是一句非空的为什么")
     if "context" in e and not (isinstance(e["context"], str) and e["context"].strip()):
         out.append("context 要是一句非空的当时的情况")
-    for k in ("session", "held", "raised"):
+    for k in ("session", "held", "aside", "raised"):
         if k in e and not (isinstance(e[k], str) and e[k].strip()):
             out.append(f"{k} 要是非空字符串")
-    if "files" in e and not (isinstance(e["files"], list) and all(isinstance(f, str) and f for f in e["files"])):
-        out.append("files 要是文件名的列表")
     w = e.get("window", {"session": "-", "machine": "-", "at": "-"})
-    if not (isinstance(w, dict) and all(isinstance(w.get(k), str) and w[k] for k in ("session", "machine", "at"))):
-        out.append("window 要带 session、machine、at")
+    if not (isinstance(w, dict) and all(isinstance(w.get(k), str) and w[k] for k in ("session", "machine", "at"))
+            and w.get("waits", LOOK) in WAITS):
+        out.append(f"window 要带 session、machine、at,waits 只取 {WAITS}")
+    t = e.get("tickets", {"dir": "-", "machine": "-"})
+    if not (isinstance(t, dict) and all(isinstance(t.get(k), str) and t[k] for k in ("dir", "machine"))):
+        out.append("tickets 要带 dir、machine")
     if "deferral" in e and (e["deferral"] is not True or e["moved_out"] is not False):
         out.append("deferral 只在为真、且这一处没挪(moved_out 为 false)时写")
     qs = e["quotes"]
