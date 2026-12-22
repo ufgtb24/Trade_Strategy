@@ -312,7 +312,7 @@ def test_held_is_closed_with_what_he_wanted_kept(tmp_path):
 
 
 @pytest.mark.parametrize("field, value", [("session", ""), ("held", 3), ("aside", True), ("window", {"session": "s"}), (
-    "window", {"session": "s", "machine": "pc", "at": "x", "waits": "别的"})])
+    "window", {"session": "s", "machine": "pc", "at": "x", "waits": "别的"}), ("tickets", ".scratch/x-implementation")])
 def test_malformed_window_fields_are_unreadable(tmp_path, field, value):
     e = _said(tmp_path)
     tb.put(tmp_path, [e["id"]], **{field: value})
@@ -406,7 +406,8 @@ def test_cli_said_ask_only_keeps_it_until_he_answers(tmp_path, repo, capsys, mon
 
 
 def test_cli_said_in_the_window_itself_and_stopping_it(tmp_path, repo, capsys, monkeypatch):
-    """在维修窗口里记的直接归它、不开窗;撤掉、放下的那件在活着的窗口手上时,打印叫它停手的话(窗口自己撤的不用)。"""
+    """在维修窗口里记的直接归它、不开窗;撤掉、放下的那件在活着的窗口手上时,打印叫它停手的话(窗口自己撤的不用);
+    拆成票、调度窗口正在做的,请他去那边停。"""
     cli, rounds = _cli(), tb.rounds_dir_of(repo)
     base = ["--rounds-dir", str(rounds), "--repo", str(repo)]
     machine = machine_name(load_config())
@@ -425,6 +426,12 @@ def test_cli_said_in_the_window_itself_and_stopping_it(tmp_path, repo, capsys, m
         assert cli.main(["update", *base, second["id"], *more]) == 0
         out = capsys.readouterr().out
         assert "cc-socks/7.sock" in out and f"这件停手：{second['id']} 另一件" in out
+    big = _said(rounds, summary="大件")
+    tb.put(rounds, [big["id"]], tickets={"dir": ".scratch/x-implementation", "machine": machine})
+    for doing, told in ((None, False), (".scratch/别的-implementation", False), (".scratch/x-implementation", True)):
+        monkeypatch.setattr(fix_window, "dispatching", lambda main, doing=doing: doing)
+        assert cli.main(["update", *base, big["id"], "--aside"]) == 0
+        assert ("请到那边说「暂停」" in capsys.readouterr().out) == told
 
 
 def test_cli_writes_the_main_checkout_from_a_linked_worktree(repo, tmp_path):

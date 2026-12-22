@@ -39,6 +39,8 @@
   有它就不自动交给维修窗口,他应了就去掉;window 是 {session, machine, at, waits?, beyond?, tip?}:归哪台机器上的哪个维修窗口
   (对话编号)、几时交给它的,waits 取 WAITS——look 改好了等他看,answer 等他定一处,ok 他点过头、等测试或等开着的那一轮交还才合,没有这一格
   就是在改;beyond、tip 随 ok 写:beyond 为真是那一批动到页面以外(开着轮时合不进来,等着是正常的),tip 是他点头时那个分支末尾的提交;raised 是跟他提过一次的时刻。还没更新代码的那台机器读得出,只是不认。旧条目里的 files 不再用;
+- tickets:可有可无,{dir, machine}:一个对话做不完、拆成了实施票的(fix_window.py「大件」),dir 是主目录里的实施目录(.scratch/<名字>-implementation,
+  相对主目录),machine 是在哪台上做。写上它时去掉 window;重新归维修窗口时去掉它;
 - status 只取 STATUSES:recorded 记下、还没修完 → fixed 修好、合进来了 / declined 他说不要 / unfounded 不是毛病,必须带
   说明(为什么)。每次改状态在 history 末尾追加一条(时刻、机器、新状态、说明);旧条目的 history 里还有不再用的状态,照读。
 - 「已生效」不存进记录:修好的改动每条毛病一个提交,提交说明里有一整行 `Tool-Bug: <编号>`(trailer_line 生成、
@@ -81,7 +83,7 @@ SOURCES = (SAID, MOVED_OUT, SPOTTED, COUNTED)
 RECORDED, FIXED, DECLINED, UNFOUNDED = STATUSES = ("recorded", "fixed", "declined", "unfounded")
 LOOK, ANSWER, OK = WAITS = ("look", "answer", "ok")      # window.waits(模块说明)
 
-_ID_RE = re.compile(rf"(?:{MACHINE_PATTERN})-\d{{8}}T\d{{6}}\.\d{{3}}Z")
+BUG_ID = re.compile(rf"(?:{MACHINE_PATTERN})-\d{{8}}T\d{{6}}\.\d{{3}}Z")
 _TRAILER_RE = re.compile(rf"^{TRAILER_KEY}:[ \t]*(\S+)[ \t]*$", re.MULTILINE)
 _REVERT_RE = re.compile(r"This reverts commit ([0-9a-f]{40})")
 _KEYS = ("schema", "id", "source", "machine", "created", "round", "step", "quotes", "moved_out", "place", "reason",
@@ -224,7 +226,7 @@ def put_aside(rounds_dir: Path, bug_id: str) -> dict:
 
 
 def put(rounds_dir: Path, bug_ids: Iterable[str], **fields) -> None:
-    """给几条各写上 window、aside、raised 这类可有可无的字段(值为 None 的去掉),别的不动。"""
+    """给几条各写上 window、aside、raised、tickets 这类可有可无的字段(值为 None 的去掉),别的不动。"""
     for bug_id in bug_ids:
         path = _path(rounds_dir, bug_id)
         entry = {**_load(path), **fields}
@@ -244,7 +246,7 @@ def read(rounds_dir: Path) -> Reading:
         if f.name.startswith(".") or not f.name.endswith(SUFFIX) or not f.is_file():
             continue
         stem = f.name[:-len(SUFFIX)]
-        if not _ID_RE.fullmatch(stem):
+        if not BUG_ID.fullmatch(stem):
             what = "Syncthing 冲突副本(两台机器同时改了同一条)" if ".sync-conflict-" in stem else "文件名不是编号"
             out.unreadable.append((f.name, what))
             continue
@@ -269,14 +271,14 @@ def open_entries(entries: Iterable[dict]) -> list[dict]:
 
 def trailer_line(bug_id: str) -> str:
     """修这条毛病的提交说明里要带的那一整行。"""
-    if not _ID_RE.fullmatch(bug_id):
+    if not BUG_ID.fullmatch(bug_id):
         raise ValueError(f"不是毛病编号:{bug_id!r}")
     return f"{TRAILER_KEY}: {bug_id}"
 
 
 def ids_in_message(message: str) -> list[str]:
     """提交说明里整行写着的毛病编号(按出现先后)。"""
-    return [m for m in _TRAILER_RE.findall(message) if _ID_RE.fullmatch(m)]
+    return [m for m in _TRAILER_RE.findall(message) if BUG_ID.fullmatch(m)]
 
 
 def effective_ids(repo: Path, branch: str = "HEAD") -> set[str]:
@@ -393,7 +395,7 @@ def _replace(path: Path, entry: dict) -> None:
 
 # check: verdict
 def _path(rounds_dir: Path, bug_id: str) -> Path:
-    if not _ID_RE.fullmatch(bug_id or ""):
+    if not BUG_ID.fullmatch(bug_id or ""):
         raise Refused([f"不是毛病编号:{bug_id!r}"])
     return bug_dir(rounds_dir) / f"{bug_id}{SUFFIX}"
 
@@ -452,6 +454,9 @@ def _shape_problems(e, stem: str) -> list[str]:
     if not (isinstance(w, dict) and all(isinstance(w.get(k), str) and w[k] for k in ("session", "machine", "at"))
             and w.get("waits", LOOK) in WAITS):
         out.append(f"window 要带 session、machine、at,waits 只取 {WAITS}")
+    t = e.get("tickets", {"dir": "-", "machine": "-"})
+    if not (isinstance(t, dict) and all(isinstance(t.get(k), str) and t[k] for k in ("dir", "machine"))):
+        out.append("tickets 要带 dir、machine")
     if "deferral" in e and (e["deferral"] is not True or e["moved_out"] is not False):
         out.append("deferral 只在为真、且这一处没挪(moved_out 为 false)时写")
     qs = e["quotes"]

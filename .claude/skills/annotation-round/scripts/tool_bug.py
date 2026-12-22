@@ -135,13 +135,15 @@ def _said(a, tb, rounds: Path, repo, machine: str) -> int:
 
 
 def _stop(e: dict, why: str, tb, rounds: Path, repo, machine: str) -> int:
-    """这一条正在维修窗口手上的:打印叫它停手的话。"""
+    """这一条正在维修窗口手上的:打印叫它停手的话;拆成票在做的,请他去那边停。"""
     from path2_web.annotation import fix_launch as L
     from path2_web.annotation import fix_window as F
     b = F.look(rounds, repo, machine)
     session = F.owner(e)
     if session in b.live and session != os.environ.get("CLAUDE_CODE_SESSION_ID"):
         print("\n".join(L.message(b, session, f"这件停手：{e['id']} {F.what(e)}（{why}）。已经提交的，每个提交逐个 `git revert`；别的照常改。")))
+    if "tickets" in e and e["tickets"]["dir"] in (F.dispatching(repo()) or ""):
+        print(f"它拆成票，「{F.BIG}」窗口还在做。告诉他：请到那边说「暂停」，不然它会接着做")
     return 0
 
 
