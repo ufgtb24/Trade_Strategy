@@ -104,8 +104,9 @@ D14,接口):
     unbought    逐天题(type 在 DAY_TYPES:问某一天还带不带他说的毛病)那天这一版不再买:symbol、date 是题问的那天,
                 round 是哪一轮改版后不再买;只由脚本照现在的 app 重跑的买点写,会话不手写。该不该买的题(buy)
                 不在其中:那天不再买时题照留、照换图办(spec §4.2「其余题」);
-    outdated    题引的标注他后来改了,要他判的几条全过时(question_refs.py):refs 是那几条标注的编号,round 是哪一轮
-                定格时收走的;只由定格的脚本写(backlog.close_outdated)。在那之前页面只是不摆,他改回来题就回来;
+    outdated    题引的标注他后来改了,要他判的几条全过时(question_refs.py):refs 是那几条标注的编号。分了条的题、逐天题
+                定格时由脚本写(backlog.close_outdated,round 是那一轮;在那之前页面只是不摆,他改回来题就回来);没分条的
+                由会话写、脚本核(backlog.outdate);
     replaced    换图:题举的图这一版变了,换成看得出差别的图(或照旧那张图、注明这一版这里已不买)另摆一道接替它,by
                 是接替它的题号(要先摆好、晚于它摆、同一题型;该不该买的题是同一只股票、同一个 about,别的题 topic
                 一字不差);他那句话的两种读法照旧要他定,题没有因此消失。
@@ -184,7 +185,7 @@ DAY_TYPES: tuple = (DAY,)   # 逐天题(问某一天还带不带他说的毛病)
 _END_COMMON = (("schema", "question", "pattern", "kind", "at", "machine"), ("round",))
 _END_KEYS = {SUPERSEDED: (("quote", "said"), ("record", "locations")),
              UNBOUGHT: (("symbol", "date", "round"), ()),
-             OUTDATED: (("refs", "round"), ()),
+             OUTDATED: (("refs",), ()),
              REPLACED: (("by",), ())}
 _END_FILE_RE = re.compile(rf"(\d{{4}}-\d{{2}}-\d{{2}})-(q-{MACHINE_PATTERN}-[1-9]\d*)\.({MACHINE_PATTERN})\.end\.json")
 _ROUND_RE = re.compile(r"\d{4}-\d{2}-\d{2}-[1-9]\d*")

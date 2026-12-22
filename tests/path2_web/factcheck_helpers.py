@@ -54,7 +54,8 @@ def cli_place(main: Callable, argv: Sequence[str], rounds_dir: Path, tmp: Path) 
     code, hold, res = _hold_and_vouch(main, argv, rounds_dir, tmp)
     if code != 0:
         return code
-    return main(["place", argv[1], "--from", str(hold), "--factcheck", str(res[0]), "--rounds-dir", str(rounds_dir)])
+    adir = [x for f, v in zip(argv, argv[1:]) if f == "--annotation-dir" for x in (f, v)]
+    return main(["place", argv[1], "--from", str(hold), "--factcheck", str(res[0]), "--rounds-dir", str(rounds_dir), *adir])
 
 
 def cli_post(main: Callable, argv: Sequence[str], rounds_dir: Path, tmp: Path, common: Sequence[str] = ()) -> int:

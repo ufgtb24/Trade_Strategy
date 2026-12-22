@@ -83,6 +83,11 @@ LINES = [{"body": ["波动率一直很大没有真的", {"atom": "稳定"}], "no
     (_smp(), _smp(note="改过的一句"), True),
     (_smp(), None, True),
     (_smp(), _smp(members=["b-pc-1", "b-pc-2"]), False),                                  # 增减框
+    (_fb(target="family"), _fb(target="point"), True),
+    (_fb(source="asked", question="q-pc-1", answer="neg"), _fb(source="asked", question="q-pc-1", answer="pos"), True),   # 改成该买
+    (_fb(source="asked", question="q-pc-1", answer="neg"), _fb(source="asked", question="q-pc-1", answer="neg", other=True), True),
+    (_fb(lines=LINES), _fb(lines=[*LINES, {"body": [], "nodes": [{"node": "step", "seen": [["2023-01-17", "2023-01-17"]], "ver": "v1"}]}]), True),
+    (_fb("甲\n乙"), _fb(lines=[{"body": ["甲"]}, {"body": ["乙"]}]), False),                 # 旧写法转成一行一行
 ])
 def test_what_makes_an_item_outdated(was, now, old):
     ref = "f-pc-1" if "start" in was else "s-pc-1"
@@ -109,9 +114,24 @@ def test_moving_a_dial_is_a_change_but_accepting_is_not():
     assert after(_cut(symbol="AAA", end="2023-01-19")) == [False]
 
 
-def test_a_record_not_synced_here_yet_is_not_deleted():
-    q = _split([{"ref": "f-pc-1"}], _h({"f-pc-1": [(BEFORE, _fb())]}))
-    assert R.look(q, _h({}))["gone"] is False
+def test_what_is_not_synced_here_yet_is_not_judged():
+    """题先同步到这台、标注还没到:整条没有的、只有更早一版的,都不当他改过;那一版到了再照常比。"""
+    old, new = (BEFORE, _fb("平台应该更早结束")), ("20261202T000000.000Z", _fb())
+    q = _split([{"ref": "f-pc-1"}], _h({"f-pc-1": [old, new]}))
+    assert [R.look(q, _h(x))["gone"] for x in ({}, {"f-pc-1": [old]}, {"f-pc-1": [old, new]})] == [False] * 3
+    assert R.look(q, _h({"f-pc-1": [old, new, (AFTER, None)]}))["gone"] is True
+
+
+@pytest.mark.parametrize("fb", [_fb(None), _fb(lines=[{"body": [], "nodes": LINES[0]["nodes"]}]),
+                                _fb(lines=[{"body": []}, *LINES])])
+def test_a_day_question_about_feedback_without_words_stays(fb):
+    """逐天题问的反馈没附话、只挂了 node、带着空行:没改过就不算过时(题里照原样存着空行)。"""
+    from path2_web.annotation.skill_days import lines_of
+    fb = {k: v for k, v in fb.items() if v is not None}
+    q = {"type": "day", "pattern": P, "created": PUT, "symbol": "CBUS", "date": "2023-04-03", "feedback": "f-pc-1",
+         "marked": [fb["start"], fb["end"]], "lines": lines_of(fb)}
+    assert R.look(q, _h({"f-pc-1": [(BEFORE, fb)]}))["gone"] is False
+    assert R.look(q, _h({"f-pc-1": [(BEFORE, fb), (AFTER, _fb("平台超涨"))]}))["gone"] is True
 
 
 @pytest.mark.parametrize("renames, now, old", [
@@ -342,7 +362,8 @@ def test_cli_withdrawn_question_is_not_waiting(desk):
     desk.edit("f-pc-1", None, 1)
     desk.edit("s-pc-3", None, 2)
     out = desk.run("open", P)[1]
-    assert "还没答的题 0 道" in out and f"另有 1 道（{q['id']}）要他判的几条他后来全改过" in out
+    assert "还没答的题 0 道" in out and "另有 1 道要他判的几条他后来全改过" in out and "重摆一道" in out
+    assert q["id"] in out and "f-pc-1 CBUS 2023-01-20～2023-03-15「波动率一直很大没有真的稳定」 → （删掉或挪走了）" in out
     assert json.loads(desk.run("open", P, "--json")[1]) == []
     desk.answer(q["id"], 3)
     out = desk.run("answers", P)[1]
@@ -376,6 +397,42 @@ def test_cli_old_question_is_to_be_replaced(desk, tmp_path):
     out = desk.run("open", P)[1]
     assert "还没答的题 1 道" in out and "过时，他改过：f-pc-1" in out
     assert f"没分条的旧题 1 道（{q['id']}）" in out and f"replaced {P} <旧题号>" in out
+
+
+def test_cli_a_held_question_he_changed_meanwhile_is_not_placed(desk, tmp_path):
+    """写成稿、核对的工夫里他改了引的标注:不摆,说改了什么;照现在的标注重写就摆得上。"""
+    from path2_web.annotation import factcheck as FC
+    from tests.path2_web.factcheck_helpers import vouch
+    hold = tmp_path / "h.json"
+    argv = ["place", P, "--type", "escalation", "--topic", "t", "--text", "差在哪？", "--option", "甲", "--option", "乙",
+            "--recommendation", "a", "--items", "[{ref: f-pc-1}]", "--hold", str(hold)]
+    place = lambda: desk.run("place", P, "--from", str(hold), "--factcheck", str(   # noqa: E731
+        vouch(tmp_path / "rounds", P, FC.read_hold(hold).content)[0]))
+    assert desk.run(*argv)[0] == 0
+    desk.edit("f-pc-1", _fb("平台超涨"), 1)
+    code, out = place()
+    assert code == 1 and "写稿以后他改过 f-pc-1 CBUS" in out and desk.questions() == []
+    assert desk.run(*argv)[0] == 0 and place()[0] == 0
+
+
+def test_cli_dropped_answer_is_used_nowhere(desk):
+    desk.place("--items", THREE)
+    q, = desk.questions()
+    store.append_batch(desk.cfg, [_reply("r-pc-9", q["id"], "drop")], now=dt.datetime(2099, 1, 1, 1, tzinfo=dt.timezone.utc))
+    out = desk.run("answers", P)[1]
+    assert "不问了" in out and "用在" not in out
+
+
+def test_cli_old_question_about_a_deleted_feedback_can_be_closed(desk, tmp_path, capsys):
+    """没分条的旧题引的反馈他删了:原话找不到、写不成 superseded,用 outdated 结束;还没全改过的不写。"""
+    from tests.path2_web.test_annotation_move_out import _script
+    end = _script("question_end")
+    q = placed(tmp_path / "rounds", P, {"type": "escalation", "topic": "t", "text": "CBUS 你写「波动率一直很大没有真的稳定」。差在哪？",
+                                        "options": ["甲", "乙"], "recommendation": "a", "symbol": "CBUS", "date": "2023-01-20"}, machine="pc")
+    argv = ["outdated", P, q["id"], "--rounds-dir", str(tmp_path / "rounds"), "--annotation-dir", desk.cfg["annotation_dir"]]
+    assert end.main(argv) == 1 and "没改过,还在问" in capsys.readouterr().out
+    desk.edit("f-pc-1", None, 1)
+    assert end.main(argv) == 0 and desk.questions() == []
 
 
 def test_cli_buy_question_says_whether_feedback_is_recognised(desk, tmp_path):

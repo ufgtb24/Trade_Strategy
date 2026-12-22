@@ -585,11 +585,14 @@ def answer_writes(cfg: dict) -> dict:
     return out
 
 
-def record_history(cfg: dict) -> dict:
+def record_history(cfg: dict, *, as_of: dict[str, int] | None = None) -> dict:
     """标注的历次修改 {records, cuts, renames},都按重放先后。records 是每条反馈、样本先后写成过什么 {编号: [(批次时间戳, 值), …]},
     cuts 同形、是切法记录;删掉的那次值为 None,值的形状同批次文件(带 symbol)。renames 是特征改名与合并
-    [(批次时间戳, 原来的名字, 换成的名字)]:那一批里引用它的原话跟着换了字,不是他改了标注。只读,不写任何文件。"""
+    [(批次时间戳, 原来的名字, 换成的名字)]:那一批里引用它的原话跟着换了字,不是他改了标注。as_of 同 read_annotations:只看
+    定格那时有的批次。只读,不写任何文件。"""
     batches, _ = _load_batches(annotation_dir(cfg))
+    if as_of is not None:
+        batches = [b for b in batches if b.seq <= as_of.get(b.machine, 0)]
     out: dict = {"records": {}, "cuts": {}, "renames": []}
     where = {"feedback": out["records"], "sample": out["records"], "annotated_cut": out["cuts"]}
     names: dict = {}

@@ -73,9 +73,24 @@ describe('题引的几条', () => {
     const cut = (d: string) => side('2023-01-20', '一直很大', { nodes: ['new_plat'], cuts: [['new_plat', 'cut', null, d]] })
     const { w, text, has } = await row([old({ ...CBUS, was: cut('2023-02-01') }, cut('2023-01-31')), old(CYPH, null), KULR])
     for (const b of w.findAll('[data-testid="item-outdated"]')) await b.trigger('click')
-    expect(text('item-cut')).toBe('cut new_plat … 2023-01-31')
+    expect(text('item-cut')).toBe('cut new_plat … 2023-02-01 → new_plat … 2023-01-31')
     expect(has('item-nodes')).toBe(false)
     expect(text('item-now', 1)).toBe('nownull')
+  })
+
+  it('字以外变了的几样写成 原来 → 现在,没有的写 null:去掉现象时段、一族改成一天、该不该买改了', async () => {
+    const st = { stretch: { start: '2023-01-20', end: '2023-01-31' } }
+    const { w, text } = await row([old({ ...CBUS, was: { ...side('2023-01-20', '一直很大', st), target: 'family', answer: 'neg' } },
+                                       { ...side('2023-01-20', '一直很大'), target: 'point', answer: 'pos' }), CYPH, KULR])
+    await w.find('[data-testid="item-outdated"]').trigger('click')
+    expect(['item-stretch', 'item-target', 'item-answer'].map(id => text(id))).toEqual([
+      'stretch 2023-01-20 … 2023-01-31 → null', 'target family → point', 'answer neg → pos'])
+  })
+
+  it('要他判的全过时、题还摆着(旧题、该不该买的题):悬停说可以不答、答了照用;还有有效的,说这条用不上', async () => {
+    const tip = (w: any) => w.find('[data-testid="item-outdated"]').attributes('title')
+    expect(tip((await row([old(CBUS, null)], { q: PLAIN })).w)).toContain('You do not have to answer')
+    expect(tip((await row([old(CBUS, null), CYPH], { q: PLAIN })).w)).toContain('will not be used for it')
   })
 
   it('过时的只有拿来比的那条:行头不标;答过的题行头也不标', async () => {

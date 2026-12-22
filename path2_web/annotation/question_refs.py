@@ -25,9 +25,10 @@ _recognised:题面里写着这条反馈的股票(或题就贴在这只股票上)
 过时(look)
 -----------
 和 was 比,这几样有一样变了就算过时,不判意思变没变:起止(样本日)、每一行的字(不看空白)、每一行挂的 node、现象时段、
-拨过的那一头(只认可、没拨动的不算)、样本的正负;删掉的、挪到别的 pattern 的也算。不算的:样本增减框;给特征改名、合并
+拨过的那一头(只认可、没拨动的不算)、样本的正负、反馈的这一天 / 这一族与该买 / 不该买;删掉的、挪到别的 pattern 的也算。不算的:样本增减框;给特征改名、合并
 特征时页面把引用它的原话一起换了字(特征叫过的几个名字当同一个字比);特征定义(多半是会话起草、他点头后写的)。
-是比出来的、不另存:他改回原样,就又有效。
+是比出来的、不另存:他改回原样,就又有效。was 那一版在这台机器读到的历次修改里一次都没出现过的(题先同步到、标注还没
+到),不判,当没过时。
 
 题还摆不摆:要他判的几条全过时(gone)就收走;compare 的不算在内,一条 asked 都没有的、旧样子的题不收。页面随时照现在的
 标注算;下一轮定格时由脚本给还收着的写结束记录(backlog.close_outdated),此后会话那一侧也不再当它摆着。
@@ -81,16 +82,22 @@ def _dialed(record: Mapping, line: Mapping, cuts: Sequence[Mapping]) -> list:
     return out
 
 
+_MARKS = ("judgment", "target", "answer", "other")      # 一整条标注上的几样:样本的正负;反馈的范围、该不该买、别的毛病
+
+
+def _written(rows: Sequence[Mapping]) -> list[dict]:
+    """去掉什么都没写的行(没有字,也没挂 node、没标现象时段)。"""
+    return [dict(r) for r in rows if r["body"].strip() or set(r) - {"body"}]
+
+
 def side(record: Mapping, cuts: Sequence[Mapping] = ()) -> dict:
-    """一条标注(反馈、样本)给人看、拿来比的几样:{start, end, judgment?, lines: [{body, nodes?, stretch?, cuts?}]},
-    空的行不列。"""
+    """一条标注(反馈、样本)给人看、拿来比的几样:{start, end, _MARKS 里有的, lines: [{body, nodes?, stretch?, cuts?}]}。"""
     rows = lines_of(record)
     for row, line in zip(rows, record.get("lines") or ()):
         if dialed := _dialed(record, line, cuts):
             row["cuts"] = dialed
     days = {"start": record["start"], "end": record["end"]} if "start" in record else {"start": record["date"], "end": record["date"]}
-    return {**days, **({"judgment": record["judgment"]} if "judgment" in record else {}),
-            "lines": [r for r in rows if r["body"].strip()]}
+    return {**days, **{k: record[k] for k in _MARKS if k in record}, "lines": _written(rows)}
 
 
 def _side_at(ref: str, pattern: str, history: Mapping, by: Optional[str]) -> Optional[dict]:
@@ -119,9 +126,10 @@ def differs(was: Mapping, now: Optional[Mapping], renames: Sequence[tuple] = ())
             body = body.replace(name, mark)
         return "".join(body.split())
 
-    def content(s: Mapping) -> tuple:
-        return s["start"], s["end"], s.get("judgment"), [
-            (words(ln["body"]), sorted(ln.get("nodes") or ()), ln.get("stretch"), ln.get("cuts") or []) for ln in s["lines"]]
+    def content(s: Mapping) -> tuple:                    # 旧写法几行话在一个 body 里:拆开比
+        return s["start"], s["end"], [s.get(k) for k in _MARKS], [
+            (words(part), sorted(ln.get("nodes") or ()), ln.get("stretch"), sorted(ln.get("cuts") or (), key=str))
+            for ln in s["lines"] for part in ([x for x in ln["body"].split("\n") if x.strip()] or [""])]
     return content(was) != content(now)
 
 
@@ -141,10 +149,10 @@ def items_of(q: Mapping, history: Mapping) -> list[dict]:
     if "items" in q:
         return [dict(x) for x in q["items"]]
     by = stamp(q["created"]) if "created" in q else None
-    if q["type"] == DAY:
-        was = {"start": q["marked"][0], "end": q["marked"][1], "lines": [dict(ln) for ln in q["lines"]]}
-        then = _side_at(q["feedback"], q["pattern"], history, by)
-        for ln, old in zip(was["lines"], then["lines"] if then else ()):      # 题里没存拨过的那一头,照摆题那一刻补上
+    if q["type"] == DAY:                       # 题里只存了日子和原话,别的几样照摆题那一刻补上
+        then = _side_at(q["feedback"], q["pattern"], history, by) or {"lines": []}
+        was = {**then, "start": q["marked"][0], "end": q["marked"][1], "lines": _written(q["lines"])}
+        for ln, old in zip(was["lines"], then["lines"]):
             if "cuts" in old:
                 ln["cuts"] = old["cuts"]
         return [_item(ASKED, q["symbol"], was, ref=q["feedback"])]
@@ -158,12 +166,18 @@ def look(q: Mapping, history: Mapping, until: Optional[str] = None) -> dict:
     by = None if until is None else stamp(until)
     out = []
     for it in items_of(q, history):
-        known = any(by is None or ts <= by for ts, _v in history["records"].get(it.get("ref"), ()))    # 还没同步到这台的不算删了
-        now = _side_at(it["ref"], q["pattern"], history, by) if known else None
-        old = known and differs(it["was"], now, history["renames"])
+        now = _side_at(it["ref"], q["pattern"], history, by) if "ref" in it else None
+        old = "ref" in it and differs(it["was"], now, history["renames"]) and _was_here(it, q["pattern"], history)
         out.append({**it, "outdated": old, **({"now": now} if old else {})})
     asked = [it for it in out if it["role"] == ASKED]
     return {"items": out, "gone": is_split(q) and bool(asked) and all(it["outdated"] for it in asked)}
+
+
+def _was_here(it: Mapping, pattern: str, history: Mapping) -> bool:
+    """这一条的 was 那一版在这些历次修改里出现过没有:没出现过的是还没同步到这台,判不了改没改。"""
+    times = {ts for vs in (history["records"].get(it["ref"], ()), *history["cuts"].values()) for ts, _v in vs}
+    return any(not differs(it["was"], s, history["renames"]) for ts in times
+               if (s := _side_at(it["ref"], pattern, history, ts)) is not None)
 
 
 def waiting(questions: Sequence[Mapping], history: Mapping) -> tuple[list, list]:
@@ -196,7 +210,8 @@ def describe(it: Mapping) -> str:
             return "（删掉或挪走了）"
         days = s["start"] if s["start"] == s["end"] else f"{s['start']}～{s['end']}"
         rows = [ln["body"] + (f"（{h}）" if hangs and (h := _hangs(ln)) else "") for ln in s["lines"]]
-        return f"{days}{' ' + s['judgment'] if 'judgment' in s else ''}「{' / '.join(rows)}」"
+        marks = "".join(f" {k} {s.get(k, '无')}" for k in _MARKS if now is not None and was.get(k) != now.get(k))
+        return f"{days}{marks}「{' / '.join(rows)}」"
     return f"{it['ref']} {it['symbol']} {said(was)} → {said(now)}"
 
 

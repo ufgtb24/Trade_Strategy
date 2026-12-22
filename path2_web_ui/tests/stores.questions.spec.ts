@@ -226,8 +226,25 @@ describe('引的标注改过', () => {
     await qs.select(qs.withdrawn[0])                            // 从收走的那一段里点开,不跳回上面
     await qs.refresh()
     expect(ids(qs.withdrawn)).toEqual(['q-pc-1', 'q-pc-2'])
+    expect(qs.withdrawnOpen).toBe(true)
     fake.outdated = []
     await qs.refresh()
     expect([ids(qs.shown), qs.withdrawn]).toEqual([['q-pc-1', 'q-pc-2', 'q-pc-3'], []])
+  })
+
+  it('开着时全过时了还照答,再撤回:题到收走的那一段,点它就展开那一段,不会开着却看不见', async () => {
+    const { ann, qs } = await withFeedback()
+    await qs.select(qs.shown[0])
+    fake.outdated = [mark(1, true)]
+    await qs.refresh()
+    expect(ids(qs.shown)).toContain('q-pc-1')
+    qs.chooseOption('a')
+    qs.save()
+    await ann.flushed()
+    qs.undo()
+    await ann.flushed()
+    expect([ids(qs.shown), ids(qs.withdrawn), qs.withdrawnOpen]).toEqual([['q-pc-2', 'q-pc-3'], ['q-pc-1'], false])
+    await qs.select(qs.withdrawn[0])
+    expect([qs.current?.id, qs.withdrawnOpen]).toEqual(['q-pc-1', true])
   })
 })

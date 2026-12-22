@@ -11,7 +11,7 @@
       </template>
       <PatternNames :patterns="[q.pattern]" />
       <span class="key" data-testid="question-type" :title="tipText(TYPE_TIP[q.type])">{{ q.type }}</span>
-      <span v-if="outdatedMark" class="key need" data-testid="question-outdated" :title="tipText(OUTDATED_TIP)">{{ outdatedMark }}</span>
+      <span v-if="outdatedMark" class="key need" data-testid="question-outdated" :title="tipText(allOutdated ? OUTDATED_ALL_TIP : OUTDATED_TIP)">{{ outdatedMark }}</span>
       <span v-if="'topic' in q && !isCurrent(q)" class="ann-biz clip" data-testid="question-head-topic">{{ q.topic }}</span>
       <span v-if="saved && !isCurrent(q)" :class="['picked', 'clip', { key: !optionSaid }]" data-testid="question-head-answer"
             :title="tipText(HEAD_ANSWER_TIP)">{{ optionSaid ?? saved.choice }}</span>
@@ -19,7 +19,7 @@
 
     <div v-if="isCurrent(q)" class="card" data-testid="question-card">
       <div v-if="items.length && !isChoice(q)" class="items" data-testid="question-items">
-        <QuestionItem v-for="(x, i) in items" :key="i" :item="x" :pattern="q.pattern" :answered="!!saved" />
+        <QuestionItem v-for="(x, i) in items" :key="i" :item="x" :pattern="q.pattern" :answered="!!saved" :all-outdated="allOutdated" />
       </div>
       <template v-if="isChoice(q)">
         <div class="kv">
@@ -27,7 +27,7 @@
           <ChartRefText class="ann-biz say" data-testid="question-topic" :text="q.topic" :pattern="q.pattern" :context="wordsOf(q)" :stale="stale" />
         </div>
         <div v-if="items.length" class="items" data-testid="question-items">
-          <QuestionItem v-for="(x, i) in items" :key="i" :item="x" :pattern="q.pattern" :answered="!!saved" />
+          <QuestionItem v-for="(x, i) in items" :key="i" :item="x" :pattern="q.pattern" :answered="!!saved" :all-outdated="allOutdated" />
         </div>
         <ChartRefText class="ann-biz say" data-testid="question-text" :text="q.text" :pattern="q.pattern" :context="wordsOf(q)" :stale="stale" />
         <div class="opts">
@@ -298,9 +298,15 @@ const OUTDATED_TIP = bi('outdated: after this question was put here you changed 
                         + 'out below, and your answer is used only for the rest. 1/2: it asks about 2, 1 of them is outdated',
                         'outdated：这道题摆出来以后，你改过它问的 feedback 或 sample；改过的在下面划掉了，你的回答只用在其余的上。1/2：问到 2 条，'
                         + '1 条过时')
+const OUTDATED_ALL_TIP = bi('outdated: after this question was put here you changed every feedback or sample it asks about. You do not have to '
+                            + 'answer; if you do, annotation-round uses your answer unless it disagrees with what you say now',
+                            'outdated：这道题摆出来以后，它问的 feedback 或 sample 你全改过了。可以不答；答了的话，回答照用，和你改后的对不上时'
+                            + '以改后的为准')
 /** 题引的标注里他后来改过的(没有为 null),与卡片上摆的几条。 */
 const seen = computed(() => qs.outdatedOf(q.value))
 const items = computed(() => itemsOf(q.value, seen.value))
+/** 要他判的几条全过时了。 */
+const allOutdated = computed(() => !!seen.value && seen.value.items.every(x => x.role !== 'asked' || x.outdated))
 const stale = computed(() => seen.value?.items.filter(x => x.outdated) ?? [])
 /** 行头标的过时:要他判的里过时几条,不止一条时写「1/2」;没有、答过的题为 null。 */
 const outdatedMark = computed(() => {

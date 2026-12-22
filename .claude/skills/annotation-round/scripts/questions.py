@@ -57,7 +57,7 @@ path2_web/annotation/questions.py 的模块说明里;这里只是外壳。
   改过,这里读的是现在的样子。他在页面上改过答案的(答过的题随时能改),下面另起一行写先前答的是什么、什么时候答的;
   再下面写这个回答用在哪几条上、哪几条他已改过不用。
 - --json:打印成 JSON(open 是题的数组;answers 是 [{question: 题, answer: 作答, items: 题引的几条
-  (outdated 为真的,答的时候已经过时,答案不用在它上), earlier?: 先前答的几次}])。
+  (outdated 为真的,答的时候已经过时,答案不用在它上;只有 outdated_now 为真的是答之后才改的), earlier?: 先前答的几次}])。
 - 试跑用:--rounds-dir(轮次目录,缺省是本仓库的 outputs/annotation_rounds,与页面后端同一份)、--annotation-dir
   (标注目录,缺省是配置里的;读回回答读它)。
 
@@ -101,7 +101,8 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("--type", default="buy",
                    help="题型:buy(缺省,该不该买)、draft(起草题),或一种选择题的来源——"
                         + ";".join(f"{k}:{v}" for k, v in TYPE_FROM.items()))
-    p.add_argument("--symbol", help="股票(该不该买必有;选择题不用给,取 --items 里第一条要他判的)")
+    p.add_argument("--symbol", 
+                   help="股票(该不该买必有;选择题缺省是 --items 里第一条要他判的起始日,答案要记成某一天的,连同 --date 给那天)")
     p.add_argument("--date", help="买点日 / 贴着的那天 YYYY-MM-DD")
     p.add_argument("--unannotated", action="store_true", help="该不该买:他没标过的买点(不带推荐、--text、--about)")
     p.add_argument("--recommendation", help="推荐:该不该买是 yes / no,选择题是选项键 a / b / c")
@@ -271,16 +272,18 @@ def _place_draft(a, cfg: dict, rounds: Path, Q) -> int:
 
 
 def _open_help(pattern: str, rows: list, gone: list, looks: dict) -> list[str]:
-    """列完没答的题之后的几句:收走的几道不用管;没分条的旧题什么时候、怎么换成分条的。"""
+    """列完没答的题之后的几句:收走的几道改了什么、还问不问;没分条的旧题什么时候、怎么换成分条的。"""
+    from path2_web.annotation.question_refs import describe
     out = []
     if gone:
-        out.append(f"另有 {len(gone)} 道（{'、'.join(q['id'] for q in gone)}）要他判的几条他后来全改过：页面上收走了，下一轮定格时"
-                   "自动结束，照他的新话做，不重摆")
+        out.append(f"另有 {len(gone)} 道要他判的几条他后来全改过：页面上收走了，下一轮定格时自动结束。照他改后的做；改的和题问的"
+                   "不相干、还要他定的，开轮出题时照现在的标注重摆一道：")
+        out += [f"  {_head(q)}：" + "；".join(describe(x) for x in looks[q["id"]] if x["outdated"]) for q in gone]
     old = [q["id"] for q in rows if q["type"] in TYPE_FROM and "symbol" in q and "items" not in q]
     if old:
         out.append(f"没分条的旧题 {len(old)} 道（{'、'.join(old)}）：开轮出题时照新样子重摆（place 带 --items、--topic 一字不差，"
                    "他改过意思、问不着了的那条不放），再 uv run python .claude/skills/annotation-round/scripts/question_end.py "
-                   f"replaced {pattern} <旧题号> --by <新题号>；一条都不用再问的，用 superseded 结束。两轮之间不用动")
+                   f"replaced {pattern} <旧题号> --by <新题号>；引的他全改过、不用再问的，用 outdated {pattern} <旧题号> 结束。两轮之间不用动")
     split = [q["id"] for q in rows if "items" in q and any(x["outdated"] for x in looks[q["id"]])]
     if split:
         out.append(f"{'、'.join(split)} 过时的那几条页面上已划掉：答案只用在其余几条上，题不用动")
@@ -288,8 +291,10 @@ def _open_help(pattern: str, rows: list, gone: list, looks: dict) -> list[str]:
 
 
 def _answer_use(q: dict, a, history: dict) -> list[str]:
-    """一个回答用在题引的哪几条上(按他答那一刻各条过没过时):分了条的题几条都写,别的题有过时的才写。"""
+    """一个回答用在题引的哪几条上(按他答那一刻各条过没过时):分了条的题几条都写,别的题有过时的才写;「不问了」没有要用的。"""
     from path2_web.annotation import question_refs as R
+    if a.value == "drop":
+        return []
     then, now = R.look(q, history, until=a.at or None)["items"], R.look(q, history)["items"]
     asked = [(t, n) for t, n in zip(then, now) if t["role"] == Q_ASKED]
     on = [t for t, _n in asked if not t["outdated"]]
@@ -402,6 +407,15 @@ def _place_held(a, cfg: dict, rounds: Path, Q) -> int:
     if words:
         print(f"没摆：题面里{words}")
         return 1
+    if "items" in h.content:                      # 写稿、核对的工夫里他可能又改了
+        from path2_web.annotation import question_refs as R
+        from path2_web.annotation.store import record_history
+        from path2_web.config import with_annotation_dir
+        history = record_history(cfg if a.annotation_dir is None else with_annotation_dir(cfg, a.annotation_dir))
+        old = [x for x in R.look({**h.content, "pattern": a.pattern}, history)["items"] if x["outdated"]]
+        if old:
+            print(f"没摆：写稿以后他改过 {'；'.join(map(R.describe, old))}。照现在的标注重写这份稿，再核")
+            return 1
     try:
         made = Q.place(rounds, a.pattern, h.content, machine=machine_name(cfg), factcheck=a.factcheck)
     except Q.Refused as e:
@@ -501,7 +515,7 @@ def main(argv=None) -> int:
             print(json.dumps(rows, ensure_ascii=False, indent=1))
         else:
             print(f"{a.pattern} 还没答的题 {len(rows)} 道" + ("：" if rows else ""))
-            looks = {q["id"]: R.look(q, history)["items"] for q in rows}
+            looks = {q["id"]: R.look(q, history)["items"] for q in [*rows, *gone]}
             for q in rows:
                 print("  " + _show(q))
                 for x in looks[q["id"]]:
@@ -515,8 +529,9 @@ def main(argv=None) -> int:
         was = Q.earlier_answers(answer_writes(cfg), session, a.pattern, reading.questions, answered)
         if a.json:
             print(json.dumps([{"question": q, "answer": x.to_dict(),
-                               "items": [{k: y[k] for k in ("role", "symbol", "start", "end", "ref", "outdated") if k in y}
-                                         for y in R.look(q, history, until=x.at or None)["items"]],
+                               "items": [{**{k: y[k] for k in ("role", "symbol", "start", "end", "ref", "outdated") if k in y},
+                                          "outdated_now": z["outdated"]}
+                                         for y, z in zip(R.look(q, history, until=x.at or None)["items"], R.look(q, history)["items"])],
                                **({"earlier": [w.to_dict() for w in was[(q["pattern"], q["id"])]]}
                                   if (q["pattern"], q["id"]) in was else {})} for q, x in rows],
                              ensure_ascii=False, indent=1))

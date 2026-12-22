@@ -24,9 +24,9 @@ annotation-round 的会话侧命令 check.py handback(交还前的检查)、ques
 一道题牵涉哪几条反馈(covers):分了条的题看要他判的那几条(items 里 role 为 asked 的)——引着这条反馈编号的,或没引
 编号、股票与日子和它的起止有重叠的;拿来比的(compare)不算。逐天题只牵涉它问的那条,且问的那天落在起止里。别的题
 (该不该买的、没分条的旧题)看贴着的图(symbol + date)落不落在起止里。不带图也没分条的题不对到任何一处。
-他改过的那一条不再算(Facts.covers):题问的是旧话,新话不能被它拦着、也不能拿它当去处。照这一轮定格那一刻的标注算,
-此后他改的归下一轮;定格之后才摆的题照摆题那一刻。要他判的几条全过时的(question_refs.look 的 gone)不算还摆着:定格时
-由脚本写结束记录(close_outdated),这一轮新话才改得进 app、同一次形状上挪出来的日子才会重新判。
+他改过的那一条不再算(Facts.covers):题问的是旧话,新话不能被它拦着、也不能拿它当去处。照这一轮定格时读到的标注算
+(同「他的反馈」一个口径),此后他改的归下一轮。要他判的几条全过时的(question_refs.look 的 gone)不算还摆着:定格时
+由脚本写结束记录(close_outdated;没分条的题不收走,全过时了、不用再问的由会话用 outdate 结束),这一轮新话才改得进 app、同一次形状上挪出来的日子才会重新判。
 
 这一轮改了哪条反馈
 ------------------
@@ -106,8 +106,8 @@ annotation/skill_days.py 的 count:这一版还在买、他没亲口改过的,�
 -----------------------------------------------
 定格时算好、写进 round 文件的 backlog 键:
     {at: 定格时刻(UTC 到秒), single_task?: 只做一件事的一轮做的那件事(cut 只改切法 / tuning 只调参),
-     open_questions: [[题号, 一句标签]…](这时还摆着没答的), outdated?: [[题号, 一句标签]…](他把要他判的几条全改了、
-     定格时结束掉的), todos: [待办编号…](这时在的),
+     open_questions: [[题号, 一句标签]…](这时还摆着没答的), outdated?: [[题号, 一句标签, 改前改后]…](他把要他判的几条
+     全改了、定格时结束掉的), todos: [待办编号…](这时在的),
      due: [待办编号…](到这一轮该做的,含过期的), overdue: [[待办编号, 过期几轮]…],
      carried: [这一处的键…](上一轮挪出去的,这一轮回来要做;上一轮是只做一件事的一轮或提前结束的一轮时,连同它
                列回来的),
@@ -338,7 +338,8 @@ class Facts:
     reading: Q.Reading
     bugs: tool_bugs.Reading
     machine: str
-    history: dict                # 标注的历次修改(store.record_history):题引的标注后来改没改
+    history: dict                # 标注到现在的历次修改(store.record_history):页面照它把题收走
+    frozen_history: dict         # 定格时有的那些修改:这一轮照它看题引的标注改没改过
     cfg: dict                    # 读标注用的配置(各轮定格时有哪些反馈,按那一轮的快照截)
     _memo: dict = field(default_factory=dict, repr=False)
 
@@ -398,10 +399,10 @@ class Facts:
         return L.answer_of(self.values, q if q is not None else {"id": qid})
 
     def look(self, q: Mapping) -> dict:
-        """题 q 引的几条在这一轮定格那一刻过没过时(question_refs.look;定格之后摆的题照摆题那一刻),算一次记住。"""
+        """题 q 引的几条照这一轮定格时的标注过没过时(question_refs.look),算一次记住。"""
         key = ("look", q["id"])
         if key not in self._memo:
-            self._memo[key] = QR.look(q, self.history, until=max(self.rounds[-1].at, q["created"], key=QR.stamp))
+            self._memo[key] = QR.look(q, self.frozen_history)
         return self._memo[key]
 
     def covers(self, fid: str, q: Mapping, *, ever: bool = False) -> bool:
@@ -473,7 +474,8 @@ def gather(pattern: str, round_path, *, cfg: Optional[dict] = None, registry=Non
                  before=before, values=values, feedback=feedback, samples=samples,
                  pos=revision._pos_samples(samples), cuts=match.pattern_cuts(state, pattern), old_buys=old_buys,
                  new_buys=new_buys, reading=reading, bugs=tool_bugs.read(R.parent.parent),
-                 machine=machine_name(cfg), history=store.record_history(cfg), cfg=cfg)
+                 machine=machine_name(cfg), history=store.record_history(cfg),
+                 frozen_history=store.record_history(cfg, as_of=rnd["snapshot"]["seen"]), cfg=cfg)
 
 
 def _status(f: Facts, fb: Mapping, buys: Optional[Mapping]) -> Optional[str]:
@@ -502,10 +504,10 @@ def covers(fid: str, fb: Mapping, q: Mapping, *, skip: Sequence[int] = ()) -> bo
     return "symbol" in q and fb["symbol"] == q["symbol"] and fb["start"] <= q["date"] <= fb["end"]
 
 
-def _on(q: Mapping, chart: Optional[tuple[str, str]]) -> bool:
-    """题 q 贴着 (股票, 日期) 这张图,或分了条的题里要他判的有一条就是那一天。"""
+def _on(q: Mapping, chart: Optional[tuple[str, str]], roles: Sequence[str] = (Q.ASKED,)) -> bool:
+    """题 q 贴着 (股票, 日期) 这张图,或分了条的题里有一条(roles 里的)就是那一天。"""
     return chart is not None and ((q.get("symbol"), q.get("date")) == tuple(chart) or any(
-        (x["symbol"], x["start"], x["end"]) == (*chart, chart[1]) for x in q.get("items") or () if x["role"] == Q.ASKED))
+        (x["symbol"], x["start"], x["end"]) == (*chart, chart[1]) for x in q.get("items") or () if x["role"] in roles))
 
 
 def _label(q: Mapping) -> str:
@@ -544,11 +546,25 @@ def close_unbought(f: Facts) -> list[tuple[str, str, str]]:
 def close_outdated(round_path, backlog: Mapping, *, machine: str) -> None:
     """定格写下 round 文件之后,给收走的题(要他判的几条全过时,round 文件 backlog.outdated)写 outdated 结束记录。"""
     R = Path(round_path)
-    qids = {qid for qid, _label_ in backlog.get("outdated") or ()}
+    qids = {row[0] for row in backlog.get("outdated") or ()}
     for q in Q.read(R.parent.parent, R.parent.name).questions if qids else ():
         if q["id"] in qids:
             refs = [x["ref"] for x in q.get("items") or () if x["role"] == Q.ASKED] or [q["feedback"]]
             Q.end_question(R.parent.parent, q["pattern"], q["id"], Q.OUTDATED, {"refs": refs, "round": R.stem}, machine=machine)
+
+
+# check: verdict
+def outdate(rounds_dir: Path, pattern: str, qid: str, *, machine: str, cfg: Optional[dict] = None,
+            rnd: Optional[str] = None) -> dict:
+    """没分条的旧题、该不该买的题引的标注他全改过、不用再问了:会话要结束它时写 outdated 结束记录(分了条的定格时脚本自己写)。
+    还有一条没改的、认不出引了哪条的 → Q.Refused。"""
+    q = next((x for x in Q.read(rounds_dir, pattern).questions if x["id"] == qid), None)
+    asked = [x for x in (QR.look(q, store.record_history(cfg))["items"] if q else ()) if x["role"] == Q.ASKED]
+    left = [QR.where(x) for x in asked if not x["outdated"]]
+    if q is not None and (left or not asked):
+        raise Q.Refused([f"题 {qid} 引的 {'、'.join(left)} 他没改过,还在问" if left else f"题 {qid} 认不出引了他哪条标注"])
+    return Q.end_question(rounds_dir, pattern, qid, Q.OUTDATED,
+                          {"refs": [x["ref"] for x in asked], **({"round": rnd} if rnd else {})}, machine=machine)
 
 
 # check: verdict
@@ -906,7 +922,7 @@ def _collision_problems(f: Facts, moved: set) -> list[str]:
         old, new = f.old_buys.get(s["symbol"]), (f.new_buys or {}).get(s["symbol"])
         if old is None or new is None or not _sample_matched(s, old) or _sample_matched(s, new):
             continue
-        if not any(q["type"] == "collision" and _on(q, (s["symbol"], s["date"])) and _open_or_new(f, q)
+        if not any(q["type"] == "collision" and _on(q, (s["symbol"], s["date"]), Q.ITEM_ROLES) and _open_or_new(f, q)
                    for q in f.every_question):
             out.append(f"这一轮的改动挡掉了他的正样本 {s['symbol']} {s['date']}（改之前买得到、现在买不到）:"
                        "摆一道 collision 题,--items 里引这张样本(对话里说的那天写 chart)")
@@ -947,11 +963,16 @@ def _chart_changes(f: Facts, live: Sequence[Mapping]) -> list[str]:
     for q in live:
         if q["type"] in Q.DAY_TYPES or "symbol" not in q:
             continue
-        old, new = f.old_buys.get(q["symbol"]), (f.new_buys or {}).get(q["symbol"])
-        if old is None or new is None or (q["date"] in old.buy_days) == (q["date"] in new.buy_days):
+        shown = [x for x in q.get("items") or () if x["role"] == Q.ASKED] or [{**q, "start": q["date"], "end": q["date"]}]
+        diff = []
+        for x in shown:                       # 分了条的逐条比:那几天里还买不买
+            old, new = (_days_in(x, b) for b in (f.old_buys, f.new_buys))
+            if old is not None and new is not None and bool(old) != bool(new):
+                diff.append((x, "改之前买、现在不买" if old else "改之前不买、现在买"))
+        if not diff:
             continue
-        was = "改之前买、现在不买" if q["date"] in old.buy_days else "改之前不买、现在买"
-        head = f"题 {q['id']}（{_label(q)}）举的图这一版变了（{was}）:"
+        head = f"题 {q['id']}（{_label(q)}）举的图这一版变了（" + "；".join(
+            (f"{QR.where(x)} " if "items" in q else "") + was for x, was in diff) + "）:"
         if q.get("unannotated"):          # 没标过的买点带不了题干:题面不讲 app 怎么认、怎么买
             out.append(head + "同一次形状挪到别的那天买的,换成那天另摆一道并写 replaced;没挪到别的那天的,题照留")
             continue
@@ -1052,7 +1073,8 @@ def opening(pattern: str, round_path, rnd: Mapping, *, cfg: Optional[dict] = Non
         "stuck_feedback": _stuck(f) if prev is not None else None,
     }
     return {**cur["backlog"], "open_questions": [[q["id"], _label(q)] for q in live],
-            **({"outdated": [[q["id"], _label(q)] for q in gone]} if gone else {}),
+            **({"outdated": [[q["id"], _label(q), "；".join(QR.describe(x) for x in f.look(q)["items"] if x["outdated"])]
+                             for q in gone]} if gone else {}),
             "todos": [x["id"] for x in todos], "due": due, "overdue": overdue,
             "carried": _carried(f, prev), "counts": counts}
 
@@ -1156,8 +1178,9 @@ def opening_lines(backlog: Mapping, todos: Sequence[Mapping]) -> list[str]:
     if backlog.get("single_task"):
         out.append(f"这一轮只做一件事({backlog['single_task']}):按设计不碰的反馈不要求去处、不算进「连着两轮」")
     if backlog.get("outdated"):
-        out.append("要他判的几条他后来全改过的题,收走了（不用等他答,照他的新话做）:"
-                   + "、".join(f"{qid}（{label}）" for qid, label in backlog["outdated"]))
+        out.append("要他判的几条他后来全改过的题,结束了,不用等他答。照他改后的做;改的和题问的不相干、还要他定的,照现在的标注"
+                   "重摆一道:")
+        out += [f"  - {qid}（{label}）{changed}" for qid, label, changed in backlog["outdated"]]
     only = backlog.get("single_task")
     for tid in backlog.get("due") or ():
         t = by_id.get(tid, {})

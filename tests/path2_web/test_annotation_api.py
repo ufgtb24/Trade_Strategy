@@ -807,7 +807,7 @@ def test_questions_route_lists_outdated(snapshot, adir, tmp_path):
     body = client.get("/questions").json()["outdated"]
     assert [(x["pattern"], x["question"], x["gone"]) for x in body] == [("p", whole["id"], True), ("p", part["id"], False)]
     first, chart = body[1]["items"]
-    side = lambda words: {"start": "2025-12-03", "end": "2025-12-03", "lines": [{"body": words}]}   # noqa: E731
+    side = lambda words: {"start": "2025-12-03", "end": "2025-12-03", "target": "point", "lines": [{"body": words}]}   # noqa: E731
     assert (first["ref"], first["outdated"], first["was"], first["now"]) == ("f-pc-1", True, side("放量不够大"), side("平台超涨"))
     assert chart["outdated"] is False and "now" not in chart
     (adir / "pc-20991231T000000.000Z-99.json").write_text("{", encoding="utf-8")

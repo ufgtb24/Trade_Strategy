@@ -251,13 +251,35 @@ def test_a_question_whose_items_all_changed_is_closed_at_freeze(env):
     assert [(q["id"], e["kind"], e["refs"], e["round"]) for q, e in r.ended] == [(a["id"], "outdated", ["f-pc-1"], R.stem)]
     bl = json.loads(R.read_text(encoding="utf-8"))["backlog"]
     assert [x[0] for x in bl["open_questions"]] == [b["id"]] and [x[0] for x in bl["outdated"]] == [a["id"]]
-    assert bl["counts"]["open_questions"] == 1 and "收走了" in msg and a["id"] in msg
+    assert bl["counts"]["open_questions"] == 1 and f"  - {a['id']}" in msg and "→" in msg and "平台超涨" in msg
     _cond("f-pc-1")
     assert not _has(_check(env, R).problems, a["id"])
     _edit(env, "f-pc-2", now=dt.datetime(2099, 1, 1, tzinfo=UTC), note="平台超涨")
     _cond("f-pc-2", where="bo.w2")
     out = _check(env, R)
     assert _has(out.problems, b["id"], "f-pc-2", "这一轮不改") and out.numbers["unanswered"] == 0
+
+
+def test_collision_question_may_quote_the_sample_as_an_example(env):
+    """挡掉他的正样本时要的相撞题:样本写成拿来比的(反馈才是要他判的)也算引着它。"""
+    _setup(env, {D[18]: [D[20], D[21]], D[60]: [D[60]]})
+    _save(env, _fb("f-pc-1", "AAA", DAY), _sample("s-pc-1", "AAA", D[60]))
+    R, _msg = _freeze(env, "2026-12-14-1")
+    env.app.buys["AAA"] = _buys(OLD)
+    assert _has(_check(env, R).problems, "collision", D[60])
+    _place(env, now=dt.datetime.now(UTC), **{**_items_q(env, {"ref": "f-pc-1"}, {"ref": "s-pc-1", "role": "compare"}), "type": "collision"})
+    assert not _has(_check(env, R).problems, "collision")
+
+
+def test_every_item_is_watched_for_a_chart_that_changed(env):
+    """题举的图变了:分了条的逐条看,不只看第一条。"""
+    _setup(env)
+    env.app.buys["BBB"] = _buys(OLD)
+    _save(env, _fb("f-pc-1", "AAA", DAY), _fb("f-pc-2", "BBB", D[21]))
+    q = _place(env, **_items_q(env, {"ref": "f-pc-1"}, {"ref": "f-pc-2"}))
+    R, _msg = _freeze(env, "2026-12-14-1")
+    env.app.buys["BBB"] = _buys({D[18]: [D[20]]})
+    assert _has(_check(env, R).todo, q["id"], f"BBB {D[21]} 改之前买、现在不买")
 
 
 def test_a_day_question_is_closed_and_the_day_is_judged_again(env):

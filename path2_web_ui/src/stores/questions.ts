@@ -151,6 +151,7 @@ export const useQuestionsStore = defineStore('questions', () => {
     const key = keyOf(q)
     heldKey.value = null
     if (currentKey.value === key) { currentKey.value = null; return }
+    if (withdrawn.value.includes(q)) withdrawnOpen.value = true
     currentKey.value = key
     draft.value = saved.value ? draftOf(saved.value) : blank()
     landProblem.value = null
@@ -230,6 +231,7 @@ export const useQuestionsStore = defineStore('questions', () => {
                          option: d.option, was, before }
     if (!was) {
       currentKey.value = null
+      heldKey.value = null
       draft.value = blank()
     }
     return true

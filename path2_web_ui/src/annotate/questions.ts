@@ -62,10 +62,10 @@ export interface BuyQuestion extends QuestionBase {
   about?: string
   recommendation?: 'yes' | 'no'
 }
-/** 题引的一条标注(反馈、样本)在某一刻的样子:起止(样本同一天)、样本的正负、原话一行一个;一行另带他拨过的头尾
+/** 题引的一条标注(反馈、样本)在某一刻的样子:起止(样本同一天)、样本的正负、反馈的范围与该不该买、原话一行一个;一行另带他拨过的头尾
  *  cuts [node, cut / deny / add, 拨到的起, 拨到的止](没拨的那一头为 null)。 */
 export interface RefSide {
-  start: string; end: string; judgment?: 'pos' | 'neg'
+  start: string; end: string; judgment?: 'pos' | 'neg'; target?: 'point' | 'family' | 'range'; answer?: 'pos' | 'neg'; other?: boolean
   lines: (DayLine & { cuts?: [string, string, string | null, string | null][] })[]
 }
 /** 分了条的题的一条(后端 path2_web/annotation/question_refs.py「一条」):role 是要他判的(asked)还是拿来比的(compare);
