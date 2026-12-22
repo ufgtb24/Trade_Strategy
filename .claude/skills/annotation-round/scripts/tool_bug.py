@@ -25,7 +25,7 @@
 - update:修的模块改状态(recorded / fixed / declined / asked / unfixable / unfounded;unfixable、unfounded
   要带 --note 写为什么)、写给他看的一句话(--summary)与档(--tier:direct / notice / question);改成 asked 时
   推荐先不做的带 --recommend-later 写给他看的一句为什么(不带就是推荐做)。--held-done:他放下的那件弄好了,以后不再提。
-  --aside:他说这件先不修;不是在等他回一句要不要修的(如他去走 wayfinder 了),缘由写进 --note。撤掉、放下的那件正在维修窗口手上时,打印叫它停手的话。
+  --aside:他说这件先不修,他的话或缘由(如「在走 wayfinder」)写进 --note:写了,开轮、交还就说「先放着」,不说在等他回。撤掉、放下的那件正在维修窗口手上时,打印叫它停手的话。
 - list:默认列全部;--status 可给几次。单给 --open 是另一种列法,他说到标注工具时先跑它:还没修的(没修完、这台的代码里也没有
   修它的提交;他说的排前面)各到哪了、刚修好的,各一段,另报这段对话手上的 annotation-round 是不是旧的。读不出的
   文件在末尾逐个报出。
@@ -173,7 +173,7 @@ def _said(a, tb, rounds: Path, repo, machine: str) -> int:
         sent = L.deliver(rounds, repo(), machine, [e["id"]])
         print("\n".join(["这一行原样贴进给他的回话，单独成行：", F.noted_line(e, sent.manual), *sent.lines]))
     undo = f"uv run python {SELF} update {e['id']}"
-    print(f"他说记错了：{undo} --status unfounded --note \"<他的话>\"" + ("" if a.ask else f"；说先不修：{undo} --aside"))
+    print(f"他说记错了：{undo} --status unfounded --note \"<他的话>\"" + ("" if a.ask else f"；说先不修：{undo} --aside --note \"<他的话>\""))
     return 0
 
 
