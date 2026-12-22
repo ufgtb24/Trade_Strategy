@@ -6,7 +6,7 @@
 from __future__ import annotations
 
 STOPPED = ("已停用：标注工具的毛病不再在后台自动修。记下的照常记着，这里不用起什么；"
-           "用户想改时，请他另开一个对话打 /annotation-fix。你手上的规矩是旧的：重新调一次 annotation-round 再往下走。")
+           "你手上的规矩是旧的：重新调一次 annotation-round 再往下走。")
 
 
 def main(argv=None) -> int:
