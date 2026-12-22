@@ -930,12 +930,12 @@ def build_router(*, registry, config_path, get_config, set_config,
                 chat += [{"pattern": pat, "question": qid,
                           **annotation_questions.said_in_chat(by_id[qid], said[(pat, qid)])} for pat, qid in sorted(said)]
         try:
-            versions = annotation_store.feedback_versions(get_config()) if r.questions else {}
+            history = annotation_store.feedback_history(get_config())
         except (OSError, ValueError):            # 标注读不出由 GET /annotations 报
-            versions = {}
-        changed = [{"pattern": q["pattern"], "question": q["id"], "asked": len(annotation_asked_feedback.asked(q, versions)),
+            history = {"versions": {}, "renames": []}
+        changed = [{"pattern": q["pattern"], "question": q["id"], "asked": len(annotation_asked_feedback.asked(q, history)),
                     "items": items} for q in r.questions
-                   if (items := annotation_asked_feedback.changed(q, versions))]
+                   if (items := annotation_asked_feedback.changed(q, history))]
         return {"questions": r.questions, "chat_answers": chat, "changed_feedback": changed, "problems": r.problems,
                 "problems_bi": [bi(f"{where}: {why}", f"{where}：{why}") for where, why in r.unreadable]}
 

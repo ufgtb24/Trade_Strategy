@@ -261,9 +261,13 @@ def _stale_help(pattern: str, stale: dict) -> str:
             "  - 意思变了：结束它，告诉他一句：uv run python .claude/skills/annotation-round/scripts/question_end.py "
             f"superseded {pattern} <题号> --quote \"<他的新话>\" --said <他改的日子> --record <反馈编号>；"
             "它还问到别的反馈、那几条没改的，另摆一道只问那几条；\n"
-            "  - 反馈删掉了：开轮那条消息里请他在这道题上点 drop。")
+            "  - 反馈删掉了：题里只问到它的，照旧摆着、不催他（他点 drop 就没了），也别照它改 app；还问到别的，那几条另摆一道。")
 
 
+# 答之前反馈已经改过的,这个回答怎么用(按答的是什么;其余是给了答案的)
+_AFTER_CHANGE = {"drop": "点「不问了」只当这道题作废，这条照他的新话办，没改的那几条还要问的另摆一道",
+                 "later": "进待办时这条写他的新话"}
+_ANSWERED_AFTER_CHANGE = "他是看着改前改后答的：意思没变，回答照用；意思变了，这条照新话办，回答只用在没改的那几条上"
 _POINTS_AHEAD = re.compile(r"[这那](?:[两几三四]|[一二三四五六七八九十]+)[条处段张天次]")
 _CHART = re.compile(r"[A-Z]{1,5}\s*[（(]?\s*(?:\d{4}-)?\d{2}-\d{2}")
 
@@ -271,12 +275,12 @@ _CHART = re.compile(r"[A-Z]{1,5}\s*[（(]?\s*(?:\d{4}-)?\d{2}-\d{2}")
 def _asks_about(a, q: dict, cfg: dict) -> list[str]:
     """写成稿时打印的几句:这道题问到哪几条反馈(他改了哪条,题上照这个标给他看),和题干里先指后说的地方。只提醒,不拦。"""
     from path2_web.annotation import asked_feedback as AF
-    from path2_web.annotation.store import feedback_versions
+    from path2_web.annotation.store import feedback_history
     from path2_web.config import with_annotation_dir
     out = []
     try:
         found = AF.asked({**q, "pattern": a.pattern},
-                         feedback_versions(cfg if a.annotation_dir is None else with_annotation_dir(cfg, a.annotation_dir)))
+                         feedback_history(cfg if a.annotation_dir is None else with_annotation_dir(cfg, a.annotation_dir)))
     except (ValueError, OSError) as e:
         out.append(f"问到哪几条反馈认不出（标注读不出：{e}）")
     else:
@@ -410,15 +414,15 @@ def main(argv=None) -> int:
         session = None
     answered = Q.current_answers(read_annotations(cfg), session, a.pattern, reading.questions)
     from path2_web.annotation import asked_feedback as AF
-    from path2_web.annotation.store import feedback_versions
-    versions = feedback_versions(cfg)
+    from path2_web.annotation.store import feedback_history
+    history = feedback_history(cfg)
     if a.cmd == "open":
         rows = Q.unanswered(reading.questions, answered)
         if a.json:
             print(json.dumps(rows, ensure_ascii=False, indent=1))
         else:
             print(f"{a.pattern} 还没答的题 {len(rows)} 道" + ("：" if rows else ""))
-            stale = {q["id"]: x for q in rows if (x := AF.changed(q, versions))}
+            stale = {q["id"]: x for q in rows if (x := AF.changed(q, history))}
             for q in rows:
                 print("  " + _show(q))
                 for x in stale.get(q["id"], ()):
@@ -438,10 +442,8 @@ def main(argv=None) -> int:
             print(f"{a.pattern} 已答的题 {len(rows)} 道" + ("：" if rows else ""))
             for q, x in rows:
                 print("  " + _show_answer(q, x, was.get((q["pattern"], q["id"]), ())))
-                for y in AF.changed(q, versions, until=x.at) if x.at else ():
-                    print(f"      答之前他已改过这条反馈：{AF.describe(y)}：这条照他的新话办，"
-                          + ("点「不问了」只当这道题作废，没改的那几条还要问的另摆一道" if x.value == "drop"
-                             else "他是看着改前改后答的：意思没变，回答照用；意思变了，回答只用在没改的那几条上"))
+                for y in AF.changed(q, history, until=x.at) if x.at else ():
+                    print(f"      答之前他已改过这条反馈：{AF.describe(y)}：{_AFTER_CHANGE.get(x.value, _ANSWERED_AFTER_CHANGE)}")
     for p in reading.problems:
         print(f"读不出：{p}", file=sys.stderr)
     return 0

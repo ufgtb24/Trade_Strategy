@@ -206,4 +206,17 @@ describe('问到的反馈改过', () => {
     expect(fake.fetched).toBe(2)
     expect(qs.changedOf(qs.shown[1])).toBeNull()
   })
+
+  it('重取一次时,开着的那道已经点的、写的都还在', async () => {
+    const { ann, qs } = await setup({ charts: [{ symbol: 'AAA', boxes: [], samples: [], feedback: [fb] }],
+                                      revs: { feedback: { 'f-pc-1': rev(10) } } as any })
+    await qs.select(qs.shown[0])
+    qs.chooseOption('b')
+    qs.setNote('写了一半')
+    ann.deleteFeedback('f-pc-1')
+    await ann.flushed()
+    await vi.waitFor(() => expect(fake.fetched).toBe(2))
+    expect(qs.current?.id).toBe('q-pc-1')
+    expect(qs.draft).toMatchObject({ choice: 'option', option: 'b', note: '写了一半' })
+  })
 })
