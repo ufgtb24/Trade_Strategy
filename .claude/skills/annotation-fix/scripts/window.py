@@ -311,7 +311,10 @@ def _show(a, main: Path, rounds: Path, machine: str) -> int:
     print("标成在等他看了，桌面提醒也发了。这条消息照下面写（尖括号里的换成你的）：")
     look = ("请看图：对就回「好」，不用等测试；不对，说哪里不对" if len(ids) == 1 else
             "请看图：都对就回一个「好」，不用等测试；哪处不对，说第几处、哪里不对")
-    print(f"**{len(ids)} 处改好了，{look}。**\n"
+    # 几个分支各合各的:不对的那处在另一个分支上时,别的不用等它
+    rest = "" if len(ids) == 1 else (
+        f"只说其中一处不对，另外的就算你点过头；那处改好再给你看{'，一起换上' if len(a.branch) == 1 else ''}。")
+    print(f"**{len(ids)} 处改好了，{look}。**{rest}\n"
           "网页上还是旧的：你回了「好」、测试也过了，我就换上。")
     for n, name in enumerate(names, 1):
         print(f"{n}. {name}。换上后，<现在是什么样>。<图，或消息原文>")
@@ -319,7 +322,7 @@ def _show(a, main: Path, rounds: Path, machine: str) -> int:
     if later:
         print(f"第 {'、'.join(str(ids.index(i) + 1) for i in later)} 处还改了出题的规矩，要等这一轮的新版 app 交给你以后才换；"
               "别的测试过了就换。")
-    print("测试大约还要 <几> 分钟。中间可能再补边上的小处：你看到的样子不变，就不再叫你，换上时列给你。")
+    print("测试大约还要 <几> 分钟。中间可能再补旁边的小处：样子和用法不变，就不再叫你，换上时列给你。")
     return 0
 
 
@@ -403,7 +406,7 @@ def _merge(a, main: Path, rounds: Path, machine: str) -> int:
         gone = not dirty and _git(main, "worktree", "remove", "--force", str(copy), check=False).returncode == 0
         print(f"副本 {copy} " + ("删了" if gone else f"没删：{'里面还有没提交的改动' if dirty else 'git 删不掉'}"))
     print(f"告诉他，第一句就写换上了哪几处（他平时那个空闲提醒只显示开头）：\n**修好换上了，刷新页面就是新的：**{''.join(map(F.named, entries))}\n"
-          + "".join(f"你点头以后又补了（你看过的样子没变，不用再看）：{x}\n" for x in later) + "还不对，在这里或标注对话里说都行。\n\n有还在等交还的，说一句那几处等这一轮交完，我自己换")
+          + "".join(f"你点头以后又补了（样子和用法没变，不用再看）：{x}\n" for x in later) + "还不对，在这里或标注对话里说都行。\n\n有还在等交还的，说一句那几处等这一轮交完，我自己换")
     held_up = {e["id"] for e in tb.read(rounds).entries if F.waits(e) == tb.OK and "beyond" in e["window"]}
     for branch in dict.fromkeys(br for i, br in _where(main).items() if i in held_up):
         print(f"{branch} 在等交还：现在就在它的副本里把 {work} 并进去、把测试重跑一遍，交还后直接能合")
