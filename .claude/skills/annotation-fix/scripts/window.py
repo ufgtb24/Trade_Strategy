@@ -134,21 +134,19 @@ def _untested(main: Path, branch: str) -> list[str]:
     if (copy := _copies(main).get(branch)) and (new := _git(copy, "ls-files", "--others", "--exclude-standard").stdout.splitlines()):
         return [f"副本里有没加进提交的新文件：{'、'.join(new[:3])}{' 等' if len(new) > 3 else ''}。测的时候带着它，合进来就没有了："
                 "要的提交、重新测，不要的删掉"]
-    runs, pages = _runs(main, branch), _page_units(main, branch)
+    runs, left = _runs(main, branch), []
 
-    def lacks(what: str, cmd: str, got: list[dict]) -> list[str]:
-        if any(r["complete"] and not r["unrun"] and all(x["final"] in PASSED for x in r["files"]) for r in got):
-            return []
-        why = "没跑过（跑的时候还有没提交的改动、跑过又补了提交的，都不算）"
-        if got:
-            bad = [x["file"] for x in got[0]["files"] if x["final"] not in PASSED | {"not-run"}]
-            why = f"没过：{'、'.join(bad)}" if bad else "没跑完"
-        return [f"{what}{why}。在副本里跑 `python3 {SUITE}/{cmd}`"]
-
-    left = lacks("全量", "run_suite.py run", [r for r in runs if not r["only"] and r["collected_files"] == r["collected_whole"] > 0])
-    if pages:
-        left += lacks("页面测试", f"select_tests.py --manifest {F.PAGE_TESTS} --run", [
-            r for r in runs if pages <= {x["file"] for x in r["files"]}])
+    def say(what: str, results: list[dict], cmd: str) -> None:
+        bad = list(dict.fromkeys(x["file"] for x in results if x["final"] not in PASSED | {"not-run"}))
+        why = f"没过：{'、'.join(bad)}" if bad else "没跑完" if results else "没跑过（跑的时候还有没提交的改动、跑过又补了提交的，都不算）"
+        left.append(f"{what}{why}。在副本里跑 `python3 {SUITE}/{cmd}`")
+    whole = [r for r in runs if not r["only"] and r["collected_files"] == r["collected_whole"] > 0]
+    if not any(r["complete"] and not r["unrun"] and all(x["final"] in PASSED for x in r["files"]) for r in whole):
+        say("全量", whole[0]["files"] if whole else [], "run_suite.py run")
+    pages, seen = _page_units(main, branch), [x for r in runs for x in r["files"]]
+    if todo := pages - {x["file"] for x in seen if x["final"] in PASSED}:                  # 只补没过的那几份就行:一遍要十来分钟
+        say("页面测试", [x for x in seen if x["file"] in todo], f"select_tests.py --manifest {F.PAGE_TESTS} --run" if todo == pages
+            else f"run_suite.py --manifest {F.PAGE_TESTS} run --only {' '.join(sorted(todo))}")
     return left
 
 

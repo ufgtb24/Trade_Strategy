@@ -614,7 +614,7 @@ def test_merge_checks_that_the_tests_really_passed(window, repo, home, capsys):
 
 @pytest.mark.skipif(not SUITE.is_dir(), reason="这台没装 test-suite")
 def test_the_real_suite_leaves_what_merge_reads(window, repo, home, tmp_path, capsys):
-    """真的 test-suite 在一个小仓库里跑:它记的、挑的就是 merge 核的那些。动到页面的另要挑出的页面测试都跑过,只跑其中一份不算。"""
+    """真的 test-suite 在一个小仓库里跑:它记的、挑的就是 merge 核的那些。动到页面的另要挑出的页面测试份份都过;有没过的,只补那几份。"""
     (home / ".claude/skills/test-suite/scripts").rmdir()
     (home / ".claude/skills/test-suite/scripts").symlink_to(SUITE)
     env = {**os.environ, "XDG_RUNTIME_DIR": str(tmp_path)}            # 整机的锁也换一把:外面那一遍全量正拿着
@@ -624,7 +624,8 @@ def test_the_real_suite_leaves_what_merge_reads(window, repo, home, tmp_path, ca
     (repo / ".test-suite").write_text(head, encoding="utf-8")
     (repo / ".gitignore").write_text("__pycache__\n.pytest_cache\n/.claude/worktrees\n", encoding="utf-8")
     (repo / F.PAGE_TESTS).write_text(f"{head}start path2_web_ui\n" + "".join(
-        f"command {x} {w} true\n" for x, w in (("e2e-a", "path2_web_ui/src/*"), ("e2e-b", "path2_web_ui/**"), ("e2e-c", "别处"))), encoding="utf-8")
+        f"command {x} {w} {cmd}\n" for x, w, cmd in (("e2e-a", "path2_web_ui/src/*", "true"), ("e2e-c", "别处", "false"),
+                                                    ("e2e-b", "path2_web_ui/**", f"test -e {tmp_path}/好了"))), encoding="utf-8")
     (repo / "path2_web_ui").mkdir()
     (repo / "path2_web_ui/x.txt").write_text("", encoding="utf-8")
     _git(repo, "add", "tests", "path2_web_ui", ".gitignore", ".test-suite", F.PAGE_TESTS)
@@ -634,15 +635,21 @@ def test_the_real_suite_leaves_what_merge_reads(window, repo, home, tmp_path, ca
     capsys.readouterr()
     time.sleep(1.1 - time.time() % 1)                                 # 记录里的时刻只到秒
 
-    def run(script, *args):
-        r = subprocess.run([sys.executable, str(SUITE / script), *args], cwd=window.copy, env=env, capture_output=True, text=True)
-        assert r.returncode == 0, r.stdout + r.stderr
-        code = window.main(["merge", "fix-1"])
-        return code, capsys.readouterr().out
-    code, out = run("run_suite.py", "run")
-    assert code == 1 and "全量" not in out and "页面测试没跑过" in out and f"select_tests.py --manifest {F.PAGE_TESTS} --run`" in out
-    assert run("run_suite.py", "--manifest", F.PAGE_TESTS, "run", "--only", "cmd:e2e-a")[0] == 1
-    assert run("select_tests.py", "--manifest", F.PAGE_TESTS, "--run")[0] == 0
+    def after(command):
+        """在副本里跑一条命令,再合:返回合的退出码、打印的话。"""
+        r = subprocess.run(["bash", "-c", command], cwd=window.copy, env=env, capture_output=True, text=True)
+        assert "record: " in r.stdout, r.stdout + r.stderr
+        return window.main(["merge", "fix-1"]), capsys.readouterr().out
+
+    def told(out):
+        """打印的那条该跑的命令。"""
+        return re.search("在副本里跑 `(.+)`", out)[1]
+    code, out = after(f"python3 {SUITE}/run_suite.py run")
+    assert code == 1 and "全量" not in out and "页面测试没跑过" in out
+    code, out = after(told(out))
+    assert code == 1 and "页面测试没过：cmd:e2e-b。" in out and told(out).endswith(f"--manifest {F.PAGE_TESTS} run --only cmd:e2e-b")
+    (tmp_path / "好了").touch()
+    assert after(told(out))[0] == 0
 
 
 # ---------------------------------------------------------------- 清单与给他看的话
