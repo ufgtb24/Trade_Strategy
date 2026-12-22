@@ -19,7 +19,7 @@ import { openDisplay } from './displayPopover'
  * 5. 流程面板 answer 那行的 questions:同导航上的 questions N 展开左栏、切到 questions 页、滚到第一道没答的题,收起面板;
  *    作答面板开着时点它,作答面板关(去答题)。
  * 6. 流程面板 tool_noted 节:毛病记录里记下、还没处理的一条一行,长的换行、不撑出面板;其中在维修窗口里等他看图、等他定的
- *    换到 tool_waiting 节、页头跟着写几处(他点过头的仍在 tool_noted);条数多时工具毛病那一块在自己里面滚,面板不出窗口。
+ *    换到 tool_needs_you 节、页头跟着写几处(他点过头的仍在 tool_noted);条数多时工具毛病那一块在自己里面滚,面板不出窗口。
  *
  * 临时后端 + 临时标注目录 + 临时轮次目录(e2e/annotationBackend.py:轮次目录是标注目录旁的 rounds/)。标注用
  * tests/path2_web/fixtures/annotation_grouping_v1 的例子批次(pattern W底、旗形),mapping 手写:W底 → bo_only,
@@ -341,7 +341,7 @@ test.describe('页头流程导航', () => {
     await expect(page.getByTestId('flow-panel')).toHaveCount(0)
   })
 
-  test('流程面板 tool_noted、tool_waiting 两节:一条一行、悬停写代价,长的换行;等他的换到 tool_waiting、页头写几处;条数多时清单自己滚,面板不出窗口', async ({ page }, testInfo) => {
+  test('流程面板 tool_noted、tool_needs_you 两节:一条一行、悬停写代价,长的换行;等他的换到 tool_needs_you、页头写几处;条数多时清单自己滚,面板不出窗口', async ({ page }, testInfo) => {
     const rows = page.getByTestId('flow-noted-item')
     const inside = async () => {
       const panel = (await page.getByTestId('flow-pop').boundingBox())!
@@ -364,7 +364,7 @@ test.describe('页头流程导航', () => {
 
     markWaits({ 0: 'look', 1: 'answer', 2: 'ok' })
     await refocus(page)
-    await expect(page.getByTestId('flow-waiting')).toHaveText('tool_waiting(you)2')
+    await expect(page.getByTestId('flow-waiting')).toHaveText('tool_needs_you2')
     await expect(page.getByTestId('flow-noted')).toHaveText('tool_noted1')
     const waiting = page.getByTestId('flow-waiting-item')
     expect((await waiting.evaluateAll(rs => rs.map(r => r.getAttribute('data-waits')))).sort()).toEqual(['answer', 'look'])

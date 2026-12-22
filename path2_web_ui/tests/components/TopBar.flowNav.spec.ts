@@ -6,7 +6,7 @@
 //   (完整说明在流程面板,见 FlowPanel.spec.ts);
 // - questions N 在 answer 那步里,只数当前 pattern 还没答的题;点它展开左栏、切到 questions 页、要求滚一次;走到 answer
 //   那步不自动切页签;
-// - tool_noted N 取 /progress 顶层 fixes.fixing,tool_waiting N(等他看图、等他定的)取 fixes.waiting:为 0 不显示,旧后端没带也不显示;
+// - tool_noted N 取 /progress 顶层 fixes.fixing,tool_needs_you N(等他看图、等他定的)取 fixes.waiting:为 0 不显示,旧后端没带也不显示;
 // - page_changed 和载入后第一次取到的不一样时,通知区出 page outdated;
 // - 别的 pattern 有轮在走(不在第 1 步)时通知区出 other 一块:名字浅灰底、写步名,点开列出来并写那句话,不切 pattern;
 //   别的 pattern 在第 1 步时不出;
@@ -148,20 +148,20 @@ describe('页头 · 流程导航', () => {
       .toBe('p\n当前 pattern，管三样：新放的 sample 归它，旁边的 round 和各步说的是它，compare / app 用它的 app')
   })
 
-  it('tool_noted N 取顶层 fixes.fixing,tool_waiting N 取 fixes.waiting,悬停分开说几处等他看图、几处等他定;为 0、旧后端没带的不显示', async () => {
+  it('tool_noted N 取顶层 fixes.fixing,tool_needs_you N 取 fixes.waiting,悬停分开说几处等他看图、几处等他定;为 0、旧后端没带的不显示', async () => {
     const it = (waits: string) => ({ source: 'said', text: 't', quote: null, cost: null, waits })
     const w = await mountIt({ p: progress(1) }, 'p', { fixes: { fixing: 1, waiting: 3 },
                                                        fix_items: { fixing: [], waiting: [it('look'), it('answer'), it('look')] } })
     const noted = w.get('[data-testid="flow-noted"]')
     const waiting = w.get('[data-testid="flow-waiting"]')
-    expect([noted.text(), waiting.text()]).toEqual(['tool_noted1', 'tool_waiting(you)3'])
+    expect([noted.text(), waiting.text()]).toEqual(['tool_noted1', 'tool_needs_you3'])
     expect(noted.attributes('title')).toMatch(/^tool_noted: problems of the annotation tool written down/)
-    expect(waiting.attributes('title')).toBe('tool_waiting: problems of the annotation tool waiting for you in the 「修标注工具」 window: 3'
+    expect(waiting.attributes('title')).toBe('tool_needs_you: problems of the annotation tool waiting for you in the 「修标注工具」 window: 3'
       + '\n2 fixed, waiting for you to look at the screenshots\n1 waiting for you to say which way to change it')
     setTipLang('zh')
     await flushPromises()
-    expect(noted.attributes('title')).toBe('tool_noted：记下、还没修好的标注工具毛病。又碰到哪里不对，在标注对话里直接说就行')
-    expect(waiting.attributes('title')).toBe('tool_waiting：标注工具有 3 处在「修标注工具」窗口里等你\n2 处改好了，等你看截图\n1 处有不止一种改法，等你定')
+    expect(noted.attributes('title')).toBe('tool_noted：记下、还没修好的标注工具毛病，现在不用你做什么。又碰到哪里不对，在标注对话里直接说就行')
+    expect(waiting.attributes('title')).toBe('tool_needs_you：标注工具有 3 处在「修标注工具」窗口里等你\n2 处改好了，等你看截图\n1 处有不止一种改法，等你定')
     setTipLang('en')
     setActivePinia(createPinia())
     const w2 = await mountIt({ p: progress(1) }, 'p', { fixes: { fixing: 0, waiting: 0 },
@@ -193,7 +193,7 @@ describe('页头 · 流程导航', () => {
       + '(the browser asks first when something here is not saved yet)')
     setTipLang('zh')
     await flushPromises()
-    expect(chip(w).attributes('title')).toBe('page outdated：这个页面打开以后，工具又换过新的；刷新页面就是新的（有没存的，浏览器会先问一句）')
+    expect(chip(w).attributes('title')).toBe('page outdated：这个页面打开以后，工具又换过新的；刷新页面就是新的（要是有没存的，浏览器会先问一句）')
     setTipLang('en')
     await again({ page_changed: null })                            // 读不出当没变:不熄
     expect(chip(w).exists()).toBe(true)
@@ -213,7 +213,7 @@ describe('页头 · 流程导航', () => {
       vi.mocked(api.getProgress).mockResolvedValue({ patterns: { p: progress(1) }, fixes: { fixing: 0, waiting: 1 } } as any)
       await vi.advanceTimersByTimeAsync(POLL_MS)
       await flushPromises()
-      expect(w.get('[data-testid="flow-waiting"]').text()).toBe('tool_waiting(you)1')
+      expect(w.get('[data-testid="flow-waiting"]').text()).toBe('tool_needs_you1')
       expect(api.getProgress).toHaveBeenCalledTimes(2)
       seen.mockReturnValue('hidden')
       await vi.advanceTimersByTimeAsync(3 * POLL_MS)

@@ -6,7 +6,7 @@
 // - changed 为 null 时的悬停:开着的这一轮写还没交还,已经交还的上一轮(含第 2 步还没定格时)写交还时没存、列出几种;
 //   有数时说它是什么;
 // - 点导航(pattern 下拉、questions N 之外)开关面板;look 一节、一轮三步一节的完整说明来自 STEP_TEXT / WAITING_TEXT,末尾是
-//   OTHER_WAYS;answer 那行的 questions 和导航上的一样跳到左栏 questions 页,并收起面板;tool_waiting、tool_noted 两节各写几条、
+//   OTHER_WAYS;answer 那行的 questions 和导航上的一样跳到左栏 questions 页,并收起面板;tool_needs_you、tool_noted 两节各写几条、
 //   是哪几条;
 // - 中英两版各断言一次。
 import { describe, it, expect, beforeEach, vi } from 'vitest'
@@ -260,23 +260,23 @@ describe('页头 · 流程面板', () => {
     expect(source.attributes('title')).toMatch(/^spotted：你没说它是毛病/)
   })
 
-  it('tool_waiting:在等他的单列一节,写 look / answer,有哪种就写哪种要他做什么;悬停写原话;旧后端没带清单时只有条数,悬停只教直接说', async () => {
+  it('tool_needs_you:在等他的单列一节,写 fixed / undecided,有哪种就写哪种要他做什么;悬停写原话;旧后端没带清单时只有条数,悬停只教直接说', async () => {
     const wait = (waits: string, text: string, quote: string | null, cost: string | null = null) => ({ ...item('said', text, cost), quote, waits })
     const w = await mountIt(atLook, { fixes: { fixing: 1, waiting: 2 }, fix_items: {
       fixing: [item('counted', '没答的题连着两轮涨')],
       waiting: [wait('look', '以后会说该谁', '现在我该干啥', '多问一句'), wait('answer', '单特征样本怎么拆', null)] } })
     await w.get('[data-testid="flow-caret"]').trigger('click')
     expect(fixRows(w)).toEqual([['counted', '没答的题连着两轮涨']])
-    expect(w.get('[data-testid="flow-waiting-head"]').text()).toBe('tool_waiting(you) 2')
+    expect(w.get('[data-testid="flow-waiting-head"]').text()).toBe('tool_needs_you 2')
     const todo = () => w.findAll('[data-testid="flow-waiting-todo"]').map((x: any) => x.text())
     expect(todo()).toEqual([tipText(WAITS_TODO.look), tipText(WAITS_TODO.answer)])
     expect(w.findAll('[data-testid="flow-waiting-item"]').map((r: any) => r.findAll('td').map((c: any) => c.text())))
-      .toEqual([['look', '以后会说该谁'], ['answer', '单特征样本怎么拆']])
+      .toEqual([['fixed', '以后会说该谁'], ['undecided', '单特征样本怎么拆']])
     expect(w.findAll('[data-testid="flow-waiting-item"] .word').map((x: any) => x.attributes('title')))
       .toEqual(['noted as: 现在我该干啥\ncost: 多问一句', 'cost: not recorded'])
     setTipLang('zh')
     await flushPromises()
-    expect(todo()[1]).toBe('answer：有不止一种改法，等你定。到「修标注工具」窗口里说要哪种')
+    expect(todo()[1]).toBe('undecided：有不止一种改法，等你定。到「修标注工具」窗口里说要哪种')
     setTipLang('en')
     w.unmount()
     setActivePinia(createPinia())
@@ -286,7 +286,7 @@ describe('页头 · 流程面板', () => {
     expect(head.text()).toBe('tool_noted 1')
     expect(head.attributes('title')).toMatch(/^tool_noted: .*just say so in the annotation session$/)
     expect(old.find('[data-testid="flow-noted-items"]').exists()).toBe(false)
-    expect(old.get('[data-testid="flow-waiting-head"]').text()).toBe('tool_waiting(you) 0')
+    expect(old.get('[data-testid="flow-waiting-head"]').text()).toBe('tool_needs_you 0')
     expect(old.find('[data-testid="flow-waiting-todo"]').exists()).toBe(false)
     expect(old.find('[data-testid="flow-waiting-items"]').exists()).toBe(false)
     for (const lang of ['en', 'zh'] as const) {                 // 哪一处都不再教「修」和 /annotation-fix

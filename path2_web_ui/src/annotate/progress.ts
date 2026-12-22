@@ -20,8 +20,8 @@
  *   (otherRounds),导航不改说别的 pattern:换 pattern 会改新放的 sample 归谁,长度也就固定。
  * - 没答的题数照答题那一块(questions 页)同一个判法(annotate/questions.ts 的 openQuestions),只数当前 pattern 的。
  * - 记下、还没处理的工具毛病几条(页面上写 tool_noted)取 /progress 顶层 fixes.fixing,是哪几条取 fix_items.fixing,列在面板的 tool_noted 节
- *   (FixItem);在维修窗口里等他看图、等他定的几条(tool_waiting,排在它前面)取 fixes.waiting 与 fix_items.waiting,列在
- *   tool_waiting 节。两个数不重叠,导航上为 0 都不显示,后端没带也当 0。数不出、读不出的毛病记录(fixes_problems)不显示。
+ *   (FixItem);在维修窗口里等他看图、等他定的几条(tool_needs_you,排在它前面)取 fixes.waiting 与 fix_items.waiting,列在
+ *   tool_needs_you 节。两个数不重叠,导航上为 0 都不显示,后端没带也当 0。数不出、读不出的毛病记录(fixes_problems)不显示。
  * - 每一步的悬停只一句:步名、该谁、做什么,点一下看完整说明;当前一步的悬停末尾接上后端报的读不出的记录、不止一轮
  *   开着。完整说明(做什么、做完怎么告诉会话,STEP_TEXT、WAITING_TEXT)与几种别的做法(OTHER_WAYS)在流程面板的
  *   steps 节。
@@ -127,7 +127,7 @@ export const OTHER_WAYS = bi(
   + '在会话里说：skill 判的某天你不同意 → 说一句改掉；工具或 skill 不顺手 → 直接说哪里不对，就会去修，改好了叫你看。')
 
 /** /progress 顶层 fixes:fixing 是记下、还没修好的条数(页面上写 tool_noted);waiting 是在维修窗口里等他看图、等他定的条数
- *  (页面上写 tool_waiting;旧后端没有)。两个数不重叠。 */
+ *  (页面上写 tool_needs_you;旧后端没有)。两个数不重叠。 */
 export interface ToolFixes {
   fixing: number
   waiting?: number
@@ -136,7 +136,7 @@ export interface ToolFixes {
 /** 工具毛病的来源(后端 path2_web/annotation/tool_bugs.py 的 SOURCES)。 */
 export type FixSource = 'said' | 'moved_out' | 'spotted' | 'counted'
 
-/** 面板 tool_noted、tool_waiting 两节列的一条工具毛病(形状见后端 tool_fixes.py 的 page_items)。 */
+/** 面板 tool_noted、tool_needs_you 两节列的一条工具毛病(形状见后端 tool_fixes.py 的 page_items)。 */
 export interface FixItem {
   source: FixSource
   /** 显示的那句:它说的事(多为他的原话) */
@@ -173,31 +173,34 @@ export function fixItemTip(x: FixItem): Bi {
 }
 
 /** tool_noted 的悬停(导航与面板 tool_noted 节共用)。 */
-export const NOTED_TIP = bi('tool_noted: problems of the annotation tool written down and not fixed yet. When something else in '
-                            + 'the tool is wrong, just say so in the annotation session',
-                            'tool_noted：记下、还没修好的标注工具毛病。又碰到哪里不对，在标注对话里直接说就行')
+export const NOTED_TIP = bi('tool_noted: problems of the annotation tool written down and not fixed yet; nothing for you to do '
+                            + 'about them now. When something else in the tool is wrong, just say so in the annotation session',
+                            'tool_noted：记下、还没修好的标注工具毛病，现在不用你做什么。又碰到哪里不对，在标注对话里直接说就行')
 
-/** 等他的两种各要他做什么(面板 tool_waiting 节里写出来,也是那一行 look / answer 的悬停)。 */
+/** 等他的两种在页面上写的词:look 写 fixed(改好了,等他看图),answer 写 undecided(等他定)。不照写后端的 look / answer:
+ *  和流程的步名 look、answer 同字,会读成去看图、去 questions 页答题。 */
+export const WAITS_WORD: Record<FixWaits, string> = { look: 'fixed', answer: 'undecided' }
+/** 两种各要他做什么(面板 tool_needs_you 节里写出来,也是那一行 fixed / undecided 的悬停)。 */
 export const WAITS_TODO: Record<FixWaits, Bi> = {
-  look: bi('look: fixed. Look at the screenshots in the 「修标注工具」 window; if they are right, say "ok" there, no need to wait '
-           + 'for the tests. It goes in by itself after the tests pass; then page outdated shows up in this page header, and '
-           + 'refreshing gets it',
-           'look：改好了。到「修标注工具」窗口看截图，看着对就回「好」，不用等测试。测试过了它自己换上，到时页头会写 page outdated，'
-           + '那时刷新才有'),
-  answer: bi('answer: there is more than one way to change it and you decide. Say in the 「修标注工具」 window which one you want',
-             'answer：有不止一种改法，等你定。到「修标注工具」窗口里说要哪种'),
+  look: bi('fixed: changed but not in use yet, so refreshing now does not get it. Look at the screenshots in the '
+           + '「修标注工具」 window; if they are right, say "ok" there, no need to wait for the tests. It goes in by itself '
+           + 'after the tests pass; refresh then',
+           'fixed：改好了、还没换上，现在刷新也没有。到「修标注工具」窗口看截图，看着对就回「好」，不用等测试；测试过了它自己换上，'
+           + '那时再刷新'),
+  answer: bi('undecided: there is more than one way to change it and you decide. Say in the 「修标注工具」 window which one you want',
+             'undecided：有不止一种改法，等你定。到「修标注工具」窗口里说要哪种'),
 }
 /** 等他的几条里有哪几种(look 在前)。 */
 export const waitsIn = (items: readonly WaitingItem[]): FixWaits[] =>
   (['look', 'answer'] as const).filter(k => items.some(x => x.waits === k))
 
-/** tool_waiting 的悬停(导航与面板 tool_waiting 节共用):几处在等他,两种各几处。 */
+/** tool_needs_you 的悬停(导航与面板 tool_needs_you 节共用):几处在等他,两种各几处。 */
 export function waitingTip(n: number, items: readonly WaitingItem[]): Bi {
   const count = (k: FixWaits) => items.filter(x => x.waits === k).length
   const look = count('look'), answer = count('answer')
   return biJoin([
-    bi(`tool_waiting: problems of the annotation tool waiting for you in the 「修标注工具」 window: ${n}`,
-       `tool_waiting：标注工具有 ${n} 处在「修标注工具」窗口里等你`),
+    bi(`tool_needs_you: problems of the annotation tool waiting for you in the 「修标注工具」 window: ${n}`,
+       `tool_needs_you：标注工具有 ${n} 处在「修标注工具」窗口里等你`),
     look ? bi(`\n${look} fixed, waiting for you to look at the screenshots`, `\n${look} 处改好了，等你看截图`) : null,
     answer ? bi(`\n${answer} waiting for you to say which way to change it`, `\n${answer} 处有不止一种改法，等你定`) : null,
   ])

@@ -37,7 +37,7 @@ export const useProgressStore = defineStore('progress', () => {
 
   const patterns = shallowRef<Record<string, PatternProgress>>({})
   const fixes = shallowRef<ToolFixes | null>(null)
-  /** 记下、还没处理的,和在等他看图、等他定的工具毛病各是哪几条(流程面板 tool_noted、tool_waiting 两节);旧后端没带为空 */
+  /** 记下、还没处理的,和在等他看图、等他定的工具毛病各是哪几条(流程面板 tool_noted、tool_needs_you 两节);旧后端没带为空 */
   const fixItems = shallowRef<FixItems>(NO_FIX_ITEMS)
   const status = ref<ProgressStatus>('idle')
   /** 页面载入以后前端文件又换过新的(刷新就有) */

@@ -27,7 +27,7 @@
         </div>
         <span v-if="prog.nav.toolWaiting" class="grp" data-testid="flow-waiting"
               :title="tipText(waitingTip(prog.nav.toolWaiting, prog.fixItems.waiting))">
-          <span class="key">tool_waiting(you)</span><span class="val">{{ prog.nav.toolWaiting }}</span>
+          <span class="key">tool_needs_you</span><span class="val">{{ prog.nav.toolWaiting }}</span>
         </span>
         <span v-if="prog.nav.noted" class="grp" data-testid="flow-noted" :title="tipText(NOTED_TIP)">
           <span class="key">tool_noted</span><span class="val">{{ prog.nav.noted }}</span>
@@ -53,7 +53,7 @@
 <script setup lang="ts">
 /**
  * 页头的流程导航(只在标注块,紧跟块页签;页头见 TopBar.vue),一行写全:
- *   [pattern ▾]  [look(you)] ┃ next round N  ask(skill) → answer(you) [questions N] → revise(skill) ┃  tool_waiting(you) N  tool_noted N  ▾
+ *   [pattern ▾]  [look(you)] ┃ next round N  ask(skill) → answer(you) [questions N] → revise(skill) ┃  tool_needs_you N  tool_noted N  ▾
  * - pattern 下拉在最前,不写键名:当前 pattern,管三样——新放的 sample 归它、导航说它、compare / app 用它的 app。三种
  *   看法下都能切;app、compare 下切到没有 app 的 pattern 就回到 annotate(stores/appLink.ts)。名字长了截短,完整的在悬停。
  * - 分两段:look 是两轮之间(没有轮在走),不是一轮里的步;两道竖线之间是一轮,左边那道就是新一轮开始的地方,紧跟着写第几轮
@@ -63,7 +63,7 @@
  * - questions N(answer 那步里):当前 pattern 还没答的题数,字和左栏页签同名。在哪一步都显示、都能点:点它展开左栏、
  *   切到 questions 页、滚到这个 pattern 第一道没答的题(stores/finder.ts 的 jumpToQuestions);不自动切页签(走到这一步
  *   就自动翻页,会打断正在 rally 里翻图的人)。
- * - tool_waiting(you) N:在「修标注工具」窗口里等他看图、等他定的工具毛病几条(该他,写法同各步,排在前面;悬停分开说);
+ * - tool_needs_you N:在「修标注工具」窗口里等他看图、等他定的工具毛病几条(排在前面;悬停分开说);
  *   tool_noted N:记下、还没处理的几条。为 0 都不显示。
  * - 末尾 ▾:点 pattern 下拉之后的这一整段(questions N 除外)开关流程面板(FlowPanel.vue):从导航往下展开,非模态,
  *   照弹层共用的开关规矩(stores/popovers.ts,key flow):一个时刻只开一个(开它会关掉显示设置、通知下拉)、Esc 只关它、

@@ -25,7 +25,7 @@ export const DORMANT_TIP = bi('dormant_drafts: Working Copy drafts left from an 
 
 export const PAGE_TIP = bi('page outdated: the tool was changed after this page was opened; refresh the page to get the '
   + 'new version (the browser asks first when something here is not saved yet)',
-                           'page outdated：这个页面打开以后，工具又换过新的；刷新页面就是新的（有没存的，浏览器会先问一句）')
+                           'page outdated：这个页面打开以后，工具又换过新的；刷新页面就是新的（要是有没存的，浏览器会先问一句）')
 export const OTHER_TIP = bi('other: another pattern has a round going (its name and the step it is at); the round and steps on '
   + 'the left are only about the current pattern. Click to list them; this does not switch pattern',
                             'other：别的 pattern 有轮在走（写它的名字和走到哪一步）；左边的 round 和各步只说当前 pattern。'

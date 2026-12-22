@@ -45,11 +45,11 @@
     <!-- 工具毛病的两节:在等他的,记下、还没修好的 -->
     <div class="tools" data-testid="flow-tools">
       <div class="sec" data-testid="flow-waiting-head"
-           :title="tipText(waitingTip(nav.toolWaiting, fixItems.waiting))">tool_waiting(you) {{ nav.toolWaiting }}</div>
+           :title="tipText(waitingTip(nav.toolWaiting, fixItems.waiting))">tool_needs_you {{ nav.toolWaiting }}</div>
       <div v-for="k in waitsIn(fixItems.waiting)" :key="k" class="say" data-testid="flow-waiting-todo">{{ tipText(WAITS_TODO[k]) }}</div>
       <table v-if="fixItems.waiting.length" class="fixes" data-testid="flow-waiting-items">
         <tr v-for="(x, i) in fixItems.waiting" :key="i" data-testid="flow-waiting-item" :data-waits="x.waits">
-          <td class="key" :title="tipText(WAITS_TODO[x.waits])">{{ x.waits }}</td>
+          <td class="key" :title="tipText(WAITS_TODO[x.waits])">{{ WAITS_WORD[x.waits] }}</td>
           <td><span class="word" :title="tipText(fixItemTip(x))">{{ x.text }}</span></td>
         </tr>
       </table>
@@ -75,16 +75,16 @@
  *   上一轮);两轮之间摆的题另起一行;更早几轮还没答的题有就再起一行(annotate/progress.ts 的 flowNumbers)。三行的
  *   open 加起来就是导航上 questions N 的 N。changed 为 null 时写 null,悬停按开着的这一轮、已经交还的上一轮分开说
  *   为什么没有(changedTip)。
- * - tool_waiting(you) N:在「修标注工具」窗口里等他的工具毛病几条(为 0 也写);有就写出要他做什么(WAITS_TODO,有哪种写哪种),
- *   下面一条一行:look(改好了等他看图)或 answer(等他定)、那句话,悬停写原话和让他多花了什么(annotate/progress.ts 的
+ * - tool_needs_you N:在「修标注工具」窗口里等他的工具毛病几条(为 0 也写);有就写出要他做什么(WAITS_TODO,有哪种写哪种),
+ *   下面一条一行:fixed(改好了等他看图)或 undecided(等他定)、那句话,悬停写原话和让他多花了什么(annotate/progress.ts 的
  *   WaitingItem)。只看不操作:看图、回话在那个窗口里。
  * - tool_noted N:记下、还没处理的几条,一条一行:来源、那句话。只看不操作:哪里不对在标注对话里直接说。
  *   两节一起在自己里面滚,要他做的那一节在前,面板不出窗口。
- * 说明句(做什么、做完、别的做法)是显示出来的说明句,同悬停说明一样随 tip 的语言切换。程序固定文字等宽黑字;tool_waiting、
+ * 说明句(做什么、做完、别的做法)是显示出来的说明句,同悬停说明一样随 tip 的语言切换。程序固定文字等宽黑字;tool_needs_you、
  * tool_noted 两节的那句话是业务内容,正常字体加浅灰底。
  */
 import {
-  DONE_LABEL, FIX_SOURCE_TIP, NOTED_TIP, OTHER_WAYS, WAITS_TODO, changedTip, fixItemTip, roundLabel, roundLabelTip, waitingTip, waitsIn,
+  DONE_LABEL, FIX_SOURCE_TIP, NOTED_TIP, OTHER_WAYS, WAITS_TODO, WAITS_WORD, changedTip, fixItemTip, roundLabel, roundLabelTip, waitingTip, waitsIn,
   type FixItems, type FlowNav, type FlowNumbers, type RoundNumbers,
 } from '../annotate/progress'
 import { bi, tipText, type Bi } from '../i18n/tipText'
