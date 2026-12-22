@@ -14,6 +14,7 @@ import socket
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 import pytest
@@ -26,6 +27,7 @@ REPO = Path(__file__).resolve().parents[2]
 SCRIPT = REPO / ".claude/skills/annotation-fix/scripts/window.py"
 ROUND_SKILL = REPO / ".claude/skills/annotation-round/SKILL.md"
 GATE = os.environ[L.BIN_ENV]      # 总闸指的那个不存在的目录:下面的 home 会换成放假命令的
+SUITE = Path.home() / ".claude/skills/test-suite/scripts"      # 真的那份;home 换掉以前取
 AGENTS = F.agents                 # conftest 换成一问就失败的;这里的 claude 是假的,用回真的那个函数
 ME = "11111111-aaaa-bbbb-cccc-000000000001"
 OLD = "22222222-aaaa-bbbb-cccc-000000000002"
@@ -381,7 +383,18 @@ def window(cli, repo, home, monkeypatch, tmp_path):
     for e in cli.three:
         _own(repo, e, ME)
     cli.copy = repo / ".claude/worktrees/fix-11111111"
+    (home / ".claude/skills/test-suite/scripts").mkdir(parents=True)
     return cli
+
+
+def _ran(home, copy, **kw) -> None:
+    """在副本现在的提交上跑过一遍全量:照 run_suite.py 的样子记一份(真的那份见 test_the_real_suite_leaves_what_merge_reads)。"""
+    d = home / ".cache/test-suite/main-0123/runs"
+    d.mkdir(parents=True, exist_ok=True)
+    at = kw.pop("at", time.time() + 1)
+    (d / f"{time.strftime('%Y%m%dT%H%M%S', time.localtime(at))}-{len(list(d.iterdir()))}.json").write_text(json.dumps({
+        "commit": _git(copy, "rev-parse", "HEAD").strip(), "dirty": False, "complete": True, "unrun": [], "only": None,
+        "collected_files": 9, "collected_whole": 9, "files": [{"file": "tests/test_a.py", "final": "known"}], **kw}), encoding="utf-8")
 
 
 def _open_round(repo):
@@ -475,6 +488,7 @@ def test_merge_only_what_he_has_seen(window, repo, home, capsys):
     before = _git(repo, "rev-parse", "HEAD")
     refused("work 上有这个分支还没有的提交")
     _git(window.copy, "merge", "-q", "--no-edit", "work")
+    _ran(home, window.copy)
     (home / "notified").unlink()
     _git(window.copy, "switch", "-q", "-c", "fix-2")                 # 等他看时副本已经换去改下一批:照样合得进
     assert window.main(["merge", "fix-1"]) == 0
@@ -486,11 +500,13 @@ def test_merge_only_what_he_has_seen(window, repo, home, capsys):
     assert [e["summary"] for e in _board(repo).left] == ["说明写错了"] and window.copy.is_dir()      # 副本在改 fix-2,不删
 
 
-def test_merge_waits_for_the_round_unless_it_is_only_the_page(window, repo, capsys):
+def test_merge_waits_for_the_round_unless_it_is_only_the_page(window, repo, home, capsys):
     """开着一轮:动到页面以外的不合,打印怎么等;只动页面的照合。交还以后同一条命令合得进。"""
     a, b, _ = window.three
     _fix(repo, window.copy, "fix-rule", a, path=RULE)
     _fix(repo, window.copy.with_name("copy-2"), "fix-page", b)
+    _ran(home, window.copy)
+    _ran(home, window.copy.with_name("copy-2"))
     assert window.main(["show", "fix-rule", "fix-page"]) == window.main(["ok", "fix-rule"]) == window.main(["ok", "fix-page"]) == 0
     _open_round(repo)
     capsys.readouterr()
@@ -502,13 +518,14 @@ def test_merge_waits_for_the_round_unless_it_is_only_the_page(window, repo, caps
     assert window.copy.is_dir() and not window.copy.with_name("copy-2").exists()                   # 合进来的那份副本顺手删掉
     (tb.rounds_dir_of(repo) / "p" / "2026-12-19-1.handback.md").write_text("交还了\n", encoding="utf-8")
     _git(window.copy, "merge", "-q", "--no-edit", "work")
-    (window.copy / "忘了提交的").write_text("x", encoding="utf-8")
+    _ran(home, window.copy)
+    (window.copy / RULE).write_text("跑完以后又改的", encoding="utf-8")
     capsys.readouterr()
     assert window.main(["merge", "fix-rule"]) == 0 and _now(repo, a)["status"] == tb.FIXED
     assert "没删：里面还有没提交的改动" in capsys.readouterr().out and window.copy.is_dir()
 
 
-def test_he_can_turn_down_one_of_them(window, repo, capsys):
+def test_he_can_turn_down_one_of_them(window, repo, home, capsys):
     """他不要其中一件:那件的提交全部退掉再合,它没有标成修好,别的算修好;只退了一个的不合。"""
     a, b, _ = window.three
     first, _, second = _fix(repo, window.copy, "fix-1", a, b, a)
@@ -521,15 +538,17 @@ def test_he_can_turn_down_one_of_them(window, repo, capsys):
     subprocess.run(["git", "-C", str(window.copy), "revert", "--no-edit", first], capture_output=True)      # 相邻行撞上了,就地解开
     (window.copy / PAGE).write_text(f"{b['id']}\n", encoding="utf-8")
     _git(window.copy, "commit", "-qam", f"Revert\n\nThis reverts commit {first}.")
+    _ran(home, window.copy)
     assert window.main(["merge", "fix-1"]) == 0
     assert (_now(repo, a)["status"], _now(repo, b)["status"]) == (tb.UNFOUNDED, tb.FIXED)
     assert (repo / PAGE).read_text(encoding="utf-8") == f"{b['id']}\n"
 
 
-def test_the_next_batch_grows_from_the_one_he_is_looking_at(window, repo, capsys):
+def test_the_next_batch_grows_from_the_one_he_is_looking_at(window, repo, home, capsys):
     """等他看的时候接着改下一批(从前一批的末尾另起分支,副本换过去):各在哪个分支认得清,给他看只列新的,他点头的只是前一批。"""
     a, b, _ = window.three
     _fix(repo, window.copy, "fix-1", a)
+    _ran(home, window.copy)
     assert window.main(["show", "fix-1"]) == 0
     _git(window.copy, "switch", "-q", "-c", "fix-2")
     _fix(repo, window.copy, "fix-2", b)
@@ -544,10 +563,11 @@ def test_the_next_batch_grows_from_the_one_he_is_looking_at(window, repo, capsys
     assert (_now(repo, a)["status"], F.waits(_now(repo, b))) == (tb.FIXED, tb.LOOK)
 
 
-def test_merge_reports_what_git_refuses(window, repo, capsys):
+def test_merge_reports_what_git_refuses(window, repo, home, capsys):
     """主目录里同一个文件有没提交的改动:git 不合,照实说,什么也没标。"""
     a, *_ = window.three
     _fix(repo, window.copy, "fix-1", a)
+    _ran(home, window.copy)
     assert window.main(["show", "fix-1"]) == window.main(["ok", "fix-1"]) == 0
     (repo / PAGE).parent.mkdir(parents=True)
     (repo / PAGE).write_text("别的对话正在改\n", encoding="utf-8")
@@ -555,6 +575,81 @@ def test_merge_reports_what_git_refuses(window, repo, capsys):
     assert window.main(["merge", "fix-1"]) == 1
     assert "git 没合成，什么也没动" in capsys.readouterr().out and F.waits(_now(repo, a)) == tb.OK
     assert (repo / PAGE).read_text(encoding="utf-8") == "别的对话正在改\n"
+
+
+def test_merge_checks_that_the_tests_really_passed(window, repo, home, capsys):
+    """全量要在分支现在的内容上跑完、只剩登记过的旧失败;没跑过、跑的是旧提交、带着没提交的改动跑的、跑到一半才提交的、没跑完的、
+    有新失败的、只跑了一部分的都不合,打印该跑的命令。有一遍过了就算。"""
+    a, b, _ = window.three
+    _fix(repo, window.copy, "fix-1", a)
+    _ran(home, window.copy)
+    _fix(repo, window.copy, "fix-1", b)                              # 跑过以后又补了提交
+    assert window.main(["show", "fix-1"]) == window.main(["ok", "fix-1"]) == 0
+    capsys.readouterr()
+
+    def refused(why, **run):
+        if run:
+            _ran(home, window.copy, **run)
+        assert window.main(["merge", "fix-1"]) == 1 and F.waits(_now(repo, a)) == tb.OK
+        out = capsys.readouterr().out
+        assert why in out and out.count("在副本里跑 `python3 ~/.claude/skills/test-suite/scripts/run_suite.py run`") == 1, out
+    refused("全量没跑过")
+    refused("全量没跑过", dirty=True)
+    refused("全量没跑过", at=time.time() - 3600)
+    refused("全量没跑过", only=["tests/test_a.py"])
+    refused("全量没跑过", collected_files=0, collected_whole=0)       # 页面测试的清单整份跑的那一遍
+    refused("全量没跑完", complete=False, files=[{"file": "tests/test_a.py", "final": "not-run"}])
+    refused("全量没过：tests/test_b.py。", at=time.time() + 5, files=[{"file": "tests/test_a.py", "final": "known"},
+                                                             {"file": "tests/test_b.py", "final": "fail"}])
+    _ran(home, window.copy, at=time.time() + 9)
+    (window.copy / "忘了加.py").write_text("x", encoding="utf-8")
+    assert window.main(["merge", "fix-1"]) == 1 and "没加进提交的新文件：忘了加.py" in capsys.readouterr().out
+    (window.copy / "忘了加.py").unlink()
+    _git(window.copy, "commit", "-q", "--allow-empty", "-m", "内容没变的提交")      # 不用重跑
+    (home / ".claude/skills/test-suite/scripts").rmdir()
+    assert window.main(["merge", "fix-1"]) == 1 and "这台没装 test-suite" in capsys.readouterr().out
+    (home / ".claude/skills/test-suite/scripts").mkdir()
+    assert window.main(["merge", "fix-1"]) == 0
+
+
+@pytest.mark.skipif(not SUITE.is_dir(), reason="这台没装 test-suite")
+def test_the_real_suite_leaves_what_merge_reads(window, repo, home, tmp_path, capsys):
+    """真的 test-suite 在一个小仓库里跑:它记的、挑的就是 merge 核的那些。动到页面的另要挑出的页面测试份份都过;有没过的,只补那几份。"""
+    (home / ".claude/skills/test-suite/scripts").rmdir()
+    (home / ".claude/skills/test-suite/scripts").symlink_to(SUITE)
+    env = {**os.environ, "XDG_RUNTIME_DIR": str(tmp_path)}            # 整机的锁也换一把:外面那一遍全量正拿着
+    (repo / "tests").mkdir()
+    (repo / "tests/test_a.py").write_text("def test_a():\n    pass\n", encoding="utf-8")
+    head = f"python {sys.executable}\nrunner pytest\n"
+    (repo / ".test-suite").write_text(head, encoding="utf-8")
+    (repo / ".gitignore").write_text("__pycache__\n.pytest_cache\n/.claude/worktrees\n", encoding="utf-8")
+    (repo / F.PAGE_TESTS).write_text(f"{head}start path2_web_ui\n" + "".join(
+        f"command {x} {w} {cmd}\n" for x, w, cmd in (("e2e-a", "path2_web_ui/src/*", "true"), ("e2e-c", "别处", "false"),
+                                                    ("e2e-b", "path2_web_ui/**", f"test -e {tmp_path}/好了"))), encoding="utf-8")
+    (repo / "path2_web_ui").mkdir()
+    (repo / "path2_web_ui/x.txt").write_text("", encoding="utf-8")
+    _git(repo, "add", "tests", "path2_web_ui", ".gitignore", ".test-suite", F.PAGE_TESTS)
+    _git(repo, "commit", "-q", "-m", "清单")
+    _fix(repo, window.copy, "fix-1", window.three[0])
+    assert window.main(["show", "fix-1"]) == window.main(["ok", "fix-1"]) == 0
+    capsys.readouterr()
+    time.sleep(1.1 - time.time() % 1)                                 # 记录里的时刻只到秒
+
+    def after(command):
+        """在副本里跑一条命令,再合:返回合的退出码、打印的话。"""
+        r = subprocess.run(["bash", "-c", command], cwd=window.copy, env=env, capture_output=True, text=True)
+        assert "record: " in r.stdout, r.stdout + r.stderr
+        return window.main(["merge", "fix-1"]), capsys.readouterr().out
+
+    def told(out):
+        """打印的那条该跑的命令。"""
+        return re.search("在副本里跑 `(.+)`", out)[1]
+    code, out = after(f"python3 {SUITE}/run_suite.py run")
+    assert code == 1 and "全量" not in out and "页面测试没跑过" in out
+    code, out = after(told(out))
+    assert code == 1 and "页面测试没过：cmd:e2e-b。" in out and told(out).endswith(f"--manifest {F.PAGE_TESTS} run --only cmd:e2e-b")
+    (tmp_path / "好了").touch()
+    assert after(told(out))[0] == 0
 
 
 # ---------------------------------------------------------------- 清单与给他看的话

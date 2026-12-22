@@ -7,24 +7,27 @@
     uv run python $P show <分支>…                  # 给他看之前跑:标成在等他看、发桌面提醒,打印那条消息的开头
     uv run python $P ask <编号>…                   # 有一处要他定,问之前跑:标成在等他回、发桌面提醒
     uv run python $P ok <分支>                     # 他点了头:当场跑,不再算在等他
-    uv run python $P merge <分支>                  # 测试也过了:核过就合进来,把合进来的几条标成修好
+    uv run python $P merge <分支>                  # 核过就合进来(测试过没过也由它核),把合进来的几条标成修好
 
 open:--dry-run 给改这几份代码的人在真弹窗之前核对,只打印会怎么开。
 here:还没修、没在活着的窗口手上、也不是先不修的都认下(不是他说的那几种来源也算),带编号的不管在不在里面都认。平常带编号跑
 不动「在等他看」的标记(窗口压缩后会照开场白的编号再跑一次);他答了、他说不对要重改、他看过之后又改了那处的,带 --redo 才清掉。
 show:几个分支一起给他看就一起写,提醒只发一条。已经在等他看的不再列(只有改过的那处要再看);全都已经在等的,全列。有没带编号的提交时
 提醒一句,不拦。
-merge:不合的几种——分支上有他没点头的;工作分支没并进来(测过的不是合出来的样子);规则总量超了上限;开着一轮而动到页面以外
-的文件(等交还)。合好把这个分支的副本删掉(里面还有没提交的就留着)。一个分支合的是给他看过的全部:他不要的那件,先把它的每个提交逐个 git revert,清单就认得出没生效。
+merge:不合的几种——分支上有他没点头的;工作分支没并进来(测过的不是合出来的样子);规则总量超了上限;全量、挑出的页面测试在分支
+现在的内容上没有一遍跑完、都过的记录(_untested);开着一轮而动到页面以外的文件(等交还)。合好把这个分支的副本删掉(里面还有没提交的就留着)。一个分支合的是给他看过的全部:他不要的那件,先把它的每个提交逐个 git revert,清单就认得出没生效。
 
 --rounds-dir(试跑用):轮次目录,缺省是主目录的 outputs/annotation_rounds(从哪个 worktree 跑都一样);给了别的目录就不弹窗。
 """
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import subprocess
 import sys
+import tempfile
+from datetime import datetime
 from pathlib import Path
 
 _ROOT = Path(__file__).resolve().parents[4]
@@ -38,11 +41,14 @@ from path2_web.annotation import tool_bugs as tb  # noqa: E402
 from path2_web.annotation.round_step import open_now  # noqa: E402
 
 RULES = ".claude/skills/annotation-fix/scripts/rules.py"
+SUITE = "~/.claude/skills/test-suite/scripts"
+PASSED = {"ok", "known", "conflict?", "flaky?", "ok-after-oom"}       # 测试文件的这几种结果算过(run_suite.py);known 是登记过的旧失败
+RUN_KEYS = {"commit", "dirty", "complete", "unrun", "only", "collected_files", "collected_whole", "files"}
 SELF = "uv run python .claude/skills/annotation-fix/scripts/window.py"
 
 
 def _git(repo: Path, *args: str, check: bool = True) -> subprocess.CompletedProcess:
-    r = subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True)
+    r = subprocess.run(["git", "-C", str(repo), "-c", "core.quotepath=off", *args], capture_output=True, text=True)
     if check and r.returncode != 0:
         raise tb.Refused([f"git {' '.join(args[:2])} 没做成：{(r.stderr or r.stdout).strip()}"])
     return r
@@ -82,6 +88,66 @@ def _copies(main: Path) -> dict[str, Path]:
         if "branch" in f and Path(f["worktree"]) != main:
             out[f["branch"].removeprefix("refs/heads/")] = Path(f["worktree"])
     return out
+
+
+# ---------------------------------------------------------------- 测试过没过
+
+def _runs(main: Path, branch: str) -> list[dict]:
+    """在这个分支现在的内容上跑的那几遍,新的在前。run_suite.py 每跑一遍都记一份(挑页面测试的 select_tests.py 也经它跑),写着
+    跑完时的提交、有没有没提交的改动。内容一样的提交也算(只并进来一个空合并的不用重跑);跑到一半才提交的不算。"""
+    log = [ln.split() for ln in _git(main, "log", "-n", "200", "--format=%T %H %ct", branch).stdout.splitlines()]
+    same = {sha: int(at) for tree, sha, at in log if tree == log[0][0]}
+    out = []
+    for f in sorted(Path.home().glob(".cache/test-suite/*/runs/*.json"), key=lambda f: f.name, reverse=True):
+        try:
+            started = datetime.strptime(f.name[:15], "%Y%m%dT%H%M%S").timestamp()
+            if started < min(same.values()):
+                break
+            r = json.loads(f.read_text(encoding="utf-8"))
+        except ValueError:                          # 别的文件,或正写到一半
+            continue
+        if RUN_KEYS <= r.keys() and not r["dirty"] and started >= same.get(r["commit"], float("inf")):
+            out.append(r)
+    return out
+
+
+def _page_units(main: Path, branch: str) -> set[str]:
+    """这个分支动到的,该跑哪几份页面测试:照分支上的清单,由 select_tests.py 挑(同一条命令加 --run 就是跑它们)。"""
+    files = _git(main, "diff", "--name-only", f"{tb.checked_out_branch(main)}...{branch}").stdout.splitlines()
+    manifest = _git(main, "show", f"{branch}:{F.PAGE_TESTS}", check=False)
+    if manifest.returncode or not files:
+        return set()
+    with tempfile.NamedTemporaryFile("w", encoding="utf-8") as f:
+        f.write(manifest.stdout)
+        f.flush()
+        r = subprocess.run([sys.executable, str(Path(SUITE).expanduser() / "select_tests.py"), "--root", str(main), "--manifest", f.name,
+                            "--files", *files], capture_output=True, text=True)
+    if r.returncode not in (0, 3, 4):               # 3、4:有挑不准的、一个也没挑中,都不是出错
+        raise tb.Refused([f"挑不出该跑哪些页面测试：{(r.stderr or r.stdout).strip()}"])
+    return {ln.removeprefix("pick: ") for ln in r.stdout.splitlines() if ln.startswith("pick: ")}
+
+
+def _untested(main: Path, branch: str) -> list[str]:
+    """合之前还差哪几样测试,每样一句、带该跑的命令;全量和挑出的页面测试都过了为空。"""
+    if not Path(SUITE).expanduser().is_dir():
+        return [f"这台没装 test-suite（{SUITE}），没有测试记录可核，认不出测试过没过：装上它，再跑一遍测试"]
+    if (copy := _copies(main).get(branch)) and (new := _git(copy, "ls-files", "--others", "--exclude-standard").stdout.splitlines()):
+        return [f"副本里有没加进提交的新文件：{'、'.join(new[:3])}{' 等' if len(new) > 3 else ''}。测的时候带着它，合进来就没有了："
+                "要的提交、重新测，不要的删掉"]
+    runs, left = _runs(main, branch), []
+
+    def say(what: str, results: list[dict], cmd: str) -> None:
+        bad = list(dict.fromkeys(x["file"] for x in results if x["final"] not in PASSED | {"not-run"}))
+        why = f"没过：{'、'.join(bad)}" if bad else "没跑完" if results else "没跑过（跑的时候还有没提交的改动、跑过又补了提交的，都不算）"
+        left.append(f"{what}{why}。在副本里跑 `python3 {SUITE}/{cmd}`")
+    whole = [r for r in runs if not r["only"] and r["collected_files"] == r["collected_whole"] > 0]
+    if not any(r["complete"] and not r["unrun"] and all(x["final"] in PASSED for x in r["files"]) for r in whole):
+        say("全量", whole[0]["files"] if whole else [], "run_suite.py run")
+    pages, seen = _page_units(main, branch), [x for r in runs for x in r["files"]]
+    if todo := pages - {x["file"] for x in seen if x["final"] in PASSED}:                  # 只补没过的那几份就行:一遍要十来分钟
+        say("页面测试", [x for x in seen if x["file"] in todo], f"select_tests.py --manifest {F.PAGE_TESTS} --run" if todo == pages
+            else f"run_suite.py --manifest {F.PAGE_TESTS} run --only {' '.join(sorted(todo))}")
+    return left
 
 
 # ---------------------------------------------------------------- 各条命令
@@ -188,7 +254,7 @@ def _ok(a, main: Path, rounds: Path, machine: str) -> int:
     if unseen := [F.what(e) for e in entries if F.waits(e) not in (tb.LOOK, tb.OK)]:
         raise tb.Refused([f"还没给他看过、或他看过又重改的：{'；'.join(unseen)}。先跑 {SELF} show {a.branch}，他说的「好」不包括它"])
     _mark(rounds, [e["id"] for e in entries], tb.OK, bool(_beyond_page(main, a.branch)))
-    print(f"记下他点过头的 {len(entries)} 处：{'；'.join(F.what(e) for e in entries)}。测试过了就跑 {SELF} merge {a.branch}")
+    print(f"记下他点过头的 {len(entries)} 处：{'；'.join(F.what(e) for e in entries)}。测试跑过了就 {SELF} merge {a.branch}")
     return 0
 
 
@@ -207,6 +273,8 @@ def _merge(a, main: Path, rounds: Path, machine: str) -> int:
                            input=_git(main, "show", f"{a.branch}:{RULES}").stdout)       # 上限照这个分支上写的
     if count.returncode:
         raise tb.Refused([(count.stdout + count.stderr).strip()])
+    if left := _untested(main, a.branch):
+        raise tb.Refused(["测试还没过，不合：\n- " + "\n- ".join(left)])
     if (now := open_now(rounds)) and (files := _beyond_page(main, a.branch)):
         print(f"先不合：有开着的轮（{'、'.join(now)}），这个分支动到页面以外（{'、'.join(files[:3])}{' 等' if len(files) > 3 else ''}）。"
               f"后台跑 `{F.STEP} open --wait`（timeout 给 7200000），它结束就是交还了，再跑这条；到时间没等到就再挂一次，"
@@ -247,7 +315,7 @@ def main(argv=None) -> int:
     s = sub.add_parser("show", help="给他看之前跑:标成在等他看、发桌面提醒")
     s.add_argument("branch", nargs="+", help="改好的分支")
     o = sub.add_parser("ok", help="他点了头:当场跑,不再算在等他")
-    m = sub.add_parser("merge", help="他点了头、测试也过了:合进来")
+    m = sub.add_parser("merge", help="他点了头:核过测试就合进来")
     for x in (o, m):
         x.add_argument("branch", help="给他看过的分支")
     for x in (p, h, k, s, o, m):
