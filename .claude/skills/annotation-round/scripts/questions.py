@@ -41,6 +41,8 @@ path2_web/annotation/questions.py 的模块说明里;这里只是外壳。
   · 逐天题(day)不在这里摆:用 days.py ask(材料照标注备齐,不带推荐)。
   · --rank:要紧程度,1 最要紧(缺省 1);--round:哪一轮摆的(round 文件名去掉 .json;
     缺省是开着的那一轮),两轮之间摆的不带。
+    写成稿时另打印:认出这道题问到他哪几条反馈(path2_web/annotation/asked_feedback.py;没认出的,他以后改了那条反馈
+    题上标不出来)、几条的话不一样时提醒分开摆、题干里先说「这两条」后面才列出来的地方。只提醒,不拦。
 - open:列这个 pattern 还没答的题(页面上摆着的就是它们),按页面上的先后。问到的反馈在摆题之后改过的,下面写改前改后,
   末尾写怎么定还问不问。
 - answers:列这个 pattern 已答的题与现在的作答:是 / 不是(这一天 / 这一族 / 拖成的一段、别的毛病)、选了哪个选项
@@ -57,6 +59,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -261,7 +264,37 @@ def _stale_help(pattern: str, stale: dict) -> str:
             "  - 反馈删掉了：开轮那条消息里请他在这道题上点 drop。")
 
 
-def _hold(a, q: dict, Q) -> int:
+_POINTS_AHEAD = re.compile(r"[这那](?:[两几三四]|[一二三四五六七八九十]+)[条处段张天次]")
+_CHART = re.compile(r"[A-Z]{1,5}\s*[（(]?\s*(?:\d{4}-)?\d{2}-\d{2}")
+
+
+def _asks_about(a, q: dict, cfg: dict) -> list[str]:
+    """写成稿时打印的几句:这道题问到哪几条反馈(他改了哪条,题上照这个标给他看),和题干里先指后说的地方。只提醒,不拦。"""
+    from path2_web.annotation import asked_feedback as AF
+    from path2_web.annotation.store import feedback_versions
+    from path2_web.config import with_annotation_dir
+    out = []
+    try:
+        found = AF.asked({**q, "pattern": a.pattern},
+                         feedback_versions(cfg if a.annotation_dir is None else with_annotation_dir(cfg, a.annotation_dir)))
+    except (ValueError, OSError) as e:
+        out.append(f"问到哪几条反馈认不出（标注读不出：{e}）")
+    else:
+        if found:
+            out.append("问到的反馈（他改了哪条，题上会标给他看）：" + "、".join(
+                f"{fid} {v['symbol']} {v['start']}" for fid, v in found))
+        else:
+            out.append("没认出问的是他哪条反馈。冲着某条反馈问的：题干里写上股票、用「」照抄他的一截原话，他以后改了那条，题上才标得出来")
+        if len({v.get("note") for _fid, v in found}) > 1:
+            out.append("这几条他写的话不一样：说的不是同一个毛病，就分开各摆一道。并在一起的，选项管不到每一条，他改了其中一条整道题就答不了")
+    text = q.get("text") or ""
+    m = _POINTS_AHEAD.search(text)
+    if m and _CHART.search(text, m.end()) and not _CHART.search(f"{q.get('topic') or ''}\n{text[:m.start()]}"):
+        out.append(f"题干先说「{m.group()}」、后面才写是哪几个，他读到这里要猜：先列出来再指")
+    return out
+
+
+def _hold(a, q: dict, Q, cfg: dict) -> int:
     """不摆,把这道题写成稿交给事实核对(字段先核过,摆不下去的不写稿)。"""
     from path2_web.annotation import factcheck as FC
     reasons = Q.check(a.pattern, q)
@@ -270,6 +303,8 @@ def _hold(a, q: dict, Q) -> int:
         return 1
     h = FC.write_hold(Path(a.hold), "question", a.pattern, Q.checked_content(q))
     print(f"稿写好了：{a.hold}（指纹 {h.stamp}，还没摆：派核对员照稿核，核过再 --from 摆）")
+    for line in _asks_about(a, q, cfg):
+        print(f"- {line}")
     return 0
 
 
@@ -355,7 +390,7 @@ def main(argv=None) -> int:
                   "核过再 place <pattern> --from <稿> --factcheck <结果>")
             return 1
         if a.hold:
-            return _hold(a, q, Q)
+            return _hold(a, q, Q, cfg)
         try:
             made = Q.place(rounds, a.pattern, q, machine=machine_name(cfg))
         except Q.Refused as e:
