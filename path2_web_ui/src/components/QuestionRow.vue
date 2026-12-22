@@ -262,8 +262,6 @@ const TYPE_TIP: Record<Question['type'], Bi> = {
                  'escalation：改了两轮还在买的 feedback：还差在哪？'),
   deferral: bi('deferral: this place was put off to the next round twice; instead of a third time, you decide',
                'deferral：这一处已经两次挪到下一轮，不再挪第三次，请你定'),
-  fix: bi('fix: a change to the tool that would change what it does for you, or whose mistakes would not show: make it or not?',
-          'fix：一处工具修改会改变工具替你做的事，或改错了平时看不出：做不做？'),
   chat: bi('chat: asked in the conversation and not answered there', 'chat：会话里问过你、你没答的'),
   draft: bi('draft: annotation-round drafted a change to a 定义 from your words; it is written only after you approve',
             'draft：annotation-round 照你的原话起草了定义的改动；你点 approve 才写进定义'),

@@ -10,9 +10,6 @@
  * 第 1 步、ask / answer / revise 是第 2～4 步(StepNo,同后端);给用户看的只写名字,不写第几步。
  * 第几步由后端 GET /progress 只读投影(后端 path2_web/annotation/round_step.py:会话记了开轮就进第 2 步,记了「出题完」
  * 进第 3 步、记了「答题完」进第 4 步,交还回到第 1 步);后端没列的 pattern、没选 pattern,都是第 1 步。
- * 第 2 步开头会话曾把待合的工具修改说给他、等他回「好」(后台修停用后没有命令再写这个记号):这段时间后端带 waiting(会话记下的、在等他回话的那份
- * 说明),仍是第 2 步 ask,该谁换成 you,悬停与面板那一行换成该他在会话里回话(WAITING_TEXT);他回了话、会话往下走,
- * 回到该 skill。
  *
  * - 第几轮(round N):后端的 ordinal(旧流程走完的轮一起数;停在 look 时是即将开的那一轮)。后端没列的 pattern、没选
  *   pattern 一轮都没走过,按 1;列了却不带 ordinal(还没更新的后端)不显示。
@@ -23,7 +20,7 @@
  *   (FixItem);在维修窗口里等他看图、等他定的几条(tool_needs_you,排在它前面)取 fixes.waiting 与 fix_items.waiting,列在
  *   tool_needs_you 节。两个数不重叠,导航上为 0 都不显示,后端没带也当 0。数不出、读不出的毛病记录(fixes_problems)不显示。
  * - 每一步的悬停只一句:步名、该谁、做什么,点一下看完整说明;当前一步的悬停末尾接上后端报的读不出的记录、不止一轮
- *   开着。完整说明(做什么、做完怎么告诉会话,STEP_TEXT、WAITING_TEXT)与几种别的做法(OTHER_WAYS)在流程面板的
+ *   开着。完整说明(做什么、做完怎么告诉会话,STEP_TEXT)与几种别的做法(OTHER_WAYS)在流程面板的
  *   steps 节。
  * - 面板 numbers 节的数(flowNumbers)与 changed 的悬停(changedTip),见各自的说明。
  */
@@ -39,8 +36,6 @@ export interface PatternProgress {
   step: StepNo
   round: string | null
   last: 'asked' | 'answered' | 'revised' | null
-  /** 在等他回话的那份工具修改说明(第 2 步里该他);不在等为 null。旧后端没有这个字段,按不在等算。 */
-  waiting?: string | null
   /** 第几轮(从 1 数,旧流程走完的轮也算;停在第 1 步时是即将开的那一轮)。旧后端没有这个字段,不显示。 */
   ordinal?: number
   /** 流程面板里的数说的是哪一轮:有开着的轮就是它,没有是最后一个 round 文件,一个都没有为 null。旧后端没有,按 null。 */
@@ -93,15 +88,6 @@ export const STEP_TEXT: Record<StepNo, StepText> = {
                 '回到 look，刷新页面看新一版。这时你照常看图；没答的题照样能答，下一轮拿去改') },
 }
 
-/** 第 2 步里等他对待合的工具修改回话时(该他)。 */
-export const WAITING_TEXT: StepText = {
-  does: [bi('annotation-round has told you in the session where the tool fixes stand and is waiting for your reply '
-            + 'before it goes on asking.',
-            'annotation-round 在会话里说了工具修改的情况，等你回话再接着出题。')],
-  done: bi('reply "ok" in the session, or say which ones you do not want. Meanwhile you can look at the charts as usual',
-           '在会话里回「好」，或说哪条不要。这时你照常看图'),
-}
-
 /** 面板一行里 done 前面的那几个字。 */
 export const DONE_LABEL = bi(' When done: ', '做完：')
 
@@ -112,8 +98,6 @@ const STEP_BRIEF: Record<StepNo, Bi> = {
   3: bi('answer the questions on the questions page', '在 questions 页答题'),
   4: bi('annotation-round is revising', 'annotation-round 在改版'),
 }
-const WAITING_BRIEF = bi('annotation-round is waiting for your reply in the session about the tool fixes',
-                         'annotation-round 在会话里等你对工具修改回话')
 const CLICK_FOR_PANEL = bi('; click to see the whole description', '；点一下看完整说明')
 
 /** 几种别的做法与各适合什么情况(面板 steps 节末尾),分两行:在图上标的(下次开轮时读进去)、在会话里说的(当场就办,不等开轮)。 */
@@ -261,11 +245,6 @@ export interface ProgressRead {
 
 const NOTE = bi('Note: ', '注意：')
 
-/** 一步该谁:第 2 步在等他对工具修改回话(waiting)时该 you,其余照 STEPS。 */
-function whoOf(no: StepNo, waiting: boolean): StepWho {
-  return no === 2 && waiting ? 'you' : STEPS[no].who
-}
-
 /** 导航上的一步。 */
 export interface FlowStep {
   no: StepNo
@@ -296,24 +275,22 @@ export interface FlowNav {
 }
 
 /** 一步的悬停:一句话说步名、该谁、做什么,提示点一下看完整说明;notes 接在末尾(只给当前一步)。 */
-function stepTip(no: StepNo, waiting: boolean, notes: Bi[]): Bi {
-  const label = `${STEPS[no].name}(${whoOf(no, waiting)})`
+function stepTip(no: StepNo, notes: Bi[]): Bi {
+  const label = `${STEPS[no].name}(${STEPS[no].who})`
   const head = bi(`${label}: `, `${label}：`)
-  return biJoin([biJoin([head, no === 2 && waiting ? WAITING_BRIEF : STEP_BRIEF[no], CLICK_FOR_PANEL]), ...notes], '\n')
+  return biJoin([biJoin([head, STEP_BRIEF[no], CLICK_FOR_PANEL]), ...notes], '\n')
 }
 
 /** 导航:progress 是后端给当前 pattern 的那一项(后端没列、没选 pattern 为 undefined / null:第 1 步、第 1 轮),
- *  open 是它还没答的题数,fixes 是 /progress 顶层那一项(旧后端没有)。第 2 步在等他回话(waiting)时 ask 写 you、
- *  悬停与面板那一行换成等回话的说法。后端报了读不出的记录、不止一轮开着时,原因接在当前一步的悬停末尾。 */
+ *  open 是它还没答的题数,fixes 是 /progress 顶层那一项(旧后端没有)。后端报了读不出的记录、不止一轮开着时,原因接在当前一步的悬停末尾。 */
 export function flowNav(progress: PatternProgress | null | undefined, open: number,
                         fixes?: ToolFixes | null): FlowNav {
   const step: StepNo = progress?.step ?? 1
-  const waiting = step === 2 && !!progress?.waiting
   const notes = (progress?.problems_bi ?? []).map(p => biJoin([NOTE, p]))
   const steps = ([1, 2, 3, 4] as const).map(no => ({
-    no, name: STEPS[no].name, who: whoOf(no, waiting), current: no === step,
-    tip: stepTip(no, waiting, no === step ? notes : []),
-    text: no === 2 && waiting ? WAITING_TEXT : STEP_TEXT[no],
+    no, name: STEPS[no].name, who: STEPS[no].who, current: no === step,
+    tip: stepTip(no, no === step ? notes : []),
+    text: STEP_TEXT[no],
   }))
   const ordinal = progress ? (typeof progress.ordinal === 'number' ? progress.ordinal : null) : 1
   return { ordinal, inRound: step > 1, step, steps, open, noted: fixes?.fixing ?? 0, toolWaiting: fixes?.waiting ?? 0 }
@@ -348,7 +325,7 @@ export interface OtherRound {
 export function otherRounds(current: string | null, all: Record<string, PatternProgress>): OtherRound[] {
   return Object.keys(all).sort().filter(p => p !== current && all[p].step > 1).map(p => {
     const step = all[p].step
-    return { pattern: p, step, name: STEPS[step].name, who: whoOf(step, !!all[p].waiting) }
+    return { pattern: p, step, name: STEPS[step].name, who: STEPS[step].who }
   })
 }
 
