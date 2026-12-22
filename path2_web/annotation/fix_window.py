@@ -440,10 +440,14 @@ def before_opening(b: Board, pattern: str, *, repo: Callable[[], Path], transcri
     if held:
         one = [f"{e['held']}（写明现在存的是什么），照现在的开会改错。{_tool_now(b, e)}" for e in held]
         asked.append(f"有 {len(held)} 件要先弄好：{_listed(one)}。")
-        aside, swapped = [e["id"] for e in held if "aside" in e and not aside_why(e) and not b.done(e)], all(b.done(e) for e in held)
-        first = (f"先弄好再开（推荐）——{'' if swapped else '改好会叫你，'}弄完回来说「新一轮」"
-                 + (f" → 他选了就把先不修的交过去：{OPEN} {' '.join(aside)}" if aside else ""))
-        second = (f"直接开——照现在存的走 → {go}" if swapped else
+        todo = [e for e in held if not b.done(e)]
+        big = [e for e in todo if "tickets" in e]
+        # 没有人在做的,他选了先弄好就得有人去做:先不修的(他说过不急的也算)交过去,大件接着做
+        aside = [e["id"] for e in todo if "aside" in e and e not in big]
+        start = [f"{OPEN} {' '.join(aside)}"] * bool(aside) + [f"{DISPATCH} {e['id']}" for e in big if "aside" in e or e in b.halted]
+        called = f"改好会叫你{'（拆成票的大件要等一阵）' if big else ''}，" if todo else ""
+        first = f"先弄好再开（推荐）——{called}弄完回来说「新一轮」" + (f" → 他选了就跑：{'；'.join(start)}" if start else "")
+        second = (f"直接开——照现在存的走 → {go}" if not todo else
                   f"用绕法存好就开——存好回来说「新一轮」 → 他回来后对着标注逐条核 {'、'.join(e['id'] for e in held)}：都弄好了的，各跑一次 {BUG} "
                   f"update <编号> --held-done，再{go}；有没弄好的，{again}。没有绕法的，这一项写「直接开——照现在存的走」 → {go}")
     if look:

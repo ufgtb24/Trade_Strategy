@@ -11,6 +11,7 @@ import importlib.util
 import json
 import multiprocessing
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -471,15 +472,22 @@ def test_cli_said_hands_it_over_and_prints_the_line_for_him(tmp_path, repo, caps
 
 
 def test_cli_said_ask_only_keeps_it_until_he_answers(tmp_path, repo, capsys, monkeypatch):
-    """他是在问、查出来是工具的毛病:存成先不修、不交,打印要问他的那一句和他应了跑什么。"""
+    """他是在问、查出来是工具的毛病:存成先不修、不交,打印要问他的那一句、他应了跑什么、他说不急跑什么。"""
     cli, rounds = _cli(), tb.rounds_dir_of(repo)
+    base = ["--rounds-dir", str(rounds), "--repo", str(repo)]
     monkeypatch.setattr(fix_launch, "deliver", lambda *a, **kw: pytest.fail("问句不该交过去"))
-    assert cli.main(["said", "--rounds-dir", str(rounds), "--repo", str(repo), "--round", "r", "--step", "s", "--quote",
-                     "为什么拨不到 1-31", "--ask"]) == 0
+    assert cli.main(["said", *base, "--round", "r", "--step", "s", "--quote", "为什么拨不到 1-31", "--ask"]) == 0
     out = capsys.readouterr().out
     [e] = tb.read(rounds).entries
     assert e["aside"] and "📝" not in out
     assert f"\n这是工具的毛病。**要修吗？** 你回了我才修；" in out and f"他应了：{fix_window.OPEN} {e['id']}\n" in out
+
+    def told() -> str:
+        return fix_window.handback_line(fix_window.look(rounds, lambda: repo, "pc", {}))
+    assert "等你回：「" in told()
+    note = re.search(f'他说不急：.* update {e["id"]} --aside --note "(.+)"', out)[1]         # 他答过了:不再说成在等他回
+    assert cli.main(["update", *base, e["id"], "--aside", "--note", note]) == 0
+    assert "先放着：「" in told() and "（你说过不急）；要接着弄就说一声。" in told() and "等你回" not in told()
 
 
 def test_cli_said_in_the_window_itself_and_stopping_it(tmp_path, repo, capsys, monkeypatch):
