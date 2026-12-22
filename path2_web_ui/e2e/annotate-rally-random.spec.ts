@@ -216,8 +216,10 @@ test.describe('找图 · 左栏 rally / random 与左栏顶行', () => {
     const first = await opened(page)
     expect(pool).toContain(first.symbol)
     await expect(page.locator(`.symbol-title-bar [data-symbol="${first.symbol}"]`)).toBeVisible()
-    // 等图换成抽到的这段(回标注块时图上先是扫描里看的那只,整只股票)
-    await expect.poll(async () => (await visibleRange(page)).last, { timeout: 30_000 }).toBe(first.win!.end)
+    // 等图换成抽到的这段(回标注块时图上先是扫描里看的那只,整只股票):两头都对上才算换了——抽到的常有停在最后一天的,只看
+    // 尾巴时和整只股票那张分不开
+    await expect.poll(async () => { const r = await visibleRange(page); return [r.first, r.last] }, { timeout: 30_000 })
+      .toEqual([first.win!.start, first.win!.end])
     const v = await visibleRange(page)
     expect(v.n).toBeGreaterThan(0)
     expect(v.n).toBeLessThanOrEqual(RANDOM_BARS)
