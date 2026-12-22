@@ -260,6 +260,24 @@ describe('页头 · 流程面板', () => {
     expect(source.attributes('title')).toMatch(/^spotted：你没说它是毛病/)
   })
 
+  it('tool_noted 里问过他、他还没应的(aside):行首写 not_fixing,悬停写你说要修才修,仍算在条数里;节名的悬停写有几处', async () => {
+    const w = await mountIt(atLook, { fixes: { fixing: 2, waiting: 0 }, fix_items: {
+      fixing: [item('said', '日期拨不过去'), { ...item('said', '这个以后再说吧'), aside: true }], waiting: [] } })
+    const head = () => w.get('[data-testid="flow-noted"]').attributes('title')
+    expect(head()).toMatch(/not fixed yet\. not_fixing: 1, fixed only when you say so; nothing for you to do about the others now\. When/)
+    await w.get('[data-testid="flow-caret"]').trigger('click')
+    expect(fixRows(w)).toEqual([['said', '日期拨不过去'], ['not_fixing', '这个以后再说吧']])
+    expect(w.get('[data-testid="flow-noted-head"]').text()).toBe('tool_noted 2')
+    const words = () => w.findAll('[data-testid="flow-noted-item"] .key').map((x: any) => x.attributes('title'))
+    expect(words()[0]).toMatch(/^said: /)
+    expect(words()[1]).toMatch(/^not_fixing: nobody is fixing this one\. You were asked/)
+    setTipLang('zh')
+    await flushPromises()
+    expect(words()[1]).toBe('not_fixing：这处没在修。以前问过你要不要修，你还没说要；想修，在标注对话里说一声就去修')
+    expect(head()).toBe('tool_noted：记下、还没修好的标注工具毛病。not_fixing 的 1 处没在修，你说一声才修；别的现在不用你做什么。'
+                        + '又碰到哪里不对，在标注对话里直接说就行')
+  })
+
   it('tool_needs_you:在等他的单列一节,写 fixed / undecided,有哪种就写哪种要他做什么;悬停写原话;旧后端没带清单时只有条数,悬停只教直接说', async () => {
     const wait = (waits: string, text: string, quote: string | null, cost: string | null = null) => ({ ...item('said', text, cost), quote, waits })
     const w = await mountIt(atLook, { fixes: { fixing: 1, waiting: 2 }, fix_items: {

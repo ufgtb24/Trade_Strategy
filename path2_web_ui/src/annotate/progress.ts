@@ -136,7 +136,7 @@ export interface ToolFixes {
 /** 工具毛病的来源(后端 path2_web/annotation/tool_bugs.py 的 SOURCES)。 */
 export type FixSource = 'said' | 'moved_out' | 'spotted' | 'counted'
 
-/** 面板 tool_noted、tool_needs_you 两节列的一条工具毛病(形状见后端 tool_fixes.py 的 page_items)。 */
+/** 面板 tool_noted、tool_needs_you 两节列的一条工具毛病(形状见后端 fix_window.py 的 page_items)。 */
 export interface FixItem {
   source: FixSource
   /** 显示的那句:它说的事(多为他的原话) */
@@ -145,6 +145,8 @@ export interface FixItem {
   quote?: string | null
   /** 让他多花了什么;没写为 null */
   cost: string | null
+  /** 问过他要不要修、他还没应(或说了不急):没在修,他说要修才修。只有 fixing 里的会带;仍算在 tool_noted 的条数里 */
+  aside?: boolean
 }
 /** 等他做什么:look 改好了等他看图,answer 有不止一种改法等他定 */
 export type FixWaits = 'look' | 'answer'
@@ -172,10 +174,24 @@ export function fixItemTip(x: FixItem): Bi {
                  x.cost ? bi(`cost: ${x.cost}`, `代价：${x.cost}`) : bi('cost: not recorded', '代价：没记')])
 }
 
-/** tool_noted 的悬停(导航与面板 tool_noted 节共用)。 */
-export const NOTED_TIP = bi('tool_noted: problems of the annotation tool written down and not fixed yet; nothing for you to do '
-                            + 'about them now. When something else in the tool is wrong, just say so in the annotation session',
-                            'tool_noted：记下、还没修好的标注工具毛病，现在不用你做什么。又碰到哪里不对，在标注对话里直接说就行')
+/** 问过他、他还没应的(FixItem.aside)在行首写的词,代替来源:不标出来,会以为已经有人在修。 */
+export const ASIDE_WORD = 'not_fixing'
+export const ASIDE_TIP = bi('not_fixing: nobody is fixing this one. You were asked whether to fix it and have not said yes; to have it '
+                            + 'fixed, say so in the annotation session',
+                            'not_fixing：这处没在修。以前问过你要不要修，你还没说要；想修，在标注对话里说一声就去修')
+
+/** tool_noted 的悬停(导航与面板 tool_noted 节共用):里面有他说了才修的,写有几处。 */
+export function notedTip(items: readonly FixItem[]): Bi {
+  const aside = items.filter(x => x.aside).length
+  return biJoin([
+    bi('tool_noted: problems of the annotation tool written down and not fixed yet', 'tool_noted：记下、还没修好的标注工具毛病'),
+    aside ? bi(`. not_fixing: ${aside}, fixed only when you say so; nothing for you to do about the others now`,
+               `。not_fixing 的 ${aside} 处没在修，你说一声才修；别的现在不用你做什么`)
+          : bi('; nothing for you to do about them now', '，现在不用你做什么'),
+    bi('. When something else in the tool is wrong, just say so in the annotation session',
+       '。又碰到哪里不对，在标注对话里直接说就行'),
+  ])
+}
 
 /** 等他的两种在页面上写的词:look 写 fixed(改好了,等他看图),answer 写 undecided(等他定)。不照写后端的 look / answer:
  *  和流程的步名 look、answer 同字,会读成去看图、去 questions 页答题。 */

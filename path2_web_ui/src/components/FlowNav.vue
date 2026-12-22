@@ -29,7 +29,7 @@
               :title="tipText(waitingTip(prog.nav.toolWaiting, prog.fixItems.waiting))">
           <span class="key">tool_needs_you</span><span class="val">{{ prog.nav.toolWaiting }}</span>
         </span>
-        <span v-if="prog.nav.noted" class="grp" data-testid="flow-noted" :title="tipText(NOTED_TIP)">
+        <span v-if="prog.nav.noted" class="grp" data-testid="flow-noted" :title="tipText(notedTip(prog.fixItems.fixing))">
           <span class="key">tool_noted</span><span class="val">{{ prog.nav.noted }}</span>
         </span>
         <button type="button" class="caret" data-testid="flow-caret" :title="tipText(CARET_TIP)">▾</button>
@@ -82,7 +82,7 @@ import { useAnnotationStore } from '../stores/annotation'
 import { useFinderStore } from '../stores/finder'
 import { usePopoverStore } from '../stores/popovers'
 import { useProgressStore } from '../stores/progress'
-import { NOTED_TIP, roundLabel, roundLabelTip, waitingTip } from '../annotate/progress'
+import { notedTip, roundLabel, roundLabelTip, waitingTip } from '../annotate/progress'
 import { bi, biJoin, tipText, type Bi } from '../i18n/tipText'
 import FlowPanel from './FlowPanel.vue'
 import PatternPicker from './PatternPicker.vue'
