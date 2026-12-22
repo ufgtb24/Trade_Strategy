@@ -73,7 +73,7 @@ status_line 是给续跑的一行事实。他不碰 git。
   (他没见过、什么也没改)。
 - 修的运行前后真标注批次清单变了的那一批(Tainted,起修的运行比出来交给 brief):运行前就有的批次改了或没了,单列是
   哪几批(哪台机器、几点存的),这一批修改不合,要不要照运行前的样子恢复由他定(多出来的批次不算,起修的运行不报)。
-- 还没修完的(recorded、只修不了过一次的 unfixable 里这次没单说的、正在跑的运行里刚修好的):一句「上次记的 N 条
+- 还没修完的(recorded、只修不了过一次的 unfixable 里这次没单说、也没生效的,正在跑的运行里刚修好的):一句「上次记的 N 条
   还在修」,修好了下次开轮再说,这一轮照旧版走。
 - declined 的不在说明里(他自己说的);已生效的不再说。
 整段过内部词检查(path2_web/annotation/internal_words.py,pattern 名与 node 名放过);毛病编号、说明编号只出现在给
@@ -412,7 +412,7 @@ def standing(repo: Path, rounds_dir: Path, *, tainted: Iterable[Tainted] = (),
         listed = [x for x in listed if x.entry["id"] not in out_ids]
     new_tainted = [t for t in tainted if not set(t.batches) <= told_batches]
     mentioned = {x.entry["id"] for x in listed if x.kind == tool_bugs.UNFIXABLE}
-    still += [e for e in tool_bugs.open_entries(entries.values()) if e["id"] not in mentioned]
+    still += [e for e in tool_bugs.open_entries(entries.values()) if e["id"] not in mentioned | effective]
     return Standing(listed=listed, unclean=unclean, commits=commits, tainted=new_tainted,
                     still=sorted(still, key=_order), notes=lines, unreadable=bugs.unreadable)
 

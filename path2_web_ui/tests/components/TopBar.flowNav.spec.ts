@@ -154,7 +154,7 @@ describe('页头 · 流程导航', () => {
     expect(noted.attributes('title')).toMatch(/^tool_noted: problems of the annotation tool written down/)
     setTipLang('zh')
     await flushPromises()
-    expect(noted.attributes('title')).toBe('tool_noted：记下、还没处理的标注工具毛病。没有在改，也不等你做什么；想改时另开一个会话打 /annotation-fix')
+    expect(noted.attributes('title')).toBe('tool_noted：记下、还没修好的标注工具毛病。想改就在标注对话里说「修」，或另开一个会话打 /annotation-fix')
     setTipLang('en')
     setActivePinia(createPinia())
     const w2 = await mountIt({ p: progress(1) }, 'p', { fixes: { fixing: 0, to_merge: 3 },

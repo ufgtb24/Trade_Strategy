@@ -120,12 +120,13 @@ export const OTHER_WAYS = bi(
   'At any time: you see a problem the skill did not ask about → write feedback on the chart yourself; the app does not '
   + 'buy where you think it should → place a positive sample. They are read in when the next round starts.\n'
   + 'In the session: you disagree with a day the skill judged → say so to change it; the tool or the skill gets in your '
-  + 'way → say so and it is written down. To have the tool changed, type /annotation-fix in another session.',
+  + 'way → say so and it is written down. To have the tool changed, say "fix it" there, or type /annotation-fix in another '
+  + 'session.',
   '任何时候都能做：skill 没问到的毛病你看见了 → 自己在图上写 feedback；app 没买、你觉得该买 → 放 positive sample。'
   + '下次开轮时读进去。\n'
-  + '在会话里说：skill 判的某天你不同意 → 说一句改掉；工具或 skill 不顺手 → 说一声，会记下。想改工具时另开一个会话打 /annotation-fix。')
+  + '在会话里说：skill 判的某天你不同意 → 说一句改掉；工具或 skill 不顺手 → 说一声，会记下；想改就说「修」，或另开一个会话打 /annotation-fix。')
 
-/** /progress 顶层 fixes:fixing 是记下、还没处理的条数(页面上写 tool_noted)。 */
+/** /progress 顶层 fixes:fixing 是记下、还没修好的条数(页面上写 tool_noted)。 */
 export interface ToolFixes {
   fixing: number
 }
@@ -163,9 +164,9 @@ export function fixItemTip(x: FixItem): Bi {
 }
 
 /** tool_noted 的悬停(导航与面板 tool_noted 节共用)。 */
-export const NOTED_TIP = bi('tool_noted: problems of the annotation tool written down and not handled yet. Nothing is being '
-                            + 'changed and nothing waits for you; to have them changed, type /annotation-fix in another session',
-                            'tool_noted：记下、还没处理的标注工具毛病。没有在改，也不等你做什么；想改时另开一个会话打 /annotation-fix')
+export const NOTED_TIP = bi('tool_noted: problems of the annotation tool written down and not fixed yet. To have one changed, '
+                            + 'say "fix it" in the annotation session, or type /annotation-fix in another session',
+                            'tool_noted：记下、还没修好的标注工具毛病。想改就在标注对话里说「修」，或另开一个会话打 /annotation-fix')
 
 /** 后端 GET /progress 的整份(形状见后端 api.py 的 progress_read);旧后端没有 fixes。 */
 export interface ProgressRead {

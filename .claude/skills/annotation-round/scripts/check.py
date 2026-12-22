@@ -84,16 +84,17 @@ def _print_outcome(name: str, out) -> int:
 
 
 def _noted(R: Path) -> int:
-    """这一轮照他说的记下、还没撤也没处理的工具毛病几条(毛病记录在 round 文件所在的轮次目录里)。"""
+    """照他说的记下、还没修、也不在维修窗口里的工具毛病几条,不管哪一轮记的(毛病记录在 round 文件所在的轮次目录里)。"""
+    from path2_web.annotation import fix_window as F
     from path2_web.annotation import tool_bugs as tb
-    R = R.resolve()
-    return sum(e["source"] == tb.SAID and e["status"] == tb.RECORDED and e["round"] == f"{R.parent.name}/{R.stem}"
-               for e in tb.read(R.parent.parent).entries)
+    from path2_web.config import load_config, machine_name
+    b = F.look(R.resolve().parent.parent, lambda: tb.main_checkout(_root()), machine_name(load_config()))
+    return sum(e["source"] == tb.SAID and b.state(e) in (None, F.CLOSED) for e in b.left)
 
 
 def _print_handback(out, noted: int = 0, own=None) -> int:
-    """交还前的检查的打印:拦下的(own 是自查那几项,没过的排在前面)、要做的、交还那几句里的数、存没存下;noted 是这一轮
-    替他记下的工具毛病几条。"""
+    """交还前的检查的打印:拦下的(own 是自查那几项,没过的排在前面)、要做的、交还那几句里的数、存没存下;noted 是
+    替他记着、还没修的工具毛病几条(_noted)。"""
     n = out.numbers
     problems = [*(own.problems if own is not None else ()), *out.problems]
     if out.closed:
@@ -122,8 +123,9 @@ def _print_handback(out, noted: int = 0, own=None) -> int:
             for c in caps) or "没有"))
         print(f"- 这一轮挪出去 {n['moved_out']} 处")
         if noted:
-            print(f"- 这一轮替他记下工具的事 {noted} 处：「现在要你做的」前面加一句「工具的事记下 {noted} 处，想改时另开一个对话"
-                  "打 `/annotation-fix`」")
+            from path2_web.annotation.fix_window import OPEN
+            print(f"- 替他记着、还没修的工具的事 {noted} 处：「现在要你做的」前面加一句「工具的事还记着 {noted} 处，现在改正好赶上"
+                  f"下一轮。想改，就回『修』：另开的窗口先讲给你听，你点头才动手」。他回「修」：{OPEN}（不带编号）")
         from path2_web.annotation import skill_days
         rows = n.get("skill_days") or []
         print("- skill 判的逐天（这一版还在买、他没亲口改过的）：" + ("没有" if not rows else ""))

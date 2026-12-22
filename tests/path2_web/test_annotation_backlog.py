@@ -693,15 +693,18 @@ def test_handback_printout(capsys):
     assert "工具的事" not in out                                    # 没替他记下过就不提
     assert cmd._print_handback(B.Outcome(numbers=nums, saved=Path("x.handback.md")), noted=2) == 0
     out = capsys.readouterr().out
-    assert "first-reader" not in out and "工具的事记下 2 处，想改时另开一个对话打 `/annotation-fix`" in out
+    assert "first-reader" not in out and "「工具的事还记着 2 处，现在改正好赶上下一轮。想改，就回『修』：另开的窗口先讲给你听，" in out
+    assert "window.py open（不带编号）" in out
 
 
-def test_handback_counts_only_what_he_said_this_round(tmp_path):
-    """交还时说的「工具的事记下几处」:只数这一轮照他说的记下、还没撤的;别的轮、两轮之间、脚本数出来的、他说「不算」
-    的都不算。"""
+def test_handback_counts_what_he_said_and_is_not_fixed_yet(tmp_path, monkeypatch):
+    """交还时说的「工具的事还记着几处」:数他说的、还没修的,哪一轮记的都算;脚本数出来的、他说「不算」的、正在维修窗口里
+    的不算。"""
     from importlib import util
 
+    from path2_web.annotation import fix_window
     from path2_web.annotation import tool_bugs as tb
+    from path2_web.config import load_config, machine_name
     spec = util.spec_from_file_location("_ars_check_noted", Path(__file__).resolve().parents[2]
                                         / ".claude/skills/annotation-round/scripts/check.py")
     cmd = util.module_from_spec(spec)
@@ -714,7 +717,12 @@ def test_handback_counts_only_what_he_said_this_round(tmp_path):
     assert cmd._noted(R) == 0
     said("p/2026-12-19-1", "这题看不懂")
     undone = said("p/2026-12-19-1", "只是问问")
-    said("p/2026-12-18-1", "上一轮的")
+    doing = said("p/2026-12-18-1", "上一轮的")
     tb.record_counted(tmp_path, rnd="p/2026-12-19-1", step="第 2 步", place="k", text="没答的题涨了", machine="pc")
     tb.update(tmp_path, undone["id"], machine="pc", status=tb.UNFOUNDED, note="他说不算")
-    assert cmd._noted(R) == 1
+    assert cmd._noted(R) == 2
+    monkeypatch.setattr(fix_window, "agents", lambda: {"s-1": [{"status": "busy"}]})
+    machine = machine_name(load_config())
+    for session, n in (("s-1", 1), ("s-gone", 2)):                 # 窗口开着的不数,关了的照数
+        tb.put(tmp_path, [doing["id"]], window={"session": session, "machine": machine, "at": "2026-12-19T00:00:00.000Z"})
+        assert cmd._noted(R) == n

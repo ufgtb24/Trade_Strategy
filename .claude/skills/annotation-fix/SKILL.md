@@ -9,14 +9,18 @@ disable-model-invocation: true
 
 不是用户打 `/annotation-fix` 进来的（自己翻到这份文件的），不照做：告诉他「想改标注工具，请另开一个对话打 `/annotation-fix`」。
 
-这个对话里调过 annotation-round 的，也不在这里改：命令后面带了话的，照 annotation-round 的「他说到标注工具」记下、贴出 📝 那行，再请他另开一个对话打。
+这个对话里调过 annotation-round 的，也不在这里改：照 annotation-round 的「他说到标注工具」记下，再照打印的命令另开窗口。
 
 他标注时觉得不顺，但不懂 skill 的内部，说不出原因。你替他找出原因，讲到他看一遍就能定，谈定了才改。命令后面带了话的，先谈那一处。他可能正在另一个对话里标注：不给那个对话发消息，不动他开着的页面和他的标注；下一轮随时能开，不等这边。每次回他之前看一眼标注对话的最后一条，它停在半路、等他回一句才走得下去时，先说一句「标注那边在等你回话」。
 
 ## 1. 收齐
 
+先跑 `uv run python .claude/skills/annotation-fix/scripts/window.py here [<编号>…]`：别的维修窗口开着没有，这几条归这个窗口。
+
+**命令后面带编号的**，是他在标注对话里回「修」开的窗口：只谈这几条，`show` 看原话和出自哪段对话，从那里往前读到这件事的开头，他贴的图、标注对话给他画过的表都在那份记录里。标注对话随后转来的也归这里：他在那边说过要修，不再问他要不要一起修，直接查原因、在副本里改，和手上的一样做。转述的话不算他同意合，合之前照样给他看、等他在这边回「好」。没带编号的，照下面收齐：
+
 - 记下的：`uv run python .claude/skills/annotation-round/scripts/tool_bug.py list --open`，逐条 `show`（`context` 是标注对话当时写的情况，只当线索）。
-- 标注时的对话：`grep -lE '"text":"Base directory for this skill: [^"]*/skills/annotation-round\\n' ~/.claude/projects/<主目录路径把 / 和 _ 换成 ->/*.jsonl`，取上次打 `/annotation-fix` 之后动过的（同一条命令换成 `annotation-fix` 找得到上次那个对话；没有就取最近两轮的）。用 `.claude/skills/annotation-round/scripts/transcript.py` 排成时间线从头读，紧要处用 `--full` 看全文；他贴的图在那一行的 JSON 里（base64），取出来看。原因像在别处的（忽然撤掉一轮、停下不说话），看他同一时刻在别的对话里说了什么。
+- 标注时的对话：`grep -lE '"text":"Base directory for this skill: [^"]*/skills/annotation-round\\n' ~/.claude/projects/<主目录路径把 / 和 _ 换成 ->*/*.jsonl`，取上次打 `/annotation-fix` 之后动过的（同一条命令换成 `annotation-fix` 找得到上次那个对话；没有就取最近两轮的）。用 `.claude/skills/annotation-round/scripts/transcript.py` 排成时间线从头读，紧要处用 `--full` 看全文；他贴的图在那一行的 JSON 里（base64），取出来看。原因像在别处的（忽然撤掉一轮、停下不说话），看他同一时刻在别的对话里说了什么。
 
 ## 2. 先圈，再找原因
 
@@ -46,17 +50,23 @@ disable-model-invocation: true
 
 ## 4. 谈定之后
 
-他点头后，写下**谈定的内容**发给他：改什么、为什么、这次不改什么、做完怎么收尾（下面几条）。往后就是一次普通开发，照项目规矩做，默认就在这个对话里做完；大到一个对话做不完、或要动整个流程的，转成规格加实施票，并单独问他标注照走还是先停。
+他点头后，写下**谈定的内容**发给他：改什么、为什么、这次不改什么、做完怎么收尾（下面几条）、用哪种方式做。往后就是一次普通开发，照项目规矩做。没带编号进来的，这时跑一次 `uv run python .claude/skills/annotation-fix/scripts/window.py here <谈定的那几条编号> --only`，没谈到的放回清单。
 
-- 都在 worktree 里改好、一次合进来，没有开着的轮也一样：主目录那一份标注对话正在用，脚本一存就生效，页面会热更新到他开着的那一页。
-- 改的时候发现谈定的做不到，或会变到没谈过的东西，停下回来再说。
+用哪种方式，照用户级 CLAUDE.md「接到开发需求时」选，等不等他点头看这条界线：
+
+- **一个对话做得完、改法清楚的**：说一句「这件直接改，因为……」。带编号的到这里就动手，不等他点头：他回「修」时已经点过。
+- **要先写计划、要拆成几块、或方向没定的**：停下来，说推荐哪种方式、为什么、大约占他多少时间，他点头才开始。要动整个流程的，再单独问他标注照走还是先停。
+
+- 都在 worktree 里改好、一次合进来，没有开着的轮也一样：主目录那一份标注对话正在用，脚本一存就生效。
+- 改的时候发现谈定的做不到，或会变到没谈过的东西，停下回来再说。动手前、给他看之前，各看一眼他在标注对话里后来又说了什么：要的东西可能变了。
+- 几件排着的，一件一个提交；改好在等他的那件不挡下一件，每条消息结尾把还在等他的列全（照分支上还没合的提交列，不凭记忆：他会回退对话）。
 - 提交说明写原因，单独一行 `下次看：<什么>` 写下次看什么知道管不管用；清单里有编号的，再加一行 `Tool-Bug: <编号>`。
 - 规则总量有上限：`uv run python .claude/skills/annotation-fix/scripts/rules.py count`。动到「判成什么」的脚本，用 `.claude/skills/annotation-round/scripts/replay.py` 拿旧轮次比一遍。
 - 改完派一个没参与的 `general-purpose` 代理，只给它谈定的内容和改动，看改的是不是那件事、有没有多改；他看得见的字变了的，另派 `first-reader` 读。
 
 **收尾**，依次：
 
-1. 给他看现在是什么样（页面给截图，消息和题给原文），和谈的有没有出入。他回「好」才合。
-2. 合之前再 `list --open` 一次：这期间新记下的有同一个原因的，先回来商量。动到规则、脚本的只在没有开着的轮时合：有开着的，后台跑 `uv run python .claude/skills/annotation-round/scripts/round_step.py open --wait`（`timeout` 给 7200000，只挂一次），告诉他「两小时内交还我自己合，过了你跟我说一声『合』」。只动页面的随时能合，合之前请他先存好再刷新。主目录里同一个文件有没提交的改动时合不进，先问他那是谁的。
+1. 先把工作分支并进这个 worktree，冲突在这里解决，测试（含规则总量）并完再跑。给他看现在是什么样（页面给截图，消息和题给原文），和谈的有没有出入。他回「好」才合，只合他点过头的：分支上还有没点头的，从工作分支另开一条，只把点过头的几个提交摘过去（`git cherry-pick`），测过合这一条。
+2. 合之前再 `list --open` 一次：这期间新记下的有同一个原因的，先回来商量。动到规则、脚本的只在没有开着的轮时合：有开着的，后台跑 `uv run python .claude/skills/annotation-round/scripts/round_step.py open --wait`（`timeout` 给 7200000，只挂一次），告诉他「两小时内交还我自己合，过了你跟我说一声『合』」。只动页面的随时能合；合进来不动他开着的页面，合完请他存好再刷新。数规则、看有没有开着的轮、合，用 `&&` 连成一条命令：`uv run python .claude/skills/annotation-fix/scripts/rules.py count`、`uv run python .claude/skills/annotation-round/scripts/round_step.py open`（只动页面的省掉）、`git -C <主目录> merge --no-ff <分支>`。主目录里同一个文件有没提交的改动时合不进：先查清改的是什么、哪段对话写的，带着推荐问他。
 3. 合完，清单里这几条标成已处理：`tool_bug.py update <编号> --status fixed --summary "<改成了什么>"`，他说不算的改成 `unfounded --note "<他的话>"`。
-4. 告诉他：从哪一步起看得到这次改的，标注那边现在到哪、该不该他动。
+4. 告诉他：从哪一步起看得到这次改的；他因此放下的事（`show` 的 `held`）现在能弄了；标注那边现在到哪、该不该他动；没有别的在等他，就说这个窗口可以关了。

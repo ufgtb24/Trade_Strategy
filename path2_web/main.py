@@ -15,6 +15,9 @@ if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))     # 子进程 import path2_apps/path2_web
 
 
+# 改了哪些目录里的 .py 才自动重启。不盯整个仓库:.claude/worktrees/ 里有别的会话在改的代码副本,每动一个文件这个后端就
+# 重启一次
+_RELOAD_DIRS = [str(REPO / d) for d in ("path2", "path2_apps", "path2_web")]
 _OUTPUTS_ROOT = str(REPO / "outputs" / "path2_web")     # 锚到 repo root,避免受启动 CWD 影响
 
 
@@ -42,7 +45,7 @@ def main() -> None:
     RELOAD = not DEBUG_MODE
     # ================================
     uvicorn.run("path2_web.main:make_app", factory=True,
-                host=HOST, port=PORT, reload=RELOAD)
+                host=HOST, port=PORT, reload=RELOAD, reload_dirs=_RELOAD_DIRS if RELOAD else None)
 
 
 if __name__ == "__main__":

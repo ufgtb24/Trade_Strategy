@@ -47,6 +47,9 @@ def _mp() -> Path:
 
 
 OLD_FORMAT = "path2_web.revision_round/1"
+# 新开一轮的结论里最前面那段(pattern 名 p):只打了命令、没说开轮的不开
+OPEN_FIRST = ("他说了开轮才往下做；只打了命令、没说要做什么的，不开：告诉他现在到哪、还有几道题没答(questions.py open p)，"
+              "想开就说「新一轮」。开的话先记开轮(round_step.py opened p)")
 
 
 def _round(env, name, *, done=False, at=None, old=False) -> Path:
@@ -347,7 +350,7 @@ def test_opening_rule11_new_round(env):
     env.app.buys = {"AAA": _buys({D[9]: [D[10]]})}
     R = _round(env, "2026-11-18-1.json", done=True)
     op = _open(env)
-    assert op.conclusion == ("新开一轮：先记开轮(round_step.py opened p),记下对话里还没记的话,再定格"
+    assert op.conclusion == (f"新开一轮：{OPEN_FIRST},记下对话里还没记的话,再定格"
                              f"(freeze.py p {env.round('p/2026-11-18-2.json')});定格后挑图时看你没标过的股票"
                              "(pool_sample.py p;这一版还没抽)") and R.is_file()
     ver = json.loads(R.read_text(encoding="utf-8"))["app_ver"]          # 抽过的:旧抽样文件里他答过几个照报
@@ -370,16 +373,16 @@ def test_opening_pending_cut_change_opens_a_cut_only_round(env):
         {"where": "bo.todo", "from": ["s-pc-1"], "state": "pending 2026-11-18 待办"},
         {"where": "bo.cut", "from": ["s-pc-1"], "state": "from_choice 2026-11-18 切法题：用户定为改切法；2026-11-19 第 4 轮实施"}]})
     _round(env, "2026-11-18-1.json", done=True)
-    assert _open(env).conclusion.startswith("新开一轮：先记开轮")
+    assert _open(env).conclusion.startswith(f"新开一轮：{OPEN_FIRST}")
     env.write_mapping(session={"conditions": [
         {"where": "bo.cut", "from": ["s-pc-1"], "state": "pending 2026-11-18 切法题：用户定为改切法，下一轮只改切法"}]})
     noted = {"where": "bo.cut", "from": ["s-pc-1"], "state": "noted 2026-11-18 两轮之间用户定：「这一段算到 01-13」"}
     env.write_mapping(session={"conditions": [noted]})                    # 口头给某一处的切法记 noted:不锁
-    assert _open(env).conclusion.startswith("新开一轮：先记开轮")
+    assert _open(env).conclusion.startswith(f"新开一轮：{OPEN_FIRST}")
     env.write_mapping(session={"conditions": [
         {"where": "bo.cut", "from": ["s-pc-1"], "state": "pending 2026-11-18 切法题：用户定为改切法，下一轮只改切法"}]})
     op = _open(env)
-    assert op.conclusion == ("新开一轮（只改切法）：先记开轮(round_step.py opened p),记下对话里还没记的话,"
+    assert op.conclusion == (f"新开一轮（只改切法）：{OPEN_FIRST},记下对话里还没记的话,"
                              f"再定格(freeze.py p {env.round('p/2026-11-18-2.json')} --single-task cut),不挑图,"
                              "照 references/other-rounds.md「只做一件事的一轮」只改切法")
     assert "账本里有待实施的改切法：待办 t-1" in op.basis
@@ -508,7 +511,7 @@ def test_freeze_clears_the_opening_mark(env):
     rounds = env.round("x").parent
     round_step.mark_opened(rounds, "p", machine="pc")
     op = _open(env)
-    assert op.conclusion.startswith("新开一轮：先记开轮(round_step.py opened p)")
+    assert op.conclusion.startswith("新开一轮：先记开轮(round_step.py opened p)")      # 开过了:不再写「他说了开轮才往下」
     assert any(b.startswith("开轮已记(") and b.endswith("记过的话不重做") for b in op.basis)
     _round(env, "2026-11-18-1.json")
     assert not (rounds / "p" / round_step.OPENED_FILE).exists()
