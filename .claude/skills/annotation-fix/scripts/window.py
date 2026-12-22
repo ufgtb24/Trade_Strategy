@@ -254,6 +254,8 @@ def _here(a, main: Path, rounds: Path, machine: str) -> int:
             print(f"  他因此放下的事：{e['held']}")
         if said_in := F.transcript_of(e.get("session")):
             print(f"  出自对话记录：{said_in}")
+    if any(F.waits(e) in (tb.LOOK, tb.ANSWER) for e in mine) and all(F.waits(e) for e in mine):
+        print("手上只剩等他的了：后台也没有测试、代理在跑，就用选择框问他（说明第 4 节末尾「怎么问他」）")
     for line in F.resume_lines(b):
         print(line)
     print(f"这个窗口的副本 {len(copies)} 份（都在副本里改，不在主目录里改）：")
