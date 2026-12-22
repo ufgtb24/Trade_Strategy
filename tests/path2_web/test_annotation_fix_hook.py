@@ -84,7 +84,8 @@ def test_it_says_what_is_waiting_for_him(main, tmp_path):
 
 @pytest.mark.parametrize("live", [{}, {"s_fix": "idle"}, {"s_fix": "busy"}, {"s_fix": "waiting"}])
 @pytest.mark.parametrize("beside, files", [(None, []), ("look", []), ("ok", []), ("ok", ["2026-12-19-1.json"]), (
-    "ok", ["2026-12-19-1.json", "2026-12-19-1.handback.md"]), ("ok", ["opened.yaml"])])
+    "ok, 动到页面以外", ["2026-12-19-1.json"]), ("ok, 动到页面以外", ["opened.yaml"]), (
+    "ok, 动到页面以外", ["2026-12-19-1.json", "2026-12-19-1.handback.md"])])
 def test_what_counts_as_dropped_is_the_same_as_on_the_board(main, tmp_path, live, beside, files):
     """断了的:和 fix_window.py 的 Board.loose 逐条对上(没归过、归了的窗口关了、停住了;先不修的、在另一台的、修好了的、他点过头在等交还的不算)。"""
     rounds = tb.rounds_dir_of(main)
@@ -94,7 +95,8 @@ def test_what_counts_as_dropped_is_the_same_as_on_the_board(main, tmp_path, live
     _said(main, "没归过")
     _said(main, "归了", machine="pc")
     _said(main, "在另一台", machine="upc")
-    _said(main, "同一个窗口里的另一件", **({"waits": beside} if beside else {"machine": "pc"}))
+    waits, _, beyond = (beside or "").partition(", ")
+    _said(main, "同一个窗口里的另一件", machine="pc", **({"waits": waits} if waits else {}), **({"beyond": True} if beyond else {}))
     tb.put_aside(rounds, _said(main, "不急的"))
     tb.update(rounds, _said(main, "标成修好的"), machine="pc", status=tb.FIXED)
     _git(main, "commit", "-q", "--allow-empty", "-m", "修", "-m", tb.trailer_line(_said(main, "合进来的")))

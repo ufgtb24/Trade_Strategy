@@ -57,7 +57,7 @@ def lines(main: Path, me: str) -> list:
     in_round = any(f for f in main.glob("outputs/annotation_rounds/[!_.]*/*") if f.name == "opened.yaml"
                    or re.fullmatch(r"\d{4}-\d{2}-\d{2}-\d+\.json", f.name)
                    and not any(f.with_name(f.stem + x).exists() for x in (".handback.md", ".report.md")))
-    asking = {w["session"] for _, w in windows if w.get("waits") in ("look", "answer", "ok" if in_round else "look")}
+    asking = {w["session"] for _, w in windows if w.get("waits") in ("look", "answer") or in_round and w.get("beyond")}
 
     def loose(w: dict) -> bool:
         if w and w["machine"] != here:

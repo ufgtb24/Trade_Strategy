@@ -5,11 +5,11 @@
   那一条的 window 字段(tool_bugs.py),按对话编号认:关了再重开,进程号、收信地址都变,编号不变。活没活、在不在忙,每次现查;
   别的机器上的查不到,只报机器和时刻。
 
-Board(look):清单命令、开轮、交还、改工具前跑的 open、开窗的脚本,都从这一份取,免得各认各的。
+Board(look):清单命令、开轮、交还、改工具前跑的 open、开窗的脚本、页头的两个数(page_items),都从这一份取,免得各认各的。
 - left 还没修的:没修完(tool_bugs.open_entries),这台的代码里也没有带它编号的提交。
 - done(e) 几时修好的:带编号的提交合进了这台,或状态已标成修好(在哪台标的都算)。
 - loose 断了的:他要修(他说的,没有 aside)、还没修好、又没有人在做——不在活着的窗口手上,或那个窗口停住了:没在忙,手上也没有
-  一件在等他(waits 为 look、answer),也不是在等开着的那一轮交还(waits 为 ok)。.claude/hooks/fix_waiting.py 只能用标准库,照抄
+  一件在等他(waits 为 look、answer),也不是在等开着的那一轮交还(waits 为 ok、那一批动到页面以外)。.claude/hooks/fix_waiting.py 只能用标准库,照抄
   了这几条认法:改了这里,那边一起改。
 
 开轮前停下来问他的只有两种(before_opening):他因为工具的毛病放下的事没弄好(held),和改好了在等他看的。记开轮的命令写记号之前
@@ -30,6 +30,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Iterable, Optional
 
+from path2_web.annotation import internal_words, verbatim
 from path2_web.annotation import tool_bugs as tb
 from path2_web.annotation.round_step import open_now
 
@@ -39,6 +40,8 @@ OPEN = "uv run python .claude/skills/annotation-fix/scripts/window.py open"
 BUG = f"uv run python {_ROUND}/scripts/tool_bug.py"
 STEP = f"uv run python {_ROUND}/scripts/round_step.py"
 WORKING, WAITING, STOPPED, CLOSED, ELSEWHERE = "working", "waiting", "stopped", "closed", "elsewhere"
+PAGE_DIR = "path2_web_ui/"                # 页面的代码与测试都在它下面:只动它的,开着轮也合得进
+PAGE_TESTS = ".test-suite-e2e"            # 页面测试的清单,随页面测试生成,也算页面的
 RECENT_DAYS = 14                          # 「刚修好的」列多少天内的(待验证)
 MAX_COMMITS, MAX_SAID = 10, 30            # 开轮前给会话核的提交、像漏记的话各最多几行(待验证)
 _TOOL_PATHS = ("path2_web_ui/src", "path2_web", _ROUND)
@@ -68,13 +71,14 @@ def agents() -> Optional[dict[str, list[dict]]]:
 @dataclass
 class Board:
     """清单与维修窗口现在的样子(模块说明)。fixed 是这台的代码里修好的 {编号: 那个提交的时刻};live 是这台上活着的
-    维修窗口 {对话编号: agents 的几行};in_round 是有没有开着的轮。"""
+    维修窗口 {对话编号: agents 的几行};in_round 是有没有开着的轮;unreadable 是读不出的毛病记录 [(文件名, 原因)]。"""
     machine: str
     entries: list[dict]
     left: list[dict]
     fixed: dict[str, str]
     live: dict[str, list[dict]]
-    in_round: bool = False
+    in_round: bool
+    unreadable: list[tuple[str, str]]
 
     def state(self, e: dict) -> Optional[str]:
         """归它的窗口现在怎样;没归过为 None。"""
@@ -89,7 +93,8 @@ class Board:
         now = {r.get("status") for r in rows}
         if "busy" in now:
             return WORKING
-        held_up = {waits(x) for x in self.left if owner(x) == w["session"]} & {tb.LOOK, tb.ANSWER, *([tb.OK] * self.in_round)}
+        held_up = any(waits(x) in (tb.LOOK, tb.ANSWER) or self.in_round and x["window"].get("beyond")
+                      for x in self.left if owner(x) == w["session"])
         return WAITING if held_up or "waiting" in now else STOPPED               # waiting:开着选择框
 
     def done(self, e: dict) -> str:
@@ -125,14 +130,15 @@ def is_window(entries: Iterable[dict], session: Optional[str]) -> bool:
 def look(rounds_dir: Path, repo: Callable[[], Path], machine: str, running: Optional[dict] = None) -> Board:
     """现在的 Board。repo 给认生效看的仓库(主目录),清单空着时不问。running 是现在活着的对话(agents 的结果),不给就自己查:
     没有哪条归过这台的窗口时不查,没查成当成一个都没开——只读的打印照常;要据此开窗、认领的,先查好再给。"""
-    entries = tb.read(rounds_dir).entries
+    reading = tb.read(rounds_dir)
+    entries = reading.entries
     fixed = _fixed_at(repo(), {e["id"] for e in entries}) if entries else {}
     mine = {e["window"]["session"] for e in entries if e.get("window", {}).get("machine") == machine}
     if running is None:
         running = mine and agents() or {}
     live = {s: rows for s, rows in running.items() if s in mine}
     return Board(machine, entries, [e for e in tb.open_entries(entries) if e["id"] not in fixed], fixed, live,
-                 bool(open_now(rounds_dir)))
+                 bool(open_now(rounds_dir)), reading.unreadable)
 
 
 def _fixed_at(repo: Path, ids: set[str]) -> dict[str, str]:
@@ -211,6 +217,32 @@ def repair_lines(b: Board) -> list[str]:
         return []
     return [f"清单里还没修的 {len(b.left)} 条：", *_rows(b, b.left),
             f"改的是其中哪条，提交说明里单独一行写 `{tb.TRAILER_KEY}: <编号>`，几条就写几行，合进来就自动算修好"]
+
+
+# ---------------------------------------------------------------- 给页面的
+
+def page_items(b: Board) -> dict:
+    """页头的两个数各是哪几条(GET /progress 顶层的 fix_items):{fixing: [...], waiting: [...]},先后照 b.left(他说的在前),一条只在
+    一边。一条是 {source, text, quote, cost},waiting 的另带 waits(look 改好了等他看图 / answer 有一处要他定):
+    - text:显示的那句。还在修的是它说的事(_told);在等他的是记的哪件事那一句(summary),没写时同还在修的;
+    - quote:text 是 summary 时,它说的事(悬停里给),否则 null;cost:让他多花了什么,记的时候没写为 null。
+    他的原话照字面;别的原本写给会话看,去掉里面的记录编号。毛病编号、对话记录的位置不给页面。"""
+    out: dict = {"fixing": [], "waiting": []}
+    for e in b.left:
+        told, asks = _told(e), waits(e) in (tb.LOOK, tb.ANSWER)
+        summary = (e["summary"] or "").strip() if asks else ""
+        out["waiting" if asks else "fixing"].append(
+            {"source": e["source"], "text": summary or told, "quote": told if summary else None,
+             "cost": internal_words.without_records(e["cost"] or "") or None, **({"waits": waits(e)} if asks else {})})
+    return out
+
+
+def _told(e: dict) -> str:
+    """这条毛病说的事:他说的、代理找的是他的原话(几段各一行;只引了报错时用 cost),挪出来的是为什么挪,数出来的是脚本写的说明。"""
+    if e["source"] in (tb.MOVED_OUT, tb.COUNTED):                   # 没挪的那种可以不带为什么挪,写它引的话
+        return internal_words.without_records(e["reason"] or "\n".join(q["text"] for q in e["quotes"]))
+    words = [q["text"].strip() for q in e["quotes"] if q["kind"] == verbatim.WORDS]
+    return "\n".join(words) or internal_words.without_records(e["cost"] or "")
 
 
 # ---------------------------------------------------------------- 开轮前问一次

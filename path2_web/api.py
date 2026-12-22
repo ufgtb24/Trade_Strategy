@@ -47,9 +47,8 @@ from path2_web.annotation import store as annotation_store
 from path2_web.annotation import questions as annotation_questions
 from path2_web.annotation import remarks as annotation_remarks
 from path2_web.annotation import round_step as annotation_round_step
-from path2_web.annotation import fix_run as annotation_fix_run
+from path2_web.annotation import fix_window as annotation_fix_window
 from path2_web.annotation import tool_bugs as annotation_tool_bugs
-from path2_web.annotation import tool_fixes as annotation_tool_fixes
 from path2_web.annotation import ledger as annotation_ledger
 from path2_web.annotation import standardized
 from path2_web.annotation.changes import pattern_changes
@@ -136,31 +135,29 @@ def _clamp_range(start: str, end: str) -> tuple[str, str]:
 
 
 def _main_checkout() -> Path:
-    """修好的工具修改合进哪个仓库、在哪认生效:本仓库的主目录(同 annotation-round 的 tool_fixes.py 命令行外壳)。"""
+    """工具的毛病在哪个仓库认修好没有:本仓库的主目录。"""
     return annotation_tool_bugs.main_checkout(Path(__file__).resolve().parent)
 
 
 def _page_changed() -> Optional[float]:
     """跑着的这份代码里前端源文件最新的修改时刻(秒);没有前端目录为 None。页面拿它认「载入以后换过新的」:用文件的修改时刻,不用
-    提交时刻——从另一台拉来的提交时刻是老的,普通对话里直接改的还没提交。"""
+    提交时刻——从另一台拉来的提交时刻是老的,普通对话里直接改的还没提交。目录也算:删掉一个文件只改它所在目录的时刻。"""
     src = Path(__file__).resolve().parents[1] / "path2_web_ui" / "src"
-    return max((f.stat().st_mtime for f in src.rglob("*") if f.is_file()), default=None)
+    return max(f.stat().st_mtime for f in (src, *src.rglob("*"))) if src.is_dir() else None
 
 
 def _tool_fix_counts(cfg: dict) -> dict:
-    """GET /progress 顶层修工具的两个数、各是哪几条(fix_items)与读不出的毛病记录(path2_web/annotation/tool_fixes.py 的
-    standing、page_items;只读,不取远端、不存说明记录、不记等回话、不补比修的运行)。认不出主目录、git 出错或跑不起来、机器名
-    不合格、读不了文件:两个数当作 0、清单为空,原因进 fixes_problems,不连累各 pattern 的步。"""
-    rounds = rounds_dir(cfg)
+    """GET /progress 顶层修工具的两个数、各是哪几条(fix_items)与读不出的毛病记录(path2_web/annotation/fix_window.py 的 look、
+    page_items;不查活着的对话)。认不出主目录、git 出错或跑不起来、机器名不合格、读不了文件:两个数当作 0、清单为空,原因进
+    fixes_problems,不连累各 pattern 的步。"""
     items: dict = {"fixing": [], "waiting": []}
     try:
-        s = annotation_tool_fixes.standing(_main_checkout(), rounds,
-                                           **annotation_fix_run.brief_inputs(rounds, machine_name(cfg)))
+        b = annotation_fix_window.look(rounds_dir(cfg), _main_checkout, machine_name(cfg), {})
     except (annotation_tool_bugs.NotInRepo, RuntimeError, ValueError, OSError) as e:
         problems = [bi(f"fixes: cannot be counted, shown as 0: {e}", f"fixes：数不出，当作 0：{e}")]
     else:
-        items = annotation_tool_fixes.page_items(s)
-        problems = [bi(f"{where}: {why}", f"{where}：{why}") for where, why in s.unreadable]
+        items = annotation_fix_window.page_items(b)
+        problems = [bi(f"{where}: {why}", f"{where}：{why}") for where, why in b.unreadable]
     return {"fixes": {k: len(v) for k, v in items.items()}, "fix_items": items,
             "fixes_problems": [p["zh"] for p in problems], "fixes_problems_bi": problems}
 
@@ -959,7 +956,7 @@ def build_router(*, registry, config_path, get_config, set_config,
 
         顶层另给修工具的两个数(毛病记录各 pattern 共用一份):fixes {fixing, waiting},fixing 是记下、还没修好的条数,waiting 是
         其中在维修窗口里等他看图、等他定一处的,两个数不重叠;fix_items {fixing: [...], waiting: [...]} 是各是哪几条,一条
-        {source, text, quote, cost},waiting 的另带 waits(look / answer)(形状见 tool_fixes.page_items);fixes_problems 是读不出的
+        {source, text, quote, cost},waiting 的另带 waits(look / answer)(形状见 fix_window.page_items);fixes_problems 是读不出的
         毛病记录「文件名：原因」(不计数),fixes_problems_bi 是同一条的悬停两版(写法同 /questions 的 problems_bi)。见 _tool_fix_counts。
         page_changed 是前端源文件最新的修改时刻(_page_changed)。"""
         cfg = get_config()
