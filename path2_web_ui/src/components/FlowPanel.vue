@@ -42,17 +42,24 @@
         numbers.earlier }}</span>
     </div>
 
+    <!-- 工具毛病的两节:在等他的,记下、还没修好的 -->
     <div class="tools" data-testid="flow-tools">
-      <template v-for="s in toolSecs" :key="s.key">
-        <div class="sec" :data-testid="`flow-${s.key}-head`" :title="tipText(s.tip)">tool_{{ s.key }}{{ s.todo ? '(you)' : '' }} {{ s.n }}</div>
-        <div v-if="s.todo && s.n" class="say todo" data-testid="flow-ready-todo">{{ tipText(s.todo) }}</div>
-        <table v-if="s.items.length" class="fixes" :data-testid="`flow-${s.key}-items`">
-          <tr v-for="(x, i) in s.items" :key="i" :data-testid="`flow-${s.key}-item`" :data-source="x.source">
-            <td class="key" :title="tipText(FIX_SOURCE_TIP[x.source])">{{ x.source }}</td>
-            <td><span class="word" :title="tipText(fixItemTip(x))">{{ x.text }}</span></td>
-          </tr>
-        </table>
-      </template>
+      <div class="sec" data-testid="flow-waiting-head"
+           :title="tipText(waitingTip(nav.toolWaiting, fixItems.waiting))">tool_waiting(you) {{ nav.toolWaiting }}</div>
+      <div v-for="k in waitsIn(fixItems.waiting)" :key="k" class="say" data-testid="flow-waiting-todo">{{ tipText(WAITS_TODO[k]) }}</div>
+      <table v-if="fixItems.waiting.length" class="fixes" data-testid="flow-waiting-items">
+        <tr v-for="(x, i) in fixItems.waiting" :key="i" data-testid="flow-waiting-item" :data-waits="x.waits">
+          <td class="key" :title="tipText(WAITS_TODO[x.waits])">{{ x.waits }}</td>
+          <td><span class="word" :title="tipText(fixItemTip(x))">{{ x.text }}</span></td>
+        </tr>
+      </table>
+      <div class="sec" data-testid="flow-noted-head" :title="tipText(NOTED_TIP)">tool_noted {{ nav.noted }}</div>
+      <table v-if="fixItems.fixing.length" class="fixes" data-testid="flow-noted-items">
+        <tr v-for="(x, i) in fixItems.fixing" :key="i" data-testid="flow-noted-item" :data-source="x.source">
+          <td class="key" :title="tipText(FIX_SOURCE_TIP[x.source])">{{ x.source }}</td>
+          <td><span class="word" :title="tipText(fixItemTip(x))">{{ x.text }}</span></td>
+        </tr>
+      </table>
     </div>
   </div>
 </template>
@@ -68,28 +75,22 @@
  *   上一轮);两轮之间摆的题另起一行;更早几轮还没答的题有就再起一行(annotate/progress.ts 的 flowNumbers)。三行的
  *   open 加起来就是导航上 questions N 的 N。changed 为 null 时写 null,悬停按开着的这一轮、已经交还的上一轮分开说
  *   为什么没有(changedTip)。
- * - tool_ready(you) N:改好了、在等他看图的工具毛病几条(为 0 也写);有就写一句要他做什么(READY_TODO),下面一条一行列出是
- *   哪几条:来源、那句话,悬停写让他多花了什么(annotate/progress.ts 的 FixItem)。只看不操作:看图、回话在「修标注工具」窗口里。
- * - tool_noted N:记下、还没处理的几条,列法同上。只看不操作:哪里不对在标注对话里直接说。
+ * - tool_waiting(you) N:在「修标注工具」窗口里等他的工具毛病几条(为 0 也写);有就写出要他做什么(WAITS_TODO,有哪种写哪种),
+ *   下面一条一行:look(改好了等他看图)或 answer(等他定)、那句话,悬停写原话和让他多花了什么(annotate/progress.ts 的
+ *   WaitingItem)。只看不操作:看图、回话在那个窗口里。
+ * - tool_noted N:记下、还没处理的几条,一条一行:来源、那句话。只看不操作:哪里不对在标注对话里直接说。
  *   两节一起在自己里面滚,要他做的那一节在前,面板不出窗口。
- * 说明句(做什么、做完、别的做法)是显示出来的说明句,同悬停说明一样随 tip 的语言切换。程序固定文字等宽黑字;tool_noted、
- * tool_ready 两节的那句话是业务内容,正常字体加浅灰底。
+ * 说明句(做什么、做完、别的做法)是显示出来的说明句,同悬停说明一样随 tip 的语言切换。程序固定文字等宽黑字;tool_waiting、
+ * tool_noted 两节的那句话是业务内容,正常字体加浅灰底。
  */
-import { computed } from 'vue'
 import {
-  DONE_LABEL, FIX_SOURCE_TIP, NOTED_TIP, OTHER_WAYS, READY_TIP, READY_TODO, changedTip, fixItemTip, roundLabel, roundLabelTip,
+  DONE_LABEL, FIX_SOURCE_TIP, NOTED_TIP, OTHER_WAYS, WAITS_TODO, changedTip, fixItemTip, roundLabel, roundLabelTip, waitingTip, waitsIn,
   type FixItems, type FlowNav, type FlowNumbers, type RoundNumbers,
 } from '../annotate/progress'
 import { bi, tipText, type Bi } from '../i18n/tipText'
 
-const props = defineProps<{ nav: FlowNav; numbers: FlowNumbers; fixItems: FixItems }>()
+defineProps<{ nav: FlowNav; numbers: FlowNumbers; fixItems: FixItems }>()
 const emit = defineEmits<{ jump: [] }>()
-
-/** 工具毛病的两节:改好了在等他看的,记下、还没修好的 */
-const toolSecs = computed(() => [
-  { key: 'ready', n: props.nav.ready, items: props.fixItems.to_merge, tip: READY_TIP, todo: READY_TODO },
-  { key: 'noted', n: props.nav.noted, items: props.fixItems.fixing, tip: NOTED_TIP, todo: null },
-])
 
 const BETWEEN_ROUNDS_TIP = bi('between rounds: no round is in progress', 'between rounds：两轮之间，没有轮在走')
 const QUESTIONS_TIP = bi('open the questions page in the left column', '打开左栏 questions 页')
@@ -137,7 +138,6 @@ function roundTip(r: RoundNumbers): Bi {
 .steps tr.cur td { box-shadow: inset 0 -2px 0 var(--ink); }
 .say { line-height: 1.55; }
 .done { font-weight: 700; }
-.todo { margin-bottom: 2px; }
 .ways { margin-top: 6px; padding: 0 4px; white-space: pre-line; }
 .qbtn {
   line-height: 16px; padding: 0 5px; border: 1px solid var(--line-strong); border-radius: 3px; background: #fff;

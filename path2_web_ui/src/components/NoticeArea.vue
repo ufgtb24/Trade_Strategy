@@ -47,7 +47,7 @@ const autoOpened = new WeakSet<object>()
  * 页头的通知区(页头见 TopBar.vue;分类、合并与截法见 noticeLayout.ts,下拉里的明细见 NoticeDetail.vue,撤销那一行见
  * UndoRow.vue)。提示放在页头,来了提示 K 线图不被往下挤。
  *
- * - 在哪几块显示:标注块(annotate、compare、app 三种看法)显示标注的通知、别的 pattern 有轮在走(other,读
+ * - 在哪几块显示:标注块(annotate、compare、app 三种看法)显示标注的通知、page outdated、别的 pattern 有轮在走(other,读
  *   stores/progress.ts 的 others)和撤销那一行;扫描块只显示扫描的通知(dormant_drafts)。通知的状态都在各自的 store
  *   里,切回标注块,没点掉的还在。点 other 只开下拉、不切 pattern(切 pattern 会改新放的 sample 归谁)。
  * - 小块的下拉照弹层共用的开关规矩(stores/popovers.ts):一个时刻只开一个(开下拉会关掉显示设置,反过来也一样)、
@@ -92,7 +92,7 @@ installPointerHeld()
 
 /** 各种小块的 testid(小块按钮加 -chip,下拉里的明细加 -list;休眠草稿的叫 dormant-banner) */
 const TID: Readonly<Record<ChipKind, string>> = {
-  save: 'notice-save', annotations: 'notice-annotations', fingerprint: 'notice-fingerprint', conflict: 'notice-conflict',
+  save: 'notice-save', page: 'notice-page', annotations: 'notice-annotations', fingerprint: 'notice-fingerprint', conflict: 'notice-conflict',
   same_name: 'notice-same-name', url: 'notice-url', other: 'notice-other', dormant_drafts: 'dormant-banner',
 }
 const KINDS = Object.keys(TID) as ChipKind[]
@@ -103,6 +103,7 @@ const SAVE_KEY = keyOf('save')
 const chips = computed(() => noticeChips({
   scanBlock: scanView.value,
   saveReasons: ann.saveError ? ann.saveError.length : null,
+  pageOutdated: prog.pageOutdated,
   annotations: ann.status === 'unavailable' || ann.status === 'load_failed' ? ann.status : null,
   fingerprintMismatch: !!ann.fingerprint && !ann.fingerprint.consistent,
   conflicts: ann.newConflicts.length,

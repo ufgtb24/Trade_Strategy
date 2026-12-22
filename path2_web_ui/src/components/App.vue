@@ -12,7 +12,6 @@ import LeftPanel from './LeftPanel.vue'
 import ChartArea from './ChartArea.vue'
 import TopBar from './TopBar.vue'
 import { useConfigStore } from '../stores/config'
-import { useViewStore } from '../stores/view'
 import { useAnnotationStore } from '../stores/annotation'
 import { useDirectLinkStore } from '../stores/directLinks'
 import { useAppLinkStore } from '../stores/appLink'
@@ -47,14 +46,10 @@ onMounted(() => {
 })
 onBeforeUnmount(() => window.removeEventListener('hashchange', _follow))
 
-// 刷新、关页面前,有没存的才让浏览器问一句,没有就一声不吭(问的字由浏览器定;页面没被点过时浏览器不问):
-// - 标注这边会丢的各样(stores/unsaved.ts);
-// - 探索态有未落盘/未固化的脏 WC 时(Task 13 双保险):localStorage 已实时兜底(updateWorkingCopy 每次编辑都落盘),
-//   只是防用户误刷新丢当前编辑焦点。
-const _view = useViewStore()
+// 刷新、关页面前,标注这边有会丢的(stores/unsaved.ts)才让浏览器问一句,没有就一声不吭(问的字由浏览器定;页面没被点过时
+// 浏览器不问)。扫描块改过的参数不算:每改一下就存进浏览器(stores/view.ts 的 updateWorkingCopy),刷新后能 restore,丢不了
 function _guard(e: BeforeUnloadEvent) {
-  const anyDirty = Object.keys(_view.workingCopy).some(pid => _view.wcDirty(pid))
-  if (anyDirty || unsavedNow().length) { e.preventDefault(); e.returnValue = '' }
+  if (unsavedNow().length) { e.preventDefault(); e.returnValue = '' }
 }
 onMounted(() => window.addEventListener('beforeunload', _guard))
 onBeforeUnmount(() => window.removeEventListener('beforeunload', _guard))

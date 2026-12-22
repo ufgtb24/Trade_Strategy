@@ -1,6 +1,6 @@
 /**
  * 页头流程导航与流程面板的纯函数:当前 pattern 第几轮、现在是两轮之间还是一轮走到哪一步、该谁、还有几道题没答、记下几条工具毛病、
- * 几条改好了在等他看,面板里
+ * 几条在等他看图或等他定,面板里
  * 每一步的完整说明与这一轮(或上一轮)的数,以及别的 pattern 有轮在走时通知区那一块要说的。不碰网络和界面;状态在
  * stores/progress.ts,界面在 components/FlowNav.vue、components/FlowPanel.vue。
  *
@@ -20,8 +20,8 @@
  *   (otherRounds),导航不改说别的 pattern:换 pattern 会改新放的 sample 归谁,长度也就固定。
  * - 没答的题数照答题那一块(questions 页)同一个判法(annotate/questions.ts 的 openQuestions),只数当前 pattern 的。
  * - 记下、还没处理的工具毛病几条(页面上写 tool_noted)取 /progress 顶层 fixes.fixing,是哪几条取 fix_items.fixing,列在面板的 tool_noted 节
- *   (FixItem);改好了、在等他看图的几条(tool_ready,排在它前面)取 fixes.to_merge 与 fix_items.to_merge,列在 tool_ready 节。两个数
- *   导航上为 0 都不显示,后端没带也当 0。数不出、读不出的毛病记录(fixes_problems)不显示。
+ *   (FixItem);在维修窗口里等他看图、等他定的几条(tool_waiting,排在它前面)取 fixes.waiting 与 fix_items.waiting,列在
+ *   tool_waiting 节。两个数不重叠,导航上为 0 都不显示,后端没带也当 0。数不出、读不出的毛病记录(fixes_problems)不显示。
  * - 每一步的悬停只一句:步名、该谁、做什么,点一下看完整说明;当前一步的悬停末尾接上后端报的读不出的记录、不止一轮
  *   开着。完整说明(做什么、做完怎么告诉会话,STEP_TEXT、WAITING_TEXT)与几种别的做法(OTHER_WAYS)在流程面板的
  *   steps 节。
@@ -126,29 +126,34 @@ export const OTHER_WAYS = bi(
   + '下次开轮时读进去。\n'
   + '在会话里说：skill 判的某天你不同意 → 说一句改掉；工具或 skill 不顺手 → 直接说哪里不对，就会去修，改好了叫你看。')
 
-/** /progress 顶层 fixes:fixing 是记下、还没修好的条数(页面上写 tool_noted);to_merge 是改好了、在等他看图的条数
- *  (页面上写 tool_ready;旧后端没有)。 */
+/** /progress 顶层 fixes:fixing 是记下、还没修好的条数(页面上写 tool_noted);waiting 是在维修窗口里等他看图、等他定的条数
+ *  (页面上写 tool_waiting;旧后端没有)。两个数不重叠。 */
 export interface ToolFixes {
   fixing: number
-  to_merge?: number
+  waiting?: number
 }
 
 /** 工具毛病的来源(后端 path2_web/annotation/tool_bugs.py 的 SOURCES)。 */
 export type FixSource = 'said' | 'moved_out' | 'spotted' | 'counted'
 
-/** 面板 tool_noted、tool_ready 两节列的一条工具毛病(形状见后端 tool_fixes.py 的 page_items)。 */
+/** 面板 tool_noted、tool_waiting 两节列的一条工具毛病(形状见后端 tool_fixes.py 的 page_items)。 */
 export interface FixItem {
   source: FixSource
   /** 显示的那句:它说的事(多为他的原话) */
   text: string
+  /** text 是记的哪件事那一句时,它原来说的事;否则为 null */
+  quote?: string | null
   /** 让他多花了什么;没写为 null */
   cost: string | null
 }
+/** 等他做什么:look 改好了等他看图,answer 有不止一种改法等他定 */
+export type FixWaits = 'look' | 'answer'
+export interface WaitingItem extends FixItem { waits: FixWaits }
 export interface FixItems {
   fixing: FixItem[]
-  to_merge: FixItem[]
+  waiting: WaitingItem[]
 }
-export const NO_FIX_ITEMS: FixItems = { fixing: [], to_merge: [] }
+export const NO_FIX_ITEMS: FixItems = { fixing: [], waiting: [] }
 
 /** 每种来源的悬停。 */
 export const FIX_SOURCE_TIP: Record<FixSource, Bi> = {
@@ -161,9 +166,10 @@ export const FIX_SOURCE_TIP: Record<FixSource, Bi> = {
   counted: bi('counted: found by a count when a round opened', 'counted：开轮时数出来的'),
 }
 
-/** 一条的悬停:让他多花了什么(记的时候没写就说没记:悬停空着像坏了)。 */
+/** 一条的悬停:它原来说的事(显示的那句不是它时),让他多花了什么(记的时候没写就说没记:悬停空着像坏了)。 */
 export function fixItemTip(x: FixItem): Bi {
-  return x.cost ? bi(`cost: ${x.cost}`, `代价：${x.cost}`) : bi('cost: not recorded', '代价：没记')
+  return biJoin([x.quote ? bi(`noted as: ${x.quote}\n`, `原话：${x.quote}\n`) : null,
+                 x.cost ? bi(`cost: ${x.cost}`, `代价：${x.cost}`) : bi('cost: not recorded', '代价：没记')])
 }
 
 /** tool_noted 的悬停(导航与面板 tool_noted 节共用)。 */
@@ -171,13 +177,29 @@ export const NOTED_TIP = bi('tool_noted: problems of the annotation tool written
                             + 'the tool is wrong, just say so in the annotation session',
                             'tool_noted：记下、还没修好的标注工具毛病。又碰到哪里不对，在标注对话里直接说就行')
 
-/** 改好了、在等他看的那几条要他做什么(面板 tool_ready 节里直接写出来,也在悬停里)。 */
-export const READY_TODO = bi('Look at the screenshots of the result in the 「修标注工具」 window; the change goes in only after you '
-                             + 'say "ok" there, and until then this page is still the old version',
-                             '到「修标注工具」窗口看改好后的截图，你在那里回「好」之后才换上；在那之前这个页面还是旧的')
-/** tool_ready 的悬停(导航与面板 tool_ready 节共用)。 */
-export const READY_TIP = biJoin([bi('tool_ready: problems of the annotation tool that are fixed and wait for you. ',
-                                    'tool_ready：改好了、等你看的标注工具毛病。'), READY_TODO])
+/** 等他的两种各要他做什么(面板 tool_waiting 节里写出来,也是那一行 look / answer 的悬停)。 */
+export const WAITS_TODO: Record<FixWaits, Bi> = {
+  look: bi('look: fixed. Look at the screenshots of the result in the 「修标注工具」 window; the change goes in only after you '
+           + 'say "ok" there, and until then this page is still the old version',
+           'look：改好了。到「修标注工具」窗口看改好后的截图，你在那里回「好」之后才换上；在那之前这个页面还是旧的'),
+  answer: bi('answer: there is more than one way to change it. Say in the 「修标注工具」 window which one you want',
+             'answer：有不止一种改法。到「修标注工具」窗口里说你要哪种'),
+}
+/** 等他的几条里有哪几种(look 在前)。 */
+export const waitsIn = (items: readonly WaitingItem[]): FixWaits[] =>
+  (['look', 'answer'] as const).filter(k => items.some(x => x.waits === k))
+
+/** tool_waiting 的悬停(导航与面板 tool_waiting 节共用):几处在等他,两种各几处。 */
+export function waitingTip(n: number, items: readonly WaitingItem[]): Bi {
+  const count = (k: FixWaits) => items.filter(x => x.waits === k).length
+  const look = count('look'), answer = count('answer')
+  return biJoin([
+    bi(`tool_waiting: problems of the annotation tool waiting for you in the 「修标注工具」 window: ${n}`,
+       `tool_waiting：标注工具有 ${n} 处在「修标注工具」窗口里等你`),
+    look ? bi(`\n${look} fixed, waiting for you to look at the screenshots`, `\n${look} 处改好了，等你看截图`) : null,
+    answer ? bi(`\n${answer} waiting for you to say which way to change it`, `\n${answer} 处有不止一种改法，等你定`) : null,
+  ])
+}
 
 /** 后端 GET /progress 的整份(形状见后端 api.py 的 progress_read);旧后端没有 fixes。 */
 export interface ProgressRead {
@@ -187,6 +209,8 @@ export interface ProgressRead {
   fix_items?: Partial<FixItems>
   fixes_problems?: string[]
   fixes_problems_bi?: Bi[]
+  /** 后端那份代码里前端文件最新的修改时刻(秒);读不出为 null,旧后端没有 */
+  page_changed?: number | null
 }
 
 const NOTE = bi('Note: ', '注意：')
@@ -221,8 +245,8 @@ export interface FlowNav {
   open: number
   /** 记下、还没处理的工具毛病几条,为 0 不显示 */
   noted: number
-  /** 改好了、在等他看图的工具毛病几条,为 0 不显示 */
-  ready: number
+  /** 在等他看图、等他定的工具毛病几条,为 0 不显示 */
+  toolWaiting: number
 }
 
 /** 一步的悬停:一句话说步名、该谁、做什么,提示点一下看完整说明;notes 接在末尾(只给当前一步)。 */
@@ -246,7 +270,7 @@ export function flowNav(progress: PatternProgress | null | undefined, open: numb
     text: no === 2 && waiting ? WAITING_TEXT : STEP_TEXT[no],
   }))
   const ordinal = progress ? (typeof progress.ordinal === 'number' ? progress.ordinal : null) : 1
-  return { ordinal, inRound: step > 1, step, steps, open, noted: fixes?.fixing ?? 0, ready: fixes?.to_merge ?? 0 }
+  return { ordinal, inRound: step > 1, step, steps, open, noted: fixes?.fixing ?? 0, toolWaiting: fixes?.waiting ?? 0 }
 }
 
 /** 一轮那一段开头的字(导航、面板同):在走的是 round N,两轮之间写即将开的 next round N;没有数字时只写前面的字。 */

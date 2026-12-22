@@ -25,11 +25,11 @@ vi.mock('../../src/api', async (orig) => {
 })
 
 const none: NoticeSnapshot = {
-  scanBlock: false, saveReasons: null, annotations: null, fingerprintMismatch: false, conflicts: 0, sameName: null,
+  scanBlock: false, saveReasons: null, pageOutdated: false, annotations: null, fingerprintMismatch: false, conflicts: 0, sameName: null,
   url: false, dormantDrafts: 0, otherRound: null,
 }
 const all: NoticeSnapshot = {
-  scanBlock: false, saveReasons: 2, annotations: 'load_failed', fingerprintMismatch: true, conflicts: 3, sameName: 1,
+  scanBlock: false, saveReasons: 2, pageOutdated: true, annotations: 'load_failed', fingerprintMismatch: true, conflicts: 3, sameName: 1,
   url: true, dormantDrafts: 1, otherRound: { pattern: 'bottom_burst', stepName: 'ask' },
 }
 
@@ -48,20 +48,21 @@ describe('分类', () => {
     })
     expect(NOTICE_CLASS.dormant_drafts).toBe('list')
     expect(NOTICE_CLASS.other).toBe('other')
+    expect(NOTICE_CLASS.page).toBe('status')
   })
 
   it('标注块:被拒最前,其次状态、清单;状态小块不带 ▾、没有下拉', () => {
     const chips = noticeChips(all)
-    expect(chips.map(c => c.kind)).toEqual(['save', 'annotations', 'fingerprint', 'conflict', 'same_name', 'url', 'other'])
-    expect(chips.map(chipLabel)).toEqual(['save rejected 2 ▾', 'annotations load_failed', 'data_fingerprint mismatched',
+    expect(chips.map(c => c.kind)).toEqual(['save', 'page', 'annotations', 'fingerprint', 'conflict', 'same_name', 'url', 'other'])
+    expect(chips.map(chipLabel)).toEqual(['save rejected 2 ▾', 'page outdated', 'annotations load_failed', 'data_fingerprint mismatched',
       'conflict 3 ▾', 'same_name 1 ▾', 'url 1 ▾', 'other bottom_burst ask ▾'])
-    expect(chips.filter(c => !hasDropdown(c.kind)).map(c => c.kind)).toEqual(['annotations', 'fingerprint'])
+    expect(chips.filter(c => !hasDropdown(c.kind)).map(c => c.kind)).toEqual(['page', 'annotations', 'fingerprint'])
     // 合成的下拉里每一节的头一行:同小块上的字,不带 ▾
-    expect(chips.map(chipHead)).toEqual(['save rejected 2', 'annotations load_failed', 'data_fingerprint mismatched',
+    expect(chips.map(chipHead)).toEqual(['save rejected 2', 'page outdated', 'annotations load_failed', 'data_fingerprint mismatched',
       'conflict 3', 'same_name 1', 'url 1', 'other bottom_burst ask'])
     // other 的名字是用户起的,另成一段(画成浅灰底)
-    expect(chipPieces(chips[6], true)).toEqual({ key: 'other', name: 'bottom_burst', rest: 'ask ▾' })
-    expect(chipPieces(chips[3], true)).toEqual({ key: 'conflict', name: null, rest: '3 ▾' })
+    expect(chipPieces(chips[7], true)).toEqual({ key: 'other', name: 'bottom_burst', rest: 'ask ▾' })
+    expect(chipPieces(chips[4], true)).toEqual({ key: 'conflict', name: null, rest: '3 ▾' })
     expect(noticeChips(none)).toEqual([])
   })
 

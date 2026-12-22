@@ -7,6 +7,8 @@
  *   一次,窗口重新拿到焦点时再取(同 stores/questions.ts 取题的时机:会话记完一步,切回浏览器就看得到);页面看得见时另外
  *   每分钟取一次(POLL_MS):他答题可能两三个小时没离开过页面,工具改好了在等他看,要在这期间就写出来。只在页面内存里,
  *   不写浏览器存储。
+ * - 页面旧了没有(pageOutdated,通知区写 page outdated):后端同时报前端文件最新的修改时刻(page_changed),记住载入后第一次
+ *   取到的那个,之后取到的不一样就是换过新的;刷新以后重新记,自己就没了。读不出(null)、旧后端没带当没变。
  * - 导航只说当前 pattern(页头下拉里那个;后端没列的、没选 pattern 是第 1 步、第 1 轮)。别的 pattern 有轮在走时
  *   (others,annotate/progress.ts 的 otherRounds)由通知区的 other 一块说(NoticeArea.vue)。
  * - 没答的题数:答题那一块还摆着的题(stores/questions.ts 的 shown,同 questions 页签上的判法)里当前 pattern 的。
@@ -35,9 +37,12 @@ export const useProgressStore = defineStore('progress', () => {
 
   const patterns = shallowRef<Record<string, PatternProgress>>({})
   const fixes = shallowRef<ToolFixes | null>(null)
-  /** 记下、还没处理的,和改好了在等他看的工具毛病各是哪几条(流程面板 tool_noted、tool_ready 两节);旧后端没带为空 */
+  /** 记下、还没处理的,和在等他看图、等他定的工具毛病各是哪几条(流程面板 tool_noted、tool_waiting 两节);旧后端没带为空 */
   const fixItems = shallowRef<FixItems>(NO_FIX_ITEMS)
   const status = ref<ProgressStatus>('idle')
+  /** 页面载入以后前端文件又换过新的(刷新就有) */
+  const pageOutdated = ref(false)
+  let loadedAt: number | null = null                 // 载入后第一次取到的 page_changed
 
   let request = 0
   /** 取各 pattern 的步与修工具的两个数、清单;连着取时只认最后一次的结果。 */
@@ -50,6 +55,11 @@ export const useProgressStore = defineStore('progress', () => {
       patterns.value = r.patterns
       fixes.value = r.fixes ?? null
       fixItems.value = { ...NO_FIX_ITEMS, ...r.fix_items }
+      const changed = r.page_changed ?? null
+      if (changed !== null) {
+        loadedAt ??= changed
+        pageOutdated.value = changed !== loadedAt
+      }
       status.value = 'ready'
     } catch {
       if (mine === request) status.value = 'load_failed'
@@ -84,5 +94,5 @@ export const useProgressStore = defineStore('progress', () => {
   const others = computed<OtherRound[]>(() =>
     (status.value === 'ready' ? otherRounds(ann.currentPattern, patterns.value) : []))
 
-  return { patterns, fixes, fixItems, status, open, nav, numbers, others, refresh }
+  return { patterns, fixes, fixItems, status, pageOutdated, open, nav, numbers, others, refresh }
 })

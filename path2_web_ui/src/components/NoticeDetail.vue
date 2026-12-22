@@ -24,6 +24,10 @@
       </div>
     </template>
 
+    <div v-else-if="kind === 'page'" class="dline" :title="tipText(PAGE_TIP)">
+      <span class="key">page</span><span class="val">outdated</span>
+    </div>
+
     <div v-else-if="kind === 'annotations'" class="dline" :title="rawTip(ann.loadError)">
       <span class="key">annotations</span><span class="val">{{ ann.status }}</span>
     </div>
@@ -100,7 +104,7 @@
  * - save rejected:这次保存没通过后端的校验(比如另一台机器同步来的修改让这个框成了某个样本的成员框,改起止就越过
  *   了那个样本日)。每条原因写出 code 和它说的是哪个框、哪个样本(按重读后的状态),悬停看后端的原话;这次改动没有
  *   保存,点 ok 才收起(之后的保存不清掉它;再被拒就整份换成新的原因)。
- * - annotations(标注读不到:标注目录不在 / 读失败)、data_fingerprint mismatched(标注是对着另一份训练段副本做的,
+ * - page outdated(页面载入以后前端文件又换过新的,刷新就有)、annotations(标注读不到:标注目录不在 / 读失败)、data_fingerprint mismatched(标注是对着另一份训练段副本做的,
  *   或本机副本没有指纹;只报出来,图照常显示):一直成立的状态,只在合成的 notices N 下拉里占一行,悬停写原因。
  * - conflict:两台机器同步前改了同一个对象,后改的那次生效。每条冲突只提示一次,点 ok 后不再出现。
  * - same_name:这个浏览器第一次读到标注时,主动引用的字和已有特征(有框、属性或定义的)同名的,列出特征名和处数:
@@ -123,7 +127,7 @@ import type { SaveProblem } from '../stores/annotation'
 import { bi, rawTip, tipText } from '../i18n/tipText'
 import { hasDropdown, type ChipKind, type NoticeChip } from './noticeLayout'
 import NoticeChipText from './NoticeChipText.vue'
-import { useNoticeTips } from './noticeTips'
+import { PAGE_TIP, useNoticeTips } from './noticeTips'
 
 defineProps<{
   kind: ChipKind
