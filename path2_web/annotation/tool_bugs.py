@@ -38,7 +38,7 @@
 - session、held、aside、window、raised:可有可无,转给维修窗口、开轮前问一次时用(path2_web/annotation/fix_window.py)。session
   是在哪个对话里记的(对话编号,修的人从那段记录里读来龙去脉);held 是他因为这处毛病放下、要回来做的事,写明他要的是什么,
   了结了就去掉(update 的 held_done,原话留在 history 的说明里);aside 是先不修的时刻:他说不急,或问过他要不要修、他没回,
-  有它就不自动交给维修窗口,他应了就去掉;window 是 {session, machine, at, waits?, beyond?, tip?}:归哪台机器上的哪个维修窗口
+  有它就不自动交给维修窗口,他应了就去掉。时刻后面空一格可以跟缘由(如「在走 wayfinder」):有缘由的不是在等他回一句要不要修;window 是 {session, machine, at, waits?, beyond?, tip?}:归哪台机器上的哪个维修窗口
   (对话编号)、几时交给它的,waits 取 WAITS——look 改好了等他看,answer 等他定一处,ok 他点过头、等测试或等开着的那一轮交还才合,没有这一格
   就是在改;beyond 随 look、ok 写,为真是那一批动到页面以外(开着轮时合不进来,等着是正常的);tip 随 ok 写,是他点头时那个分支末尾的提交;raised 是跟他提过一次的时刻。还没更新代码的那台机器读得出,只是不认。旧条目里的 files 不再用;
 - tickets:可有可无,{dir, machine}:一个对话做不完、拆成了实施票的(fix_window.py「大件」),dir 是主目录里的实施目录(.scratch/<名字>-implementation,
@@ -270,10 +270,10 @@ def update(rounds_dir: Path, bug_id: str, *, machine: str, status: str | None = 
     return entry
 
 
-def put_aside(rounds_dir: Path, bug_id: str) -> dict:
-    """他说这一条先不修:记成 aside,在窗口里等什么不再算数。返回改后的条目。"""
+def put_aside(rounds_dir: Path, bug_id: str, why: str | None = None) -> dict:
+    """这一条先不修:记成 aside(why 是缘由,模块说明),在窗口里等什么不再算数。返回改后的条目。"""
     window = {k: v for k, v in get(rounds_dir, bug_id).get("window", {}).items() if k in ("session", "machine", "at")}
-    put(rounds_dir, [bug_id], aside=_iso(_now(None)), window=window or None)
+    put(rounds_dir, [bug_id], aside=" ".join([_iso(_now(None)), *(why or "").split()]), window=window or None)
     return get(rounds_dir, bug_id)
 
 

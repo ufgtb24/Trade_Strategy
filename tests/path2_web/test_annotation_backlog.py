@@ -714,6 +714,6 @@ def test_handback_mentions_what_he_never_answered_once(tmp_path, monkeypatch):
     assert cmd._tool_line(R, False) == ask and handed == [tmp_path]
     tb.record_said(tmp_path, rnd="p/2026-12-19-1", step="第 3 步", quotes=["为什么这题看不懂"], machine="pc", aside=True)
     for _ in range(2):                                             # 先跑一遍写那几句、改了再跑:还没交还,照样带
-        assert cmd._tool_line(R, False) == f"工具还有 1 件等你回：「为什么这题看不懂」；要修就说一声。{ask}"
+        assert cmd._tool_line(R, False) == f"工具那边还有没好的。等你回：「为什么这题看不懂」；要修就说一声。{ask}"
     assert cmd._tool_line(R, True) == "" and len(handed) == 3
     assert cmd._tool_line(R, False) == ask

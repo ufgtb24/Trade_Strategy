@@ -14,6 +14,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 import path2_web.api as api
+from path2_web.annotation import fix_window
 from path2_web.annotation import tool_bugs as tb
 from path2_web.app import create_app
 from tests.path2_web.conftest import data_cfg
@@ -112,6 +113,22 @@ def test_which_ones_they_are(client, rounds):
             {"source": "said", "text": "日期拨不到某一天", "quote": "拨不到 1-31", "cost": None, "waits": "look"},
             {"source": "said", "text": "两种都行？", "quote": None, "cost": None, "waits": "answer"}]}
     assert not any(b in r.text for b in (spotted, counted, moved, said, look, answer, aside)) and "jsonl" not in r.text
+
+
+def test_a_big_one_that_stopped_is_marked(client, rounds, repo, monkeypatch):
+    """拆成票的大件算在 fixing 里;停着的(没有调度窗口在做它)带个标记,在做的不带;票都做完了就不计。"""
+    e, folder = _said(rounds, "答题页认不出改过的反馈"), ".scratch/x-implementation"
+    tb.put(rounds, [e], tickets={"dir": folder, "machine": "pc"})
+    ticket = repo / folder / "issues/01-x.md"
+    ticket.parent.mkdir(parents=True)
+    ticket.write_text("# 01: x\n\nStatus: ready-for-agent\nProgress: in-progress\n", encoding="utf-8")
+    for doing, paused in ((None, {"paused": True}), (".scratch/别的-implementation", {"paused": True}), (folder, {}), ("", {})):
+        monkeypatch.setattr(fix_window, "dispatching", lambda main, doing=doing: doing)
+        assert _fixes(client) == {"fixing": 1, "waiting": 0}
+        assert client.get("/progress").json()["fix_items"]["fixing"] == [
+            {"source": "said", "text": "答题页认不出改过的反馈", "quote": None, "cost": None, **paused}]
+    ticket.write_text("Status: ready-for-agent\nProgress: done\n", encoding="utf-8")
+    assert _fixes(client) == NONE
 
 
 def test_unreadable_records_are_reported_not_counted(client, rounds):

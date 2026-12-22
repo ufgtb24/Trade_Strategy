@@ -507,7 +507,8 @@ def test_cli_said_in_the_window_itself_and_stopping_it(tmp_path, repo, capsys, m
     tb.put(rounds, [big["id"]], tickets={"dir": ".scratch/x-implementation", "machine": machine})
     for doing, told in ((None, False), (".scratch/别的-implementation", False), (".scratch/x-implementation", True)):
         monkeypatch.setattr(fix_window, "dispatching", lambda main, doing=doing: doing)
-        assert cli.main(["update", *base, big["id"], "--aside"]) == 0
+        assert cli.main(["update", *base, big["id"], "--aside", "--note", "在走\n wayfinder"]) == 0
+        assert fix_window.aside_why(tb.get(rounds, big["id"])) == "在走 wayfinder"
         assert ("请到那边说「暂停」" in capsys.readouterr().out) == told
 
 
