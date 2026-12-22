@@ -2,7 +2,7 @@
 // - pattern 下拉在最前、不写键名,悬停头一行是完整的名字,接着写它管的三样;
 // - 两段:look 在外面;一轮那一段从 round N 开始(还没开的写 next round N),现在在哪一段 data-on;N 是后端的 ordinal,后端没列的
 //   pattern、没选 pattern 按 1;列了却不带 ordinal(旧后端)不写数字;
-// - 各步横排,每步括号里写该谁;当前一步 data-current、aria-current;第 2 步在等他对工具修改回话时 ask 写 you;每步的悬停只一句
+// - 各步横排,每步括号里写该谁;当前一步 data-current、aria-current;每步的悬停只一句
 //   (完整说明在流程面板,见 FlowPanel.spec.ts);
 // - questions N 在 answer 那步里,只数当前 pattern 还没答的题;点它展开左栏、切到 questions 页、要求滚一次;走到 answer
 //   那步不自动切页签;
@@ -24,7 +24,7 @@ import { useQuestionsStore } from '../../src/stores/questions'
 import { useFinderStore } from '../../src/stores/finder'
 import { usePanelsStore } from '../../src/stores/panels'
 import { setTipLang } from '../../src/i18n/tipText'
-import { flowNav, otherRounds, roundLabel, roundLabelTip, STEPS, STEP_TEXT, WAITING_TEXT } from '../../src/annotate/progress'
+import { flowNav, otherRounds, roundLabel, roundLabelTip, STEPS, STEP_TEXT } from '../../src/annotate/progress'
 import { POLL_MS, useProgressStore } from '../../src/stores/progress'
 import { installPopoverGuards, usePopoverStore } from '../../src/stores/popovers'
 import type { BuyQuestion } from '../../src/annotate/questions'
@@ -102,23 +102,6 @@ describe('页头 · 流程导航', () => {
       expect(w.get('[data-testid="flow-round"]').text()).toBe('round 5')
       expect(w.get('[data-testid="next-group"]').attributes('data-step')).toBe(String(n))
     }
-  })
-
-  it('第 2 步在等他对工具修改回话:ask 写 you,悬停一句两版写在等他回话;回了话回到 skill', async () => {
-    const w = await mountIt({ p: progress(2, { round: null, waiting: 'pc-20261214T102100.000Z' }) })
-    expect(current(w)).toEqual(['ask'])
-    expect(steps(w)[1]).toBe('ask(you)')
-    const ask = step(w, 'ask')
-    expect(ask.attributes('title')).toBe('ask(you): annotation-round is waiting for your reply in the session '
-                                         + 'about the tool fixes; click to see the whole description')
-    setTipLang('zh')
-    await flushPromises()
-    expect(ask.attributes('title')).toBe('ask(you)：annotation-round 在会话里等你对工具修改回话；点一下看完整说明')
-    vi.mocked(api.getProgress).mockResolvedValue({ patterns: { p: progress(2, { round: null, waiting: null }) } } as any)
-    window.dispatchEvent(new Event('focus'))
-    await flushPromises()
-    expect(steps(w)[1]).toBe('ask(skill)')
-    expect(ask.attributes('title')).toBe('ask(skill)：annotation-round 在出题；点一下看完整说明')
   })
 
   it('每步的悬停只一句(步名、该谁、做什么),中英两版;后端报的问题只接在当前一步末尾', async () => {
@@ -328,12 +311,12 @@ describe('页头 · 通知区 other', () => {
   })
 
   it('当前 pattern 也有轮在走时照样出;点开只列出来、写那句话(随 tip 的语言),不切 pattern', async () => {
-    const w = await mountIt({ p: progress(2), b: progress(4), a: progress(2, { waiting: 'x' }), c: progress(1) })
+    const w = await mountIt({ p: progress(2), b: progress(4), a: progress(2), c: progress(1) })
     const chip = w.get('[data-testid="notice-other-chip"]')
     expect(chip.text()).toBe('other a ask ▾')
     await chip.trigger('click')
     const rows = w.findAll('[data-testid="notice-other-row"]')
-    expect(rows.map(r => r.text())).toEqual(['aask(you)', 'brevise(skill)'])
+    expect(rows.map(r => r.text())).toEqual(['aask(skill)', 'brevise(skill)'])
     expect(w.get('[data-testid="notice-other-say"]').text()).toBe('switch to it to see the whole of it')
     setTipLang('zh')
     await flushPromises()
@@ -389,19 +372,8 @@ describe('flowNav、otherRounds', () => {
     expect(roundLabelTip(going).zh).toMatch(/^round 5：正在走；/)
   })
 
-  it('waiting 只在第 2 步改 ask 的该谁;旧后端没有这个字段按不在等算', () => {
-    const wait = { waiting: 'pc-20261214T102100.000Z' }
-    expect(flowNav(progress(2, wait) as any, 0).steps[1]).toMatchObject({ name: 'ask', who: 'you', current: true })
-    for (const n of [1, 3, 4] as const) {
-      const nav = flowNav(progress(n, wait) as any, 0)
-      expect(nav.steps.map(s => s.who)).toEqual(['you', 'skill', 'you', 'skill'])
-      expect(nav.steps.map(s => s.tip)).toEqual(flowNav(progress(n) as any, 0).steps.map(s => s.tip))
-      expect(nav.steps.map(s => s.text)).toEqual(flowNav(progress(n) as any, 0).steps.map(s => s.text))
-    }
-    expect(flowNav(progress(2, wait) as any, 0).steps[1].text).toBe(WAITING_TEXT)
-    const old = { step: 2, round: null, last: null, problems: [], problems_bi: [] }
-    expect(flowNav(old as any, 0).steps[1].who).toBe('skill')
-    expect(flowNav(old as any, 0).ordinal).toBeNull()
+  it('旧后端没带 ordinal:不写第几轮', () => {
+    expect(flowNav({ step: 2, round: null, last: null, problems: [], problems_bi: [] } as any, 0).ordinal).toBeNull()
   })
 
   it('noted、toolWaiting:照搬后端的 fixing、waiting,没有当 0', () => {
@@ -410,10 +382,10 @@ describe('flowNav、otherRounds', () => {
     expect(flowNav(progress(1) as any, 0, null)).toMatchObject({ noted: 0, toolWaiting: 0 })
   })
 
-  it('otherRounds:当前以外、不在第 1 步的,按名字排;等回话的 ask 该 you', () => {
-    const all = { b: progress(2), a: progress(4), c: progress(1), d: progress(2, { waiting: 'x' }) } as any
+  it('otherRounds:当前以外、不在第 1 步的,按名字排', () => {
+    const all = { b: progress(2), a: progress(4), c: progress(1), d: progress(2) } as any
     expect(otherRounds('b', all)).toEqual([
-      { pattern: 'a', step: 4, name: 'revise', who: 'skill' }, { pattern: 'd', step: 2, name: 'ask', who: 'you' }])
+      { pattern: 'a', step: 4, name: 'revise', who: 'skill' }, { pattern: 'd', step: 2, name: 'ask', who: 'skill' }])
     expect(otherRounds(null, all).map(o => o.pattern)).toEqual(['a', 'b', 'd'])
     expect(otherRounds('c', { c: progress(1) } as any)).toEqual([])
   })

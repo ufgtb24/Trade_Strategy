@@ -5,7 +5,7 @@
 // - 更早几轮摆的、还没答的题另起一行 earlier;numbers_round 为 null(一轮都没走过、后端没列、旧后端)只有两轮之间那一行;
 // - changed 为 null 时的悬停:开着的这一轮写还没交还,已经交还的上一轮(含第 2 步还没定格时)写交还时没存、列出几种;
 //   有数时说它是什么;
-// - 点导航(pattern 下拉、questions N 之外)开关面板;look 一节、一轮三步一节的完整说明来自 STEP_TEXT / WAITING_TEXT,末尾是
+// - 点导航(pattern 下拉、questions N 之外)开关面板;look 一节、一轮三步一节的完整说明来自 STEP_TEXT,末尾是
 //   OTHER_WAYS;answer 那行的 questions 和导航上的一样跳到左栏 questions 页,并收起面板;tool_needs_you、tool_noted 两节各写几条、
 //   是哪几条;
 // - 中英两版各断言一次。
@@ -19,7 +19,7 @@ import { useFinderStore } from '../../src/stores/finder'
 import { usePopoverStore } from '../../src/stores/popovers'
 import { setTipLang, tipText } from '../../src/i18n/tipText'
 import {
-  DONE_LABEL, OTHER_WAYS, STEP_TEXT, WAITING_TEXT, WAITS_TODO, changedTip, flowNumbers, type StepText,
+  DONE_LABEL, OTHER_WAYS, STEP_TEXT, WAITS_TODO, changedTip, flowNumbers, type StepText,
 } from '../../src/annotate/progress'
 import { openQuestions, type Question } from '../../src/annotate/questions'
 import type { AnnState } from '../../src/annotate/model'
@@ -138,7 +138,7 @@ describe('面板的数(flowNumbers)', () => {
   })
 })
 
-/** 面板 steps 节一行说明的全文(从 STEP_TEXT / WAITING_TEXT 拼:分段之间是 questions 按钮) */
+/** 面板 steps 节一行说明的全文(从 STEP_TEXT 拼:分段之间是 questions 按钮) */
 const fullText = (t: StepText) => t.does.map(d => tipText(d)).join('questions') + tipText(DONE_LABEL) + tipText(t.done)
 
 describe('页头 · 流程面板', () => {
@@ -205,13 +205,6 @@ describe('页头 · 流程面板', () => {
                                     + 'answered any time on the questions page; marking the charts is optional: '
                                     + 'see "At any time" below.'
                                     + ' When done: to start the next round, say so in the session (e.g. "new round")')
-  })
-
-  it('第 2 步等他回话:ask 那行写 you,说明换成 WAITING_TEXT', async () => {
-    const w = await mountIt({ ...atLook, step: 2, waiting: 'pc-20261214T102100.000Z' })
-    await w.get('[data-testid="flow-caret"]').trigger('click')
-    expect(rowText(w, 'ask')).toBe(`ask(you)${fullText(WAITING_TEXT)}`)
-    expect(w.get('[data-testid="flow-panel-step"][data-name="ask"]').attributes('data-current')).toBe('true')
   })
 
   it('answer 那行的 questions 和导航上的一样跳到左栏 questions 页,并收起面板', async () => {

@@ -14,12 +14,12 @@ import { MACHINE, REPO, routeTo, settled, startBackend, stopBackend, type Backen
  * 回答经同一个脚本读回(--rounds-dir、--annotation-dir 指临时目录;不碰主目录的轮次目录与真标注)。
  *
  * 覆盖(票 06 的验收):
- * 1. 每种来源各摆一道(rank 依次 1～11;第一道 reading 贴着 CRNC 一天、三个选项、推荐第二个,其余不带图、两个选项、
- *    推荐的轮流是第一个和第二个)→ 页签上数 11、前 5 道摆开、more 展开其余;行上的题型依次是各来源、题号是摆题命令给的,点它只复制、不开题;每道点开:推荐的
+ * 1. 每种来源各摆一道(rank 依次 1～10;第一道 reading 贴着 CRNC 一天、三个选项、推荐第二个,其余不带图、两个选项、
+ *    推荐的轮流是第一个和第二个)→ 页签上数 10、前 5 道摆开、more 展开其余;行上的题型依次是各来源、题号是摆题命令给的,点它只复制、不开题;每道点开:推荐的
  *    选项排第一、标 rec,另有 drop / later,没有 yes / no / other,没点选项存不了(need choice)。
  * 2. 第一道(带图):落到 compare、当前日竖线停在那天;点不是推荐的那个选项、附一句带特征名「派发」的话(refs 列出 派发)
  *    → save;截图(答题那一格)。第二道(不带图):图不动、没有落图的毛病,点推荐的选项 → save。第三道 drop 附一句,
- *    第四道 later → save;页签上数 7;刚答那一行显示选项原文。
+ *    第四道 later → save;页签上数 6;刚答那一行显示选项原文。
  *    存之前点题面里的「AAPL 2024-05-10」:图换成那张,题照开着、附的话还在;点题头、点行头的股票日期都回到第一道的图。
  * 3. 会话侧命令读回四条:choice(选项键、选项原文、附话)、choice、drop(附话)、later;时刻到秒、机器名 e2e。
  * 4. 第五道点一个选项存下,undo 撤回,它又摆回来;读回仍是四条。
@@ -44,7 +44,7 @@ const MAPPING = [
   '',
 ].join('\n')
 const TYPES = ['reading', 'supersession', 'granularity', 'placement', 'cap', 'collision', 'orphan', 'escalation',
-               'deferral', 'fix', 'chat']
+               'deferral', 'chat']
 const FIRST = { topic: '你 11-17 说的「上方有前高」', text: '前高按哪段看？和 AAPL 2024-05-10 那次比。',
                 options: ['按阶跃冲高时看：这几天不再买', '按之前的下跌横盘里看：照旧买', '两段都看'], rec: 'b' }
 const NOTE = '横盘里那段在派发'
@@ -120,10 +120,10 @@ test.describe('选择题(new_step + 手写 mapping)', () => {
     await routeTo(page, backend!)
     await page.goto('/')
     await page.getByTestId('finder-tab-questions').click()
-    await expect(page.getByTestId('questions-count')).toHaveText('11')
+    await expect(page.getByTestId('questions-count')).toHaveText('10')
     await expect(rows(page)).toHaveCount(5)
     await page.getByTestId('questions-more').click()
-    await expect(rows(page)).toHaveCount(11)
+    await expect(rows(page)).toHaveCount(10)
     await expect.poll(async () => rows(page).evaluateAll(els => els.map(e => e.getAttribute('data-question'))))
       .toEqual(ids)
     await expect(page.getByTestId('question-type')).toHaveText(TYPES)
@@ -182,7 +182,7 @@ test.describe('选择题(new_step + 手写 mapping)', () => {
     await card(page).getByTestId('question-save').click()
     await settled(page)
     expect(await page.evaluate(() => (window as any).__e2e.ann().saveError)).toBeNull()
-    await expect(page.getByTestId('questions-count')).toHaveText('10')
+    await expect(page.getByTestId('questions-count')).toHaveText('9')
     await expect(page.getByTestId('question-last')).toContainText(FIRST.options[0])
     await expect(page.getByTestId('question-last-id')).toHaveText(ids[0])
 
@@ -210,7 +210,7 @@ test.describe('选择题(new_step + 手写 mapping)', () => {
     await card(page).getByTestId('question-choice-later').click()
     await card(page).getByTestId('question-save').click()
     await settled(page)
-    await expect(page.getByTestId('questions-count')).toHaveText('7')
+    await expect(page.getByTestId('questions-count')).toHaveText('6')
 
     // ── 会话侧读回四条:选项键与原文、附话;时刻到秒、机器名 ──
     const back = readBack()
@@ -232,10 +232,10 @@ test.describe('选择题(new_step + 手写 mapping)', () => {
     await card(page).getByTestId('question-option-a').click()
     await card(page).getByTestId('question-save').click()
     await settled(page)
-    await expect(page.getByTestId('questions-count')).toHaveText('6')
+    await expect(page.getByTestId('questions-count')).toHaveText('5')
     await page.getByTestId('question-undo').click()
     await settled(page)
-    await expect(page.getByTestId('questions-count')).toHaveText('7')
+    await expect(page.getByTestId('questions-count')).toHaveText('6')
     await expect(rows(page).nth(0)).toHaveAttribute('data-question', ids[4])
     expect(readBack().map(x => x.question.id)).toEqual(ids.slice(0, 4))
 
