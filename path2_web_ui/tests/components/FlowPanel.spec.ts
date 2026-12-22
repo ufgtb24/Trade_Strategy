@@ -113,7 +113,7 @@ describe('面板的数(flowNumbers)', () => {
   it('changed 为 null:开着的这一轮写还没交还;已经交还的上一轮(停在 look、第 2 步还没定格)写交还时没存并列出几种', () => {
     const open = flowNumbers({ ...atLook, step: 3, round: R4, ordinal: 4 } as any, P, [], []).round!
     const look = flowNumbers(atLook as any, P, [], []).round!
-    const asking = flowNumbers({ ...atLook, step: 2, waiting: null } as any, P, [], []).round!
+    const asking = flowNumbers({ ...atLook, step: 2 } as any, P, [], []).round!
     expect(open.handedBack).toBe(false)
     expect([look.handedBack, asking.handedBack]).toEqual([true, true])
     setTipLang('en')

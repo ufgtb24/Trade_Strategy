@@ -410,7 +410,7 @@ test.describe('两条头的高度只看宽度(标注块)', () => {
       localStorage.setItem(k, JSON.stringify({ leftCollapsed: true, annCollapsed: true, sidebar: false }))
     }, [PANELS_KEY])
     // 两轮之间(look):一轮那一段写 next round 12,比在走时长
-    const row = (no: number) => ({ step: no, round: no > 1 ? '2026-12-14-1' : null, last: no > 1 ? 'asked' : null, waiting: null, ordinal: 12,
+    const row = (no: number) => ({ step: no, round: no > 1 ? '2026-12-14-1' : null, last: no > 1 ? 'asked' : null, ordinal: 12,
       numbers_round: '2026-12-14-1', numbers_ordinal: 12, changed: null, problems: [], problems_bi: [] })
     await page.route(u => u.href === `${apiBase}/progress`,
                      r => r.fulfill({ json: { patterns: { [LONG]: row(1), 'W底': row(3) }, fixes: { fixing: 12, waiting: 12 } } }))

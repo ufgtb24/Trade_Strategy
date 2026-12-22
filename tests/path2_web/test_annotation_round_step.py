@@ -684,9 +684,9 @@ def test_progress_route_projects_steps(tmp_path, rounds):
     before = sorted(p.name for p in (rounds / P).iterdir())
     body = client.get("/progress").json()
     assert body["patterns"] == {
-        P: {"step": 3, "round": "2026-12-14-1", "last": "asked", "waiting": None, "ordinal": 1,
+        P: {"step": 3, "round": "2026-12-14-1", "last": "asked", "ordinal": 1,
             "numbers_round": "2026-12-14-1", "numbers_ordinal": 1, "changed": None, "problems": [], "problems_bi": []},
-        "q": {"step": 2, "round": None, "last": None, "waiting": None, "ordinal": 1, "numbers_round": None,
+        "q": {"step": 2, "round": None, "last": None, "ordinal": 1, "numbers_round": None,
               "numbers_ordinal": None, "changed": None, "problems": [], "problems_bi": []}}
     S.steps_path(R).write_text("marks: [", encoding="utf-8")
     got = client.get("/progress").json()["patterns"][P]
