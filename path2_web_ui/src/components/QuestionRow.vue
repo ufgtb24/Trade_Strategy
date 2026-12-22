@@ -25,7 +25,7 @@
         </div>
         <ChartRefText class="ann-biz say" data-testid="question-text" :text="questionText(q, items)" :pattern="q.pattern" :context="wordsOf(q)" :stale="stale" />
         <div v-if="items.length" class="items" data-testid="question-items">
-          <QuestionItem v-for="(x, i) in items" :key="i" :item="x" :pattern="q.pattern" :answered="!!saved" :all-outdated="allOutdated" />
+          <QuestionItem v-for="x in items" :key="`${x.role}/${x.ref}/${x.symbol}/${x.start}`" :item="x" :pattern="q.pattern" :answered="!!saved" :all-outdated="allOutdated" />
         </div>
         <div class="opts">
           <button v-for="o in optionOrder(q)" :key="o.key" type="button"
@@ -112,7 +112,7 @@
           <ChartRefText class="ann-biz say" data-testid="day-feature-definition" :text="w.definition || '—'" :pattern="q.pattern" />
         </div>
         <div v-if="items.length" class="items" data-testid="question-items">
-          <QuestionItem v-for="(x, i) in items" :key="i" :item="x" :pattern="q.pattern" :answered="!!saved" :all-outdated="allOutdated" />
+          <QuestionItem v-for="x in items" :key="`${x.role}/${x.ref}/${x.symbol}/${x.start}`" :item="x" :pattern="q.pattern" :answered="!!saved" :all-outdated="allOutdated" />
         </div>
         <div class="row">
           <button v-for="c in DAY_CHOICES" :key="c" type="button" :class="['ann-btn', { on: qs.draft.choice === c }]"
@@ -133,7 +133,7 @@
         </div>
 
         <div v-if="items.length" class="items" data-testid="question-items">
-          <QuestionItem v-for="(x, i) in items" :key="i" :item="x" :pattern="q.pattern" :answered="!!saved" :all-outdated="allOutdated" />
+          <QuestionItem v-for="x in items" :key="`${x.role}/${x.ref}/${x.symbol}/${x.start}`" :item="x" :pattern="q.pattern" :answered="!!saved" :all-outdated="allOutdated" />
         </div>
         <div class="row">
           <button v-for="c in choiceOrder(q)" :key="c" type="button" :class="['ann-btn', { on: qs.draft.choice === c }]"

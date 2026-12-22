@@ -187,9 +187,12 @@ export interface ItemState extends QuestionItem { outdated: boolean; now?: RefSi
  *  先后同题里的 items,逐天题就是它问的那条反馈,别的旧题是照题面认出来的;gone 是要他判的全过时了,没答就不摆。 */
 export interface OutdatedQuestion { pattern: string; question: string; gone: boolean; items: ItemState[] }
 
-/** 题卡片上摆的几条:分了条的题每条都摆;别的题只摆过时的(没过时的已经写在题面里)。 */
+/** 题卡片上摆的几条:分了条的题每条都摆,过时的排在最后;别的题只摆过时的(没过时的已经写在题面里)。 */
 export function itemsOf(q: Question, seen: OutdatedQuestion | null): ItemState[] {
-  if ('items' in q && q.items) return seen?.items ?? q.items.map(x => ({ ...x, outdated: false }))
+  if ('items' in q && q.items) {
+    const all = seen?.items ?? q.items.map(x => ({ ...x, outdated: false }))
+    return [...all.filter(x => !x.outdated), ...all.filter(x => x.outdated)]
+  }
   return seen?.items.filter(x => x.outdated) ?? []
 }
 /** 点开一道题落到哪张图:它贴着的那张;那张图上要他判的那条过时了、还有别的有效的,落到第一条有效的。 */

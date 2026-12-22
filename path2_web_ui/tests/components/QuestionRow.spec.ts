@@ -67,7 +67,8 @@ describe('题引的几条', () => {
     expect(text('question-chart')).toBe('CYPH 2025-10-14')
     expect(text('question-text')).toBe('CYPH 你标了不该买，KULR 你标了该买，差在哪？')          // 过时的不再点名
     expect(w.findAll('.ref.stale').map(a => a.text())).toEqual(['CBUS 2023-01-20'])
-    expect(w.find('[data-testid="item-quote"]').classes()).toContain('gone')
+    expect(w.findAll('[data-testid="question-item"]').map(r => r.attributes('data-ref'))).toEqual(['f-pc-110', 's-pc-7', 'f-pc-114'])   // 过时的排最后
+    expect(w.findAll('[data-testid="item-quote"]').at(-1)!.classes()).toContain('gone')
     expect(has('item-now')).toBe(false)
     await w.find('[data-testid="item-outdated"]').trigger('click')
     expect(text('item-now')).toBe('now2023-02-01 … 2023-03-15quote平台超涨')

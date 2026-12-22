@@ -292,7 +292,8 @@ def _open_help(pattern: str, rows: list, gone: list, looks: dict) -> list[str]:
                    f"replaced {pattern} <旧题号> --by <新题号>；引的他全改过、不用再问的，用 outdated {pattern} <旧题号> 结束。两轮之间不用动")
     split = [q["id"] for q in rows if "items" in q and any(x["outdated"] for x in looks[q["id"]])]
     if split:
-        out.append(f"{'、'.join(split)} 过时的那几条页面上已划掉：答案只用在其余几条上，题不用动")
+        out.append(f"{'、'.join(split)} 过时的那几条页面上已划掉，答案只用在其余几条上：选项、推荐是冲着划掉的那条写的，"
+                   "开轮出题时重摆一道；不是的不用动")
     return out
 
 

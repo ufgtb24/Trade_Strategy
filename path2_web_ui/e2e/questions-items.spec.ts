@@ -11,7 +11,7 @@ import { MACHINE, REPO, routeTo, settled, startBackend, stopBackend, type Backen
  * tests/path2_web/fixtures/annotation_grouping_v1 的例子批次,另写两条反馈;题经 questions.py 摆、答案经它读回。
  *
  * 覆盖:一道引两条反馈加一张拿来比的样本,一道只引第一条反馈 → 一条一只股票、点哪条落到哪张图;第一条反馈的话改了、切回
- * 页面 → 前一道那一条划掉、行头 outdated 1/2、换到第二条的图,后一道收进 outdated 1、不算还摆着;话改回来 → 两道都复原;
+ * 页面 → 前一道那一条划掉、排到最后、行头 outdated 1/2、换到第二条的图,后一道收进 outdated 1、不算还摆着;话改回来 → 两道都复原;
  * 再改掉,答前一道 → 会话读回写着哪条不用。
  */
 const PATTERN = 'W底'
@@ -97,9 +97,9 @@ test.describe('题引的几条(new_step + 手写 mapping)', () => {
     await expect(page.getByTestId('questions-count')).toHaveText('1')
     await expect(page.getByTestId('question-outdated')).toHaveText('outdated 1/2')
     await expect(rows.nth(0).getByTestId('question-chart')).toHaveText(CHARTS[1].join(' '))
-    await expect(items.nth(0).locator('.ref.stale')).toHaveText(CHARTS[0].join(' '))
-    await items.nth(0).getByTestId('item-outdated').click()
-    await expect(items.nth(0).getByTestId('item-now')).toContainText('平台超涨')
+    await expect(items.last().locator('.ref.stale')).toHaveText(CHARTS[0].join(' '))
+    await items.last().getByTestId('item-outdated').click()
+    await expect(items.last().getByTestId('item-now')).toContainText('平台超涨')
     await expect(page.getByTestId('withdrawn-toggle')).toHaveText('▸ outdated 1')
     await page.getByTestId('withdrawn-toggle').click()
     await expect(page.getByTestId('withdrawn-list').getByTestId('question-id')).toHaveText(ids[1])
