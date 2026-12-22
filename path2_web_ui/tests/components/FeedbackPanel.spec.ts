@@ -462,20 +462,25 @@ describe('FeedbackPanel · 样子', () => {
     const save = () => w!.get('[data-testid="feedback-save"]')
     const note = () => w!.get('[data-testid="feedback-note"]')
     expect(save().attributes('disabled')).toBeDefined()
-    expect(save().attributes('title')).toBe('no changes to save: this is what is saved; Esc closes')
+    expect(save().attributes('title')).toBe('no changes to save; Esc closes')
     expect(has('feedback-unsaved')).toBe(false)
     await note().setValue('太高了，也太快')
     expect(save().attributes('disabled')).toBeUndefined()
     expect(w!.get('[data-testid="feedback-unsaved"]').text()).toBe('unsaved')
     await note().setValue('太高了')
     expect(save().attributes('disabled')).toBeDefined()
+    await note().setValue('太高了 ')                                      // 存时去首尾空白:多个空格不算改动
+    expect(save().attributes('disabled')).toBeDefined()
     expect(has('feedback-unsaved')).toBe(false)
   })
 
-  it('新建的:一个字没写不算没存的改动;写了字写 unsaved', async () => {
+  it('新建的:一个字没写时不写 unsaved,只挂了 node 也不写(还缺字、存不了);写了字才写', async () => {
     const { fb } = await setup()
     fb.open({ symbol: 'AAA', start: '2025-01-08', end: '2025-01-09', target: 'range' })
     await mountPanel()
+    expect(has('feedback-unsaved')).toBe(false)
+    fb.toggleNode('step')
+    await nextTick()
     expect(has('feedback-unsaved')).toBe(false)
     await w!.get('[data-testid="feedback-note"]').setValue('太高了')
     expect(has('feedback-unsaved')).toBe(true)

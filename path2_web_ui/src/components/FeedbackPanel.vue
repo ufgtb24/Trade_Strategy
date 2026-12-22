@@ -113,6 +113,7 @@
     <!-- 连着的 issue 还有别的处、内容又改了:save 换成二选一,点哪个就按哪个存 -->
     <div v-if="fb.panelNeedsChoice" class="ann-hdr fb-foot" data-testid="feedback-share">
       <span class="ann-sym" data-testid="feedback-share-count" :title="tipText(shareTitle)">shared by {{ fb.panelPlaces }} places</span>
+      <span v-if="!saveOff" class="ann-sym" data-testid="feedback-unsaved" :title="tipText(UNSAVED_TIP)">unsaved</span>
       <span class="ann-grow" />
       <button type="button" class="ann-btn" data-testid="feedback-share-all" :disabled="!!saveOff"
               :title="tipText(saveOff ?? (fb.panelNew ? SHARE_ALL_LINES : SHARE_ALL_ISSUE))"
@@ -122,7 +123,7 @@
               @mousedown.prevent @click="trySave('only_this')">only this</button>
     </div>
     <div v-else class="ann-hdr fb-foot">
-      <span v-if="fb.dirty" class="ann-sym" data-testid="feedback-unsaved" :title="tipText(UNSAVED_TIP)">unsaved</span>
+      <span v-if="!saveOff" class="ann-sym" data-testid="feedback-unsaved" :title="tipText(UNSAVED_TIP)">unsaved</span>
       <span class="ann-grow" />
       <button type="button" class="ann-btn" data-testid="feedback-save" :disabled="!!saveOff" :title="tipText(saveOff ?? SAVE_TIP)"
               @mousedown.prevent @click="trySave(null)">save</button>
@@ -213,7 +214,8 @@
  *   (否则补齐缺的东西之后它会一直挂着)。原话还没有一行有字、或面板里正写着存不进去的原因(not saved 除外)时,
  *   save(与 all / only this)是灰的、点不了,悬停写原因;Enter 照旧试存、标出缺什么(规格
  *   `.scratch/def-nearby-gray-disabled/spec.md` D14、D17);
- * - 有没存的改动(fb.dirty)时页脚写 `unsaved`,没有时 save 也是灰的:重新打开一条存过的,看这里就知道存没存上。
+ * - 没有没存的改动(fb.dirty 为假)时 save 也是灰的;save 点得了时旁边写 `unsaved`(还缺字时不写,免得和灰的 save 连着读成
+ *   「没存、又存不了」)。重新打开一条存过的,看这里就知道存没存上。
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useFeedbackStore, type PanelProblem } from '../stores/feedback'
@@ -268,8 +270,8 @@ const PLACES_TIP = bi('places sharing this issue', '共享这条 issue 的处数
 const NEED_TIP = bi('missing before it can be saved', '存之前还缺这一项')
 const CHOICE_TIP = bi('this issue is shared and you changed it: pick all or only this',
   '这条 issue 是共享的，你改了它：在 all 和 only this 里选一个')
-const UNSAVED_TIP = bi('this feedback differs from what is saved', '这条 feedback 和存下的不一样')
-const NOTHING_NEW_TIP = bi('no changes to save: this is what is saved; Esc closes', '没有要存的改动：这里就是存下的；Esc 关面板')
+const UNSAVED_TIP = bi('what is here is not saved yet', '这里的内容还没存')
+const NOTHING_NEW_TIP = bi('no changes to save; Esc closes', '没有要存的改动；Esc 关面板')
 const SAVE_TIP = bi('save (Enter); Shift+Enter starts a new line; Esc closes without saving',
   '保存（Enter）；Shift+Enter 另起一行；Esc 不保存直接关')
 /** 打开面板先要选的那件事:想说的是哪一种,就用哪个操作(写在 nodes 的悬停里)。括号里是这种话多半落到哪;最后改哪里由
@@ -478,7 +480,7 @@ const reason = computed<Reason | null>(() => {
 const saveOff = computed<Bi | null>(() => {
   const why = fb.problems.includes('note') ? PROBLEM_HINT.note
     : reason.value && reason.value !== 'not saved' ? REASON_HINT[reason.value] : null
-  return why ? cannotSaveYet(why) : fb.dirty ? null : NOTHING_NEW_TIP
+  return why ? cannotSaveYet(why) : fb.dirty || fb.panelNeedsChoice ? null : NOTHING_NEW_TIP
 })
 
 /** `+stretch` 的悬停:等着拖时写等什么;当前行挂着时写再点拿掉;否则写它是什么、怎么挂 */

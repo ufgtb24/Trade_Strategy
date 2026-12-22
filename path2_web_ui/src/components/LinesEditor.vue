@@ -641,18 +641,19 @@ function dateTitle(b: AnnLineNode, h: HeadView, which: HeadEnd): Bi {
   const e = h[which]!
   const name = h.point ? 'day' : which
   const open = isOpen(b.seen, h.point ? 'start' : which)
-  const now = e.state === 'moved' && open ? bi(`${name}: yours ${e.day}; the app cuts this end differently across the hits here`,
-                                               `${name}：你的 ${e.day}；这里几个 hit 里 app 对这一头切得不一样`)
+  // 拨过却和 app 那天相同:那份切法是从几次买入不同天的地方拨的,不说「app 的那天」是同一天
+  const now = e.state === 'moved' && (open || e.day === e.app) ? bi(`${name}: yours ${e.day}; the app's own day differs from hit to hit here`,
+                                               `${name}：你的 ${e.day}；app 自己切的日子，这里每个 hit 不同`)
     : e.state === 'moved' ? bi(`${name}: yours ${e.day}; the app's day here ${e.app}`,
                                        `${name}：你的 ${e.day}；app 在这里的那天 ${e.app}`)
     : e.state === 'agree' ? bi(`${name}: agree, the app cuts it right here (${e.app})`,
                                `${name}：agree，app 这里切得对（${e.app}）`)
-      : e.day === null ? bi(`${name}: the app cuts this end differently across the hits here; the first move starts from ${e.app}`,
-                            `${name}：这里几个 hit 里 app 对这一头切得不一样；第一次拨从 ${e.app} 开始`)
+      : e.day === null ? bi(`${name}: the app cuts this end differently across the hits here; the first move goes one bar before or after ${e.app}, where the first buy here has it`,
+                            `${name}：这里几个 hit 里 app 对这一头切得不一样；第一次拨到 ${e.app} 的前一根或后一根（这里最早那次买入切在 ${e.app}）`)
         : bi(`${name}: ${e.app}, cut by app ${b.ver}`, `${name}：${e.app}，app ${b.ver} 切的`)
   if (h.buy) return biJoin([now, BUY_HINT], '\n')
   if (h.deny || !h.dialable) return biJoin([now, h.deny ? DENIED_HINT : NOT_RUN_HINT], '\n')
-  return biJoin([now, DIAL_SAYS, open ? DIAL_HOW_OPEN : DIAL_HOW], '\n')
+  return biJoin([now, DIAL_SAYS, open && e.state !== 'agree' ? DIAL_HOW_OPEN : DIAL_HOW], '\n')
 }
 /** ×n 的悬停 */
 function groupsTitle(node: string, h: HeadView): Bi {

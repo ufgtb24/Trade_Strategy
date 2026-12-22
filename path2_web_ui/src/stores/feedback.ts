@@ -396,12 +396,15 @@ export const useFeedbackStore = defineStore('feedback', () => {
     return d
   }
 
-  /** 面板里会存下的内容(比有没有没存的改动用):范围、连着的旧 issue、各行。行首的切法草稿另看 cutWrites。 */
+  /** 面板里会存下的内容(比有没有没存的改动用):范围、连着的旧 issue、各行(旧形状的 note 存时去首尾空白,照样去)。
+   *  行首的切法草稿另看 cutWrites。 */
   function contentOf(p: FeedbackPanel): string {
+    const old = oldContent(p)
     return JSON.stringify([p.start, p.end, p.target, p.family_start ?? null, p.reference ?? null, p.link ?? null,
-                           p.storedNew || needsLines(p.lines) ? toStoredLines(p.lines) : oldContent(p)])
+                           p.storedNew || needsLines(p.lines) ? toStoredLines(p.lines) : { ...old, note: old.note.trim() }])
   }
-  /** 有没存的改动:内容和存下的那条(新建的和一张空面板)不一样,或有切法记录要写。只比他看得见、改得了的,不比 app 版本。 */
+  /** 有没存的改动:内容和存下的那条(新建的和一张空面板)不一样,或有切法记录要写。只比存下的内容,不比
+   *  反馈自己的 app 版本:app 换了版、只是打开看看不算改动(动过行首的块,块换成了当前版的,就算)。 */
   const dirty = computed(() => {
     const p = panel.value
     if (!p) return false

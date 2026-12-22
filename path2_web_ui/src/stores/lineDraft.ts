@@ -442,6 +442,13 @@ export function useLineDraft<D extends LineDraftCore>(host: LineDraftHost<D>) {
     if (b.ref) next.ref = [b.ref[0], b.ref[1]]
     draft.value = { ...d, cuts: own ? d.cuts.map(c => (c === own ? next : c)) : [...d.cuts, next] }
   }
+  /** 拨一块时按哪些段算、记哪些段:它对着的那份说过话的切法,见到的段(同一版 app)包着这一块的全部段时照那份的——那份是从
+   *  盖住更多次买入的地方拨的,换成这一块的就会把开口的那一头读成只有一个日子、把他拨的那天读成认可或没动;别的照这一块。 */
+  function dialBlock(b: AnnLineNode, own: CutDraft | null, stored: AnnCut | null): AnnLineNode {
+    const rec = own ?? stored
+    if (!rec || isBlank(rec) || (own ? own.ver : stored!.app_ver) !== b.ver) return b
+    return b.seen.every(s => rec.seen.some(r => r[0] === s[0] && r[1] === s[1])) ? { ...b, seen: rec.seen } : b
+  }
   /** 改第 i 行第 j 块对着的切法(change 给出动过的头的新值):拨不动的(买点 node、对着否认、没有事件)什么都不做。 */
   function editHead(i: number, j: number, change: (m: HeadMoves | null, c: HeadCtx) => HeadMoves, refresh = true): void {
     const at = headAt(i, j, refresh)
@@ -450,7 +457,8 @@ export function useLineDraft<D extends LineDraftCore>(host: LineDraftHost<D>) {
     const { draft: own, stored } = cutOf(d, b)
     const rec = own ?? stored
     if (rec?.deny) return                        // 对着否认的拨不动:否认只说「这里根本不该有」,要先点掉 deny
-    putCut(d, b, own, stored, change(rec ? movesOf(rec) : null, headCtx(d, b)!))
+    const nb = dialBlock(b, own, stored)
+    putCut(d, nb, own, stored, change(rec ? movesOf(rec) : null, headCtx(d, nb)!))
   }
   /** 拨第 i 行第 j 块的一头 steps 根(正数往后);点事件起止一起挪。 */
   function dialHead(i: number, j: number, which: HeadEnd, steps: number): void {
@@ -460,10 +468,14 @@ export function useLineDraft<D extends LineDraftCore>(host: LineDraftHost<D>) {
   function dialToHead(i: number, j: number, which: HeadEnd, day: string): void {
     editHead(i, j, (m, c) => dialTo(m, c, which, day, view.barDates, TRAIN_END))
   }
-  /** 认可第 i 行第 j 块的一头(空格);开口的那一头(各段不同天)认可不了,什么都不改。 */
+  /** 认可第 i 行第 j 块的一头(空格);开口的那一头(各段不同天)认可不了,切法什么都不改(块是以前那一版取的照样换成
+   *  当前版的,看得见这一头现在写 …)。 */
   function agreeHead(i: number, j: number, which: HeadEnd): void {
     const at = headAt(i, j, true)
-    if (at && canAgree(headCtx(at.d, at.b)!, which)) editHead(i, j, (m, c) => agree(m, c, which))
+    if (!at) return
+    const { draft: own, stored } = cutOf(at.d, at.b)
+    if (canAgree(headCtx(at.d, dialBlock(at.b, own, stored))!, which)) editHead(i, j, (m, c) => agree(m, c, which))
+    else draft.value = at.d
   }
   /** 第 i 行第 j 块的一头回到没动(Backspace)。 */
   function resetHead(i: number, j: number, which: HeadEnd): void { editHead(i, j, (m, c) => reset(m, c, which), false) }

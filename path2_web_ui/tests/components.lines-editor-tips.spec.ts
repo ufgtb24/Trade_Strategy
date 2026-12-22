@@ -138,7 +138,7 @@ describe('行首一块、一头日期在说什么', () => {
     expect(r.map(t => t.includes('Space (agree) does nothing here'))).toEqual([false, true])
     expect(r.map(t => t.includes('Space: the app cuts this end right (agree)'))).toEqual([true, false])
     expect(at({ end: end('moved', '2023-01-20', '2023-01-20') }).dates[1].split('\n')[0])
-      .toBe('end: yours 2023-01-20; the app cuts this end differently across the hits here')
+      .toBe("end: yours 2023-01-20; the app's own day differs from hit to hit here")
     expect(at({}, { seen: [['2023-01-18', '2023-01-20']] }).dates.some(t => t.includes('does nothing here'))).toBe(false)
   })
 })
