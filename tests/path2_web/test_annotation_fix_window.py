@@ -375,6 +375,23 @@ def test_here_claims_and_says_where_each_one_is(cli, repo, home, monkeypatch, ca
     assert f"- {a['id']} 甲 | 改过了，还没给他看 | 分支 fix-a\n" in capsys.readouterr().out
 
 
+def test_here_says_to_ask_with_a_box_only_when_nothing_else_is_left(cli, repo, home, monkeypatch, capsys):
+    """手上只剩等他看、等他定的,才提醒用选择框问:还有没动的就弹,窗口会停在那里,那一件跟着停。"""
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", ME)
+    _alive(home)
+    a, b = _said(repo, "甲"), _said(repo, "乙")
+
+    def says() -> bool:
+        capsys.readouterr()
+        assert cli.main(["here"]) == 0
+        return "就用选择框问他" in capsys.readouterr().out
+    assert not says()
+    assert cli.main(["ask", a["id"]]) == 0 and not says()               # 乙还没动
+    assert cli.main(["ask", b["id"]]) == 0 and says()
+    tb.put(tb.rounds_dir_of(repo), [a["id"], b["id"]], window={**tb.get(tb.rounds_dir_of(repo), a["id"])["window"], "waits": tb.OK})
+    assert not says()                                                   # 都点过头、在等合:没有要问的
+
+
 # ---------------------------------------------------------------- 给他看、问他、合
 
 PAGE, RULE = "path2_web_ui/src/a.ts", ".claude/skills/annotation-round/SKILL.md"

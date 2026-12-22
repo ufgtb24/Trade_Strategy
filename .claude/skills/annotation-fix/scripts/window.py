@@ -254,6 +254,8 @@ def _here(a, main: Path, rounds: Path, machine: str) -> int:
             print(f"  他因此放下的事：{e['held']}")
         if said_in := F.transcript_of(e.get("session")):
             print(f"  出自对话记录：{said_in}")
+    if any(F.waits(e) in (tb.LOOK, tb.ANSWER) for e in mine) and all(F.waits(e) for e in mine):
+        print("手上只剩等他的了：后台也没有测试、代理在跑，就用选择框问他（说明第 4 节末尾「怎么问他」）")
     for line in F.resume_lines(b):
         print(line)
     print(f"这个窗口的副本 {len(copies)} 份（都在副本里改，不在主目录里改）：")
@@ -317,7 +319,7 @@ def _show(a, main: Path, rounds: Path, machine: str) -> int:
     print(f"**{len(ids)} 处改好了，{look}。**{rest}\n"
           "网页上还是旧的：你回了「好」、测试也过了，我就换上。")
     for n, name in enumerate(names, 1):
-        print(f"{n}. {name}。换上后，<现在是什么样>。<图，或消息原文>")
+        print(f"{n}. {name}。换上后，<现在是什么样>。<它那张图的链接，或消息原文>")
     later = [i for br, xs in on.items() if open_now(rounds) and _beyond_page(main, br) for i in xs if i in ids]
     if later:
         print(f"第 {'、'.join(str(ids.index(i) + 1) for i in later)} 处还改了出题的规矩，要等这一轮的新版 app 交给你以后才换；"
