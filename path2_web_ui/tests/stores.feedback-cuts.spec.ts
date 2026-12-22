@@ -306,8 +306,11 @@ describe('几种 node', () => {
     // 重新打开:还是拨到的那天,没有没存的改动
     fb.open({ symbol: 'AAA', start: '2025-01-08', end: '2025-01-09', target: 'range' })
     expect(fb.panelHeads[0][0].end).toEqual({ day: '2025-01-08', state: 'moved', app: '2025-01-08' })
+    expect(fb.dirty).toBe(false)
     fb.dialHead(0, 0, 'end', 1)
+    expect(fb.dirty).toBe(true)
     fb.dialHead(0, 0, 'end', -1)
+    expect(fb.dirty).toBe(false)
   })
 })
 

@@ -320,6 +320,9 @@ test.describe('行首拨两头,写出切法记录', () => {
     await shot(page, testInfo, 'open-end-first-day.png')
     await panel(page).getByTestId('feedback-note').click()
     await page.keyboard.type('新平台到这天就结束了')
+    await expect(panel(page).getByTestId('feedback-unsaved')).toHaveText('unsaved')
+    await expect(panel(page).getByTestId('feedback-save')).toBeEnabled()
+    await shot(page, testInfo, 'open-end-unsaved.png')
     await save(page)
     const st = await annState(page)
     const rec = (chartOf(st, SYMBOL).feedback as any[]).find(f => f.target === 'family' && f.lines)
@@ -332,6 +335,10 @@ test.describe('行首拨两头,写出切法记录', () => {
     await page.keyboard.press('Enter')
     await expect(panel(page)).toBeVisible()
     expect([await dayOf(end), await stateOf(end)]).toEqual([first, 'moved'])
+    await expect(panel(page).getByTestId('feedback-save')).toBeDisabled()
+    await expect(panel(page).getByTestId('feedback-save')).toHaveAttribute('title', /^no changes to save/)
+    await expect(panel(page).getByTestId('feedback-unsaved')).toHaveCount(0)
+    await shot(page, testInfo, 'reopened-nothing-to-save.png')
   })
 
   test('点事件 node 起止一起挪;×n 换到第二组后拨的是第二组', async ({ page }) => {

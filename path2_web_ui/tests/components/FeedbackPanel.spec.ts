@@ -455,6 +455,32 @@ describe('FeedbackPanel · 样子', () => {
       target: 'range', source: 'picked', note: '关系不对', nodes: ['step'] } }]])
   })
 
+  it('重新打开一条存过的:没改动时 save 灰、点不了,悬停写没有要存的,不写 unsaved;改了字写 unsaved、save 能点;改回去又灰', async () => {
+    const { fb } = await setup(withRecord())
+    fb.open({ id: 'f-pc-1' })
+    await mountPanel()
+    const save = () => w!.get('[data-testid="feedback-save"]')
+    const note = () => w!.get('[data-testid="feedback-note"]')
+    expect(save().attributes('disabled')).toBeDefined()
+    expect(save().attributes('title')).toBe('no changes to save: this is what is saved; Esc closes')
+    expect(has('feedback-unsaved')).toBe(false)
+    await note().setValue('太高了，也太快')
+    expect(save().attributes('disabled')).toBeUndefined()
+    expect(w!.get('[data-testid="feedback-unsaved"]').text()).toBe('unsaved')
+    await note().setValue('太高了')
+    expect(save().attributes('disabled')).toBeDefined()
+    expect(has('feedback-unsaved')).toBe(false)
+  })
+
+  it('新建的:一个字没写不算没存的改动;写了字写 unsaved', async () => {
+    const { fb } = await setup()
+    fb.open({ symbol: 'AAA', start: '2025-01-08', end: '2025-01-09', target: 'range' })
+    await mountPanel()
+    expect(has('feedback-unsaved')).toBe(false)
+    await w!.get('[data-testid="feedback-note"]').setValue('太高了')
+    expect(has('feedback-unsaved')).toBe(true)
+  })
+
   it('delete:删掉那条并关面板', async () => {
     const { fb } = await setup(withRecord())
     fb.open({ id: 'f-pc-1' })
