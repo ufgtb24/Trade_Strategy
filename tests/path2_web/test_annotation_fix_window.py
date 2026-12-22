@@ -558,17 +558,26 @@ def test_merge_waits_for_the_round_unless_it_is_only_the_page(window, repo, home
 
 
 def test_without_a_round_nothing_is_said_to_wait_for_one(window, repo, home, capsys):
-    """没有开着的轮:他点过头的另一批动到页面以外,也不说在等交还,只叫并一次、测过再合;没有别的批时什么也不多说。"""
-    a, b, _ = window.three
+    """没有开着的轮:另一批动到页面以外,也不说在等交还,写明它还差什么——没给他看、他没点头、要并一次重测;没有别的批时什么也不多说。"""
+    a, b, c = window.three
     second = window.copy.with_name("copy-2")
     _fix(repo, window.copy, "fix-rule", a, path=RULE)
     _fix(repo, second, "fix-page", b)
     _ran(home, second)
-    assert window.main(["show", "fix-rule", "fix-page"]) == window.main(["ok", "fix-rule"]) == window.main(["ok", "fix-page"]) == 0
+    third = window.copy.with_name("copy-3")
+    _fix(repo, third, "fix-more", c, path="path2_web_ui/src/b.ts")
+    _ran(home, third)
+    assert window.main(["show", "fix-rule", "fix-page"]) == window.main(["ok", "fix-page"]) == 0
     capsys.readouterr()
     assert window.main(["merge", "fix-page"]) == 0
-    out = capsys.readouterr().out
-    assert "\nfix-rule 他也点过头、还没合：在它的副本里把 work 并进去，测过再合\n" in out and "交还" not in out and "这一轮" not in out
+    out, redo = capsys.readouterr().out, "把 work 并进它的副本、测试重跑一遍过了\n"
+    assert f"\nfix-rule 还没合，还差：等他看了点头：「拨不到 1-31」；{redo}" in out and "交还" not in out and "这一轮" not in out
+    assert f"\nfix-more 还没合，还差：还没给他看：「说明写错了」；{redo}" in out
+    _git(third, "merge", "-q", "--no-edit", "work")
+    _ran(home, third)
+    assert window.main(["ok", "fix-rule"]) == window.main(["show", "fix-more"]) == window.main(["ok", "fix-more"]) == 0
+    capsys.readouterr()
+    assert window.main(["merge", "fix-more"]) == 0 and f"\nfix-rule 还没合，还差：{redo}" in capsys.readouterr().out
     _git(window.copy, "merge", "-q", "--no-edit", "work")
     _ran(home, window.copy)
     assert window.main(["merge", "fix-rule"]) == 0 and capsys.readouterr().out.endswith("还不对，在这里或标注对话里说都行。\n\n")

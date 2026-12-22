@@ -407,18 +407,20 @@ def _merge(a, main: Path, rounds: Path, machine: str) -> int:
         print(f"副本 {copy} " + ("删了" if gone else f"没删：{'里面还有没提交的改动' if dirty else 'git 删不掉'}"))
     print(f"告诉他，第一句就写换上了哪几处（他平时那个空闲提醒只显示开头）：\n**修好换上了，刷新页面就是新的：**{''.join(map(F.named, entries))}\n"
           + "".join(f"你点头以后又补了（样子和用法没变，不用再看）：{x}\n" for x in later) + "还不对，在这里或标注对话里说都行。\n")
-    # 他点过头、还没合的别的几批:工作分支刚变了,都得并一次、重测;开着轮、动到页面以外的那批另要等交还
+    # 这个窗口还没合的别的几批各差什么:工作分支刚变了,都得并一次、重测;只有开着轮、动到页面以外的才是在等交还
     rest: dict[str, list[dict]] = {}
     where = _where(main)
-    for e in tb.read(rounds).entries:
-        if F.waits(e) == tb.OK and e["id"] in where:
+    for e in tb.open_entries(tb.read(rounds).entries):
+        if e["id"] in where and "aside" not in e and F.owner(e) in {F.owner(x) for x in entries}:
             rest.setdefault(where[e["id"]], []).append(e)
     for branch, es in rest.items():
-        if now and "beyond" in es[0]["window"]:
+        left = [f"{word}{''.join(map(F.named, some))}" for waits, word in (
+            (None, "还没给他看："), (tb.ANSWER, "等他定："), (tb.LOOK, "等他看了点头：")) if (some := [e for e in es if F.waits(e) == waits])]
+        if not left and now and "beyond" in es[0]["window"]:
             print(f"{branch} 在等交还：现在就在它的副本里把 {work} 并进去、把测试重跑一遍，交还后直接能合。跟他说一句：{''.join(map(F.named, es))}"
                   "等这一轮交完，我自己换")
         else:
-            print(f"{branch} 他也点过头、还没合：在它的副本里把 {work} 并进去，测过再合")
+            print(f"{branch} 还没合，还差：{'；'.join([*left, f'把 {work} 并进它的副本、测试重跑一遍过了'])}")
     if held := [e["held"] for e in entries if e.get("held")]:
         L.notify(f"换上了，刷新页面就是新的。你放下的事现在能弄了：{'；'.join(held)}")
         print(f"他因此放下的事现在能弄了，也告诉他（提醒已发）：{'；'.join(held)}")
