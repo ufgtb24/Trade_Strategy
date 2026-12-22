@@ -114,6 +114,9 @@ export const useQuestionsStore = defineStore('questions', () => {
   const loses = computed(() => !!saved.value && losesWords(draft.value, saved.value))
   /** 开着的那道,点的、写的和存着的不一样(没答过的题恒为真)。 */
   const revised = computed(() => !saved.value || isRevised(draft.value, saved.value))
+  /** 开着的那道有没有点了、写了还没存的(刷新页面会丢,stores/unsaved.ts):没答过的看点没点、写没写。 */
+  const unsaved = computed(() => !!current.value
+    && (saved.value ? revised.value : draft.value.choice !== null || !!draft.value.note.trim()))
   // 存着的作答变了(存好了、撤回了、没存成退回去、别处改了)而这里没有没存的改动:草稿跟着它
   watch(saved, (now, was) => {
     if (was ? !isRevised(draft.value, was) : draft.value.choice === null && !draft.value.note) draft.value = now ? draftOf(now) : blank()
@@ -214,7 +217,7 @@ export const useQuestionsStore = defineStore('questions', () => {
 
   return {
     all, fileProblems, status, isCurrent, unfolded, shown, visible, folded, current, draft, landProblem, lastAnswer, ranges, problems,
-    answered, answeredOpen, saved, revised, written, dayElsewhere, loses,
+    answered, answeredOpen, saved, revised, unsaved, written, dayElsewhere, loses,
     refresh, select, openAnswered, toggleAnswered, choose, chooseOption, setScope, setNote, save, undo, ackLast,
   }
 })

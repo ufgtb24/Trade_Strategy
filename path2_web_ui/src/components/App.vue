@@ -22,6 +22,7 @@ import { parseLink } from '../annotate/directLinks'
 import { onColumnKey } from './columnKeys'
 import { onPeaksKey } from './peaksKey'
 import { installPopoverGuards } from '../stores/popovers'
+import { unsavedNow } from '../stores/unsaved'
 import { keepFocusOnDisabled } from './disabledPress'
 
 // 弹层(显示设置等)的 Esc 与点外面:在任何面板之前挂到 window 的捕获阶段,Esc 才排得在作答面板前面(stores/popovers.ts)
@@ -46,12 +47,14 @@ onMounted(() => {
 })
 onBeforeUnmount(() => window.removeEventListener('hashchange', _follow))
 
-// Task 13 · beforeunload 双保险:探索态有未落盘/未固化的脏 WC 时提示确认。
-// localStorage 已实时兜底(updateWorkingCopy 每次编辑都落盘),此提示只是防用户误刷新丢当前编辑焦点的 belt-and-suspenders。
+// 刷新、关页面前,有没存的才让浏览器问一句,没有就一声不吭(问的字由浏览器定;页面没被点过时浏览器不问):
+// - 标注这边会丢的各样(stores/unsaved.ts);
+// - 探索态有未落盘/未固化的脏 WC 时(Task 13 双保险):localStorage 已实时兜底(updateWorkingCopy 每次编辑都落盘),
+//   只是防用户误刷新丢当前编辑焦点。
 const _view = useViewStore()
 function _guard(e: BeforeUnloadEvent) {
   const anyDirty = Object.keys(_view.workingCopy).some(pid => _view.wcDirty(pid))
-  if (anyDirty) { e.preventDefault(); e.returnValue = '' }
+  if (anyDirty || unsavedNow().length) { e.preventDefault(); e.returnValue = '' }
 }
 onMounted(() => window.addEventListener('beforeunload', _guard))
 onBeforeUnmount(() => window.removeEventListener('beforeunload', _guard))

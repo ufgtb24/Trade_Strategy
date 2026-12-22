@@ -39,6 +39,7 @@
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useAnnotationStore } from '../stores/annotation'
+import { useUnsavedInput } from '../stores/unsaved'
 import { unsortedCount } from '../annotate/samples'
 import { bi, tipText, type Bi } from '../i18n/tipText'
 
@@ -58,6 +59,7 @@ const input = ref<HTMLInputElement | null>(null)
 const open = ref(false)
 const adding = ref(false)
 const draft = ref('')
+useUnsavedInput(() => open.value && adding.value && !!draft.value.trim())
 
 function toggle() {
   open.value = !open.value
