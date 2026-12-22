@@ -19,7 +19,7 @@ model: opus
 
 ## 读什么
 
-- 稿：`show` 打印的那一份。题的 `text`、`about`、`topic`、`options` 是写给他看的字，`symbol`、`date` 是题贴着的那张图，`items` 是题引的几条（也写给他看）；说明的 `read`、`change`、`text` 是写给他看的字，`question` / `feedback` / `sample` / `symbol`+`date` 是它贴在哪，`readings`、`conditions`、`stocks`、`days` 是会话报的这句还碰到什么。
+- 稿：`show` 打印的那一份。题的 `text`、`about`、`topic`、`app`、`options` 是写给他看的字，`symbol`、`date` 是题贴着的那张图，`items`、`words` 是几条事实（也写给他看）；说明的 `read`、`change`、`text` 是写给他看的字，`question` / `feedback` / `sample` / `symbol`+`date` 是它贴在哪，`readings`、`conditions`、`stocks`、`days` 是会话报的这句还碰到什么。
 - 用户的原话、定义、账本、各处的状态：把摘要打印到你的草稿目录再 grep，不整读——`uv run python -c "from path2_web.annotation.revision import round_digest; print(round_digest('<P>', '<R>'))" > <草稿目录>/digest.md`。「还没评」是按每条反馈算的（`path2_web/GLOSSARY.md` 的 upheld、cleared、unjudged 词条）：在别的反馈里标过的日子，对这一条照样是还没评。
 - 题里引「第 N 轮你选过 / 答过」的：题与回答用 `uv run python .claude/skills/annotation-round/scripts/questions.py answers <P>` 核出处。
 - app 的声明与参数：`path2_apps/<app>/dag_spec.py`、`params.yaml`、`mapping.yaml`。会话定的上限、门槛只在这里查得到；mapping 里的说明是会话写的，不算用户的话。

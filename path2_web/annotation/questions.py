@@ -15,10 +15,10 @@
 一道题的字段
     各题型共有        {schema, id, pattern, type, created, machine, rank, round?, text?}
     buy(该不该买)另有 {symbol, date, unannotated, about?, recommendation?}
-    选择题另有        {topic, options, recommendation, symbol?, date?, items?},text 必有
+    选择题另有        {topic, options, recommendation, symbol?, date?, items?, words?, app?},text 必有
     draft(起草题)另有 {topic, parts, transcripts?}
     day(逐天题)另有   {symbol, date, feedback, marked, lines, features?}
-- schema:格式版本(SCHEMA;带 items 的是 SPLIT_SCHEMA,没更新的那台认不出、会说先更新,不会悄悄读错);type:题型,buy、一种选择题(见下面「选择题」)、draft 或 day,以后的题型往 TYPES 里加,
+- schema:格式版本(SCHEMA;选择题是 CHOICE_SCHEMA,没更新的那台认不出、会说先更新,不会悄悄读错);type:题型,buy、一种选择题(见下面「选择题」)、draft 或 day,以后的题型往 TYPES 里加,
   并加它自己的字段;
 - created:摆题时刻(UTC,到秒);machine:摆题的机器;rank:要紧程度,1 最要紧,页面按 (rank, created, 题号) 排,
   前几道摆开、其余折起(挡着别的事的、会动他东西的、碰到他正样本的给小的数,逐天题给大的);
@@ -44,10 +44,15 @@
   白话,键按先后是 a、b、c(store.OPTION_KEYS);recommendation:推荐的那个选项的键(必有,spec §4.1「其余推荐项放
   第一」;页面上它排第一、标 rec);symbol、date:贴着的那张图(两个都带或都不带;带了页面上点开落到那张图的 compare、
   当前日竖线停在那天,不带就只答不落图)。选择题没有「不是这个毛病」(other):那是「该不该买」的题专有的。
-  items:题引的每只股票、每条标注各一条(他 2026-12-22 定:分条摆,不混成一大段;他改过哪条就标过时,要他判的全过时就
-  收走,答案只用在没过时的上),一条的字段、过时怎么算见 path2_web/annotation/question_refs.py。text 写几条公共的背景与
-  问法,提到它们时写 {asked}(要他判的几只)、{compare}(拿来比的几只),显示时换成股票名、过时的不列(question_refs.filled、
-  页面 annotate/questions.ts 的 questionText):他读题干就知道谁是谁(他 2026-12-22 定)。早先摆的没有 items,题干是一整段字。
+  题面分格(他 2026-12-22 定:不混成一大段,找什么知道去哪一格),页面自上而下是:哪类题、topic、几条事实、app、text、选项。
+  · 事实一条一格,各在一边(role,ITEM_ROLES):asked 是要他判的,compare 是拿来比的例子(他标的相反),against 是和它对不上的
+    另一处说法。有 compare 或 against 的,页面在两边中间隔一行 VS。items 是引着股票或标注的(他改过哪条就标过时),words 是
+    不带股票的 {role, quote, source, said}(他的原话、出处、说的日子)或 {role, text}(会话写的一句事实);字段、过时与收走怎么
+    算见 path2_web/annotation/question_refs.py;
+  · app:app 现在怎样,与为什么分不开(带 items 的必有);text:只有最后那一句问话。两样里提到几条时写 {asked}、{compare}、
+    {against},显示时换成股票名、过时的不列(question_refs.filled、页面 annotate/questions.ts 的 filledText);
+  · 哪类题不存:页面照两边算(annotate/questions.ts 的 kindText),会话不用选,也就选不错。
+  早先摆的(schema 为 1)没有这几格,题干是一整段字,照原样摆。
 - 起草题(draft):会话照他的原话起草的定义改动,他点「好」才经写定义脚本写进定义(spec §2.5;path2_web/annotation/
   draft.py)。topic:一句关于哪件事(如「你 12-14 说的『阶跃涨得特别猛的先站几天』写进定义」);parts:一处或几处
   (同一次谈话里的几处合成一道题),每处改一个 pattern 定义或一个特征定义,形状见 draft.py「一处(part)存成什么」:
@@ -105,7 +110,7 @@ D14,接口):
     unbought    逐天题(type 在 DAY_TYPES:问某一天还带不带他说的毛病)那天这一版不再买:symbol、date 是题问的那天,
                 round 是哪一轮改版后不再买;只由脚本照现在的 app 重跑的买点写,会话不手写。该不该买的题(buy)
                 不在其中:那天不再买时题照留、照换图办(spec §4.2「其余题」);
-    outdated    题引的标注他后来改了,要他判的几条全过时(question_refs.py):refs 是那几条标注的编号。分了条的题、逐天题
+    outdated    题引的标注他后来改了,问的事不在了(question_refs.py「题还摆不摆」):refs 是题问到的几条标注的编号。分了条的题、逐天题
                 定格时由脚本写(backlog.close_outdated,round 是那一轮;在那之前页面只是不摆,他改回来题就回来);没分条的
                 由会话写、脚本核(backlog.outdate);
     replaced    换图:题举的图这一版变了,换成看得出差别的图(或照旧那张图、注明这一版这里已不买)另摆一道接替它,by
@@ -149,11 +154,13 @@ from path2_web.config import MACHINE_PATTERN
 from path2_web.data import TRAIN_END, check_symbol
 
 SCHEMA = 1
-SPLIT_SCHEMA = 2                               # 题面分了条(带 items)的选择题
-ASKED, COMPARE = "asked", "compare"            # 一条是要他判的,还是拿来比的
-ITEM_ROLES = (ASKED, COMPARE)
-PLACES = {r: f"{{{r}}}" for r in ITEM_ROLES}     # 题干里代股票名的两个记号
-_ITEM_KEYS = (("role", "symbol", "start", "end"), ("ref", "quote", "text", "was"))
+CHOICE_SCHEMA = 3                              # 选择题:题面分了格
+ASKED, COMPARE, AGAINST = "asked", "compare", "against"    # 一条在哪边:要他判的、拿来比的、和要他判的对不上的
+ITEM_ROLES = (ASKED, COMPARE, AGAINST)
+JUDGED = (ASKED, AGAINST)                      # 他的回答管得到的两边
+PLACES = {r: f"{{{r}}}" for r in ITEM_ROLES}     # 问话、app 里代股票名的记号
+_ITEM_KEYS = (("role", "symbol", "start", "end"), ("ref", "quote", "said", "text", "was"))
+_WORD_KEYS = ({"role", "quote", "source", "said"}, {"role", "text"})
 DIR_NAME = "questions"
 SUFFIX = ".json"
 CHOICE_TYPES = ("reading", "supersession", "granularity", "placement", "cap", "collision", "orphan", "escalation",
@@ -167,7 +174,7 @@ FACTCHECKED = ("buy",) + CHOICE_TYPES
 BUY_ANSWERS = ("yes", "no")                    # 推荐的答法、回答的取值(该不该买)
 MIN_OPTIONS = 2                                # 选择题两三个选项(最多 len(OPTION_KEYS) 个)
 _COMMON_KEYS = (("schema", "id", "pattern", "type", "created", "machine", "rank"), ("round", "text"))
-_CHOICE_KEYS = (("text", "topic", "options", "recommendation"), ("symbol", "date", "items"))    # text 在选择题里必有
+_CHOICE_KEYS = (("text", "topic", "options", "recommendation"), ("symbol", "date", "items", "words", "app"))    # text 在选择题里必有
 _TYPE_KEYS = {"buy": (("symbol", "date", "unannotated"), ("about", "recommendation")),
               **{t: _CHOICE_KEYS for t in CHOICE_TYPES},
               DRAFT: (("topic", "parts"), ("transcripts",)),
@@ -284,7 +291,8 @@ def _entry(pattern: str, question: Mapping, machine: str, t: dt.datetime) -> dic
     for key in ("schema", "id", "pattern", "created", "machine"):
         if key in question:
             raise Refused([f"{key} 由摆题的脚本填,不用给"])
-    entry = {"schema": SPLIT_SCHEMA if "items" in question else SCHEMA, "id": "", "pattern": pattern, "type": body.pop("type"),
+    kind = body.pop("type")
+    entry = {"schema": CHOICE_SCHEMA if kind in CHOICE_TYPES else SCHEMA, "id": "", "pattern": pattern, "type": kind,
              "created": t.strftime("%Y-%m-%dT%H:%M:%SZ"), "machine": machine, **body}
     reasons = problems(entry, check_id=False)
     if reasons:
@@ -375,8 +383,8 @@ def read(rounds_dir: Path, pattern: Optional[str] = None) -> Reading:
 # check: verdict
 def problems(q: Mapping, *, check_id: bool = True) -> list[str]:
     """一道题的字段合不合格(模块说明「一道题的字段」),返回问题描述(合格为空)。"""
-    if q.get("schema") != (SPLIT_SCHEMA if "items" in q else SCHEMA):
-        return [f"格式版本是 {q.get('schema')!r},这份代码只认 {SCHEMA}、{SPLIT_SCHEMA}(另一台机器的代码更新?先更新这台)"]
+    if q.get("schema") != SCHEMA and not (q.get("schema") == CHOICE_SCHEMA and q.get("type") in CHOICE_TYPES):
+        return [f"格式版本是 {q.get('schema')!r},这份代码只认 {SCHEMA}、选择题的 {CHOICE_SCHEMA}(另一台机器的代码更新?先更新这台)"]
     if q.get("type") not in TYPES:
         return [f"题型 {q.get('type')!r} 这份代码不认识(只认 {' / '.join(TYPES)};另一台机器的代码更新?先更新这台)"]
     if q["type"] == DAY and "recommendation" in q:            # 他 2026-11-17 定
@@ -396,7 +404,7 @@ def problems(q: Mapping, *, check_id: bool = True) -> list[str]:
         out.append(f"created 应为 YYYY-MM-DDTHH:MM:SSZ,实为 {q['created']!r}")
     if not isinstance(q["rank"], int) or isinstance(q["rank"], bool) or q["rank"] < 1:
         out.append(f"rank 应为不小于 1 的整数,实为 {q['rank']!r}")
-    for key in ("round", "text", "about", "topic"):
+    for key in ("round", "text", "about", "topic", "app"):
         if key in q and not (isinstance(q[key], str) and q[key].strip()):
             out.append(f"{key} 应为非空字符串,没有就不带这个键")
     if q["type"] in CHOICE_TYPES:
@@ -451,10 +459,16 @@ def _choice_problems(q: Mapping, out: list) -> None:
         out.append("symbol 与 date 要么都带(贴着那张图),要么都不带")
     elif "symbol" in q:
         _chart_problems(q, out)
+    if q["schema"] == SCHEMA:                    # 早先摆的:题干是一整段字
+        if new := {"items", "words", "app"} & set(q):
+            out.append(f"格式版本 {SCHEMA} 的选择题没有 {sorted(new)}")
+        return
     if "items" in q:
         _item_problems(q["items"], out)
-        if not out:
-            _naming_problems(q, out)
+    if "words" in q:
+        _word_problems(q["words"], out)
+    if not out:
+        _layout_problems(q, out)
 
 
 # check: form
@@ -471,19 +485,36 @@ def _item_problems(items, out: list) -> None:
             _chart_problems({"symbol": x["symbol"], "date": x[d]}, out)
         if x["role"] not in ITEM_ROLES or not (_is_date(x["start"]) and _is_date(x["end"]) and x["start"] <= x["end"]):
             out.append(f"items 第 {i} 条的 role 应为 {' / '.join(ITEM_ROLES)},起不晚于止")
-        if ("ref" in x) != ("was" in x) or not _strs([x[k] for k in ("ref", "quote", "text") if k in x]):
-            out.append(f"items 第 {i} 条的 ref 与 was 要一起带,ref、quote、text 应为非空字符串")
-    if not any(x.get("role") == ASKED for x in items):
-        out.append("items 里至少一条是要他判的(role: asked)")
+        if ("ref" in x) != ("was" in x) or ("said" in x and not _is_date(x["said"])) \
+                or not _strs([x[k] for k in ("ref", "quote", "text") if k in x]):
+            out.append(f"items 第 {i} 条的 ref 与 was 要一起带,ref、quote、text 应为非空字符串,said 应为 YYYY-MM-DD")
 
 
 # check: form
-def _naming_problems(q: Mapping, out: list) -> None:
-    """分了条的题,题干里要写明问的是哪几只、拿哪几只来比(PLACES 的两个记号)。"""
-    want = {PLACES[x["role"]] for x in q["items"]}
-    if set(re.findall(r"\{[^{}]*\}", q["text"])) != want:
-        out.append(f"题干里要写 {'、'.join(sorted(want))} 代股票名({PLACES[ASKED]} 是要他判的几只,{PLACES[COMPARE]} 是拿来比的几只,"
-                   "页面换成股票名、去掉他改过的),不写别的花括号;并写清每一边他标的是该买还是不该买、app 现在买不买、要他说什么")
+def _word_problems(words, out: list) -> None:
+    """选择题里不带股票的几句:只查形状;原话找不找得到写稿时核过(question_refs.build)。"""
+    if not (isinstance(words, list) and words and all(
+            isinstance(x, dict) and set(x) in _WORD_KEYS and x["role"] in ITEM_ROLES and _strs([v for v in x.values()])
+            and _is_date(x.get("said", TRAIN_END)) for x in words)):
+        out.append("words 应为非空数组,每句是 {role, quote, source, said} 或 {role, text}")
+
+
+# check: form
+def _layout_problems(q: Mapping, out: list) -> None:
+    """分格的题面:有要他判的一边、另一边只有一种;app 写了现状;text 只是一句问话,点明问的是哪几只、和哪几只比。"""
+    items = q.get("items") or ()
+    sides, stocks = {x["role"] for x in (*items, *(q.get("words") or ()))}, {x["role"] for x in items}
+    if sides and (ASKED not in sides or len(sides) > 2):
+        out.append(f"几条里至少一条是要他判的(role: {ASKED});另一边只有一种:拿来比的例子({COMPARE})或对不上的说法({AGAINST})")
+    if items and "app" not in q:
+        out.append("没写 app:这几处 app 现在买不买、为什么分不开")
+    if "。" in q["text"] or "\n" in q["text"] or not q["text"].rstrip().endswith(("？", "?")):
+        out.append("text 只写最后那一句问话,以「？」结尾:他说过什么写成条,app 现在怎样写进 app")
+    must = {PLACES[r] for r in stocks if r != AGAINST}
+    used = set(re.findall(r"\{[^{}]*\}", q["text"]))
+    if not must <= used or (used | set(re.findall(r"\{[^{}]*\}", q.get("app", "")))) - {PLACES[r] for r in stocks}:
+        out.append(f"问话里要写 {'、'.join(sorted(must)) or '（没有）'} 代股票名(页面换成那一边的股票名、去掉他改过的),"
+                   "问话和 app 里不写这几条没有的花括号")
 
 
 def _is_date(d) -> bool:
@@ -573,9 +604,9 @@ def _draft_problems(q: Mapping, out: list) -> None:
 
 
 def written_words(q: Mapping) -> list[str]:
-    """题面里会话写的字,一段一个(关于哪件事、题干、题问的毛病、选项、每一条的那句事实);引他的原话不在内。"""
-    return [q[k] for k in ("topic", "text", "about") if q.get(k)] + list(q.get("options") or ()) \
-        + [x["text"] for x in q.get("items") or () if x.get("text")]
+    """题面里会话写的字,一段一个(关于哪件事、题干、app 现在怎样、题问的毛病、选项、每一条的那句事实);引他的原话不在内。"""
+    return [q[k] for k in ("topic", "app", "text", "about") if q.get(k)] + list(q.get("options") or ()) \
+        + [x["text"] for x in (*(q.get("items") or ()), *(q.get("words") or ())) if x.get("text")]
 
 
 def symbols_of(q: Mapping) -> set[str]:

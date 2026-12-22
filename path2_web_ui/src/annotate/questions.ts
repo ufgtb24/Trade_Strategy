@@ -68,14 +68,19 @@ export interface RefSide {
   start: string; end: string; judgment?: 'pos' | 'neg'; target?: 'point' | 'family' | 'range'; answer?: 'pos' | 'neg'; other?: boolean
   lines: (DayLine & { cuts?: [string, string, string | null, string | null][] })[]
 }
-/** 分了条的题的一条(后端 path2_web/annotation/question_refs.py「一条」):role 是要他判的(asked)还是拿来比的(compare);
- *  ref 是引的标注编号,没有标注可指的不带;quote 是他的原话,text 是会话写的一句事实;was 是写稿那一刻这条标注的样子。 */
+/** 一条在哪边:要他判的(asked)、拿来比的例子(compare)、他另一处和 asked 对不上的说法(against)。 */
+export type ItemRole = 'asked' | 'compare' | 'against'
+/** 分了格的题引着股票的一条(后端 path2_web/annotation/question_refs.py「一条」):ref 是引的标注编号,没有标注可指的不带;
+ *  quote 是他的原话、said 是他写下它的日子,text 是会话写的一句事实;was 是写稿那一刻这条标注的样子。 */
 export interface QuestionItem {
-  role: 'asked' | 'compare'; symbol: string; start: string; end: string
-  ref?: string; quote?: string; text?: string; was?: RefSide
+  role: ItemRole; symbol: string; start: string; end: string
+  ref?: string; quote?: string; said?: string; text?: string; was?: RefSide
 }
-/** 选择题:topic 关于哪件事、text 题干、options 两三个选项(键依次 a、b、c)、recommendation 推荐的选项键;
- *  symbol、date 两个都带(贴着那张图)或都不带;items 是题引的几条(早先摆的题没有,股票和原话都写在 text 里)。 */
+/** 不带股票的一句:他说过的原话(quote、出处 source、说的日子 said),或会话写的一句事实(只有 text)。 */
+export interface QuestionWords { role: ItemRole; quote?: string; source?: string; said?: string; text?: string }
+/** 选择题:topic 关于哪件事、text 最后那一句问话、options 两三个选项(键依次 a、b、c)、recommendation 推荐的选项键;
+ *  symbol、date 两个都带(贴着那张图)或都不带;items、words 是几条事实,app 是 app 现在怎样(早先摆的题没有这三样,schema
+ *  为 1,全写在 text 里)。 */
 export interface ChoiceQuestion extends QuestionBase {
   type: ChoiceType
   topic: string
@@ -85,6 +90,8 @@ export interface ChoiceQuestion extends QuestionBase {
   symbol?: string
   date?: string
   items?: QuestionItem[]
+  words?: QuestionWords[]
+  app?: string
 }
 /** 起草题里的一条改动:at 是特征定义里那一条的位置;old 被换掉的旧句、new 新句(只有一边的是删掉或新加);特征定义的
  *  一条另带它新挂的出处 sources 与会话加的字 added。 */
@@ -184,7 +191,8 @@ export interface ChatAnswer {
 /** 题的一条,连同它过没过时:outdated 是摆题以后他改过、删过引的标注,now 是现在的样子(删掉了为 null)。 */
 export interface ItemState extends QuestionItem { outdated: boolean; now?: RefSide | null }
 /** 引的标注有过时的一道题(GET /questions 的 outdated;怎么算见后端 question_refs.py):items 是它引的几条——分了条的题
- *  先后同题里的 items,逐天题就是它问的那条反馈,别的旧题是照题面认出来的;gone 是要他判的全过时了,没答就不摆。 */
+ *  先后同题里的 items,逐天题就是它问的那条反馈,别的旧题是照题面认出来的;gone 是问的事不在了(要他判的,或和它对不上的那边,
+ *  全过时了),没答就不摆。 */
 export interface OutdatedQuestion { pattern: string; question: string; gone: boolean; items: ItemState[] }
 
 /** 题卡片上摆的几条:分了条的题每条都摆,过时的排在最后;别的题只摆过时的(没过时的已经写在题面里)。 */
@@ -195,20 +203,24 @@ export function itemsOf(q: Question, seen: OutdatedQuestion | null): ItemState[]
   }
   return seen?.items.filter(x => x.outdated) ?? []
 }
-/** 点开一道题落到哪张图:它贴着的那张;那张图上要他判的那条过时了、还有别的有效的,落到第一条有效的。 */
+/** 点开一道题落到哪张图:它贴着的那张;那张图上他的回答管得到的那条过时了、还有别的有效的,落到第一条有效的。 */
 export function landingOf(q: Question, seen: OutdatedQuestion | null): { symbol: string; date: string } | null {
   const own = chartOf(q)
   if (!own || !seen || !('items' in q && q.items)) return own
-  const asked = seen.items.filter(x => x.role === 'asked')
+  const asked = seen.items.filter(isJudged)
   const mine = asked.find(x => x.symbol === own.symbol && x.start <= own.date && own.date <= x.end)
   const next = mine?.outdated ? asked.find(x => !x.outdated) : undefined
   return next ? { symbol: next.symbol, date: next.start } : own
 }
-/** 题干给他看的样子:{asked}、{compare} 换成要他判的、拿来比的那几只股票(同一只有几条的带日子),过时的不列(全过时的照列);
- *  没分条的题照原样。和后端 question_refs.filled 一个写法。 */
-export function questionText(q: ChoiceQuestion, items: readonly ItemState[]): string {
-  if (!q.items) return q.text
-  return q.text.replace(/\{(asked|compare)\}/g, (_mark, role) => {
+/** 他的回答管得到的那几条(拿来比的不算)。 */
+export const isJudged = (x: { role: ItemRole }): boolean => x.role !== 'compare'
+/** 题面分了格的选择题(早先摆的不是)。 */
+export const isLaid = (q: Question): boolean => isChoice(q) && q.schema > 1
+
+/** 问话、app 那一格给他看的样子:{asked}、{compare}、{against} 换成那一边的几只股票(同一只有几条的带日子),过时的不列
+ *  (全过时的照列)。和后端 question_refs.filled 一个写法。 */
+export function filledText(text: string, items: readonly ItemState[]): string {
+  return text.replace(/\{(asked|compare|against)\}/g, (_mark, role) => {
     const mine = items.filter(x => x.role === role)
     const left = mine.filter(x => !x.outdated)
     return [...new Set((left.length ? left : mine).map(x => (items.filter(y => y.symbol === x.symbol).length > 1 ? itemWhere(x) : x.symbol)))].join('、')
@@ -218,6 +230,57 @@ const itemWhere = (x: QuestionItem): string => `${x.symbol} ${x.start}${x.end ==
 /** 一条写成一行字:股票、日子、原话(说明一览里带上题干时用)。 */
 export const itemText = (x: QuestionItem): string =>
   `${itemWhere(x)}${x.quote ? `「${x.quote}」` : ''}${x.text ? ` ${x.text}` : ''}`
+
+/** 一条标的是该买还是不该买:样本的正负,反馈缺省是不该买;没有标注的为 null。 */
+const markOf = (x: QuestionItem): 'pos' | 'neg' | null => (x.was ? x.was.judgment ?? x.was.answer ?? 'neg' : null)
+
+/** 题面里挨着的几条,左边共用一个标签:you 他说的(said 是哪天)、pos / neg 他标的该买 / 不该买、chart 他没标过的图、fact 会话
+ *  写的一句事实。 */
+export interface FactGroup { label: 'you' | 'pos' | 'neg' | 'chart' | 'fact'; said?: string; rows: (ItemState | QuestionWords)[] }
+export const isItem = (x: ItemState | QuestionWords): x is ItemState => 'symbol' in x
+
+/** 题面的几条事实分成一边或两边(两边之间页面隔一行 VS),每边里按标签归拢:有拿来比的例子时标签是该买 / 不该买,别的题是他
+ *  哪天说的。items 是 itemsOf 的结果。 */
+export function sidesOf(q: ChoiceQuestion, items: readonly ItemState[]): FactGroup[][] {
+  const contrast = items.some(x => x.role === 'compare')
+  const groupOf = (x: ItemState | QuestionWords): Omit<FactGroup, 'rows'> =>
+    !isItem(x) ? (x.quote ? { label: 'you', said: x.said } : { label: 'fact' })
+      : !x.was ? { label: 'chart' }
+        : contrast ? { label: markOf(x)! } : { label: 'you', said: x.said }
+  return (['asked', 'compare', 'against'] as const).map(role => {
+    const out: FactGroup[] = []
+    for (const x of [...items, ...(q.words ?? [])].filter(y => y.role === role)) {
+      const g = groupOf(x)
+      const same = out.find(o => o.label === g.label && o.said === g.said)
+      if (same) same.rows.push(x)
+      else out.push({ ...g, rows: [x] })
+    }
+    return out
+  }).filter(side => side.length)
+}
+
+/** 选择题是哪类题,照题面的两边算;只有一边的照题型(后端 CHOICE_TYPES)。 */
+const KIND_OF: Record<ChoiceType, string> = {
+  reading: '你的话有两种读法，或没说到这种情形',
+  supersession: '新话盖不盖旧话',
+  granularity: '说的是一个特征，还是整天',
+  placement: '这句话挂在哪',
+  cap: '过了上限还买不买',
+  collision: '你的正样本被挡掉了',
+  orphan: '标了不该买，还没处理',
+  escalation: '改了两轮还在买',
+  deferral: '两次挪到下一轮',
+  chat: '对话里问过、还没答',
+}
+export function kindText(q: ChoiceQuestion): string {
+  const on = (role: ItemRole) => [...(q.items ?? []), ...(q.words ?? [])].filter(x => x.role === role)
+  if (on('against').length) return '前后说法不一致'
+  if (!on('compare').length) return KIND_OF[q.type]
+  const marks = (role: ItemRole) => new Set((q.items ?? []).filter(x => x.role === role).map(markOf))
+  const [a, b] = [marks('asked'), marks('compare')]
+  return a.size === 1 && b.size === 1 && ![...a, ...b].includes(null) && ![...a].some(m => b.has(m))
+    ? '该买的和不该买的，app 分不开' : '和标过的放在一起比'
+}
 
 /** 对话里答过的题的键(questionKey):后端照账本对好(逐天题对他在对话里说过的那一天),页面不再判。 */
 export function chatAnsweredKeys(chat: readonly ChatAnswer[] | undefined): Set<string> {

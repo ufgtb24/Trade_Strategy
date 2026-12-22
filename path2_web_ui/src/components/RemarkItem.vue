@@ -64,7 +64,7 @@
  */
 import { computed } from 'vue'
 import { canBeWrong, pinOf, type Remark, type RemarkPin } from '../annotate/remarks'
-import { isChoice, itemText, itemsOf, questionText } from '../annotate/questions'
+import { isChoice, itemText, filledText, itemsOf } from '../annotate/questions'
 import { useQuestionsStore } from '../stores/questions'
 import { useRemarksStore } from '../stores/remarks'
 import { bi, tipText, type Bi } from '../i18n/tipText'
@@ -104,7 +104,7 @@ const asked = computed(() => rs.questionOf(props.remark))
 /** 那道题的题干(选择题、起草题的 text,分了条的后面带上那几条;该不该买的题问的毛病 about);没有为 null。 */
 const askedText = computed(() => {
   const q = asked.value?.question
-  if (q && isChoice(q) && q.items) return [questionText(q, itemsOf(q, qs.outdatedOf(q))), ...q.items.map(itemText)].join('\n')
+  if (q && isChoice(q) && q.items) return [filledText(q.text, itemsOf(q, qs.outdatedOf(q))), ...q.items.map(itemText)].join('\n')
   return (q && 'text' in q && q.text) || (q && 'about' in q && q.about) || null
 })
 const chart = computed(() => rs.chartOf(props.remark))

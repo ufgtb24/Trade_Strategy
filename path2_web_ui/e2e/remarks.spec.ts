@@ -117,7 +117,7 @@ test.describe('贴在页面上的说明(new_step + 手写 mapping)', () => {
       target: 'point', reference: { node: 'step', spans: [[DAY, DAY]] }, note: '放量不够' } }])
     qid = /摆好了：(q-\S+)/.exec(checked('questions.py', 'place', PATTERN, '--type', 'reading', '--topic', TOPIC,
                                        '--text', '{asked} 的前高按哪段看？', '--option', OPTIONS[0], '--option', OPTIONS[1],
-                                       '--recommendation', 'a', '--items', `[{chart: ${SYMBOL} ${DAY}}]`,
+                                       '--recommendation', 'a', '--items', `[{chart: ${SYMBOL} ${DAY}}]`, '--app', '在买',
                                        '--rounds-dir', rounds()))![1]
     const rid = `r-${MACHINE}-${await nextSeq(backend)}`
     await postOps(backend, [{ kind: 'reply', id: rid, base: null,

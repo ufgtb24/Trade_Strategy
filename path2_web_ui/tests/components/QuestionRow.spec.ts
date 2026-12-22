@@ -1,6 +1,6 @@
 /**
- * 一道题(components/QuestionRow.vue)里题引的几条(components/QuestionItem.vue)与过时:分了条的题一条一条列(股票与日子能点、
- * 原话、只属于这一条的一句,样本带正负,拿来比的标 compare);他后来改过、删过的那条划掉,点 outdated 看现在的样子(删掉的是
+ * 一道题(components/QuestionRow.vue)的题面与过时:选择题分格(哪类题、关于哪件事、几条事实分两边、中间一行 VS、app 现状、最后
+ * 那一句问话),几条事实(components/QuestionFacts.vue、QuestionItem.vue)一条一条列(股票与日子能点、原话、只属于这一条的一句);他后来改过、删过的那条划掉,点 outdated 看现在的样子(删掉的是
  * null;挂的 node、拨过的头尾变了才写);行头标过时几条(只数要他判的;答过的题不标);贴着的图过时了落到第一条有效的;没分条
  * 的旧题只列过时的,题干里指到它的日期也划掉。
  */
@@ -27,10 +27,10 @@ const KULR: ItemState = { role: 'compare', symbol: 'KULR', start: '2024-04-01', 
                           was: { start: '2024-04-01', end: '2024-04-01', judgment: 'pos', lines: [] }, outdated: false }
 const old = (x: ItemState, now: RefSide | null): ItemState => ({ ...x, outdated: true, now })
 const Q: ChoiceQuestion = {
-  schema: 2, id: 'q-pc-55', pattern: 'new_step', type: 'escalation', created: '2026-12-16T03:41:51Z', machine: 'pc', rank: 2,
-  topic: '你标的「稳定」还在买', text: '{asked} 你标了不该买，{compare} 你标了该买，差在哪？', options: ['甲', '乙'], recommendation: 'a',
+  schema: 3, id: 'q-pc-55', pattern: 'new_step', type: 'escalation', created: '2026-12-16T03:41:51Z', machine: 'pc', rank: 2,
+  topic: '你标的「稳定」还在买', text: '{asked} 比 {compare} 差在哪？', app: '{asked}、{compare} 都买', options: ['甲', '乙'], recommendation: 'a',
   symbol: 'CBUS', date: '2023-01-20', items: [CBUS, CYPH, KULR].map(({ outdated: _o, ...x }) => x) }
-const PLAIN: ChoiceQuestion = { ...Q, schema: 1, items: undefined, text: 'CBUS 2023-01-20～03-15 你写「一直很大」；CYPH 2025-10-14 你写「下跌还没稳定」。差在哪？' }
+const PLAIN: ChoiceQuestion = { ...Q, schema: 1, items: undefined, app: undefined, text: 'CBUS 2023-01-20～03-15 你写「一直很大」；CYPH 2025-10-14 你写「下跌还没稳定」。差在哪？' }
 const SAVED: SavedAnswer = { via: 'page', at: '2026-12-20T00:00:00Z', choice: 'option', option: 'a', scope: null, note: '', said: null,
                              records: [], ownNote: true }
 
@@ -47,28 +47,53 @@ async function row(items: ItemState[] | null, { q = Q, saved = null as SavedAnsw
 }
 
 describe('题引的几条', () => {
-  it('一条一只股票:能点的股票日子、原话、只属于它的一句;样本写正负,拿来比的标 compare;没过时的没有 outdated', async () => {
+  it('一条一只股票:能点的股票日子、原话、只属于它的一句;该买、不该买写在左边;没过时的没有 outdated', async () => {
     const { w, text, has } = await row(null)
     const rows = w.findAll('[data-testid="question-item"]')
     expect(rows.map(r => r.attributes('data-ref'))).toEqual(['f-pc-114', 'f-pc-110', 's-pc-7'])
-    expect(rows[0].text().replace(/\s+/g, ' ')).toBe('CBUS 2023-01-20… 2023-03-15feedbackquote一直很大fact改过之后还买 17 天')
-    expect(rows[2].text().replace(/\s+/g, ' ')).toBe('KULR 2024-04-01poscompare')
+    expect(rows[0].text().replace(/\s+/g, ' ')).toBe('CBUS 2023-01-20… 2023-03-15quote一直很大fact改过之后还买 17 天')
+    expect(rows[2].text().replace(/\s+/g, ' ')).toBe('KULR 2024-04-01')
     expect(w.findAll('[data-testid="item-chart"] a')).toHaveLength(3)
     expect([has('item-outdated'), has('question-outdated')]).toEqual([false, false])
-    expect(text('question-text')).toBe('CBUS、CYPH 你标了不该买，KULR 你标了该买，差在哪？')
-    const order = [...w.element.querySelectorAll('[data-testid]')].map(e => e.getAttribute('data-testid'))
-    expect(order.indexOf('question-text')).toBeLessThan(order.indexOf('question-items'))       // 先问什么,再列是哪几只
-    expect(order.indexOf('question-items')).toBeLessThan(order.indexOf('question-option-a'))
+    expect([text('question-app'), text('question-text')]).toEqual(['CBUS、CYPH、KULR 都买', 'CBUS、CYPH 比 KULR 差在哪？'])
+    const seen = [...w.element.querySelectorAll('[data-testid]')].map(e => e.getAttribute('data-testid')!)
+    const parts = ['question-kind', 'question-topic', 'fact-group', 'question-vs', 'question-app', 'question-text', 'question-option-a']
+    expect(parts.map(p => seen.indexOf(p))).toEqual(parts.map(p => seen.indexOf(p)).sort((a, b) => a - b))
+    expect(seen.lastIndexOf('fact-group')).toBeGreaterThan(seen.indexOf('question-vs'))        // VS 夹在两边中间
+  })
+
+  it('他两处说法对不上:两边各写哪天说的,同一天的归一格;不带股票的一句也列;省了年份的日期照整道题补、能点', async () => {
+    const at = (x: ItemState, said: string, role: ItemState['role'] = 'asked'): ItemState => ({ ...x, said, role })
+    const q: ChoiceQuestion = { ...Q, type: 'supersession', text: '{asked} 还作不作数？', app: undefined,
+      items: [at(CBUS, '2026-11-15'), at(CYPH, '2026-11-15')],
+      words: [{ role: 'against', quote: 'CYPH 10-14 已经稳了', source: '对话 2026-11-22「CYPH 10-14 已经稳了」', said: '2026-11-22' },
+              { role: 'against', text: '定义里列成了不算' }] }
+    const { w, text, has } = await row(null, { q })
+    expect(text('question-kind')).toBe('前后说法不一致')
+    expect(w.findAll('[data-testid="fact-group"]').map(g => g.find('.label').text())).toEqual(['you2026-11-15', 'you2026-11-22', 'fact'])
+    expect(w.findAll('[data-testid="question-vs"]')).toHaveLength(1)
+    expect(w.findAll('[data-testid="question-item"]')[1].text().replace(/\s+/g, ' ')).toBe('CYPH 2025-10-14下跌还没稳定')
+    expect(w.find('[data-testid="fact-words"] a').attributes('data-date')).toBe('2025-10-14')
+    expect(has('question-app')).toBe(false)
+  })
+
+  it('哪类题照题面写:只有一边的照题型;和该买、不该买说不清的比;早先摆的没有这一格', async () => {
+    expect((await row(null)).text('question-kind')).toBe('该买的和不该买的，app 分不开')
+    expect((await row(null, { q: { ...Q, items: [CBUS], text: '{asked} 差在哪？', app: undefined } })).text('question-kind')).toBe('改了两轮还在买')
+    const chart = { role: 'asked' as const, symbol: 'AAA', start: '2024-01-02', end: '2024-01-02' }
+    expect((await row(null, { q: { ...Q, items: [chart, KULR] } })).text('question-kind')).toBe('和标过的放在一起比')
+    const { has } = await row(null, { q: PLAIN })
+    expect([has('question-kind'), has('question-facts')]).toEqual([false, false])
   })
 
   it('改过的那条划掉,点 outdated 才写现在的样子;行头写过时几条;开着的题换到第一条有效的图', async () => {
     const { w, text, has } = await row([old(CBUS, side('2023-02-01', '平台超涨', { nodes: ['new_plat'] })), CYPH, KULR])
     expect(text('question-outdated')).toBe('outdated 1/2')
     expect(text('question-chart')).toBe('CYPH 2025-10-14')
-    expect(text('question-text')).toBe('CYPH 你标了不该买，KULR 你标了该买，差在哪？')          // 过时的不再点名
+    expect([text('question-app'), text('question-text')]).toEqual(['CYPH、KULR 都买', 'CYPH 比 KULR 差在哪？'])          // 过时的不再点名
     expect(w.findAll('.ref.stale').map(a => a.text())).toEqual(['CBUS 2023-01-20'])
-    expect(w.findAll('[data-testid="question-item"]').map(r => r.attributes('data-ref'))).toEqual(['f-pc-110', 's-pc-7', 'f-pc-114'])   // 过时的排最后
-    expect(w.findAll('[data-testid="item-quote"]').at(-1)!.classes()).toContain('gone')
+    expect(w.findAll('[data-testid="question-item"]').map(r => r.attributes('data-ref'))).toEqual(['f-pc-110', 'f-pc-114', 's-pc-7'])   // 过时的排在它那一边的最后
+    expect(w.findAll('[data-testid="item-quote"]')[1].classes()).toContain('gone')
     expect(has('item-now')).toBe(false)
     await w.find('[data-testid="item-outdated"]').trigger('click')
     expect(text('item-now')).toBe('now2023-02-01 … 2023-03-15quote平台超涨')

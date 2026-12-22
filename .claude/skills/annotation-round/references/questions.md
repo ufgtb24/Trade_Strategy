@@ -5,7 +5,7 @@
 ```bash
 P=.claude/skills/annotation-round/scripts/questions.py
 uv run python $P place <P> --symbol S --date D [--about 题问的毛病] [--text 题干补一句] [--unannotated] [--recommendation yes|no] [--rank N] [--round <R 去掉 .json>] --hold <稿>
-uv run python $P place <P> --type <来源> --topic 关于哪件事 --text 题干 --option 选项 --option 选项 [--option 选项] --recommendation a|b|c [--items <几条.yaml>] [--rank N] [--round R] --hold <稿>
+uv run python $P place <P> --type <来源> --topic 关于哪件事 [--items <几条.yaml>] [--app 现状] --text 问话 --option 选项 --option 选项 [--option 选项] --recommendation a|b|c [--rank N] [--round R] --hold <稿>
 uv run python $P place <P> --from <稿> --factcheck <核对结果> [--factcheck <核对结果> …]   # 核过再摆
 uv run python $P open <P>          # 还摆着的题
 uv run python $P answers <P>       # 已答的题与现在的作答
@@ -24,15 +24,15 @@ uv run python $P answers <P>       # 已答的题与现在的作答
 
 ## 选择题
 
-要他定、又不是「这天该不该买」的事，出成选择题：一句关于哪件事、题干、两三个选项，他点一个就答完，可附一句。`--type` 写这道题从哪来（`place --help` 列着各种）。
+要他定、又不是「这天该不该买」的事，出成选择题：题面分格（写法见 `place --help`），他点一个就答完，可附一句。`--type` 写这道题从哪来（`place --help` 列着各种）。
 
-那里没单列的「该怎样」题都按 `reading` 摆：切法题、两个特征可能是一回事、他自己两处标注打架、认不出他说的是哪一种市场行为、write-detector 交回的方向分叉、请他指出几个例子差在哪。它们都是他的话或标注有两种读法、结果不同。两处标注打架的，推荐他后标的那处（同一处两个值取晚的），题干写明两处各是哪天标的；请他指出差在哪的，题干说清你量过哪几样、都分不开，选项给「差别我写在附话里」「这几个本来就该一样对待」。
+那里没单列的「该怎样」题都按 `reading` 摆：切法题、两个特征可能是一回事、他自己两处标注打架、认不出他说的是哪一种市场行为、write-detector 交回的方向分叉、请他指出几个例子差在哪。两处标注打架的，另一处写成 `role: against`，推荐他后标的那处（同一处两个值取晚的）；请他指出差在哪的，标得相反的写成 `role: compare`，`--app` 说清你量过哪几样、都分不开，选项给「差别我写在附话里」「这几个本来就该一样对待」。
 
 - **`--topic` 一句说关于哪件事**，用他的说法、带日期（如「你 11-17 说的『上方有前高』」）；他隔了几轮再看也认得出是哪件事。
 - **`--text` 问「该怎样」**，不问「你什么意思」；不让他定门槛、不让他在 node 和 where 之间选、不问拓扑和 detector 选型。
 - **`--option` 两三个，每个是一句白话**，写清选了它之后会怎样（「按阶跃冲高时看：这几天不再买」），不写内部词。
 - **要他给名字或说法的选项**（如「新起一个特征」），选项里写明「名字写在附话里」；他点了却没附话，在会话里问一句，他没答再照 `chat` 摆，不替他起名。
-- **引的股票、标注分条写进 `--items`**，题干里也点名（写法见 `place --help`）。他改过哪条，答案就不用在哪条上；说的是一句话、一条规矩的，不带。
+- **他说过、标过的写进 `--items`**，一条一句，不复述进问话。他改过哪条，答案就不用在哪条上。
 - **会话里当场问过、他没答的**：他下一条话没回这道题，就把它照原样摆成 `chat`，回他时一句「刚才那道题我摆到页面上了」；不再在会话里追问，也不替他定。
 
 ## 读回

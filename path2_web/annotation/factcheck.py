@@ -145,7 +145,7 @@ def show(hold: Hold, name: str) -> str:
     content = dict(hold.content)
     if "items" in content:                 # was 是脚本从标注抄的底样,不上页面
         from path2_web.annotation.question_refs import filled      # 推迟导入:questions 引到这里
-        content["text"] = filled(content)                          # 照他看到的样子给:代股票名的记号换成股票名
+        content |= {k: filled(content, key=k) for k in ("app", "text") if k in content}     # 照他看到的样子给:记号换成股票名
         content["items"] = [{k: v for k, v in x.items() if k != "was"} for x in content["items"]]
     body = yaml.safe_dump(content, allow_unicode=True, sort_keys=False, width=1000).rstrip()
     return "\n".join([f"## {name}", mark(hold.stamp), "", f"（一份{what}，pattern {hold.pattern}）", "```yaml", body, "```", ""])

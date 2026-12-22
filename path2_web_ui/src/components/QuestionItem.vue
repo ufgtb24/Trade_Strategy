@@ -3,15 +3,14 @@
     <div class="line">
       <ChartRefText data-testid="item-chart" :text="`${item.symbol} ${item.start}`" :pattern="pattern" :stale="item.outdated ? [item] : []" />
       <span v-if="item.end !== item.start" :class="['num', { gone: item.outdated }]">… {{ item.end }}</span>
-      <span v-if="item.was?.judgment" class="key" data-testid="item-judgment" :title="tipText(JUDGMENT_TIP)">{{ item.was.judgment }}</span>
-      <span v-else-if="item.was" class="key" data-testid="item-feedback" :title="tipText(FEEDBACK_TIP)">feedback</span>
-      <span v-if="item.role === 'compare'" class="key" data-testid="item-compare" :title="tipText(COMPARE_TIP)">compare</span>
+      <span v-if="item.was?.judgment && (!under || under === 'you')" class="key" data-testid="item-judgment" :title="tipText(JUDGMENT_TIP)">{{ item.was.judgment }}</span>
+      <span v-else-if="item.was && !under" class="key" data-testid="item-feedback" :title="tipText(FEEDBACK_TIP)">feedback</span>
       <button v-if="item.outdated" type="button" :class="['ann-btn', { on: open }]" data-testid="item-outdated" :data-open="String(open)"
               :title="tipText(outdatedTip)"
               @click="open = !open">{{ open ? '▾' : '▸' }} outdated</button>
     </div>
     <div v-if="quote" class="kv">
-      <span class="key" :title="tipText(QUOTE_TIP)">quote</span>
+      <span v-if="under !== 'you'" class="key" :title="tipText(QUOTE_TIP)">quote</span>
       <span :class="['ann-biz', 'say', { gone: item.outdated }]" data-testid="item-quote">{{ quote }}</span>
     </div>
     <div v-if="item.text" class="kv">
@@ -37,24 +36,24 @@
 
 <script setup lang="ts">
 /**
- * 题引的一条(一只股票、一条标注;components/QuestionRow.vue 在题干上面一条条列):能点的股票与日子、他的原话(quote)、会话写的
- * 只属于这一条的一句事实(fact);样本带正负,拿来比的标 compare。他后来改过、删过这条标注的(outdated)整条划掉,点 outdated
+ * 题引的一条(一只股票、一条标注):能点的股票与日子、他的原话(quote)、会话写的只属于这一条的一句事实(fact);样本带正负。选择题里
+ * 由 components/QuestionFacts.vue 分格摆,under 是这一格左边的标签,标签说过的(该买 / 不该买、是他的原话)这里不再写;别的题由
+ * components/QuestionRow.vue 直接列。他后来改过、删过这条标注的(outdated)整条划掉,点 outdated
  * 看现在的样子(now;删掉了为 null):日子、原话,字以外变了的几样(挂的 node、现象时段、拨过的头尾、正负、范围……)写成
  * 「原来 → 现在」。没分条的旧题只列过时的,原话取摆题时的。
  */
 import { computed, ref } from 'vue'
-import type { DayLine, ItemState, RefSide } from '../annotate/questions'
+import type { DayLine, FactGroup, ItemState, RefSide } from '../annotate/questions'
 import { bi, tipText } from '../i18n/tipText'
 import ChartRefText from './ChartRefText.vue'
 
 /** answered:这道题答过了;allOutdated:要他判的几条全过时了(还答的话,回答照用)。 */
-const props = withDefaults(defineProps<{ item: ItemState; pattern: string; answered?: boolean; allOutdated?: boolean }>(),
+const props = withDefaults(defineProps<{ item: ItemState; pattern: string; under?: FactGroup['label']; answered?: boolean; allOutdated?: boolean }>(),
                            { answered: false, allOutdated: false })
 const open = ref(false)
 
 const JUDGMENT_TIP = bi('pos / neg: the sample you marked on this day', 'pos / neg：你在这天标的 sample')
 const FEEDBACK_TIP = bi('feedback: one of your feedback; quote is what you wrote on it', 'feedback：你的一条 feedback；quote 是你在上面写的话')
-const COMPARE_TIP = bi('compare: only here to compare with; the question does not ask you to judge it', 'compare：只是拿来比的，这道题不问它')
 const QUOTE_TIP = bi('quote: your own words', 'quote：你的原话')
 const FACT_TIP = bi('fact: what annotation-round says about this one only', 'fact：annotation-round 只对这一条说的一句')
 const OUTDATED_TIP = bi('outdated: you changed or deleted this after the question was put here, so your answer will not be used for it; '

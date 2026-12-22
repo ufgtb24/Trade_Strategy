@@ -21,8 +21,8 @@ annotation-round 的会话侧命令 check.py handback(交还前的检查)、ques
 
 题对到哪一处
 ------------
-一道题牵涉哪几条反馈(covers):分了条的题看要他判的那几条(items 里 role 为 asked 的)——引着这条反馈编号的,或没引
-编号、股票与日子和它的起止有重叠的;拿来比的(compare)不算。逐天题只牵涉它问的那条,且问的那天落在起止里。别的题
+一道题牵涉哪几条反馈(covers):分了条的题看他的回答管得到的两边(items 里 role 为 asked、against 的)——引着这条反馈编号
+的,或没引编号、股票与日子和它的起止有重叠的;拿来比的(compare)不算。逐天题只牵涉它问的那条,且问的那天落在起止里。别的题
 (该不该买的、没分条的旧题)看贴着的图(symbol + date)落不落在起止里。不带图也没分条的题不对到任何一处。
 他改过的那一条不再算(Facts.covers):题问的是旧话,新话不能被它拦着、也不能拿它当去处。照这一轮定格时读到的标注算
 (同「他的反馈」一个口径),此后他改的归下一轮。要他判的几条全过时的(question_refs.look 的 gone)不算还摆着:定格时
@@ -498,13 +498,13 @@ def covers(fid: str, fb: Mapping, q: Mapping, *, skip: Sequence[int] = ()) -> bo
     if "items" in q:
         return any(x.get("ref") == fid if "ref" in x else
                    x["symbol"] == fb["symbol"] and x["start"] <= fb["end"] and fb["start"] <= x["end"]
-                   for i, x in enumerate(q["items"]) if x["role"] == Q.ASKED and i not in skip)
+                   for i, x in enumerate(q["items"]) if x["role"] in Q.JUDGED and i not in skip)
     if q["type"] == Q.DAY and (q["feedback"] != fid or 0 in skip):
         return False
     return "symbol" in q and fb["symbol"] == q["symbol"] and fb["start"] <= q["date"] <= fb["end"]
 
 
-def _on(q: Mapping, chart: Optional[tuple[str, str]], roles: Sequence[str] = (Q.ASKED,)) -> bool:
+def _on(q: Mapping, chart: Optional[tuple[str, str]], roles: Sequence[str] = Q.JUDGED) -> bool:
     """题 q 贴着 (股票, 日期) 这张图,或分了条的题里有一条(roles 里的)就是那一天。"""
     return chart is not None and ((q.get("symbol"), q.get("date")) == tuple(chart) or any(
         (x["symbol"], x["start"], x["end"]) == (*chart, chart[1]) for x in q.get("items") or () if x["role"] in roles))
@@ -544,12 +544,12 @@ def close_unbought(f: Facts) -> list[tuple[str, str, str]]:
 
 
 def close_outdated(round_path, backlog: Mapping, *, machine: str) -> None:
-    """定格写下 round 文件之后,给收走的题(要他判的几条全过时,round 文件 backlog.outdated)写 outdated 结束记录。"""
+    """定格写下 round 文件之后,给收走的题(问的事不在了,round 文件 backlog.outdated)写 outdated 结束记录。"""
     R = Path(round_path)
     qids = {row[0] for row in backlog.get("outdated") or ()}
     for q in Q.read(R.parent.parent, R.parent.name).questions if qids else ():
         if q["id"] in qids:
-            refs = [x["ref"] for x in q.get("items") or () if x["role"] == Q.ASKED] or [q["feedback"]]
+            refs = [x["ref"] for x in q.get("items") or () if x["role"] in Q.JUDGED and "ref" in x] or [q["feedback"]]
             Q.end_question(R.parent.parent, q["pattern"], q["id"], Q.OUTDATED, {"refs": refs, "round": R.stem}, machine=machine)
 
 
@@ -963,7 +963,7 @@ def _chart_changes(f: Facts, live: Sequence[Mapping]) -> list[str]:
     for q in live:
         if q["type"] in Q.DAY_TYPES or "symbol" not in q:
             continue
-        shown = [x for x in q.get("items") or () if x["role"] == Q.ASKED] or [{**q, "start": q["date"], "end": q["date"]}]
+        shown = q.get("items") or [{**q, "start": q["date"], "end": q["date"]}]      # 拿来比的也看:题面写着 app 买不买它
         diff = []
         for x in shown:                       # 分了条的逐条比:那几天里还买不买
             old, new = (_days_in(x, b) for b in (f.old_buys, f.new_buys))

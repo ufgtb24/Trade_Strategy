@@ -71,7 +71,7 @@ def _deferral_command(R: Path, chart, ref=None) -> str:
     """第二次时给会话的摆题命令:引着那一处(ref 是反馈、样本的编号,别的写那张图);题面由会话用业务话写。先写成稿(--hold),照 references/agents.md 核过
     事实再 --from 摆(会话写的选择题都要过事实核对)。"""
     words = ["uv", "run", "python", QUESTIONS, "place", R.parent.name, "--type", "deferral", "--topic", "<关于哪件事>",
-             "--text", "<这一处是什么、工具在这里做不了什么、请你定怎么办>", "--option", "<推荐的做法>",
+             "--app", "<app 现在怎样、工具在这里做不了什么>", "--text", "<请他定怎么办的一句问话？>", "--option", "<推荐的做法>",
              "--option", "<另一种做法>", "--recommendation", "a"]
     if chart is not None:
         words += ["--items", f"[{{ref: {ref}}}]" if ref else f"[{{chart: {chart[0]} {chart[1]}}}]"]
