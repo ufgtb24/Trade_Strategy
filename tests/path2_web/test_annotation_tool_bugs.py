@@ -455,7 +455,7 @@ def test_cli_said_hands_it_over_and_prints_the_line_for_him(tmp_path, repo, caps
     assert (e["session"], e["held"]) == ("s-1", "CBUS 拨到 01-31") and "files" not in e
     assert cli.main(["update", *base, bug, "--held-done"]) == 0
     assert "弄好了:CBUS 拨到 01-31" in capsys.readouterr().out and "held" not in tb.get(rounds, bug)
-    assert f"update {bug} --aside\n" in out and cli.main(["update", *base, bug, "--aside"]) == 0
+    assert f"update {bug} --aside --note \"<他的话>\"\n" in out and cli.main(["update", *base, bug, "--aside"]) == 0
     assert "aside" in tb.get(rounds, bug) and f"window.py open {bug}\n" in capsys.readouterr().out
     assert f"update {bug} --status unfounded --note" in out
     assert cli.main(["update", *base, bug, "--status", "unfounded", "--note", "记错了"]) == 0
