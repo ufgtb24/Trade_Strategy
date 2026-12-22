@@ -316,6 +316,16 @@ test.describe('副图 band 上的横杠,从 band 起切法记录', () => {
     expect(await stateOf(page, 'cut', 'step', 'end')).toBe('moved')
     await expect(cutPanel(page)).toBeVisible()
     await expect(cutPanel(page).getByTestId('cut-save')).toBeEnabled()
+    // cancel:关掉、不存;重新打开还是 app 切的,再拨一次
+    await cutPanel(page).getByTestId('cut-cancel').click()
+    await expect(cutPanel(page)).toHaveCount(0)
+    expect(await cutsOf(page, 'step')).toHaveLength(1)
+    await selectEvent(page, 'step', s, e)
+    await page.keyboard.press('Enter')
+    await expect.poll(() => dayOf(page, 'cut', 'step', 'end')).toBe(e)
+    await cutPanel(page).locator('[data-testid="cut-head-date"][data-end="end"]').click()
+    await page.keyboard.press('ArrowUp')
+    await expect.poll(() => dayOf(page, 'cut', 'step', 'end')).toBe(shift(plan.dates, e, 1))
     // 写一句,Enter 存
     await cutPanel(page).getByTestId('cut-note').click()
     await page.keyboard.type('阶跃其实多走了一天')

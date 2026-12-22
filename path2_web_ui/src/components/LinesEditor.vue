@@ -160,7 +160,7 @@
     <FeatureSeen v-if="!single" :items="markSeen" :reuse="markReuse" :tid="`${tid}-mark-seen`" :pickable="false" @mousedown.prevent />
     <!-- def:光标挨着的那处引用指的特征的定义,在面板里看、写、改,可写时还能改名(浮在最上面,按下不夺焦点;列表的面板排在
          它后面,压在它上面) -->
-    <DefinitionPanel v-if="defWord !== null && defAnchor" :name="defName" :feature="defTarget?.feature ?? null"
+    <DefinitionPanel v-if="defWord !== null && defAnchor" ref="defPanel" :name="defName" :feature="defTarget?.feature ?? null"
                      :features="hints?.pool.featureList ?? []" :anchor="defAnchor" :tid="`${tid}-mention-def`"
                      :writable="!!define && !!defTarget" :renamable="!!define && !!defTarget" @write="onDefWrite"
                      @close="closeDef" @renamed="onDefRenamed" />
@@ -978,6 +978,9 @@ function openDef(word: string, line: number) {
   anchorDef()
   if (!releaseDefEsc && props.holdEsc) releaseDefEsc = props.holdEsc('def', () => { releaseDefEsc = null; defWord.value = null })
 }
+const defPanel = ref<InstanceType<typeof DefinitionPanel> | null>(null)
+/** 定义面板里正写着的这次改动不要了(装它的面板 cancel、随后就关) */
+function dropDef() { defPanel.value?.drop() }
 /** 关面板,撤下叠着的 Esc 层(面板里正写着的,面板卸载时先存) */
 function closeDef() {
   defWord.value = null
@@ -1641,7 +1644,7 @@ onBeforeUnmount(() => {
   closeDef()
 })
 
-defineExpose({ focusLine, growAll, takeEnter })
+defineExpose({ focusLine, growAll, takeEnter, dropDef })
 </script>
 
 <style scoped>
