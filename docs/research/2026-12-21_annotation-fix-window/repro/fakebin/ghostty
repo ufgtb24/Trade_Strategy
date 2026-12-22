@@ -1,0 +1,6 @@
+#!/bin/bash
+# 假的 ghostty:记下参数,-e 后面的命令放进伪终端里跑(不弹窗)。FAKE_ST=状态目录;一律返回 0,同真的 +new-window
+printf '%s\n' "$@" > "$FAKE_ST.args"
+wd=.; while [ $# -gt 0 ]; do case "$1" in --working-directory=*) wd=${1#*=};; -e) shift; break;; esac; shift; done
+python3 "$(dirname "$0")/../ptyrun.py" "$FAKE_ST" "$wd" -- "$@"
+exit 0
