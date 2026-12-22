@@ -180,6 +180,8 @@ export const useBandCutStore = defineStore('bandCut', () => {
   }
   /** 有没存的改动 */
   const dirty = computed(() => (draft.value ? writes(draft.value).length > 0 : false))
+  /** 刷新页面会丢的(stores/unsaved.ts):没存的改动,或写了那句话、切法还没拨(还存不了,字也会丢) */
+  const unsaved = computed(() => dirty.value || (!!draft.value && noteOf(draft.value) !== draft.value.notePrefilled))
 
   /** 存:条件满足才存,存了关面板;没有改动时什么都不写、照样关。返回存没存。 */
   function save(): boolean {
@@ -219,7 +221,7 @@ export const useBandCutStore = defineStore('bandCut', () => {
   }
 
   return {
-    draft, opens, target, problems, dirty, open, openSelected, close, escape, save, holdEsc, escTop,
+    draft, opens, target, problems, dirty, unsaved, open, openSelected, close, escape, save, holdEsc, escTop,
     heads: lineDraft.heads, clash: lineDraft.clash, bars: lineDraft.bars, heldCuts: lineDraft.heldCuts,
     dialToHead: lineDraft.dialToHead, awaiting: lineDraft.awaiting, takeSpan: lineDraft.takeSpan, lineOps, headOps,
   }

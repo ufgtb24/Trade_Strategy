@@ -88,6 +88,7 @@
 import { computed, nextTick, onMounted, ref } from 'vue'
 import { useAnnotationStore } from '../stores/annotation'
 import { useAtomPeekStore } from '../stores/atomPeek'
+import { useUnsavedInput } from '../stores/unsaved'
 import { renameProblem, type RenameCounts, type RenameProblem } from '../annotate/featureRename'
 import type { UnrecordedProblem } from '../annotate/draftRename'
 import { trimName } from '../annotate/mentions'
@@ -115,6 +116,7 @@ const noteLine = noteLineOf(props.returnTo ?? document.activeElement)
 const nameNow = computed(() => (props.fid ? trimName(ann.state?.features.find(f => f.id === props.fid)?.name ?? '')
   : props.name ?? ''))
 const typed = ref(nameNow.value)
+useUnsavedInput(() => !!trimName(typed.value) && trimName(typed.value) !== nameNow.value)
 const markFirst = ref(false)
 const input = ref<HTMLInputElement | null>(null)
 const counts = computed<RenameCounts>(() => ann.renameCountsOf(props.fid ?? '', markFirst.value))

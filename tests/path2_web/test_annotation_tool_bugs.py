@@ -378,7 +378,7 @@ def test_cli_said_hands_it_over_and_prints_the_line_for_him(tmp_path, repo, caps
     assert (e["session"], e["held"]) == ("s-1", "CBUS 拨到 01-31") and "files" not in e
     assert cli.main(["update", *base, bug, "--held-done"]) == 0
     assert "弄好了:CBUS 拨到 01-31" in capsys.readouterr().out and "held" not in tb.get(rounds, bug)
-    assert f"update {bug} --aside\n" in out and cli.main(["update", *base, bug, "--aside"]) == 0
+    assert f"update {bug} --aside --note \"<他的话>\"\n" in out and cli.main(["update", *base, bug, "--aside"]) == 0
     assert "aside" in tb.get(rounds, bug) and f"window.py open {bug}\n" in capsys.readouterr().out
     assert f"update {bug} --status unfounded --note" in out
     assert cli.main(["update", *base, bug, "--status", "unfounded", "--note", "记错了"]) == 0
@@ -430,7 +430,8 @@ def test_cli_said_in_the_window_itself_and_stopping_it(tmp_path, repo, capsys, m
     tb.put(rounds, [big["id"]], tickets={"dir": ".scratch/x-implementation", "machine": machine})
     for doing, told in ((None, False), (".scratch/别的-implementation", False), (".scratch/x-implementation", True)):
         monkeypatch.setattr(fix_window, "dispatching", lambda main, doing=doing: doing)
-        assert cli.main(["update", *base, big["id"], "--aside"]) == 0
+        assert cli.main(["update", *base, big["id"], "--aside", "--note", "在走\n wayfinder"]) == 0
+        assert fix_window.aside_why(tb.get(rounds, big["id"])) == "在走 wayfinder"
         assert ("请到那边说「暂停」" in capsys.readouterr().out) == told
 
 

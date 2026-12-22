@@ -33,6 +33,7 @@
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useAnnotationStore } from '../stores/annotation'
+import { useUnsavedInput } from '../stores/unsaved'
 import type { AnnFeature } from '../annotate/model'
 import { definitionRows, draftedTip, lineAuthors } from '../annotate/lineAuthors'
 import { definitionSegs, type TextSeg } from '../annotate/textMentions'
@@ -68,6 +69,8 @@ const editing = ref(false)
 const draft = ref(props.feature.definition ?? '')
 const area = ref<HTMLTextAreaElement | null>(null)
 let cancelled = false
+useUnsavedInput(() => (editing.value || !props.feature.definition)
+  && draft.value.trim() !== (props.feature.definition ?? '').trim())
 
 // 换了一个特征、或定义被别处改了(同步来的、会话代写的):没在改时跟着换。逐项比,同一个特征换成内容相同的新对象
 // (别的保存回来、重读)不算变,空格里正在打的字不被清掉

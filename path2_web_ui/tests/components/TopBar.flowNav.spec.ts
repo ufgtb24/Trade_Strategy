@@ -6,10 +6,12 @@
 //   (完整说明在流程面板,见 FlowPanel.spec.ts);
 // - questions N 在 answer 那步里,只数当前 pattern 还没答的题;点它展开左栏、切到 questions 页、要求滚一次;走到 answer
 //   那步不自动切页签;
-// - tool_noted N 取 /progress 顶层 fixes.fixing,为 0 不显示,旧后端没带也不显示;
+// - tool_noted N 取 /progress 顶层 fixes.fixing,tool_needs_you N(等他看图、等他定的)取 fixes.waiting:为 0 不显示,旧后端没带也不显示;
+// - page_changed 和载入后第一次取到的不一样时,通知区出 page outdated;
 // - 别的 pattern 有轮在走(不在第 1 步)时通知区出 other 一块:名字浅灰底、写步名,点开列出来并写那句话,不切 pattern;
 //   别的 pattern 在第 1 步时不出;
-// - 还没取到进度:只有 pattern 下拉和 questions N;取失败:各步的位置写 load_failed,questions N 照常;窗口重新拿到焦点时重取;
+// - 还没取到进度:只有 pattern 下拉和 questions N;取失败:各步的位置写 load_failed,questions N 照常;窗口重新拿到焦点时重取,
+//   页面看得见时每分钟也重取;
 // - 流程面板开着时重取失败:面板随导航那一段一起没了,弹层开关跟着关上,下一次点击照常落下去、不被当成点外面吞掉;
 // - 悬停中英两版各断言一次。
 import { describe, it, expect, beforeEach, vi } from 'vitest'
@@ -23,7 +25,7 @@ import { useFinderStore } from '../../src/stores/finder'
 import { usePanelsStore } from '../../src/stores/panels'
 import { setTipLang } from '../../src/i18n/tipText'
 import { flowNav, otherRounds, roundLabel, roundLabelTip, STEPS, STEP_TEXT, WAITING_TEXT } from '../../src/annotate/progress'
-import { useProgressStore } from '../../src/stores/progress'
+import { POLL_MS, useProgressStore } from '../../src/stores/progress'
 import { installPopoverGuards, usePopoverStore } from '../../src/stores/popovers'
 import type { BuyQuestion } from '../../src/annotate/questions'
 import * as api from '../../src/api'
@@ -146,23 +148,82 @@ describe('页头 · 流程导航', () => {
       .toBe('p\n当前 pattern，管三样：新放的 sample 归它，旁边的 round 和各步说的是它，compare / app 用它的 app')
   })
 
-  it('tool_noted N 取顶层 fixes.fixing,为 0 的不显示;旧后端没带也不显示;后端照旧带着的 to_merge 不显示', async () => {
-    const w = await mountIt({ p: progress(1) }, 'p', { fixes: { fixing: 1, to_merge: 2 } })
+  it('tool_noted N 取顶层 fixes.fixing,tool_needs_you N 取 fixes.waiting,悬停分开说几处等他看图、几处等他定;为 0、旧后端没带的不显示', async () => {
+    const it = (waits: string) => ({ source: 'said', text: 't', quote: null, cost: null, waits })
+    const w = await mountIt({ p: progress(1) }, 'p', { fixes: { fixing: 1, waiting: 3 },
+                                                       fix_items: { fixing: [], waiting: [it('look'), it('answer'), it('look')] } })
     const noted = w.get('[data-testid="flow-noted"]')
-    expect(noted.text()).toBe('tool_noted1')
-    expect(w.get('[data-testid="flow-opener"]').text()).not.toContain('to_merge')
+    const waiting = w.get('[data-testid="flow-waiting"]')
+    expect([noted.text(), waiting.text()]).toEqual(['tool_noted1', 'tool_needs_you3'])
     expect(noted.attributes('title')).toMatch(/^tool_noted: problems of the annotation tool written down/)
+    expect(waiting.attributes('title')).toBe('tool_needs_you: problems of the annotation tool waiting for you in the 「修标注工具」 window: 3'
+      + '\n2 fixed, waiting for you to look at the screenshots\n1 waiting for you to say which way to change it')
     setTipLang('zh')
     await flushPromises()
-    expect(noted.attributes('title')).toBe('tool_noted：记下、还没修好的标注工具毛病。想改就在标注对话里说「修」，或另开一个会话打 /annotation-fix')
+    expect(noted.attributes('title')).toBe('tool_noted：记下、还没修好的标注工具毛病，在修或排着，改好了会挪到 tool_needs_you，等你看。又碰到哪里不对，在标注对话里直接说就行')
+    expect(waiting.attributes('title')).toBe('tool_needs_you：标注工具有 3 处在「修标注工具」窗口里等你\n2 处改好了，等你看截图\n1 处有不止一种改法，等你定')
     setTipLang('en')
     setActivePinia(createPinia())
-    const w2 = await mountIt({ p: progress(1) }, 'p', { fixes: { fixing: 0, to_merge: 3 },
+    const w2 = await mountIt({ p: progress(1) }, 'p', { fixes: { fixing: 0, waiting: 0 },
                                                         fixes_problems: ['x.bug：读不出'], fixes_problems_bi: [] })
     expect(w2.find('[data-testid="flow-noted"]').exists()).toBe(false)
+    expect(w2.find('[data-testid="flow-waiting"]').exists()).toBe(false)
     setActivePinia(createPinia())
     const w3 = await mountIt({ p: progress(1) })
     expect(w3.find('[data-testid="flow-noted"]').exists()).toBe(false)
+    expect(w3.find('[data-testid="flow-waiting"]').exists()).toBe(false)
+  })
+
+  it('page outdated:载入后第一次取到的 page_changed 之后变了才出现;一样、读不出、旧后端没带都不出;刷新(重新载入)后没了', async () => {
+    const chip = (x: any) => x.find('[data-testid="notice-page"]')
+    const again = async (top: object) => {
+      vi.mocked(api.getProgress).mockResolvedValue({ patterns: {}, ...top } as any)
+      window.dispatchEvent(new Event('focus'))
+      await flushPromises()
+    }
+    const w = await mountIt({}, 'p')                               // 旧后端:没带
+    await again({ page_changed: null })
+    await again({ page_changed: 100.5 })                           // 第一次取到的:记下
+    await again({ page_changed: 100.5 })
+    await again({ page_changed: null })
+    expect(chip(w).exists()).toBe(false)
+    await again({ page_changed: 200.25 })
+    expect(chip(w).text()).toBe('page outdated')
+    expect(chip(w).attributes('title')).toBe('page outdated: the tool was changed after this page was opened; refresh the page to get the new version. '
+      + 'If the browser asks first, something here is not saved yet: press Cancel and look for the box you left half-written')
+    setTipLang('zh')
+    await flushPromises()
+    expect(chip(w).attributes('title')).toBe('page outdated：这个页面打开以后，工具又换过新的；刷新页面就是新的。要是浏览器先问一句，就是还有东西没存：'
+      + '点取消，回去找写到一半的那格')
+    setTipLang('en')
+    await again({ page_changed: null })                            // 读不出当没变:不熄
+    expect(chip(w).exists()).toBe(true)
+    w.unmount()
+    setActivePinia(createPinia())                                  // 重新载入
+    const w2 = await mountIt({}, 'p', { page_changed: 200.25 })
+    await again({ page_changed: 200.25 })
+    expect(chip(w2).exists()).toBe(false)
+  })
+
+  it('页面看得见时每分钟重取一次,不等窗口重新拿到焦点;看不见时不取', async () => {
+    vi.useFakeTimers()
+    const seen = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible')
+    try {
+      const w = await mountIt({ p: progress(1) })
+      expect(w.find('[data-testid="flow-waiting"]').exists()).toBe(false)
+      vi.mocked(api.getProgress).mockResolvedValue({ patterns: { p: progress(1) }, fixes: { fixing: 0, waiting: 1 } } as any)
+      await vi.advanceTimersByTimeAsync(POLL_MS)
+      await flushPromises()
+      expect(w.get('[data-testid="flow-waiting"]').text()).toBe('tool_needs_you1')
+      expect(api.getProgress).toHaveBeenCalledTimes(2)
+      seen.mockReturnValue('hidden')
+      await vi.advanceTimersByTimeAsync(3 * POLL_MS)
+      expect(api.getProgress).toHaveBeenCalledTimes(2)
+    } finally {
+      useProgressStore().$dispose()
+      seen.mockRestore()
+      vi.useRealTimers()
+    }
   })
 
   it('点 questions N:左栏收着先展开,切到 questions 页,要求滚一次;再点再滚一次', async () => {
@@ -344,9 +405,10 @@ describe('flowNav、otherRounds', () => {
     expect(flowNav(old as any, 0).ordinal).toBeNull()
   })
 
-  it('noted:照搬后端的 fixing,没有当 0', () => {
-    expect(flowNav(progress(1) as any, 0, { fixing: 2 })).toMatchObject({ noted: 2 })
-    expect(flowNav(progress(1) as any, 0, null)).toMatchObject({ noted: 0 })
+  it('noted、toolWaiting:照搬后端的 fixing、waiting,没有当 0', () => {
+    expect(flowNav(progress(1) as any, 0, { fixing: 2, waiting: 3 })).toMatchObject({ noted: 2, toolWaiting: 3 })
+    expect(flowNav(progress(1) as any, 0, { fixing: 2 })).toMatchObject({ noted: 2, toolWaiting: 0 })
+    expect(flowNav(progress(1) as any, 0, null)).toMatchObject({ noted: 0, toolWaiting: 0 })
   })
 
   it('otherRounds:当前以外、不在第 1 步的,按名字排;等回话的 ask 该 you', () => {

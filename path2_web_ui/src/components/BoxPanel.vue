@@ -115,7 +115,7 @@
       </template>
 
       <span class="ann-k" :title="tipText(NOTE_TIP)">note</span>
-      <input :key="sel.box.id" class="ann-input" data-testid="box-note" :value="sel.box.note ?? ''"
+      <input ref="noteInput" :key="sel.box.id" class="ann-input" data-testid="box-note" :value="sel.box.note ?? ''"
              @change="ann.setBoxNote(sel.box.id, ($event.target as HTMLInputElement).value)" />
       <template v-if="noteSegs.some(g => g.kind !== 'text')">
         <span />
@@ -164,6 +164,7 @@ import { computed, nextTick, ref, watch } from 'vue'
 import { useAnnotationStore } from '../stores/annotation'
 import { useCompareStore } from '../stores/compare'
 import { useViewStore } from '../stores/view'
+import { useUnsavedInput } from '../stores/unsaved'
 import { attrState, attrWordsOf, chartParents, kidWordsOf, parentRows, type ParentRow } from '../annotate/model'
 import { namingHints, reuseOf, seenOf, type HintCtx, type HintItem } from '../annotate/hints'
 import { useHintPoolStore } from '../stores/hintPool'
@@ -275,6 +276,10 @@ const noteSegs = computed(() => boxNoteSegs(sel.value?.box.note ?? '', ann.state
 const query = ref('')
 const nameInput = ref<HTMLInputElement | null>(null)
 const attrDraft = ref('')
+const noteInput = ref<HTMLInputElement | null>(null)
+// 打了还没确认的名字、属性,离开那一格才存的 note(单行输入框里换行会被去掉,比的时候一样去掉)
+useUnsavedInput(() => !!sel.value && (!!(picking.value ? query.value : feature.value && attrDraft.value)?.trim()
+  || (!!noteInput.value && noteInput.value.value !== (sel.value.box.note ?? '').replace(/[\r\n]/g, ''))))
 
 const hintPools = useHintPoolStore()
 /** 起名、加属性的排法看当前 pattern 用到没有(mapping 写了的也算) */

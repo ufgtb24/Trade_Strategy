@@ -303,7 +303,9 @@ def _show(a, main: Path, rounds: Path, machine: str) -> int:
     if bare := list(dict.fromkeys(ln for br in a.branch for ln in _bare(main, br))):
         print(f"分支上有没带编号的提交，合不进：{'；'.join(bare)}。{TAG}")
     print("标成在等他看了，桌面提醒也发了。这条消息照下面写（尖括号里的换成你的）：")
-    print(f"**{len(ids)} 处改好了，请看图，现在就可以回「好」，不用等测试。** 哪处不对，说第几处、哪里不对。\n"
+    look = ("请看图：对就回「好」，不用等测试；不对，说哪里不对" if len(ids) == 1 else
+            "请看图：都对就回一个「好」，不用等测试；哪处不对，说第几处、哪里不对")
+    print(f"**{len(ids)} 处改好了，{look}。**\n"
           "网页上还是旧的：你回了「好」、测试也过了，我就换上。")
     for n, name in enumerate(names, 1):
         print(f"{n}. {name}。换上后，<现在是什么样>。<图，或消息原文>")
@@ -395,7 +397,7 @@ def _merge(a, main: Path, rounds: Path, machine: str) -> int:
         gone = not dirty and _git(main, "worktree", "remove", "--force", str(copy), check=False).returncode == 0
         print(f"副本 {copy} " + ("删了" if gone else f"没删：{'里面还有没提交的改动' if dirty else 'git 删不掉'}"))
     print(f"告诉他，第一句就写换上了哪几处（他平时那个空闲提醒只显示开头）：\n**修好换上了，刷新页面就是新的：**{''.join(map(F.named, entries))}\n"
-          + "".join(f"你点头以后又补了（你看过的样子没变，不用再看）：{x}\n" for x in later) + "有还在等交还的，说一句那几处等这一轮交完，我自己换")
+          + "".join(f"你点头以后又补了（你看过的样子没变，不用再看）：{x}\n" for x in later) + "还不对，在这里或标注对话里说都行。\n\n有还在等交还的，说一句那几处等这一轮交完，我自己换")
     held_up = {e["id"] for e in tb.read(rounds).entries if F.waits(e) == tb.OK and "beyond" in e["window"]}
     for branch in dict.fromkeys(br for i, br in _where(main).items() if i in held_up):
         print(f"{branch} 在等交还：现在就在它的副本里把 {work} 并进去、把测试重跑一遍，交还后直接能合")

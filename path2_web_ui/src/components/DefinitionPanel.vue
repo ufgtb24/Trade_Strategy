@@ -84,6 +84,7 @@ import { placeBeside, type DefAnchor } from './definitionPanel'
 import FeatureNameDef from './FeatureNameDef.vue'
 import { clampToViewport, isComposingKey, keepsKeyInPanel, type Pt, type Size } from './feedbackPanel'
 import { fixedPx, zoomOf } from './textScale'
+import { useUnsavedInput } from '../stores/unsaved'
 
 const props = defineProps<{
   name: string
@@ -131,6 +132,7 @@ const block = ref<InstanceType<typeof FeatureNameDef> | null>(null)
 /** 那一格取得焦点之前焦点在哪(原话里的那一行):Esc 放弃后还给它 */
 let back: HTMLElement | null = null
 let cancelled = false
+useUnsavedInput(() => writing !== null && draft.value.trim() !== writing.was.trim())
 
 function onAreaFocus(e: FocusEvent): void {
   writing = { name: props.name, fid: props.feature?.id ?? null, was: props.feature?.definition ?? '' }

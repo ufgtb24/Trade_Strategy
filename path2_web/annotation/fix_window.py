@@ -128,11 +128,15 @@ class Board:
         return [e for e in self.left if "aside" not in e and self.state(e) in (None, CLOSED)]
 
     @cached_property
+    def doing(self) -> Optional[str]:
+        """这台的调度窗口在做什么(dispatching)。"""
+        return dispatching(self.main)
+
+    @cached_property
     def halted(self) -> list[dict]:
         """停着的大件:在这台做、没做完,现在没有调度窗口在做它。认不出那个窗口在做什么的,不说停着。"""
         es = [e for e in self.left if self.state(e) == SPLIT and "aside" not in e and e["tickets"]["machine"] == self.machine]
-        doing = dispatching(self.main) if es else None
-        return [e for e in es if doing is None or doing and e["tickets"]["dir"] not in doing]
+        return [e for e in es if self.doing is None or self.doing and e["tickets"]["dir"] not in self.doing]
 
 
 def owner(e: dict) -> Optional[str]:
@@ -143,6 +147,11 @@ def owner(e: dict) -> Optional[str]:
 def waits(e: dict) -> Optional[str]:
     """这一条在窗口里等什么(tool_bugs.WAITS);在改、没归过为 None。"""
     return e.get("window", {}).get("waits")
+
+
+def aside_why(e: dict) -> str:
+    """先不修的缘由(tool_bugs 的 aside);没写、没有先不修为空。"""
+    return e.get("aside", "").partition(" ")[2]
 
 
 def is_window(entries: Iterable[dict], session: Optional[str]) -> bool:
@@ -243,7 +252,8 @@ def _listed(texts: list[str]) -> str:
 def _split_words(b: Board, e: dict) -> str:
     """大件的票做到哪了。"""
     (todo, done), t = b.tickets[e["id"]], e["tickets"]
-    where = f"在 {t['machine']} 上做" if t["machine"] != b.machine else "停着" if e in b.halted else f"在「{BIG}」窗口做"
+    where = (f"在 {t['machine']} 上做" if t["machine"] != b.machine else "停着" if e in b.halted else
+             f"在「{BIG}」窗口做" if b.doing else "等开着的那个调度窗口做完")                    # 认不出它在做哪一套
     return f"拆成 {todo} 张票，做完 {done} 张，{where}" if todo else f"没有要做的票（都标了 wontfix，或 {t['dir']} 不在这台）"
 
 
@@ -266,7 +276,7 @@ def _state_words(b: Board, e: dict) -> str:
     """这一条现在到哪了;别的来源、还没归过窗口的为空。"""
     s, w = b.state(e), waits(e)
     if "aside" in e:
-        return "（先不修，他应了才修）"
+        return f"（先放着：{why}）" if (why := aside_why(e)) else "（先不修，他应了才修）"
     if s == SPLIT:
         return f"（{_split_words(b, e)}）"
     if s == ELSEWHERE:
@@ -315,7 +325,8 @@ def repair_lines(b: Board) -> list[str]:
 def page_items(b: Board) -> dict:
     """页头的两个数各是哪几条(GET /progress 顶层的 fix_items):{fixing: [...], waiting: [...]},先后照 b.left(他说的在前),一条只在
     一边。一条是 {source, text, quote, cost},waiting 的另带 waits(look 改好了等他看图 / answer 有一处要他定);fixing 里先不修的(问过他、
-    他没应,或他说不急)另带 aside: true:没有人在改,他说要修才修。
+    他没应,或他说不急)另带 aside: true:没有人在改,他说要修才修;停着的大件带
+    paused: true:也没有人在做,他说接着做才做。
     - text:显示的那句。还在修的是它说的事(_told);在等他的是记的哪件事那一句(summary),没写时同还在修的;
     - quote:text 是 summary 时,它说的事(悬停里给),否则 null;cost:让他多花了什么,记的时候没写为 null。
     他的原话照字面;别的原本写给会话看,去掉里面的记录编号。毛病编号、对话记录的位置不给页面。"""
@@ -326,7 +337,7 @@ def page_items(b: Board) -> dict:
         out["waiting" if asks else "fixing"].append(
             {"source": e["source"], "text": summary or told, "quote": told if summary else None,
              "cost": internal_words.without_records(e["cost"] or "") or None, **({"waits": waits(e)} if asks else {}),
-             **({"aside": True} if "aside" in e else {})})
+             **({"aside": True} if "aside" in e else {"paused": True} if e in b.halted else {})})
     return out
 
 
@@ -372,26 +383,32 @@ def unanswered(b: Board) -> list[dict]:
     return [e for e in b.left if "aside" in e and "raised" not in e and "held" not in e]
 
 
+def _aside_lines(b: Board) -> list[str]:
+    """先不修的里还没跟他提过的,给他看的话:问过要不要修、他没回的,和他说了先放着的(交过窗口、拆过票以后才放下的,或写着缘由)。"""
+    asked, put = [], []
+    for e in unanswered(b):
+        why = aside_why(e)
+        (put if why or "window" in e or "tickets" in e else asked).append(named(e) + (f"（{why}）" if why else ""))
+    return ([f"等你回：{_listed(asked)}；要修就说一声。"] if asked else []) + (
+        [f"先放着：{_listed(put)}；要接着弄就说一声。"] if put else [])
+
+
 def standing_line(b: Board) -> Optional[str]:
     """开轮那条消息里报的一句现状;都修好了为 None。"""
     doing = [e for e in b.left if e["source"] == tb.SAID and "aside" not in e and e not in b.halted]
     parts = [("在改", [e for e in doing if waits(e) not in (tb.LOOK, tb.ANSWER)]),
-             ("等你看图", [e for e in doing if waits(e) == tb.LOOK]), ("等你定", [e for e in doing if waits(e) == tb.ANSWER]),
-             ("等你回", unanswered(b))]
-    n = sum(len(es) for _, es in parts) + len(b.halted)
+             ("等你看图", [e for e in doing if waits(e) == tb.LOOK]), ("等你定", [e for e in doing if waits(e) == tb.ANSWER])]
+    n = sum(len(es) for _, es in parts) + len(unanswered(b)) + len(b.halted)
     if not n:
         return None
-    said = "。".join(f"{k}：{_listed([named(e) + (_state_words(b, e) if b.state(e) == SPLIT else _on(b, e)) for e in es])}"
-                    for k, es in parts if es)
-    said += "；要修就说一声。" if parts[-1][1] else "。" if said else ""
-    return f"工具还有 {n} 件没好，不耽误开轮。{said}{''.join(halted_lines(b))}"
+    said = [f"{k}：{_listed([named(e) + (_state_words(b, e) if b.state(e) == SPLIT else _on(b, e)) for e in es])}。" for k, es in parts if es]
+    return f"工具还有 {n} 件没好，不耽误开轮。{''.join([*said, *_aside_lines(b), *halted_lines(b)])}"
 
 
 def handback_line(b: Board) -> str:
-    """交还那几句里工具的事:问过没回的提一次,再问要不要从头看一遍。"""
-    es = unanswered(b)
-    first = f"工具还有 {len(es)} 件等你回：{_listed([named(e) for e in es])}；要修就说一声。" if es else ""
-    return first + "".join(halted_lines(b)) + "要不要我把这一轮的对话从头看一遍，找出工具让你不顺、你却没提的地方？列给你挑，你点头才改。"
+    """交还那几句里工具的事:先不修的提一次、停着的大件提一句,再问要不要从头看一遍。"""
+    lines = [*_aside_lines(b), *halted_lines(b)]
+    return "".join(["工具那边还有没好的。" if lines else "", *lines]) + "要不要我把这一轮的对话从头看一遍，找出工具让你不顺、你却没提的地方？列给你挑，你点头才改。"
 
 
 def before_opening(b: Board, pattern: str, *, repo: Callable[[], Path], transcript: Optional[Path],
@@ -412,7 +429,8 @@ def before_opening(b: Board, pattern: str, *, repo: Callable[[], Path], transcri
     if held:
         check += [f"- 他放下的事，对着标注看现在弄好没有。弄好了的不跟他提，跑 {BUG} update <编号> --held-done：",
                 *(f"    {e['id']} {e['held']}" for e in held)]
-    if (left := [e for e in held if not b.done(e)]) and (commits := _untagged(repo(), min(e["created"] for e in left))):
+    # 大件的不列:它的票合进来本来就不写编号,照着标就把还没做完的整件标成修好了
+    if (left := [e for e in held if not b.done(e) and "tickets" not in e]) and (commits := _untagged(repo(), min(e["created"] for e in left))):
         check += ["- 记下之后动过标注工具、没写编号的提交。哪条其实就是它修好的，不跟他提，"
                 f"跑 {BUG} update <编号> --status fixed --summary \"<改成了什么>\"：", *(f"    {x}" for x in commits)]
     out = ["先停一下，还没记开轮。" + ("先核（只给你看，不给他看）：" if check else ""), *check]
@@ -422,7 +440,7 @@ def before_opening(b: Board, pattern: str, *, repo: Callable[[], Path], transcri
     if held:
         one = [f"{e['held']}（写明现在存的是什么），照现在的开会改错。{_tool_now(b, e)}" for e in held]
         asked.append(f"有 {len(held)} 件要先弄好：{_listed(one)}。")
-        aside, swapped = [e["id"] for e in held if "aside" in e and not b.done(e)], all(b.done(e) for e in held)
+        aside, swapped = [e["id"] for e in held if "aside" in e and not aside_why(e) and not b.done(e)], all(b.done(e) for e in held)
         first = (f"先弄好再开（推荐）——{'' if swapped else '改好会叫你，'}弄完回来说「新一轮」"
                  + (f" → 他选了就把先不修的交过去：{OPEN} {' '.join(aside)}" if aside else ""))
         second = (f"直接开——照现在存的走 → {go}" if swapped else
@@ -442,6 +460,8 @@ def before_opening(b: Board, pattern: str, *, repo: Callable[[], Path], transcri
 
 def _tool_now(b: Board, e: dict) -> str:
     """他放下的事旁边那半句:工具这处到哪了。"""
+    if not b.done(e) and aside_why(e):
+        return f"工具这处先放着（{aside_why(e)}）"
     key = "done" if b.done(e) else "aside" if "aside" in e else waits(e)
     if b.state(e) == SPLIT:
         return _TOOL_NOW.get(key, f"工具这处{_split_words(b, e)}")

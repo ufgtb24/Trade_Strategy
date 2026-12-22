@@ -17,7 +17,7 @@
   它。挪出这一轮的那一处不在这里记:用 move_out.py(同时贴页面上的旁注、认第二次,path2_web/annotation/move_out.py)。
 - 来源 counted(积压数连着涨、待办过期)由定格时的脚本自己记,不经这条命令;list、show 照常列出它。
 - update:改状态(recorded / fixed / declined / unfounded;unfounded 要带 --note 写为什么)、给他看的一句话(--summary)。--held-done:他放下的那件弄好了,以后不再提。
-  --aside:他说这件先不修。撤掉、放下的那件正在维修窗口手上时,打印叫它停手的话。
+  --aside:他说这件先不修,他的话或缘由(如「在走 wayfinder」)写进 --note:写了,开轮、交还就说「先放着」,不说在等他回。撤掉、放下的那件正在维修窗口手上时,打印叫它停手的话。
 - list:默认列全部;--status 可给几次。单给 --open 是另一种列法,他说到标注工具时先跑它:还没修的(没修完、这台的代码里也没有
   修它的提交;他说的排前面)各到哪了、刚修好的,各一段,另报这段对话手上的 annotation-round 是不是旧的。读不出的
   文件在末尾逐个报出。
@@ -59,7 +59,7 @@ def _parser() -> argparse.ArgumentParser:
     p = sub.add_parser("update", parents=[common], help="改状态、一句话、类")
     p.add_argument("id")
     p.add_argument("--status")
-    p.add_argument("--note", help="随状态写的说明")
+    p.add_argument("--note", help="随状态、随 --aside 写的说明")
     p.add_argument("--summary", help="给他看的一句话")
     p.add_argument("--category", help="像哪一类")
     p.add_argument("--held-done", action="store_true", help="他放下的那件弄好了")
@@ -88,7 +88,7 @@ def run(a, tb, rounds: Path, repo, machine: str) -> int:
         return _said(a, tb, rounds, repo, machine)
     if a.cmd == "update":
         if a.aside:
-            e = tb.put_aside(rounds, a.id)
+            e = tb.put_aside(rounds, a.id, a.note)
             print(f"先不修了：{e['id']}。他应了再交：{_open_cmd()} {e['id']}")
             return _stop(e, "他说先不修", tb, rounds, repo, machine)
         e = tb.update(rounds, a.id, machine=machine, status=a.status, note=a.note, summary=a.summary,
@@ -130,7 +130,7 @@ def _said(a, tb, rounds: Path, repo, machine: str) -> int:
         sent = L.deliver(rounds, repo(), machine, [e["id"]])
         print("\n".join(["这一行原样贴进给他的回话，单独成行：", F.noted_line(e, sent.manual), *sent.lines]))
     undo = f"uv run python {SELF} update {e['id']}"
-    print(f"他说记错了：{undo} --status unfounded --note \"<他的话>\"" + ("" if a.ask else f"；说先不修：{undo} --aside"))
+    print(f"他说记错了：{undo} --status unfounded --note \"<他的话>\"" + ("" if a.ask else f"；说先不修：{undo} --aside --note \"<他的话>\""))
     return 0
 
 
