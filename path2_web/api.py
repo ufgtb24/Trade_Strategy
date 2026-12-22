@@ -14,7 +14,7 @@ import threading
 import time
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from pathlib import Path
-from typing import Iterable, Optional
+from typing import Optional
 
 import numpy as np
 import pandas as pd
@@ -48,7 +48,6 @@ from path2_web.annotation import questions as annotation_questions
 from path2_web.annotation import remarks as annotation_remarks
 from path2_web.annotation import round_step as annotation_round_step
 from path2_web.annotation import fix_run as annotation_fix_run
-from path2_web.annotation import internal_words as annotation_internal_words
 from path2_web.annotation import tool_bugs as annotation_tool_bugs
 from path2_web.annotation import tool_fixes as annotation_tool_fixes
 from path2_web.annotation import ledger as annotation_ledger
@@ -141,26 +140,22 @@ def _main_checkout() -> Path:
     return annotation_tool_bugs.main_checkout(Path(__file__).resolve().parent)
 
 
-def _tool_fix_counts(cfg: dict, patterns: Iterable[str]) -> dict:
+def _tool_fix_counts(cfg: dict) -> dict:
     """GET /progress 顶层修工具的两个数、各是哪几条(fix_items)与读不出的毛病记录(path2_web/annotation/tool_fixes.py 的
-    standing、page_items,与开轮说明同一套认法;只读,不取远端、不存说明记录、不记等回话、不补比修的运行)。查内部词放过
-    patterns 各自的 pattern 名与 node 名(这两个数不分 pattern,开轮说明按开轮的那个 pattern 放)。认不出主目录、git 出错或跑不起来、机器名不合格、
-    读不了文件:两个数当作 0、清单为空,原因进 fixes_problems,不连累各 pattern 的步。"""
+    standing、page_items;只读,不取远端、不存说明记录、不记等回话、不补比修的运行)。认不出主目录、git 出错或跑不起来、机器名
+    不合格、读不了文件:两个数当作 0、清单为空,原因进 fixes_problems,不连累各 pattern 的步。"""
     rounds = rounds_dir(cfg)
-    problems = []
+    items: dict = {"fixing": [], "waiting": []}
     try:
-        allowed = [w for p in patterns for w in annotation_internal_words.allowed(p)]
-        s = annotation_tool_fixes.standing(_main_checkout(), rounds, allowed=allowed,
+        s = annotation_tool_fixes.standing(_main_checkout(), rounds,
                                            **annotation_fix_run.brief_inputs(rounds, machine_name(cfg)))
     except (annotation_tool_bugs.NotInRepo, RuntimeError, ValueError, OSError) as e:
-        fixes = {"fixing": 0, "to_merge": 0}
-        items = {"fixing": [], "to_merge": []}
-        problems.append(bi(f"fixes: cannot be counted, shown as 0: {e}", f"fixes：数不出，当作 0：{e}"))
+        problems = [bi(f"fixes: cannot be counted, shown as 0: {e}", f"fixes：数不出，当作 0：{e}")]
     else:
-        fixes = {"fixing": s.fixing, "to_merge": s.to_merge}
         items = annotation_tool_fixes.page_items(s)
-        problems += [bi(f"{where}: {why}", f"{where}：{why}") for where, why in s.unreadable]
-    return {"fixes": fixes, "fix_items": items, "fixes_problems": [p["zh"] for p in problems], "fixes_problems_bi": problems}
+        problems = [bi(f"{where}: {why}", f"{where}：{why}") for where, why in s.unreadable]
+    return {"fixes": {k: len(v) for k, v in items.items()}, "fix_items": items,
+            "fixes_problems": [p["zh"] for p in problems], "fixes_problems_bi": problems}
 
 
 def _validate_scan_name(name: str) -> None:
@@ -955,11 +950,10 @@ def build_router(*, registry, config_path, get_config, set_config,
         第几轮;changed 是那一轮交还时存下的改了几处(交还那几句里说的那个数,会话侧存、这里只读;还没交还、旧流程的轮、
         没存的为 null)。改了几处的记录读不出时同样进 problems。
 
-        顶层另给修工具的两个数(毛病记录各 pattern 共用一份):fixes {fixing, to_merge},fixing 是还在修的条数、to_merge 是
-        修好了等他回「好」才合的条数,同开轮说明(tool_fixes.standing)里「上次记的 N 条还在修」的 N 与列进说明的修好的
-        那几条;fix_items {fixing: [...], to_merge: [...]} 是这两个数各是哪几条,一条 {source, text, quote, cost}(形状见
-        tool_fixes.page_items);fixes_problems 是读不出的毛病记录「文件名：原因」(不计数),fixes_problems_bi 是同一条的悬停两版(写法同
-        /questions 的 problems_bi)。见 _tool_fix_counts。"""
+        顶层另给修工具的两个数(毛病记录各 pattern 共用一份):fixes {fixing, waiting},fixing 是记下、还没修好的条数,waiting 是
+        其中在维修窗口里等他看图、等他定一处的,两个数不重叠;fix_items {fixing: [...], waiting: [...]} 是各是哪几条,一条
+        {source, text, quote, cost},waiting 的另带 waits(look / answer)(形状见 tool_fixes.page_items);fixes_problems 是读不出的
+        毛病记录「文件名：原因」(不计数),fixes_problems_bi 是同一条的悬停两版(写法同 /questions 的 problems_bi)。见 _tool_fix_counts。"""
         cfg = get_config()
         rd = rounds_dir(cfg)
         out = {}
@@ -969,7 +963,7 @@ def build_router(*, registry, config_path, get_config, set_config,
                          "ordinal": n.ordinal, "numbers_round": n.round, "numbers_ordinal": n.round_ordinal,
                          "changed": n.changed,
                          "problems": st.problems + n.problems, "problems_bi": st.problems_bi + n.problems_bi}
-        return {"patterns": out, **_tool_fix_counts(cfg, out)}
+        return {"patterns": out, **_tool_fix_counts(cfg)}
 
     # ---- 反馈状态、自上次以来的变化(spec 6.13「状态判法」、6.14 第 2 条)----
     # 两个都是只读路由:状态接口跑 app(行情只经 app_run.load_bars,截到训练段末日),变化接口不读行情。

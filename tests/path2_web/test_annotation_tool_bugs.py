@@ -22,9 +22,11 @@ from types import SimpleNamespace
 import pytest
 
 import path2_apps.bo_only.dag_spec as bo_only
+from path2_web.annotation import fix_launch, fix_window
 from path2_web.annotation import round_checks as rc
 from path2_web.annotation import tool_bugs as tb
 from path2_web.annotation import verbatim
+from path2_web.config import load_config, machine_name
 from tests.path2_web.test_annotation_revision import _save, env  # noqa: F401  env 是 fixture
 
 REPO = Path(__file__).resolve().parents[2]
@@ -355,15 +357,18 @@ def test_trailer_round_trip():
 # ---------------------------------------------------------------- 另开窗口修用的字段
 
 def test_window_fields_are_optional_and_survive_a_read(tmp_path):
-    """session、files、held 记的时候带上,window、raised 后来写上、能去掉;没带的不写,旧形状照旧读得出。"""
+    """session、held、aside 记的时候带上,window、raised 后来写上、能去掉;没带的不写,旧条目(带 files、没有新字段)照旧读得出。"""
     plain = _said(tmp_path)
-    assert not {"session", "files", "held", "window", "raised"} & set(plain)
-    e = _said(tmp_path, session="s-1", files=["path2_web_ui/src/a.ts"], held="CBUS 那条要拨到 01-31")
-    owner = {"session": "s-2", "machine": "pc", "at": "2026-12-14T04:00:00.000Z"}
-    tb.put(tmp_path, [e["id"]], window=owner, raised="2026-12-14T05:00:00.000Z")
+    assert not {"session", "held", "aside", "window", "raised"} & set(plain)
+    tb.put(tmp_path, [plain["id"]], files=["path2_web_ui/src/a.ts"], raised="2026-12-14T05:00:00.000Z")
+    e = _said(tmp_path, session="s-1", held="CBUS 那条要拨到 01-31", aside=True)
+    assert e["aside"]
+    owner = {"session": "s-2", "machine": "pc", "at": "2026-12-14T04:00:00.000Z", "waits": tb.LOOK}
+    tb.put(tmp_path, [e["id"]], window=owner, aside=None)
     got = tb.get(tmp_path, e["id"])
-    assert (got["session"], got["files"], got["held"]) == ("s-1", ["path2_web_ui/src/a.ts"], "CBUS 那条要拨到 01-31")
-    assert got["window"] == owner and got["raised"] == "2026-12-14T05:00:00.000Z" and got["history"] == e["history"]
+    assert (got["session"], got["held"], got["window"]) == ("s-1", "CBUS 那条要拨到 01-31", owner) and "aside" not in got
+    got = tb.put_aside(tmp_path, e["id"])                      # 他说先不修:还归那个窗口,不再算在等他看
+    assert got["window"] == {k: v for k, v in owner.items() if k != "waits"} and got["aside"] and got["history"] == e["history"]
     tb.put(tmp_path, [e["id"]], window=None)
     assert "window" not in tb.get(tmp_path, e["id"]) and len(tb.read(tmp_path).entries) == 2
 
@@ -377,7 +382,8 @@ def test_held_is_closed_with_what_he_wanted_kept(tmp_path):
         tb.update(tmp_path, e["id"], machine="pc", held_done="弄好了")
 
 
-@pytest.mark.parametrize("field, value", [("session", ""), ("held", 3), ("files", "a.ts"), ("window", {"session": "s"})])
+@pytest.mark.parametrize("field, value", [("session", ""), ("held", 3), ("aside", True), ("window", {"session": "s"}), (
+    "window", {"session": "s", "machine": "pc", "at": "x", "waits": "别的"})])
 def test_malformed_window_fields_are_unreadable(tmp_path, field, value):
     e = _said(tmp_path)
     tb.put(tmp_path, [e["id"]], **{field: value})
@@ -399,7 +405,7 @@ def test_cli_round_trip(tmp_path, repo, capsys):
     assert cli.main(["said", *base, "--round", "r", "--step", "s", "--quote", "deny / add 是啥意思"]) == 0
     out = capsys.readouterr().out
     bug = out.split("记下：")[1].split()[0]
-    assert "\n📝 **记下了**：「deny / add 是啥意思」。推荐现在修，回「修」就另开窗口改，" in out
+    assert "\n📝 **记下了，已经交给「修标注工具」窗口**：「deny / add 是啥意思」。你接着标，" in out and "试跑：不交给维修窗口" in out
     assert cli.main(["spotted", *base, "--round", "r", "--step", "s", "--transcript", str(TRANSCRIPT),
                      "--quote", "报告可以写得更简洁"]) == 1
     out = capsys.readouterr().out
@@ -424,41 +430,78 @@ def test_cli_round_trip(tmp_path, repo, capsys):
     assert capsys.readouterr().out.startswith("读不出：没有这一条")
 
 
-def test_cli_said_prints_the_line_for_him_and_how_to_undo(tmp_path, repo, capsys, monkeypatch):
-    """记他说的:存好才打印 📝 那一行(写记的哪件事,不带编号)、回「修」时开窗的命令与撤掉的命令;照那条命令撤了,就不再算
-    没处理的。开着一轮时按毛病在哪个文件推荐;记下在哪段对话里说的、他放下的事。在维修窗口里记的不打印开窗的命令。"""
-    cli = _cli()
+def test_cli_said_hands_it_over_and_prints_the_line_for_him(tmp_path, repo, capsys, monkeypatch):
+    """记他说的:先存、再交、最后打印 📝 那一行(写记的哪件事,不带编号);没交成的照实写、带上要他做的。照打印的命令撤了、说了
+    先不修,就不再算断了。"""
+    cli, rounds = _cli(), tb.rounds_dir_of(repo)
     monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "s-1")
-    base = ["--rounds-dir", str(tmp_path / "rounds"), "--repo", str(repo)]
+    base = ["--rounds-dir", str(rounds), "--repo", str(repo)]
+    handed, sent = [], fix_launch.Sent(["用 SendMessage 发给 X"])
+
+    def deliver(rounds, main, machine, ids=(), **kw):
+        handed.append([(tb.get(rounds, i)["summary"], main) for i in ids])
+        return sent
+    monkeypatch.setattr(fix_launch, "deliver", deliver)
     assert cli.main(["said", *base, "--round", "r", "--step", "s", "--quote", "为题号增加点击复制", "--summary",
-                     "题号想点一下就复制。", "--context", "他在看 questions 页；题号旁没写能点"]) == 0
+                     "题号想点一下就复制。", "--context", "他在看 questions 页；题号旁没写能点", "--held", "CBUS 拨到 01-31"]) == 0
     out = capsys.readouterr().out
-    line = next(x for x in out.splitlines() if x.startswith("📝"))
-    assert line == "📝 **记下了**：题号想点一下就复制。推荐现在修，回「修」就另开窗口改，你接着标；不回先放着，记错了说「不算」。"
-    undo = out.splitlines()[-1].split("tool_bug.py ", 1)[1].split()
-    assert cli.main([undo[0], *base, *undo[1:]]) == 0 and undo[0] == "update"
-    e = json.loads(next((tmp_path / "rounds" / tb.DIR_NAME).glob("*.bug")).read_text())
-    assert e["context"] == "他在看 questions 页；题号旁没写能点" and "questions 页" not in out    # 给修的人,不给他看
-    assert (e["status"], e["summary"]) == ("unfounded", "题号想点一下就复制。") and tb.open_entries([e]) == []
-    assert f"window.py open {e['id']}\n" in out and e["session"] == "s-1"
-    assert "说「直接改」也一样，不在这个对话里动文件" in out          # 不写明的话,会话把「直接改」当成叫它就地改
-    (tmp_path / "rounds" / "p").mkdir()
-    (tmp_path / "rounds" / "p" / "2026-12-19-1.json").write_text("{}", encoding="utf-8")            # 开着一轮
-    more = ["--file", ".claude/skills/annotation-round/SKILL.md", "--held", "CBUS 拨到 01-31", "--session", "s-2"]
-    assert cli.main(["said", *base, "--round", "r", "--step", "s", "--quote", "拨不到", *more]) == 0
-    out = capsys.readouterr().out
+    assert handed == [[("题号想点一下就复制。", repo)]]                       # 交的时候已经存好了
+    assert next(x for x in out.splitlines() if x.startswith("📝")) == (
+        "📝 **记下了，已经交给「修标注工具」窗口**：题号想点一下就复制。你接着标，改好了弹桌面提醒叫你看。记错了说一声。")
+    assert "\n用 SendMessage 发给 X\n" in out and "修」" not in out.replace("「修标注工具」", "") and "「不算」" not in out
     bug = out.split("记下：")[1].split()[0]
-    assert "推荐先放着，交还时我再提" in out
-    e = tb.get(tmp_path / "rounds", bug)
-    assert (e["session"], e["held"], e["files"]) == ("s-2", "CBUS 拨到 01-31", more[1:2])
+    e = tb.get(rounds, bug)
+    assert e["context"] == "他在看 questions 页；题号旁没写能点" and "questions 页" not in out    # 给修的人,不给他看
+    assert (e["session"], e["held"]) == ("s-1", "CBUS 拨到 01-31") and "files" not in e
     assert cli.main(["update", *base, bug, "--held-done"]) == 0
-    assert "弄好了:CBUS 拨到 01-31" in capsys.readouterr().out and "held" not in tb.get(tmp_path / "rounds", bug)
-    tb.put(tmp_path / "rounds", [bug], window={"session": "s-1", "machine": "elsewhere", "at": "2026-12-19T00:00:00.000Z"})
-    gone = [*base[:2], "--repo", str(tmp_path / "没有")]                  # 记的时候不看仓库:记完才出错,会话重跑就记成两条
-    assert cli.main(["said", *gone, "--round", "r", "--step", "s", "--quote", "另一处"]) == 0          # 这段对话就是维修窗口
-    assert "window.py open" not in capsys.readouterr().out
+    assert "弄好了:CBUS 拨到 01-31" in capsys.readouterr().out and "held" not in tb.get(rounds, bug)
+    assert f"update {bug} --aside\n" in out and cli.main(["update", *base, bug, "--aside"]) == 0
+    assert "aside" in tb.get(rounds, bug) and f"window.py open {bug}\n" in capsys.readouterr().out
+    assert f"update {bug} --status unfounded --note" in out
+    assert cli.main(["update", *base, bug, "--status", "unfounded", "--note", "记错了"]) == 0
+    assert tb.open_entries([tb.get(rounds, bug)]) == []
+    sent.manual = "请你另开一个终端，粘贴这一行：`…`"
+    assert cli.main(["said", *base, "--round", "r", "--step", "s", "--quote", "拨不到", "--session", "s-2"]) == 0
+    out = capsys.readouterr().out
+    assert "📝 **记下了，但窗口没弹出来**：「拨不到」。请你另开一个终端，粘贴这一行：`…`\n" in out
+    assert tb.get(rounds, out.split("记下：")[1].split()[0])["session"] == "s-2"
+    capsys.readouterr()
     assert cli.main(["said", *base, "--round", "r", "--step", "s", "--quote", " "]) == 1        # 没存成:没有那一行
-    assert "📝" not in capsys.readouterr().out
+    assert "📝" not in capsys.readouterr().out and len(handed) == 2
+
+
+def test_cli_said_ask_only_keeps_it_until_he_answers(tmp_path, repo, capsys, monkeypatch):
+    """他是在问、查出来是工具的毛病:存成先不修、不交,打印要问他的那一句和他应了跑什么。"""
+    cli, rounds = _cli(), tb.rounds_dir_of(repo)
+    monkeypatch.setattr(fix_launch, "deliver", lambda *a, **kw: pytest.fail("问句不该交过去"))
+    assert cli.main(["said", "--rounds-dir", str(rounds), "--repo", str(repo), "--round", "r", "--step", "s", "--quote",
+                     "为什么拨不到 1-31", "--ask"]) == 0
+    out = capsys.readouterr().out
+    [e] = tb.read(rounds).entries
+    assert e["aside"] and "📝" not in out
+    assert f"\n这是工具的毛病。**要修吗？** 你回了我才修；" in out and f"他应了：{fix_window.OPEN} {e['id']}\n" in out
+
+
+def test_cli_said_in_the_window_itself_and_stopping_it(tmp_path, repo, capsys, monkeypatch):
+    """在维修窗口里记的直接归它、不开窗;撤掉、放下的那件在活着的窗口手上时,打印叫它停手的话(窗口自己撤的不用)。"""
+    cli, rounds = _cli(), tb.rounds_dir_of(repo)
+    base = ["--rounds-dir", str(rounds), "--repo", str(repo)]
+    machine = machine_name(load_config())
+    monkeypatch.setattr(fix_launch, "deliver", lambda *a, **kw: pytest.fail("在窗口里说的不用再交"))
+    monkeypatch.setattr(fix_window, "agents", lambda: {"s-fix": [{"pid": 7, "status": "busy"}]})
+    first, second = _said(rounds, summary="手上的"), _said(rounds, summary="另一件")
+    for x in (first, second):
+        tb.put(rounds, [x["id"]], window={"session": "s-fix", "machine": machine, "at": "2026-12-19T00:00:00.000Z"})
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "s-fix")
+    assert cli.main(["said", *base, "--round", "r", "--step", "s", "--quote", "顺手也改了"]) == 0
+    out = capsys.readouterr().out
+    assert "归这个窗口了" in out and tb.get(rounds, out.split("记下：")[1].split()[0])["window"]["session"] == "s-fix"
+    assert cli.main(["update", *base, first["id"], "--aside"]) == 0 and "停手" not in capsys.readouterr().out
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "s-1")
+    for more in (["--aside"], ["--status", "unfounded", "--note", "说错了"]):
+        assert cli.main(["update", *base, second["id"], *more]) == 0
+        out = capsys.readouterr().out
+        assert "cc-socks/7.sock" in out and f"这件停手：{second['id']} 另一件" in out
 
 
 def test_cli_writes_the_main_checkout_from_a_linked_worktree(repo, tmp_path):
@@ -478,6 +521,7 @@ def test_cli_writes_the_main_checkout_from_a_linked_worktree(repo, tmp_path):
     assert p.returncode == 0, p.stdout + p.stderr
     bug = p.stdout.split("记下：")[1].split()[0]
     assert _files(tb.rounds_dir_of(repo)) == [f"{bug}.bug"]
+    assert "记下了，但窗口没弹出来" in p.stdout                     # 主目录的那一份会真去开窗:测试里指到 /bin/false(conftest)
     assert not (wt / "outputs").exists()
     _fix(repo, bug, "f.txt")                                       # 主目录检出的 work 上有修它的提交
     p = run("effective", bug)

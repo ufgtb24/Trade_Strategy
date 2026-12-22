@@ -832,17 +832,6 @@ def _fixes(client) -> dict:
     return body["fixes"]
 
 
-def _said_still(text: str) -> int:
-    """说明里「上次记的 N 条还在修」的 N;没有这一句为 0。"""
-    m = re.search(r"上次记的(?:另外)? (\d+) 条还在修", text)
-    return int(m.group(1)) if m else 0
-
-
-def _to_merge(br: tf.Brief) -> int:
-    """说明里列成待合的条数(说明记录里 kind 为 fixed 的)。"""
-    return sum(1 for it in (br.record or {"items": []})["items"] if it["kind"] == tb.FIXED)
-
-
 def _fixed_after(w, started: dt.datetime) -> str:
     """修的运行起跑之后才改成 fixed 的一条。"""
     b = w.bug()
@@ -852,13 +841,22 @@ def _fixed_after(w, started: dt.datetime) -> str:
     return b
 
 
+def _asking(w, bug: str, waits: str) -> None:
+    tb.put(w.rounds, [bug], window={"session": "s-fix", "machine": "upc", "at": "2026-12-14T03:00:00.000Z", "waits": waits})
+
+
 def test_progress_fixes_follow_each_state(w, client):
-    """fixing:recorded、只修不了一次的 unfixable(这次说明单说「没修好」时不算,他回过话之后算)、修的运行起跑之后
-    才 fixed 的;to_merge:fixed、没生效的。连着两次修不了的、asked、declined、unfounded、已生效的都不计。"""
+    """fixing:recorded(先不修的也算)、只修不了一次的 unfixable(这次说明单说「没修好」时不算,他回过话之后算)、修的运行起跑之后
+    才 fixed 的;waiting:在维修窗口里等他看图、等他定的,不再算进 fixing,他点过头的算回去。连着两次修不了的、asked、
+    declined、unfounded、修好的都不计。"""
     from path2_web.annotation import fix_run
-    assert _fixes(client) == {"fixing": 0, "to_merge": 0}
-    w.bug()
-    assert _fixes(client) == {"fixing": 1, "to_merge": 0}
+    assert _fixes(client) == {"fixing": 0, "waiting": 0}
+    one = w.bug()
+    assert _fixes(client) == {"fixing": 1, "waiting": 0}
+    for waits, n in ((tb.LOOK, 1), (tb.ANSWER, 1), (tb.OK, 0)):
+        _asking(w, one, waits)
+        assert _fixes(client) == {"fixing": 1 - n, "waiting": n}
+    tb.put_aside(w.rounds, one)
     asked = w.bug()
     w.mark(asked, tb.ASKED, summary="这类毛病要修，就得让工具每轮多问你一题", tier="question")
     twice = w.bug()
@@ -866,91 +864,41 @@ def test_progress_fixes_follow_each_state(w, client):
     w.mark(twice, tb.UNFIXABLE, note="第二次")
     unfounded = w.bug()
     w.mark(unfounded, tb.UNFOUNDED, note="不是毛病")
-    assert _fixes(client) == {"fixing": 1, "to_merge": 0}
+    assert _fixes(client) == {"fixing": 1, "waiting": 0}
     once = w.bug()
     w.mark(once, tb.UNFIXABLE, summary="还没修好的一处", note="重放对不上")
-    assert _fixes(client) == {"fixing": 1, "to_merge": 0}         # 这次说明里单说「没修好（下次再试）」
+    assert _fixes(client) == {"fixing": 1, "waiting": 0}         # 这次说明里单说「没修好（下次再试）」
     w.apply(w.brief())                                             # 他回过话:说过了,之后算进还在修
-    assert _fixes(client) == {"fixing": 2, "to_merge": 0}
+    assert _fixes(client) == {"fixing": 2, "waiting": 0}
     no = w.fixed()
     tf.decline(w.repo, w.rounds, no, "不要", machine="pc")
-    on = w.bug()
-    sha = w.fix(on, {"on.txt": "x\n"})
-    w.mark(on, tb.FIXED, summary="已经合进来的一处", tier="direct")
-    _git(w.repo, "cherry-pick", "-x", sha)
-    assert on in w.effective()
-    assert _fixes(client) == {"fixing": 2, "to_merge": 0}
     forgot = w.bug()                                               # 合进来了、状态没人改:照提交认,不算还在修
+    _asking(w, forgot, tb.LOOK)
     _git(w.repo, "cherry-pick", "-x", w.fix(forgot, {"forgot.txt": "x\n"}))
-    assert _fixes(client) == {"fixing": 2, "to_merge": 0}
     w.fixed()
-    w.fixed(tb.SPOTTED)                                            # 他没见过的:合进「另修了 N 处内部问题」,也算
-    assert _fixes(client) == {"fixing": 2, "to_merge": 2}
+    assert _fixes(client) == {"fixing": 2, "waiting": 0}
     lock = fix_run._Lock.acquire(w.rounds, "pc-20261216T000000.000Z", "pc")
     try:
-        started = fix_run.running_since(w.rounds, "pc")
-        _fixed_after(w, started)
-        assert _fixes(client) == {"fixing": 3, "to_merge": 2}
+        _fixed_after(w, fix_run.running_since(w.rounds, "pc"))
+        assert _fixes(client) == {"fixing": 3, "waiting": 0}
     finally:
         lock.release()
-    assert _fixes(client) == {"fixing": 2, "to_merge": 3}
-
-
-def test_progress_fixes_equal_what_the_brief_says(w, client):
-    """同一份毛病记录:/progress 的 to_merge、fixing 分别等于开轮说明列成待合的条数与「上次记的 N 条还在修」的 N——
-    他回话前后各比一次;各种状态、批次清单变了的那次运行、正在跑的运行、句子带内部词的都在里面。"""
-    from path2_web.annotation import fix_run
-    w.fixed(tb.SAID, summary="以后给你看的东西里不会再出现内部词")
-    w.fixed(tb.MOVED_OUT, summary="上次挪出去的那道题这次能摆了")
-    w.fixed(tb.SPOTTED, summary="对话里的一处说法")
-    w.fixed(tb.SAID, summary="页面上答题那一块挪到右边：以前在左栏底下，以后在右栏顶上", tier="notice")
-    w.fixed(tb.SAID, summary="反馈 f-pc-92 那处修好了")                      # 带内部词:这次不列
-    w.fixed(tb.SAID, summary=None, tier="notice")                             # 会动他东西却没写会变什么:不列
-    asked = w.bug(tb.SAID)
-    w.mark(asked, tb.ASKED, summary="这类毛病要修，就得让工具每轮多问你一题", tier="question")
-    once = w.bug(tb.SAID)
-    w.mark(once, tb.UNFIXABLE, summary="按特征名挂话那处还没修好", note="重放对不上")
-    inner = w.bug(tb.SPOTTED)
-    w.mark(inner, tb.UNFIXABLE, note="没找到原因")
-    w.bug(tb.SAID)
-    w.bug(tb.COUNTED)
-    gone = w.bug()
-    held = w.fix(gone, {"held.txt": "x\n"})
-    w.mark(gone, tb.FIXED, summary="被挡的", tier="direct")
-    fix_run._write_record(w.rounds, {"schema": fix_run.SCHEMA, "id": "pc-20261214T070000.000Z", "commits": [held],
-                                     "tainted": {"batches": ["pc-20261214T070809.123Z-5"], "before_dir": "x"}})
-    lock = fix_run._Lock.acquire(w.rounds, "pc-20261216T000000.000Z", "pc")
-    try:
-        started = fix_run.running_since(w.rounds, "pc")
-        _fixed_after(w, started)
-        tainted = [fix_run.as_tainted(r) for r in fix_run.tainted_runs(w.rounds)]
-        got = _fixes(client)
-        br = w.brief(tainted=tainted, running_since=started)
-        assert got == {"fixing": _said_still(br.text), "to_merge": _to_merge(br)}, br.text
-        assert got["to_merge"] >= 1 and "没修好" in br.text
-        w.apply(br)                                                # 他回过话:说过了的不再单说
-        got = _fixes(client)
-        br = w.brief(tainted=tainted, running_since=started)
-        assert got == {"fixing": _said_still(br.text), "to_merge": _to_merge(br)}, br.text
-        assert "没修好" not in br.text
-    finally:
-        lock.release()
-    got = _fixes(client)
-    br = w.brief()
-    assert got == {"fixing": _said_still(br.text), "to_merge": _to_merge(br)} and got["to_merge"] >= 1
 
 
 def test_progress_lists_what_is_being_fixed_and_what_waits(w, client):
     """/progress 的 fix_items:还在修的写它说的事——他说的、代理找的是原话照字面(原话里的编号也不动),挪出来的是为什么
-    挪,数出来的是脚本写的说明;他说的排在前面;cost 去掉记录编号(题号留着,页面上有)。待合的写修好后给他看的那句、原话放 quote,没写那句
-    时直接写它说的事。毛病编号、对话记录的位置不给页面。"""
+    挪,数出来的是脚本写的说明;他说的排在前面;cost 去掉记录编号(题号留着,页面上有)。在等他的写记的哪件事那一句、原话放
+    quote,没写那句时直接写它说的事,带上在等什么。毛病编号、对话记录的位置不给页面。"""
     spotted, counted, moved = w.bug(tb.SPOTTED), w.bug(tb.COUNTED), w.bug(tb.MOVED_OUT)
     said = w.bug(quote="反馈 f-pc-92 那处不对\n怎么回事")
     for b, change in ((spotted, {"cost": f"又出现一次（先前记在 {said}；这次更早）：多问一句反馈 f-pc-92 的事"}),
                       (moved, {"reason": "题 q-pc-3 的检查判错"})):
         f = tb.bug_dir(w.rounds) / f"{b}.bug"
         f.write_text(json.dumps({**json.loads(f.read_text(encoding="utf-8")), **change}, ensure_ascii=False), encoding="utf-8")
-    done, no_words = w.fixed(), w.fixed(tb.SPOTTED, summary=None)
+    look, answer = w.bug(quote="拨不到 1-31"), w.bug(tb.SPOTTED)
+    tb.update(w.rounds, look, machine="pc", summary="日期拨不到某一天")
+    _asking(w, look, tb.LOOK)
+    _asking(w, answer, tb.ANSWER)
     r = client.get("/progress")
     assert r.json()["fix_items"] == {
         "fixing": [
@@ -959,10 +907,10 @@ def test_progress_lists_what_is_being_fixed_and_what_waits(w, client):
             {"source": "spotted", "text": UNJUDGED, "quote": None,
              "cost": "又出现一次（先前记在另一条；这次更早）：多问一句反馈的事"},
             {"source": "counted", "text": "没答的题连着两轮涨", "quote": None, "cost": None}],
-        "to_merge": [
-            {"source": "said", "text": "修好了一处（5）", "quote": "这里不对 5", "cost": None},
-            {"source": "spotted", "text": UNJUDGED, "quote": None, "cost": "多懂一个词"}]}
-    assert not any(b in r.text for b in (spotted, counted, moved, said, done, no_words)) and "jsonl" not in r.text
+        "waiting": [
+            {"source": "said", "text": "日期拨不到某一天", "quote": "拨不到 1-31", "cost": None, "waits": "look"},
+            {"source": "spotted", "text": UNJUDGED, "quote": None, "cost": "多懂一个词", "waits": "answer"}]}
+    assert not any(b in r.text for b in (spotted, counted, moved, said, look, answer)) and "jsonl" not in r.text
 
 
 def test_progress_says_an_unsent_sentence_in_plain_words(w, client):
@@ -978,13 +926,12 @@ def test_progress_fixes_skip_unreadable_records_and_report_them(w, client):
     原样);/progress 其余字段照常。"""
     _round(w.rounds)
     w.bug()
-    w.fixed()
     folder = tb.bug_dir(w.rounds)
     (folder / "pc-20261214T000000.000Z.bug").write_text("{半截", encoding="utf-8")
     good = next(folder.glob("*.bug"))
     (folder / f"{good.stem}.sync-conflict-20261214-1-ABC.bug").write_bytes(good.read_bytes())
     body = client.get("/progress").json()
-    assert body["fixes"] == {"fixing": 1, "to_merge": 1}
+    assert body["fixes"] == {"fixing": 1, "waiting": 0}
     assert len(body["fixes_problems"]) == 2 and any("冲突副本" in p for p in body["fixes_problems"])
     assert body["fixes_problems"] == [p["zh"] for p in body["fixes_problems_bi"]]
     assert all(p["en"].startswith(p["zh"].split("：", 1)[0] + ": ") for p in body["fixes_problems_bi"])
@@ -994,25 +941,16 @@ def test_progress_fixes_skip_unreadable_records_and_report_them(w, client):
 def test_progress_fixes_degrade_when_git_cannot_be_read(w, client, monkeypatch):
     """认不出主目录(git 出错同理):两个数当作 0、原因进 fixes_problems(两版),各 pattern 的步照常。"""
     _round(w.rounds)
-    w.fixed()
+    w.bug()
 
     def no_repo():
         raise tb.NotInRepo("不在 git 仓库里")
     monkeypatch.setattr("path2_web.api._main_checkout", no_repo)
     body = client.get("/progress").json()
-    assert body["fixes"] == {"fixing": 0, "to_merge": 0} and P in body["patterns"]
-    assert body["fix_items"] == {"fixing": [], "to_merge": []}
+    assert body["fixes"] == {"fixing": 0, "waiting": 0} and P in body["patterns"]
+    assert body["fix_items"] == {"fixing": [], "waiting": []}
     assert body["fixes_problems_bi"] == [{"en": "fixes: cannot be counted, shown as 0: 不在 git 仓库里",
                                           "zh": "fixes：数不出，当作 0：不在 git 仓库里"}]
-
-
-def test_progress_fixes_pass_node_names_of_listed_patterns(w, client):
-    """页头不分 pattern:句子里点了轮次目录里某个 pattern 的 node 名照算待合(开轮说明按那个 pattern 放过);轮次目录里
-    没有那个 pattern 时,这句算带内部词、不算待合。"""
-    w.fixed(summary="只看 new_plat 这一段的那处修好了")
-    assert _fixes(client)["to_merge"] == 0
-    _round(w.rounds, "new_step")
-    assert _fixes(client)["to_merge"] == 1
 
 
 def test_progress_reads_only(w, client, monkeypatch):
@@ -1053,5 +991,5 @@ def test_progress_reads_only(w, client, monkeypatch):
     monkeypatch.setattr(subprocess, "run", no_remote)
     before = snapshot()
     body = client.get("/progress").json()
-    assert body["fixes"] == {"fixing": 1, "to_merge": 1}
+    assert body["fixes"] == {"fixing": 1, "waiting": 0}
     assert snapshot() == before

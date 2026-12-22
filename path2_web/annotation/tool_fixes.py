@@ -82,17 +82,14 @@ status_line 是给续跑的一行事实。他不碰 git。
 的话(spec §5.4:修什么、怎么修全在修的模块里)。这时没有开着的轮,挪出去的命令(move_out.py)用不上。缺一句话的:他说的
 用他的原话兜底,其余的待合并进「内部问题」,notice / asked 缺一句话的不进(没法告诉他会变什么、问什么),报给会话。
 
-认法只写一处(开头说明与 GET /progress 的两个数、两份清单)
--------------------------------------------------------
+认法只写一处
+------------
 一条这次列不列进说明、待合的要合哪些提交、算不算还在修,只在 standing 里认:只读毛病记录、说明记录、交来的批次清单
 与本机 git,不写任何东西、不取远端。brief 拿它的结果拼说明、存说明记录、记等回话、把查到内部词的那句记成毛病;
-页面后端 GET /progress 顶层的 fixes 也拿它数——to_merge 是列进说明的修好的条数(合进「内部问题」那一句的也算),
-fixing 是「上次记的 N 条还在修」的 N;顶层的 fix_items 是这两个数各自是哪几条(page_items)。两处各认各的,一处改了另一处没跟上,/progress 和开轮说明就说两样(同 round_step.py
-的「认法只写一处」)。
+页面后端 GET /progress 顶层的 fixes、fix_items 也从它的 still 取(page_items):fixing 是还在修的几条,waiting 是其中
+在维修窗口里等他看图、等他定一处的(tool_bugs 的 window.waits),两个数不重叠。
 - /progress 不取远端、不跑 settle_answers、不补比没跑完的修的运行:远端刚推上来的修改、他在页面上刚答的工具题、
   补比出来的批次清单,要等下一次开轮 brief 跑过才数进 /progress。
-- 查内部词按 pattern 放词,/progress 的两个数不分 pattern:放过轮次目录里各 pattern 的 pattern 名与 node 名(并集)。
-  给他看的那句只点了另一个 pattern 的 node 名时,两边会差这一条。
 
 说明记录(.brief)
 -----------------
@@ -418,17 +415,18 @@ def standing(repo: Path, rounds_dir: Path, *, tainted: Iterable[Tainted] = (),
 
 
 def page_items(s: Standing) -> dict:
-    """页面流程面板 fixes 节列的那几条(GET /progress 顶层的 fix_items):{fixing: [...], to_merge: [...]},各与同名的那个数
-    同数、先后照 _order(他说的在前)。一条是 {source, text, quote, cost}:
+    """页面流程面板列的那几条(GET /progress 顶层的 fix_items):{fixing: [...], waiting: [...]},先后照 _order(他说的在前)。
+    一条是 {source, text, quote, cost},waiting 的另带 waits(look 改好了等他看图 / answer 有一处要他定):
     - source:tool_bugs.SOURCES 之一;
-    - text:显示的那句。还在修的是它说的事(_told_words);待合的是修的模块写给他看的 summary,没写时同还在修的;
+    - text:显示的那句。还在修的是它说的事(_told_words);在等他的是记的哪件事那一句(summary),没写时同还在修的;
     - quote:text 是 summary 时,它说的事(悬停里给);否则 null;
     - cost:让他多花了什么(悬停里给);记的时候没写为 null(代理找的必写,其余可不写)。
     他的原话照字面;cost、挪的原因、数出来的说明原本写给会话看,去掉里面的记录编号(internal_words.without_records)。
     毛病编号、对话记录的位置不给页面。"""
-    return {"fixing": [_page_item(e) for e in s.still],
-            "to_merge": [_page_item(x.entry, (x.entry["summary"] or "").strip()) for x in s.listed
-                         if x.kind == tool_bugs.FIXED]}
+    asking = {e["id"]: w for e in s.still if (w := e.get("window", {}).get("waits")) in (tool_bugs.LOOK, tool_bugs.ANSWER)}
+    return {"fixing": [_page_item(e) for e in s.still if e["id"] not in asking],
+            "waiting": [{**_page_item(e, (e["summary"] or "").strip()), "waits": asking[e["id"]]} for e in s.still
+                        if e["id"] in asking]}
 
 
 def _page_item(e: dict, summary: str = "") -> dict:
