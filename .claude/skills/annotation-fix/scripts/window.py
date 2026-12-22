@@ -270,11 +270,6 @@ def _mark(rounds: Path, ids, **new) -> None:
             tb.put(rounds, [i], window={**{k: w[k] for k in ("session", "machine", "at")}, **new})
 
 
-def _quoted(names: list[str]) -> str:
-    """几件毛病各加引号:记的多是坏样子(「拨不到 1-31」),直接接在「换上了」这类话后面会读反。"""
-    return "".join(n if n.startswith("「") else f"「{n}」" for n in names)
-
-
 def _dropped(entries: list[dict]) -> list[str]:
     """他不要的、说先不修的、拆成票在做的,提交却在分支上:每种一句。"""
     no = [F.what(e) for e in entries if e["status"] in (tb.UNFOUNDED, tb.DECLINED)]
@@ -301,9 +296,10 @@ def _show(a, main: Path, rounds: Path, machine: str) -> int:
         raise tb.Refused(no)
     ids = [i for i in ids if F.waits(entries[i]) not in (tb.LOOK, tb.OK)] or ids
     L.own(rounds, [e for e in entries.values() if "window" not in e], os.environ.get("CLAUDE_CODE_SESSION_ID") or "?", machine)
-    _mark(rounds, ids, waits=tb.LOOK)
+    for br, xs in reversed(on.items()):
+        _mark(rounds, [i for i in xs if i in ids], waits=tb.LOOK, **({"beyond": True} if _beyond_page(main, br) else {}))
     names = [F.what(entries[i]) for i in ids]
-    L.notify(f"{len(ids)} 处改好了，请到「{F.NAME}」窗口看图（网页还没换）：{_quoted(names)}")
+    L.notify(f"{len(ids)} 处改好了，请到「{F.NAME}」窗口看图（网页还没换）：{''.join(F.named(entries[i]) for i in ids)}")
     if bare := list(dict.fromkeys(ln for br in a.branch for ln in _bare(main, br))):
         print(f"分支上有没带编号的提交，合不进：{'；'.join(bare)}。{TAG}")
     print("标成在等他看了，桌面提醒也发了。这条消息照下面写（尖括号里的换成你的）：")
@@ -322,7 +318,7 @@ def _show(a, main: Path, rounds: Path, machine: str) -> int:
 def _ask(a, main: Path, rounds: Path, machine: str) -> int:
     entries = [tb.get(rounds, i) for i in a.id]
     _mark(rounds, a.id, waits=tb.ANSWER)
-    L.notify(f"有 {len(entries)} 处要你定，请到「{F.NAME}」窗口回一句：{_quoted([F.what(e) for e in entries])}")
+    L.notify(f"有 {len(entries)} 处要你定，请到「{F.NAME}」窗口回一句：{''.join(map(F.named, entries))}")
     print(f"标成在等他定了，桌面提醒也发了。他答了就跑 {SELF} here {' '.join(a.id)} --redo。别的几件照常改")
     return 0
 
@@ -398,8 +394,11 @@ def _merge(a, main: Path, rounds: Path, machine: str) -> int:
         dirty = _git(copy, "status", "--porcelain").stdout.strip()
         gone = not dirty and _git(main, "worktree", "remove", "--force", str(copy), check=False).returncode == 0
         print(f"副本 {copy} " + ("删了" if gone else f"没删：{'里面还有没提交的改动' if dirty else 'git 删不掉'}"))
-    print(f"告诉他，第一句就写换上了哪几处（他平时那个空闲提醒只显示开头）：\n**修好换上了，刷新页面就是新的：**{_quoted(names)}\n"
-          + "".join(f"你点头以后又补了：{x}\n" for x in later) + "有还在等交还的，说一句那几处等这一轮交完，我自己换")
+    print(f"告诉他，第一句就写换上了哪几处（他平时那个空闲提醒只显示开头）：\n**修好换上了，刷新页面就是新的：**{''.join(map(F.named, entries))}\n"
+          + "".join(f"你点头以后又补了（你看过的样子没变，不用再看）：{x}\n" for x in later) + "有还在等交还的，说一句那几处等这一轮交完，我自己换")
+    held_up = {e["id"] for e in tb.read(rounds).entries if F.waits(e) == tb.OK and "beyond" in e["window"]}
+    for branch in dict.fromkeys(br for i, br in _where(main).items() if i in held_up):
+        print(f"{branch} 在等交还：现在就在它的副本里把 {work} 并进去、把测试重跑一遍，交还后直接能合")
     if held := [e["held"] for e in entries if e.get("held")]:
         L.notify(f"换上了，刷新页面就是新的。你放下的事现在能弄了：{'；'.join(held)}")
         print(f"他因此放下的事现在能弄了，也告诉他（提醒已发）：{'；'.join(held)}")

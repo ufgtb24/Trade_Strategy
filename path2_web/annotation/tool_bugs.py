@@ -40,7 +40,7 @@
   了结了就去掉(update 的 held_done,原话留在 history 的说明里);aside 是先不修的时刻:他说不急,或问过他要不要修、他没回,
   有它就不自动交给维修窗口,他应了就去掉;window 是 {session, machine, at, waits?, beyond?, tip?}:归哪台机器上的哪个维修窗口
   (对话编号)、几时交给它的,waits 取 WAITS——look 改好了等他看,answer 等他定一处,ok 他点过头、等测试或等开着的那一轮交还才合,没有这一格
-  就是在改;beyond、tip 随 ok 写:beyond 为真是那一批动到页面以外(开着轮时合不进来,等着是正常的),tip 是他点头时那个分支末尾的提交;raised 是跟他提过一次的时刻。还没更新代码的那台机器读得出,只是不认。旧条目里的 files 不再用;
+  就是在改;beyond 随 look、ok 写,为真是那一批动到页面以外(开着轮时合不进来,等着是正常的);tip 随 ok 写,是他点头时那个分支末尾的提交;raised 是跟他提过一次的时刻。还没更新代码的那台机器读得出,只是不认。旧条目里的 files 不再用;
 - tickets:可有可无,{dir, machine}:一个对话做不完、拆成了实施票的(fix_window.py「大件」),dir 是主目录里的实施目录(.scratch/<名字>-implementation,
   相对主目录),machine 是在哪台上做。写上它时去掉 window;重新归维修窗口时去掉它;
 - recommend_later:可有可无,改成问他(asked)的那条修的模块推荐「先不做」时写,值是给他看的一句为什么(spec §5.4、

@@ -206,7 +206,7 @@ def _hands_off() -> None:
     end = time.monotonic() + PATIENCE
     while time.monotonic() < end:
         try:
-            r = subprocess.run(["gdbus", "call", "--session", "--dest", "org.gnome.Mutter.IdleMonitor", "--object-path",
+            r = subprocess.run([_program("gdbus"), "call", "--session", "--dest", "org.gnome.Mutter.IdleMonitor", "--object-path",
                                 "/org/gnome/Mutter/IdleMonitor/Core", "--method", "org.gnome.Mutter.IdleMonitor.GetIdletime"],
                                capture_output=True, text=True, timeout=2)
         except (OSError, subprocess.TimeoutExpired):
@@ -223,7 +223,7 @@ def _script(args: list[str]) -> str:
 
 
 def _program(name: str) -> str:
-    """动他桌面的命令用哪个:BIN_ENV 指了目录就只用那里的;否则优先用装在 home 目录里的,PATH 里的 ghostty 可能是临时挂载的,它重启后
+    """和他的桌面打交道的命令用哪个:BIN_ENV 指了目录就只用那里的;否则优先用装在 home 目录里的,PATH 里的 ghostty 可能是临时挂载的,它重启后
     就没了。"""
     if only := os.environ.get(BIN_ENV):
         return str(Path(only) / name)

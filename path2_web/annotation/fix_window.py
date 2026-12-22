@@ -221,6 +221,11 @@ def what(e: dict) -> str:
     return " ".join((e["summary"] or f"「{tb.clip(e['quotes'][0]['text'])}」").split()).rstrip("。")
 
 
+def named(e: dict) -> str:
+    """给他看的话里点到一件毛病:加引号。记的多是坏样子(「拨不到 1-31」),直接接在「换上了」「在改」后面会读成现在的样子、或在问他。"""
+    return f"「{what(e).translate({ord('「'): '『', ord('」'): '』'})}」" if e["summary"] else what(e)
+
+
 def noted_line(e: dict, manual: Optional[str] = None) -> str:
     """记下之后给他看的那一行。manual 是没交成时要他做的一句(fix_launch.deliver);None 就是交过去了。"""
     text = what(e)
@@ -239,12 +244,17 @@ def _split_words(b: Board, e: dict) -> str:
     """大件的票做到哪了。"""
     (todo, done), t = b.tickets[e["id"]], e["tickets"]
     where = f"在 {t['machine']} 上做" if t["machine"] != b.machine else "停着" if e in b.halted else f"在「{BIG}」窗口做"
-    return f"拆成 {todo} 张，做完 {done} 张，{where}" if todo else f"没有要做的票（都标了 wontfix，或 {t['dir']} 不在这台）"
+    return f"拆成 {todo} 张票，做完 {done} 张，{where}" if todo else f"没有要做的票（都标了 wontfix，或 {t['dir']} 不在这台）"
 
 
 def halted_lines(b: Board) -> list[str]:
     """停着的大件各一句,给他看的(模块说明)。"""
-    return [f"{what(e)}：{_split_words(b, e)}；要接着做就说一声。" for e in b.halted]
+    return [f"{named(e)}{_split_words(b, e)}；要接着做，在这里说一声。" for e in b.halted]
+
+
+def _on(b: Board, e: dict) -> str:
+    """在另一台机器的窗口手上的,写明是哪台:不写,他会在这台上找那个窗口。"""
+    return f"（在 {e['window']['machine']} 上）" if b.state(e) == ELSEWHERE else ""
 
 
 def resume_lines(b: Board) -> list[str]:
@@ -304,7 +314,8 @@ def repair_lines(b: Board) -> list[str]:
 
 def page_items(b: Board) -> dict:
     """页头的两个数各是哪几条(GET /progress 顶层的 fix_items):{fixing: [...], waiting: [...]},先后照 b.left(他说的在前),一条只在
-    一边。一条是 {source, text, quote, cost},waiting 的另带 waits(look 改好了等他看图 / answer 有一处要他定):
+    一边。一条是 {source, text, quote, cost},waiting 的另带 waits(look 改好了等他看图 / answer 有一处要他定);fixing 里先不修的(问过他、
+    他没应,或他说不急)另带 aside: true:没有人在改,他说要修才修。
     - text:显示的那句。还在修的是它说的事(_told);在等他的是记的哪件事那一句(summary),没写时同还在修的;
     - quote:text 是 summary 时,它说的事(悬停里给),否则 null;cost:让他多花了什么,记的时候没写为 null。
     他的原话照字面;别的原本写给会话看,去掉里面的记录编号。毛病编号、对话记录的位置不给页面。"""
@@ -314,7 +325,8 @@ def page_items(b: Board) -> dict:
         summary = (e["summary"] or "").strip() if asks else ""
         out["waiting" if asks else "fixing"].append(
             {"source": e["source"], "text": summary or told, "quote": told if summary else None,
-             "cost": internal_words.without_records(e["cost"] or "") or None, **({"waits": waits(e)} if asks else {})})
+             "cost": internal_words.without_records(e["cost"] or "") or None, **({"waits": waits(e)} if asks else {}),
+             **({"aside": True} if "aside" in e else {})})
     return out
 
 
@@ -369,7 +381,7 @@ def standing_line(b: Board) -> Optional[str]:
     n = sum(len(es) for _, es in parts) + len(b.halted)
     if not n:
         return None
-    said = "。".join(f"{k}：{_listed([what(e) + (_state_words(b, e) if b.state(e) in (ELSEWHERE, SPLIT) else '') for e in es])}"
+    said = "。".join(f"{k}：{_listed([named(e) + (_state_words(b, e) if b.state(e) == SPLIT else _on(b, e)) for e in es])}"
                     for k, es in parts if es)
     said += "；要修就说一声。" if parts[-1][1] else "。" if said else ""
     return f"工具还有 {n} 件没好，不耽误开轮。{said}{''.join(halted_lines(b))}"
@@ -378,7 +390,7 @@ def standing_line(b: Board) -> Optional[str]:
 def handback_line(b: Board) -> str:
     """交还那几句里工具的事:问过没回的提一次,再问要不要从头看一遍。"""
     es = unanswered(b)
-    first = f"工具还有 {len(es)} 件等你回：{_listed([what(e) for e in es])}；要修就说一声。" if es else ""
+    first = f"工具还有 {len(es)} 件等你回：{_listed([named(e) for e in es])}；要修就说一声。" if es else ""
     return first + "".join(halted_lines(b)) + "要不要我把这一轮的对话从头看一遍，找出工具让你不顺、你却没提的地方？列给你挑，你点头才改。"
 
 
@@ -417,10 +429,13 @@ def before_opening(b: Board, pattern: str, *, repo: Callable[[], Path], transcri
                   f"用绕法存好就开——存好回来说「新一轮」 → 他回来后对着标注逐条核 {'、'.join(e['id'] for e in held)}：都弄好了的，各跑一次 {BUG} "
                   f"update <编号> --held-done，再{go}；有没弄好的，{again}。没有绕法的，这一项写「直接开——照现在存的走」 → {go}")
     if look:
-        asked.append(f"「{NAME}」窗口有 {len(look)} 处改好了，等你看图：{_listed([what(e) for e in look])}。")
+        asked.append(f"「{NAME}」窗口有 {len(look)} 处改好了，等你看图：{_listed([named(e) + _on(b, e) for e in look])}。")
         if not held:
-            first = "先看再开（推荐）——看完等那边说换上了，再回来说「新一轮」，这一轮就用新的"
-            second = f"直接开——改到出题规矩的，要等这一轮交完才换得上 → {go}"
+            rules = sum("beyond" in e["window"] for e in look)
+            first = "先看再开（推荐）——去那边看图、回「好」，等它说换上了，再回来说「新一轮」，这一轮就用新的"
+            which = "其中改到出题规矩的" if rules < len(look) else f"{'它' if rules == 1 else '都'}改到出题的规矩"
+            second = (f"直接开——{which}，要等这一轮交完才换得上" if rules else
+                      "直接开——这一轮里你看过、说了好，它照样换上") + f" → {go}"
     return out + [f"{f'核完有变的，{again}，照新打印的来。没变的，' if check else ''}用选择框问他这一次（→ 后面是他选了你跑什么，不写给他）：",
                   f"题面（太长的缩成半句）：开下一轮之前，{''.join(asked)}", f"- {first}", f"- {second}"]
 
@@ -430,8 +445,7 @@ def _tool_now(b: Board, e: dict) -> str:
     key = "done" if b.done(e) else "aside" if "aside" in e else waits(e)
     if b.state(e) == SPLIT:
         return _TOOL_NOW.get(key, f"工具这处{_split_words(b, e)}")
-    where = f"在 {e['window']['machine']} 上改" if b.state(e) == ELSEWHERE else "还在改"
-    return _TOOL_NOW.get(key, f"工具这处{where}")
+    return _TOOL_NOW.get(key, "工具这处还在改") + (_on(b, e) if key not in ("done", "aside") else "")
 
 
 def _untagged(repo: Path, since: str) -> list[str]:

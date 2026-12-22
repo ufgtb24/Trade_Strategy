@@ -430,8 +430,8 @@ def test_opening_reports_the_rest_in_one_line(ask, rounds):
     out = ask()
     assert ask.handed == ["题干先说「这两条」"] and "没有人在改的毛病，接着交给维修窗口：\n弹出了窗口\n" in out
     assert "记下：" in out and re.search(
-        r"开轮那条消息里带一句：工具还有 4 件没好，不耽误开轮。在改：1）题干先说「这两条」；2）在另一台改的（在 upc 上改，12-20 .*? 开始）。"
-        r"等你定：要他定的。等你回：旧题不会提醒你；要修就说一声。\n", out)
+        r"开轮那条消息里带一句：工具还有 4 件没好，不耽误开轮。在改：1）「题干先说『这两条』」；2）「在另一台改的」（在 upc 上）。"
+        r"等你定：「要他定的」。等你回：「旧题不会提醒你」；要修就说一声。\n", out)
     S.clear_opened(rounds / P)
     out = ask()
     assert "工具还有 3 件没好" in out and "旧题不会提醒你" not in out
@@ -503,18 +503,26 @@ def test_opening_says_where_the_fix_he_is_held_up_by_is(ask, rounds):
 
 
 def test_opening_points_at_what_is_ready_for_him(ask, rounds):
-    """有改好的在等他看:停下来问,推荐先看、等换上再开;没有要核的不打那半句。他点过头的不问。"""
+    """有改好的在等他看:停下来问,推荐先看、等换上再开;没有要核的不打那半句。在另一台等他看的写明是哪台。直接开的那条
+    写明它这一轮里换不换得上。他点过头的不问。"""
     e = _noted(rounds, "没改动也能点 save")
     _in_window(rounds, e, waits=tb.LOOK)
     ask.live = {"s-fix": [{"status": "busy"}]}                            # 窗口在改别的,照样认得出这件在等他
     out = ask()
-    assert "开下一轮之前，「修标注工具」窗口有 1 处改好了，等你看图：没改动也能点 save。\n- 先看再开（推荐）——看完等那边说换上了，再回来说「新一轮」" in out
-    assert f"\n- 直接开——改到出题规矩的，要等这一轮交完才换得上 → 跑 {F.STEP} opened {P} --go\n" in out and "先核" not in out
-    assert "等你看图：没改动也能点 save。\n" in ask("--go")
+    assert "开下一轮之前，「修标注工具」窗口有 1 处改好了，等你看图：「没改动也能点 save」。\n- 先看再开（推荐）——去那边看图、回「好」，等它说换上了，再回来说「新一轮」" in out
+    assert f"\n- 直接开——这一轮里你看过、说了好，它照样换上 → 跑 {F.STEP} opened {P} --go\n" in out and "先核" not in out
+    assert "等你看图：「没改动也能点 save」。\n" in ask("--go")
     S.clear_opened(rounds / P)
+    _in_window(rounds, e, waits=tb.LOOK, beyond=True, machine="upc")
+    out = ask()
+    assert "等你看图：「没改动也能点 save」（在 upc 上）。\n" in out and "- 直接开——它改到出题的规矩，要等这一轮交完才换得上 → " in out
+    other = _noted(rounds, "拨不到 1-31")
+    _in_window(rounds, other, waits=tb.LOOK)
+    assert "- 直接开——其中改到出题规矩的，要等这一轮交完才换得上 → " in ask()
+    tb.update(rounds, other["id"], machine="pc", status=tb.FIXED)
     _in_window(rounds, e, waits=tb.OK)
     out = ask()
-    assert out.startswith("记下：") and "在改：没改动也能点 save。" in out
+    assert out.startswith("记下：") and "在改：「没改动也能点 save」。" in out
 
 
 def test_opening_digs_up_what_was_never_written_down(ask, rounds, tmp_path, monkeypatch):

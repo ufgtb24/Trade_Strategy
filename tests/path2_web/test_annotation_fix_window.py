@@ -527,7 +527,7 @@ def test_merge_only_what_he_has_seen(window, repo, home, capsys):
 
 
 def test_merge_waits_for_the_round_unless_it_is_only_the_page(window, repo, home, capsys):
-    """开着一轮:动到页面以外的不合,打印怎么等;只动页面的照合。交还以后同一条命令合得进。"""
+    """开着一轮:动到页面以外的不合,打印怎么等;只动页面的照合,合完提醒把等交还的那份先并好、测好。交还以后同一条命令合得进。"""
     a, b, _ = window.three
     _fix(repo, window.copy, "fix-rule", a, path=RULE)
     _fix(repo, window.copy.with_name("copy-2"), "fix-page", b)
@@ -541,6 +541,7 @@ def test_merge_waits_for_the_round_unless_it_is_only_the_page(window, repo, home
     assert "有开着的轮（p 2026-12-19-1）" in out and RULE in out and "round_step.py open --wait" in out
     assert F.waits(_now(repo, a)) == tb.OK and not (repo / RULE).exists()
     assert window.main(["merge", "fix-page"]) == 0 and _now(repo, b)["status"] == tb.FIXED
+    assert "\nfix-rule 在等交还：现在就在它的副本里把 work 并进去、把测试重跑一遍，交还后直接能合\n" in capsys.readouterr().out
     assert window.copy.is_dir() and not window.copy.with_name("copy-2").exists()                   # 合进来的那份副本顺手删掉
     (tb.rounds_dir_of(repo) / "p" / "2026-12-19-1.handback.md").write_text("交还了\n", encoding="utf-8")
     _git(window.copy, "merge", "-q", "--no-edit", "work")
@@ -548,7 +549,8 @@ def test_merge_waits_for_the_round_unless_it_is_only_the_page(window, repo, home
     (window.copy / RULE).write_text("跑完以后又改的", encoding="utf-8")
     capsys.readouterr()
     assert window.main(["merge", "fix-rule"]) == 0 and _now(repo, a)["status"] == tb.FIXED
-    assert "没删：里面还有没提交的改动" in capsys.readouterr().out and window.copy.is_dir()
+    out = capsys.readouterr().out
+    assert "没删：里面还有没提交的改动" in out and "在等交还：" not in out and window.copy.is_dir()
 
 
 def test_only_what_he_was_told_about_goes_in(window, repo, home, capsys):
@@ -567,7 +569,7 @@ def test_only_what_he_was_told_about_goes_in(window, repo, home, capsys):
     _git(window.copy, "commit", "-q", "--amend", "-m", "补齐了对不齐的一处", "-m", tb.trailer_line(a["id"]))
     assert window.main(["merge", "fix-1"]) == 0
     out = capsys.readouterr().out
-    assert "\n你点头以后又补了：补齐了对不齐的一处\n" in out and out.count("你点头以后又补了") == 1
+    assert "\n你点头以后又补了（你看过的样子没变，不用再看）：补齐了对不齐的一处\n" in out and out.count("你点头以后又补了") == 1
     assert set(_now(repo, a)["window"]) == {"session", "machine", "at"}
 
 
@@ -874,11 +876,11 @@ def test_only_one_dispatcher_and_a_word_when_it_stopped(window, repo, home, caps
     def said() -> list[str]:
         b = _board(repo)
         return [F.standing_line(b), F.handback_line(b), "\n".join(F.list_lines(b, in_window=False))]
-    halted = "拨不到 1-31：拆成 4 张，做完 2 张，停着；要接着做就说一声。"
+    halted = "「拨不到 1-31」拆成 4 张票，做完 2 张，停着；要接着做，在这里说一声。"
     assert all(halted in x for x in said()) and f"{F.DISPATCH} {a['id']}" in said()[2]
     _dispatcher(home, repo, f"{BIG_DIR} 限额 80%")
     assert window.main(["dispatch", a["id"]]) == 0 and "做它的窗口开着，到那边说「继续」就行" in capsys.readouterr().out
-    assert not any("停着" in x for x in said()) and "拨不到 1-31（拆成 4 张，做完 2 张，在「做大件」窗口做）" in said()[0]
+    assert not any("停着" in x for x in said()) and "「拨不到 1-31」（拆成 4 张票，做完 2 张，在「做大件」窗口做）" in said()[0]
     assert not (home / "ghostty.args").exists()
     _dispatcher(home, repo, BIG_DIR, pid=2 ** 22 + 1)               # 窗口关了
     assert all(halted in x for x in said()) and not any(e["id"] == a["id"] for e in _board(repo).loose)
