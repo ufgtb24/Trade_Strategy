@@ -502,6 +502,33 @@ def test_opening_says_where_the_fix_he_is_held_up_by_is(ask, rounds):
     assert "工具这处还没修，你说要修就修。" in out and f"→ 他选了就把先不修的交过去：{F.OPEN} {e['id']}\n" in out and ask.handed == []
 
 
+def test_opening_does_not_call_a_big_one_fixed_by_its_first_ticket(ask, rounds, repo):
+    """他放下的事等着一件拆成票的大件:先合进来的票按规矩不写编号,不列出来问是不是它修好的——照着标,剩下的票就没人提了。"""
+    e = _noted(rounds, "拨到某一天变回 …", held="CBUS 要拨到 01-31")
+    tb.put(rounds, [e["id"]], tickets={"dir": ".scratch/x-implementation", "machine": "pc"})
+    for n, state in enumerate(("done", "not-started"), 1):
+        f = repo / f".scratch/x-implementation/issues/0{n}-x.md"
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(f"# 0{n}: x\n\nStatus: ready-for-agent\nProgress: {state}\n", encoding="utf-8")
+    _commit(repo, "票 01:先改后端一半", path="path2_web/a.py")
+    out = ask()
+    assert "先改后端一半" not in out and "工具这处拆成 2 张票，做完 1 张，停着。" in out
+
+
+def test_opening_does_not_ask_about_what_he_went_off_to_settle(ask, rounds, repo):
+    """他答应去走 wayfinder 的,放着时写了缘由:开轮照实报一句,不说成在等他回要不要修;交还也不提。"""
+    e = _noted(rounds, "要先定方向的")
+    tb.put_aside(rounds, e["id"], "在走 wayfinder")
+    out = ask()
+    assert "工具还有 1 件没好，不耽误开轮。先放着：「要先定方向的」（在走 wayfinder）。\n" in out and "要修就说一声" not in out
+    b = F.look(rounds, lambda: repo, "pc", {})
+    assert "要先定方向的" not in F.handback_line(b) and "（先放着：在走 wayfinder）" in "\n".join(F.list_lines(b, in_window=False))
+    tb.put(rounds, [e["id"]], held="CBUS 要拨到 01-31")
+    S.clear_opened(rounds / P)
+    out = ask()
+    assert "工具这处先放着（在走 wayfinder）。" in out and "把先不修的交过去" not in out
+
+
 def test_opening_points_at_what_is_ready_for_him(ask, rounds):
     """有改好的在等他看:停下来问,推荐先看、等换上再开;没有要核的不打那半句。在另一台等他看的写明是哪台。直接开的那条
     写明它这一轮里换不换得上。他点过头的不问。"""

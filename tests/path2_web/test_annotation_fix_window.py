@@ -881,6 +881,9 @@ def test_only_one_dispatcher_and_a_word_when_it_stopped(window, repo, home, caps
     _dispatcher(home, repo, f"{BIG_DIR} 限额 80%")
     assert window.main(["dispatch", a["id"]]) == 0 and "做它的窗口开着，到那边说「继续」就行" in capsys.readouterr().out
     assert not any("停着" in x for x in said()) and "「拨不到 1-31」（拆成 4 张票，做完 2 张，在「做大件」窗口做）" in said()[0]
+    _dispatcher(home, repo, "")                                      # 他没带目录起的:认不出在做哪一套
+    assert window.main(["dispatch", a["id"]]) == 0 and "认不出开着的那个在做哪一套" in capsys.readouterr().out
+    assert "（拆成 4 张票，做完 2 张，等开着的那个调度窗口做完）" in said()[0] and not any("停着" in x for x in said())
     assert not (home / "ghostty.args").exists()
     _dispatcher(home, repo, BIG_DIR, pid=2 ** 22 + 1)               # 窗口关了
     assert all(halted in x for x in said()) and not any(e["id"] == a["id"] for e in _board(repo).loose)
