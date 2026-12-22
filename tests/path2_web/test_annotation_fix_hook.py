@@ -117,10 +117,21 @@ def test_nothing_to_say_or_nothing_it_can_read(main, tmp_path):
     assert _run(main) == ""                                       # 写了一半的跳过,别的照读
     (tmp_path / "agents.json").write_text("出错了", encoding="utf-8")
     assert _run(main) == ""
-    (folder / "pc-20261214T000000.001Z.bug").write_text("[]", encoding="utf-8")
-    assert _run(main) == ""
     r = subprocess.run(["python3", str(main / HOOK)], input="", capture_output=True, text=True)
     assert (r.returncode, r.stdout, r.stderr) == (0, "", "")
+
+
+def test_one_bad_file_does_not_silence_or_repeat_the_rest(main, tmp_path):
+    """两台同时改留下的冲突副本不当成另一条;他说记错了以后,副本还写着没修也不再提。内容不成样子的那条跳过,别的照说。"""
+    e = _said(main, "一")
+    folder = tb.bug_dir(tb.rounds_dir_of(main))
+    (folder / f"{e}.sync-conflict-20261222-010000-ABCDEFG.bug").write_bytes((folder / f"{e}.bug").read_bytes())
+    for i, text in enumerate(("[]", "3", '{"id": "pc-20261214T000000.002Z", "status": "recorded", "window": []}',
+                              '{"id": "pc-20261214T000000.003Z", "status": "recorded"}')):
+        (folder / f"pc-20261214T000000.00{i}Z.bug").write_text(text, encoding="utf-8")
+    assert f"有 1 处没有人在改了。答完他就跑 `{F.OPEN} {e}`" in _run(main)
+    tb.update(tb.rounds_dir_of(main), e, machine="pc", status=tb.UNFOUNDED, note="记错了")
+    assert _run(main) == ""
 
 
 def test_it_is_quick_and_wired_up(main, tmp_path):

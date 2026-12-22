@@ -38,7 +38,8 @@ printf '%s\\n' "$@" > "$HOME/ghostty.args"
 cp "${@: -1}" "$HOME/ghostty.script"
 [ -e "$HOME/up" ] || exit 0
 id=$(grep -oE -- '(--session-id|-r) [0-9a-f-]{36}' "${@: -1}" | cut -d' ' -f2)
-printf '[{"pid": 77, "sessionId": "%s", "status": "busy"}]' "$id" > "$HOME/agents.json"
+name=$(grep -oE -- "--name '[^']*'" "${@: -1}" | cut -d"'" -f2)
+printf '[{"pid": 77, "sessionId": "%s", "name": "%s", "status": "busy"}]' "$id" "$name" > "$HOME/agents.json"
 """
 
 
@@ -175,6 +176,30 @@ def test_open_without_ids_asks_it_to_read_through(cli, repo, home, capsys):
     assert cli.main(["open"]) == 0
     out = capsys.readouterr().out
     assert "照说明第 5 节做" in out and e["id"] not in out
+
+
+def test_a_window_with_nothing_on_its_hands_is_still_the_window(cli, repo, home, monkeypatch, capsys):
+    """从头看一遍的那种窗口,手上一条也没有:标注对话再说一件,转给它,不弹第二个。他自己打 /annotation-fix 开的认不出名字,它自己记的那条
+    归它;标注对话哪怕也调过一次,仍是标注对话。"""
+    assert cli.main(["open"]) == 0
+    popped = json.loads((home / "agents.json").read_text(encoding="utf-8"))[0]["sessionId"]
+    (home / "ghostty.args").unlink()
+    e = _said(repo, "标注时又说的一件")
+    capsys.readouterr()
+    assert cli.main(["open", e["id"]]) == 0
+    assert "cc-socks/77.sock" in capsys.readouterr().out and _owner_of(repo, e) == popped and not (home / "ghostty.args").exists()
+    _alive(home, (ME, "busy"))
+    _transcript(home, ME, _skill("a", None, "正文", name="annotation-fix"))
+    spec = importlib.util.spec_from_file_location("_tool_bug", REPO / ".claude/skills/annotation-round/scripts/tool_bug.py")
+    bug = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(bug)
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", ME)
+    capsys.readouterr()
+    assert bug.main(["said", "--round", "r", "--step", "s", "--quote", "x", "--session", OLD]) == 0
+    assert "归这个窗口了" in capsys.readouterr().out and _board(repo).left[-1]["window"]["session"] == ME
+    assert not (home / "ghostty.args").exists()
+    _transcript(home, OLD, _skill("a", None, "正文", name="annotation-round"), _skill("b", "a", "正文", name="annotation-fix"))
+    assert not F.is_window([], OLD) and not F.is_window([], "没有记录的") and not F.is_window([], None)
 
 
 def test_open_hands_over_to_a_window_that_is_still_open(cli, repo, home, capsys):
@@ -481,7 +506,7 @@ def test_merge_only_what_he_has_seen(window, repo, home, capsys):
     assert window.main(["ok", "fix-1"]) == 0 and F.waits(_now(repo, a)) == tb.OK
     capsys.readouterr()
     (window.copy / RULES_FILE).write_text("import sys\nprint('超过上限 3')\nsys.exit(1)\n", encoding="utf-8")
-    _git(window.copy, "commit", "-qam", "规则变多了")
+    _git(window.copy, "commit", "-qam", "规则变多了", "-m", tb.trailer_line(a["id"]))
     refused("超过上限 3")
     _git(window.copy, "revert", "--no-edit", "HEAD")
     _git(repo, "commit", "-q", "--allow-empty", "-m", "别的对话提交的")
@@ -523,6 +548,62 @@ def test_merge_waits_for_the_round_unless_it_is_only_the_page(window, repo, home
     capsys.readouterr()
     assert window.main(["merge", "fix-rule"]) == 0 and _now(repo, a)["status"] == tb.FIXED
     assert "没删：里面还有没提交的改动" in capsys.readouterr().out and window.copy.is_dir()
+
+
+def test_only_what_he_was_told_about_goes_in(window, repo, home, capsys):
+    """没带编号的提交不合;他点头以后又补的提交,合好时逐条列给他,他点头之前的、只改了说明的不列。"""
+    a, b, _ = window.three
+    _fix(repo, window.copy, "fix-1", a, b)
+    assert window.main(["show", "fix-1"]) == window.main(["ok", "fix-1"]) == 0
+    _git(window.copy, "commit", "-q", "--amend", "-m", "只改了说明", "-m", tb.trailer_line(b["id"]))
+    (window.copy / PAGE).write_text("审查提的\n", encoding="utf-8")
+    _git(window.copy, "commit", "-qam", "没带编号就补了一处")
+    _ran(home, window.copy)
+    capsys.readouterr()
+    assert window.main(["merge", "fix-1"]) == 1
+    out = capsys.readouterr().out
+    assert "有没带编号的提交：" in out and " 没带编号就补了一处。" in out and "只改了说明" not in out and _now(repo, a)["status"] == tb.RECORDED
+    _git(window.copy, "commit", "-q", "--amend", "-m", "补齐了对不齐的一处", "-m", tb.trailer_line(a["id"]))
+    assert window.main(["merge", "fix-1"]) == 0
+    out = capsys.readouterr().out
+    assert "\n你点头以后又补了：补齐了对不齐的一处\n" in out and out.count("你点头以后又补了") == 1
+    assert set(_now(repo, a)["window"]) == {"session", "machine", "at"}
+
+
+def test_his_ok_counts_for_what_he_has_seen(window, repo, home, capsys):
+    """一批两处,他说第 2 处不对、第 1 处好:第 1 处当场记成点过头,不再写着在等他;第 2 处改好再给他看,他点头以后才合得进。"""
+    a, b, _ = window.three
+    _fix(repo, window.copy, "fix-1", a, b)
+    assert window.main(["show", "fix-1"]) == window.main(["here", b["id"], "--redo"]) == 0
+    capsys.readouterr()
+    assert window.main(["ok", "fix-1"]) == 1
+    out = capsys.readouterr().out
+    assert "记下他点过头的 1 处：拨不到 1-31\n" in out and "他看过又重改的：存过了 save 还能点。" in out
+    assert (F.waits(_now(repo, a)), F.waits(_now(repo, b))) == (tb.OK, None)
+    first = _now(repo, a)["window"]["tip"]
+    _fix(repo, window.copy, "fix-1", b)
+    _ran(home, window.copy)
+    assert window.main(["merge", "fix-1"]) == 1 and "他还没点头的：存过了" in capsys.readouterr().out
+    assert window.main(["show", "fix-1"]) == window.main(["ok", "fix-1"]) == 0
+    assert _now(repo, a)["window"]["tip"] == first != _now(repo, b)["window"]["tip"]        # 各记各的那一次
+    assert window.main(["merge", "fix-1"]) == 0
+
+
+def test_what_he_put_off_does_not_slip_in(window, repo, home, capsys):
+    """给他看过以后,他在标注对话里说其中一件先不修:那件的提交还在就不合,也不重新给他看;退掉以后别的照合,他应了就再给他看。"""
+    a, b, _ = window.three
+    _, second = _fix(repo, window.copy, "fix-1", a, b)
+    assert window.main(["show", "fix-1"]) == 0
+    tb.put_aside(tb.rounds_dir_of(repo), b["id"])
+    capsys.readouterr()
+    for args in (["ok", "fix-1"], ["show", "fix-1"], ["merge", "fix-1"]):
+        assert window.main(args) == 1
+        assert "他说先不修的，提交却还在分支上：存过了 save 还能点。它的每个提交都逐个 `git revert`" in capsys.readouterr().out
+    assert F.waits(_now(repo, a)) == tb.OK and F.waits(_now(repo, b)) is None
+    _git(window.copy, "revert", "--no-edit", second)
+    _ran(home, window.copy)
+    assert window.main(["merge", "fix-1"]) == 0
+    assert (_now(repo, a)["status"], _now(repo, b)["status"]) == (tb.FIXED, tb.RECORDED) and "aside" in _now(repo, b)
 
 
 def test_he_can_turn_down_one_of_them(window, repo, home, capsys):
@@ -577,6 +658,32 @@ def test_merge_reports_what_git_refuses(window, repo, home, capsys):
     assert (repo / PAGE).read_text(encoding="utf-8") == "别的对话正在改\n"
 
 
+def test_merge_leaves_a_half_done_merge_alone(window, repo, home, capsys):
+    """主目录里别人正解着冲突:不合,他解到一半的一个字不动。这一次合并自己撞上冲突的,退回合并之前。"""
+    a, *_ = window.three
+    _fix(repo, window.copy, "fix-1", a)
+    _ran(home, window.copy)
+    assert window.main(["show", "fix-1"]) == window.main(["ok", "fix-1"]) == 0
+    _git(repo, "branch", "别的")
+    f = repo / "他的.txt"
+    for branch, text in (("work", "一"), ("别的", "二")):
+        _git(repo, "switch", "-q", branch)
+        f.write_text(text, encoding="utf-8")
+        _git(repo, "add", f.name)
+        _git(repo, "commit", "-q", "-m", text)
+    _git(repo, "switch", "-q", "work")
+    _git(window.copy, "merge", "-q", "--no-edit", "work")
+    _ran(home, window.copy)
+    subprocess.run(["git", "-C", str(repo), "merge", "别的"], capture_output=True)
+    f.write_text("手解到一半的", encoding="utf-8")
+    _git(repo, "add", f.name)
+    capsys.readouterr()
+    assert window.main(["merge", "fix-1"]) == 1 and "主目录里有人合到一半" in capsys.readouterr().out
+    assert f.read_text(encoding="utf-8") == "手解到一半的" and (repo / ".git/MERGE_HEAD").exists()
+    _git(repo, "merge", "--abort")
+    assert window.main(["merge", "fix-1"]) == 0
+
+
 def test_merge_checks_that_the_tests_really_passed(window, repo, home, capsys):
     """全量要在分支现在的内容上跑完、只剩登记过的旧失败;没跑过、跑的是旧提交、带着没提交的改动跑的、跑到一半才提交的、没跑完的、
     有新失败的、只跑了一部分的都不合,打印该跑的命令。有一遍过了就算。"""
@@ -605,7 +712,7 @@ def test_merge_checks_that_the_tests_really_passed(window, repo, home, capsys):
     (window.copy / "忘了加.py").write_text("x", encoding="utf-8")
     assert window.main(["merge", "fix-1"]) == 1 and "没加进提交的新文件：忘了加.py" in capsys.readouterr().out
     (window.copy / "忘了加.py").unlink()
-    _git(window.copy, "commit", "-q", "--allow-empty", "-m", "内容没变的提交")      # 不用重跑
+    _git(window.copy, "commit", "-q", "--amend", "-m", "只改了说明", "-m", tb.trailer_line(b["id"]))      # 内容没变,不用重跑
     (home / ".claude/skills/test-suite/scripts").rmdir()
     assert window.main(["merge", "fix-1"]) == 1 and "这台没装 test-suite" in capsys.readouterr().out
     (home / ".claude/skills/test-suite/scripts").mkdir()
