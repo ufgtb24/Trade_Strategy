@@ -526,7 +526,7 @@ def opening(pattern: Optional[str] = None, *, cfg=None, registry=None, rounds_di
         if pat in (pattern, None):
             what = f"写的正是 {pattern}" if pat == pattern else "读不出,可能写的就是它"
             return Opening(f"停下告诉用户：目录 {d} 的 app 没注册上({_why_unregistered(registry, d)}),它的 mapping.yaml "
-                           f"{what}。这不是还没有 app:不定格,也不自己修;他回「那你修」时只修到能导入、不改判定条件,"
+                           f"{what}。这不是还没有 app:不定格,也不自己修;末尾写明回「好」你就修,他应了才修,只修到能导入、不改判定条件,"
                            "修完重跑本命令再定格,交还时告诉他「这一轮的对照是修过的那一版」", basis)
     # 5. 几个 app 写了这个 pattern
     if len(mine) > 1:

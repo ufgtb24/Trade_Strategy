@@ -823,7 +823,9 @@ def test_a_big_one_goes_to_a_dispatcher_window(window, repo, home, capsys):
     (home / "ghostty.args").unlink()
     _alive(home, (ME, "idle"))
     assert a["id"] not in [e["id"] for e in [*_board(repo).loose, *_board(repo).free()]]
-    assert window.main(["open", a["id"]]) == 0 and a["id"] not in capsys.readouterr().out
+    assert window.main(["open", a["id"]]) == 0                         # 照旧拿 open 去交:告诉它换哪条命令,不说已经在改了
+    out = capsys.readouterr().out
+    assert f"不归维修窗口，没交：「拨不到 1-31」。停着的，他说接着做就跑 {F.DISPATCH} {a['id']}\n" in out and "不用交" not in out
     assert window.main(["here", a["id"]]) == 0
     out = capsys.readouterr().out
     assert "拆成票在做的，不认领：拨不到 1-31\n" in out and "归这个窗口的 2 条" in out and _now(repo, a) == got

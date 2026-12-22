@@ -10,7 +10,7 @@
     uv run python $P merge <分支>                  # 核过就合进来(测试过没过也由它核),把合进来的几条标成修好
     uv run python $P dispatch <编号>… [<实施目录>]  # 拆成票的大件:弹一个调度窗口去做;停着的接着做也是它(哪个对话都能跑)
 
-open:--dry-run 给改这几份代码的人在真弹窗之前核对,只打印会怎么开。
+open:拆成票的大件不在这里交,停着的用 dispatch 接着做。--dry-run 给改这几份代码的人在真弹窗之前核对,只打印会怎么开。
 here:还没修、没在活着的窗口手上、也不是先不修的都认下(不是他说的那几种来源也算),带编号的不管在不在里面都认;拆成票在做的除外,
 要收回来自己改,先标成先不修(tool_bug.py update <编号> --aside)再带编号跑。平常带编号跑
 不动「在等他看」的标记(窗口压缩后会照开场白的编号再跑一次);他答了、他说不对要重改、他看过之后又改了那处的,带 --redo 才清掉。
@@ -207,10 +207,16 @@ def _untested(main: Path, branch: str) -> list[str]:
 # ---------------------------------------------------------------- 各条命令
 
 def _open(a, main: Path, rounds: Path, machine: str) -> int:
-    sent = L.deliver(rounds, main, machine, a.id, read_through=not a.id, dry_run=a.dry_run)
+    big = [e for i in a.id if "tickets" in (e := tb.get(rounds, i)) and e["status"] == tb.RECORDED]
+    if big:
+        print(f"拆成票的大件不归维修窗口，没交：{''.join(map(F.named, big))}。停着的，他说接着做就跑 {F.DISPATCH} {' '.join(e['id'] for e in big)}")
+    small = [i for i in a.id if i not in {e["id"] for e in big}]
+    sent = L.deliver(rounds, main, machine, small, read_through=not a.id, dry_run=a.dry_run)
     if sent.manual:
         print(f"没交过去。把这句告诉他：{sent.manual}")
         return 1
+    if not sent.lines and not small:
+        return 0
     print("\n".join(sent.lines or ["不用交：这几条已经修好，或者已经在改了"]))
     if sent.lines and not a.dry_run:
         print(f"是他刚应了的，跟他说一句：交给「{F.NAME}」窗口了，" + ("改好了弹桌面提醒叫你看" if a.id else "找到的会在那边列给你挑"))

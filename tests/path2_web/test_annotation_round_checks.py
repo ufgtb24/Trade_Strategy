@@ -292,6 +292,7 @@ def test_opening_rule4_unregistered_app(env, tmp_path):
     reg = _registry({}, errors={"ghost": "ImportError: boom"})
     op = _open(env, registry=reg, disk={"ghost": (ghost, "p")})
     assert op.conclusion.startswith("停下告诉用户：目录 ghost 的 app 没注册上(原因:ImportError: boom)")
+    assert "末尾写明回「好」你就修" in op.conclusion                       # 叫他回的,就是认的那个字
     op = _open(env, registry=_registry({}), disk={"ghost": (ghost, None)})
     assert "注册表没给原因" in op.conclusion and "读不出,可能写的就是它" in op.conclusion
 

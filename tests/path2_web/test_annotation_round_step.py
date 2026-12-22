@@ -431,7 +431,7 @@ def test_opening_reports_the_rest_in_one_line(ask, rounds):
     assert ask.handed == ["题干先说「这两条」"] and "没有人在改的毛病，接着交给维修窗口：\n弹出了窗口\n" in out
     assert "记下：" in out and re.search(
         r"开轮那条消息里带一句：工具还有 4 件没好，不耽误开轮。在改：1）「题干先说『这两条』」；2）「在另一台改的」（在 upc 上）。"
-        r"等你定：「要他定的」。等你回：「旧题不会提醒你」；要修就说一声。\n", out)
+        r"等你定：「要他定的」。问过你要不要修：「旧题不会提醒你」；要修就说一声，不回就先不修。\n", out)
     S.clear_opened(rounds / P)
     out = ask()
     assert "工具还有 3 件没好" in out and "旧题不会提醒你" not in out

@@ -389,7 +389,7 @@ def _aside_lines(b: Board) -> list[str]:
     for e in unanswered(b):
         why = aside_why(e)
         (put if why or "window" in e or "tickets" in e else asked).append(named(e) + (f"（{why}）" if why else ""))
-    return ([f"等你回：{_listed(asked)}；要修就说一声。"] if asked else []) + (
+    return ([f"问过你要不要修：{_listed(asked)}；要修就说一声，不回就先不修。"] if asked else []) + (
         [f"先放着：{_listed(put)}；要接着弄就说一声。"] if put else [])
 
 

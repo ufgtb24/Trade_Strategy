@@ -484,10 +484,10 @@ def test_cli_said_ask_only_keeps_it_until_he_answers(tmp_path, repo, capsys, mon
 
     def told() -> str:
         return fix_window.handback_line(fix_window.look(rounds, lambda: repo, "pc", {}))
-    assert "等你回：「" in told()
+    assert "问过你要不要修：「" in told()
     note = re.search(f'他说不急：.* update {e["id"]} --aside --note "(.+)"', out)[1]         # 他答过了:不再说成在等他回
     assert cli.main(["update", *base, e["id"], "--aside", "--note", note]) == 0
-    assert "先放着：「" in told() and "（你说过不急）；要接着弄就说一声。" in told() and "等你回" not in told()
+    assert "先放着：「" in told() and "（你说过不急）；要接着弄就说一声。" in told() and "问过你" not in told()
 
 
 def test_cli_said_in_the_window_itself_and_stopping_it(tmp_path, repo, capsys, monkeypatch):
