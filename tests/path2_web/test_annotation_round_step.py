@@ -503,12 +503,12 @@ def test_opening_says_where_the_fix_he_is_held_up_by_is(ask, rounds):
 
 
 def test_opening_points_at_what_is_ready_for_him(ask, rounds):
-    """有改好的在等他看:停下来问,推荐先看一眼;没有要核的不打那半句。他点过头的不问。"""
+    """有改好的在等他看:停下来问,推荐先看、等换上再开;没有要核的不打那半句。他点过头的不问。"""
     e = _noted(rounds, "没改动也能点 save")
     _in_window(rounds, e, waits=tb.LOOK)
     ask.live = {"s-fix": [{"status": "busy"}]}                            # 窗口在改别的,照样认得出这件在等他
     out = ask()
-    assert "开下一轮之前，「修标注工具」窗口有 1 处改好了，等你看图：没改动也能点 save。\n- 先看一眼再开（推荐）——" in out
+    assert "开下一轮之前，「修标注工具」窗口有 1 处改好了，等你看图：没改动也能点 save。\n- 先看再开（推荐）——看完等那边说换上了，再回来说「新一轮」" in out
     assert f"\n- 直接开——改到出题规矩的，要等这一轮交完才换得上 → 跑 {F.STEP} opened {P} --go\n" in out and "先核" not in out
     assert "等你看图：没改动也能点 save。\n" in ask("--go")
     S.clear_opened(rounds / P)

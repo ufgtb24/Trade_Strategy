@@ -87,7 +87,8 @@ def test_it_says_what_is_waiting_for_him(main, tmp_path):
     "ok, 动到页面以外", ["2026-12-19-1.json"]), ("ok, 动到页面以外", ["opened.yaml"]), (
     "ok, 动到页面以外", ["2026-12-19-1.json", "2026-12-19-1.handback.md"])])
 def test_what_counts_as_dropped_is_the_same_as_on_the_board(main, tmp_path, live, beside, files):
-    """断了的:和 fix_window.py 的 Board.loose 逐条对上(没归过、归了的窗口关了、停住了;先不修的、在另一台的、修好了的、他点过头在等交还的不算)。"""
+    """断了的:和 fix_window.py 的 Board.loose 逐条对上(没归过、归了的窗口关了、停住了;先不修的、拆成票的、在另一台的、修好了的、他点过头在等交还的
+    不算);窗口停住时只看这一件自己,同一个窗口里另一件在等他看也一样断了。"""
     rounds = tb.rounds_dir_of(main)
     (rounds / "p").mkdir(parents=True)
     for name in files:
@@ -98,6 +99,7 @@ def test_what_counts_as_dropped_is_the_same_as_on_the_board(main, tmp_path, live
     waits, _, beyond = (beside or "").partition(", ")
     _said(main, "同一个窗口里的另一件", machine="pc", **({"waits": waits} if waits else {}), **({"beyond": True} if beyond else {}))
     tb.put_aside(rounds, _said(main, "不急的"))
+    tb.put(rounds, [_said(main, "拆成票在做的")], tickets={"dir": ".scratch/x-implementation", "machine": "pc"})
     tb.update(rounds, _said(main, "标成修好的"), machine="pc", status=tb.FIXED)
     _git(main, "commit", "-q", "--allow-empty", "-m", "修", "-m", tb.trailer_line(_said(main, "合进来的")))
     _live(tmp_path, **live)

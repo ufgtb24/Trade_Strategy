@@ -49,10 +49,10 @@ def lines(main: Path, me: str) -> list:
         # 写坏的、两台同时改留下的冲突副本(里面写的编号是正本的):清单命令会报,这里跳过
         if isinstance(e, dict) and e.get("id") == f.stem and isinstance(e.get("window", {}), dict):
             entries.append(e)
-    windows = [(e, e.get("window", {})) for e in entries if e.get("status") == "recorded"]
     if any(e.get("window", {}).get("session") == me for e in entries):
         return []
-    mine = [(e, w) for e, w in windows if e.get("source") == "said" and e.get("session") == me and "aside" not in e]
+    mine = [(e, e.get("window", {})) for e in entries if e.get("status") == "recorded" and e.get("source") == "said"
+            and e.get("session") == me and not {"aside", "tickets"} & e.keys()]
     if not mine:
         return []
     here = machine(main)
@@ -60,13 +60,12 @@ def lines(main: Path, me: str) -> list:
     in_round = any(f for f in main.glob("outputs/annotation_rounds/[!_.]*/*") if f.name == "opened.yaml"
                    or re.fullmatch(r"\d{4}-\d{2}-\d{2}-\d+\.json", f.name)
                    and not any(f.with_name(f.stem + x).exists() for x in (".handback.md", ".report.md")))
-    asking = {w.get("session") for _, w in windows if w.get("waits") in ("look", "answer") or in_round and w.get("beyond")}
 
     def loose(w: dict) -> bool:
         if w and w.get("machine") != here:
             return False
         now = live.get(w.get("session"), set())
-        return not now or not (now & {"busy", "waiting"} or w.get("session") in asking)
+        return not now or not (now & {"busy", "waiting"} or w.get("waits") in ("look", "answer") or in_round and w.get("beyond"))
     broken = [e for e, w in mine if loose(w)]
     look, answer = ([e for e, w in mine if w.get("waits") == k and e not in broken] for k in ("look", "answer"))
     if not (broken or look or answer):
