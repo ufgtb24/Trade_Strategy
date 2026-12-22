@@ -1,4 +1,4 @@
-"""数规则总量、认会拦人的检查(spec §5.7;D25 怎样数,D26 检查分两种)。修的模块每修一条,修前修后各数一次。
+"""数规则总量、认会拦人的检查(spec §5.7;D25 怎样数,D26 检查分两种)。
 
     uv run python .claude/skills/annotation-fix/scripts/rules.py count [--rev <提交>]
     uv run python .claude/skills/annotation-fix/scripts/rules.py compare <修之前的提交> [--rev <修之后>]
@@ -17,7 +17,7 @@
 
 上限(LIMIT)
 -----------
-compare 只管后台修的每一条;平时的会话改规则也会往上加,所以总量另有一个上限,谁改都算:超过了 count 以 1 退出,全量里的
+总量有一个上限,谁改都算:超过了 count 以 1 退出,全量里的
 tests/path2_web/test_annotation_check_kinds.py 不过,提示里写明怎么办(over_limit)。上限是一批整理做完时的总量、不留余量,
 要加一句就先删并一句;提高它要用户同意。
 
@@ -28,19 +28,19 @@ tests/path2_web/test_annotation_check_kinds.py 不过,提示里写明怎么办(o
     # check: verdict     管「记下什么、判成什么」:算不算改好、哪句是他说的哪句是 skill 判的、哪句盖掉哪句、
                          交给他的事实对不对、账本与标注里存什么
     # check: none — <为什么>   这个函数会拒、会报问题,但不是规矩(如 git 命令失败)
-拿不准的标 verdict:标错成 form,修的运行就会自动放宽它,正是要防的。管 form 的,修的模块可以自动改、放宽(放宽要
-重放证明过去拦下的照样拦下);管 verdict 的,改它拦什么一律改成问他,只修它自己的崩溃与读错格式(annotation-fix skill)。
+拿不准的标 verdict。管 form 的可以改、放宽(放宽要重放证明过去拦下的照样拦下);管 verdict 的,改它拦什么要先问他,只有它
+自己的崩溃与读错格式可以直接修。
 
 哪些函数算会拦人的检查(找它们不看标记,所以没标的找得出来):工具代码(TOOL_GLOBS,去掉 EXCLUDE)里的函数,
 它自己的函数体(不算里面再定义的函数)里
-- raise 了拒绝类的异常(REFUSALS:Refused、SecondTime、LedgerError、BatchRejected、FixRunRefused、Stop),或
+- raise 了拒绝类的异常(REFUSALS:Refused、SecondTime、LedgerError、BatchRejected),或
 - 往某个结果的 problems 里加东西(`x.problems += …`、`x.problems.append(…)`、`.extend(…)`),或
 - 名字里带 problem(各项检查的写法:`_xxx_problems` 返回问题清单)。
 有的检查是被别处的检查调用的判断函数(如查内部词的 internal_words.find),它自己不拒、找不出来:这种照样标上,标了
 就算一道。tests/path2_web/test_annotation_check_kinds.py 核找得出来的每个都带标记;新加的检查不标,那个测试不过。
 
 touched:修之前、修之后两份代码的差异碰到了哪几道检查(改动的行落在函数的行范围里;删掉的按修之前的范围认,新加的
-按修之后的),各是哪种。给修的模块与独立审查看「动没动到判成什么那种检查」。修之前就有的检查,种类按修之前的标记
+按修之后的),各是哪种:看动没动到「判成什么」那种检查。修之前就有的检查,种类按修之前的标记
 报;标记改了的(改标记就是改它受哪种待遇)另写「标记改了:旧→新」,种类取两者里待遇更严的;修之前没标、这次补上
 的不算改了。
 """
@@ -58,11 +58,11 @@ from typing import Optional
 
 TOOL_GLOBS = ("path2_web/annotation/*.py", "path2_web/*.py", ".claude/skills/annotation-round/scripts/*.py")
 EXCLUDE = {
-    ".claude/skills/annotation-round/scripts/replay.py": "重放是修的模块自验用的工具,它的拒绝不拦会话、也不拦他",
+    ".claude/skills/annotation-round/scripts/replay.py": "重放是修工具时自验用的,它的拒绝不拦会话、也不拦他",
 }
 SKILL_DIR = ".claude/skills/annotation-round"
 AGENTS_DIR = ".claude/agents"
-REFUSALS = ("Refused", "SecondTime", "LedgerError", "BatchRejected", "FixRunRefused", "Stop")
+REFUSALS = ("Refused", "SecondTime", "LedgerError", "BatchRejected")
 KINDS = ("form", "verdict", "none")
 LIMIT = 62182     # 规则总量的上限(模块说明「上限」),在用户 2026-12-19 点头整理后的数上只调低过:调低随时可以;要高过它,哪怕十几个字,先问他
 MARK_RE = re.compile(r"^\s*#\s*check:\s*(form|verdict|none)\b(.*)$")

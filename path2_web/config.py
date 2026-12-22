@@ -144,7 +144,7 @@ def rounds_dir(cfg: dict) -> Path:
 def with_annotation_dir(cfg: dict, raw) -> dict:
     """cfg 的副本,标注目录改指 raw(命令行给的,按当前目录解析成绝对路径;不按 repo root 解析)。
 
-    给 annotation-round 的定格与两个写定义脚本的 --annotation-dir 用:重放与修的运行把它们指向标注副本,碰不到
+    给 annotation-round 的定格与两个写定义脚本的 --annotation-dir 用:重放与试跑把它们指向标注副本,碰不到
     真标注。只换标注目录这一项,别的配置(行情目录、机器名)照旧。raw 不是已有的目录 → NotADirectoryError,
     不回落到配置里的标注目录。"""
     d = Path(raw).expanduser().resolve()

@@ -692,7 +692,7 @@ def test_round_state_cli_prints_conclusion(env, monkeypatch, capsys):
     monkeypatch.setattr(cli, "overview", lambda *a, **k: "总览\n")
     assert cli.main(["--rounds-dir", str(env.round("x").parent)]) == 0
     out = capsys.readouterr().out
-    assert "\n判断依据：\n- 标注里只有一个 pattern:p\n" in out and "工具修改" not in out and "\n结论：新开一轮：" in out
+    assert "\n判断依据：\n- 标注里只有一个 pattern:p\n" in out and "\n结论：新开一轮：" in out
     assert out.rstrip().endswith(cli.REREAD)
     assert cli.main([str(env.round("nope.json"))]) == 1
     assert capsys.readouterr().out.startswith("读不出：round 文件不存在")

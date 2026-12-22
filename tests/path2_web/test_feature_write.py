@@ -201,7 +201,7 @@ def test_preview_counts_item_changes_from_marked_batches(ann, tmp_path):
 
 
 def test_annotation_dir_reads_and_writes_only_there(ann, tmp_path):
-    """--annotation-dir(重放与修的运行用):预览与写都走给的那份(特征只在那份里),配置里那份一个文件不动;base、
+    """--annotation-dir(试跑用):预览与写都走给的那份(特征只在那份里),配置里那份一个文件不动;base、
     核对照旧;给的目录不存在就不写。"""
     decoy_dir = tmp_path / "decoy"
     decoy_dir.mkdir()
@@ -218,17 +218,6 @@ def test_annotation_dir_reads_and_writes_only_there(ann, tmp_path):
     assert _feature(ann, "w-pc-1")["definition"] == FOUR_MARKED.rstrip("\n") and _files(decoy) == before
     code, out = _run(decoy, "底部平稳", path, "--annotation-dir", str(tmp_path / "nope"))
     assert code == 1 and "没写：改指的标注目录不存在" in out and _files(decoy) == before
-
-
-def test_fix_run_marker_refuses_writing_the_real_annotations(ann, tmp_path, monkeypatch):
-    """带着修的运行的标记(store.FIX_RUN_ENV)、要写的又是真标注(这里把 ann 那份当真标注):拒,打印「没写：」、以 1 退出,
-    一个文件都不写(path2_web/annotation/fix_run.py 第 ③ 道)。"""
-    path = _text(tmp_path, FOUR_MARKED)
-    args = _approved(ann, tmp_path, "底部平稳", FOUR_MARKED)
-    before = _files(ann)
-    monkeypatch.setenv(store.FIX_RUN_ENV, ann["annotation_dir"])
-    code, out = _run(ann, "底部平稳", path, *args)
-    assert code == 1 and "没写：修的运行不写他的真标注" in out and _files(ann) == before
 
 
 def test_write_needs_a_draft_he_approved(ann, tmp_path):

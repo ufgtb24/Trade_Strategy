@@ -43,7 +43,7 @@ def test_marks_sit_on_functions():
 
 
 def test_rules_stay_under_the_limit():
-    """规则总量有上限,谁改都算:后台修的每条由 compare 管,平时的会话改规则由这条管。怎么办写在提示里。"""
+    """规则总量有上限,谁改都算。怎么办写在提示里。"""
     over = rules.over_limit(rules.count(rules.Source(ROOT)))
     assert over is None, over
 

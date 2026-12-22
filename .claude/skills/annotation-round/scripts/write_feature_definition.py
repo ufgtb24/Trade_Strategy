@@ -20,7 +20,7 @@
 - --transcript:核「对话 <日期>「原话」」出处用的对话记录(可给几次);起草题摆题时用过的、这次对话的记录自动带上。
 - --mapping:直接给某个 pattern 的 mapping 文件(试跑用);缺省按注册表找写了这个 pattern 的 app 的 mapping。
 - --rounds-dir:轮次目录(试跑用;缺省是配置的 rounds_dir,与页面后端同一份)。
-- --annotation-dir:给重放与修的运行用,平时不带。这一次读和写的标注改成那个目录(标注副本),配置里的标注目录
+- --annotation-dir:试跑用,平时不带。这一次读和写的标注改成那个目录(标注副本),配置里的标注目录
   碰都不碰;相对路径按当前目录解析,目录不存在就不写,不回落到配置里那份。核对与写入的规矩和写真标注时一样。
 拒写时打印「没写：<原因>」,退出码 1。
 """
@@ -52,7 +52,7 @@ def _parser() -> argparse.ArgumentParser:
     ap.add_argument("--mapping", action="append", default=[], metavar="PATTERN=FILE",
                     help="直接给某个 pattern 的 mapping 文件(试跑用,可给几次)")
     ap.add_argument("--annotation-dir", metavar="DIR",
-                    help="改读写这个标注目录(标注副本),不碰配置里的那份;给重放与修的运行用,平时不带")
+                    help="改读写这个标注目录(标注副本),不碰配置里的那份;试跑用,平时不带")
     return ap
 
 
@@ -120,7 +120,7 @@ def run(a, cfg: dict | None = None) -> None:
     from path2_web.annotation import draft
     from path2_web.annotation import feature_write as FW
     from path2_web.annotation import questions as Q
-    from path2_web.annotation.store import BatchRejected, FixRunRefused, append_batch, read_annotations
+    from path2_web.annotation.store import BatchRejected, append_batch, read_annotations
     from path2_web.config import load_config, machine_name, rounds_dir, with_annotation_dir
     cfg = cfg if cfg is not None else load_config()
     if a.annotation_dir is not None:
@@ -199,8 +199,6 @@ def run(a, cfg: dict | None = None) -> None:
         batch = append_batch(cfg, [op], drafted=q["id"])
     except BatchRejected as e:
         raise Refused(f"存储拒收：{e}") from e
-    except FixRunRefused as e:
-        raise Refused(str(e)) from e
     print(f"已写入批次文件 {batch}（特征 {op['id']}，会话代写、起草题 {q['id']}）；请用户刷新页面")
 
 

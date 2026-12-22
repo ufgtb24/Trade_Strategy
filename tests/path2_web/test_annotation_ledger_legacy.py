@@ -634,7 +634,7 @@ def test_freeze_cli_exit_codes(monkeypatch, capsys):
     assert capsys.readouterr().out.startswith("快照已写进 x")
 
 
-# 定格脚本 freeze.py:--annotation-dir 改指标注副本(重放与修的运行用),round 文件记代码版本
+# 定格脚本 freeze.py:--annotation-dir 改指标注副本(重放用),round 文件记代码版本
 
 def _listing(d) -> dict:
     return {f.name: f.stat().st_size for f in Path(d).iterdir()}
