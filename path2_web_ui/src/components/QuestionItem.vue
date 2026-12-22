@@ -97,12 +97,13 @@ const partsOf = (s: RefSide): Record<keyof typeof MOVED_TIP, string> => {
            nodes: list(s.lines.flatMap(ln => ln.nodes ?? [])), stretch: list(s.lines.flatMap(ln => (ln.stretch ? [stretchOf(ln.stretch)] : []))),
            cut: list(s.lines.flatMap(ln => (ln.cuts ?? []).map(cutOf))) }
 }
-/** 其中变了的几样:原来 → 现在。 */
+/** 其中变了的几样:原来 → 现在。日子变了的不另写范围(日子就写在上面)。 */
 const moved = computed(() => {
   const { was, now } = props.item
   if (!was || !now) return []
   const [a, b] = [partsOf(was), partsOf(now)]
-  return (Object.keys(a) as (keyof typeof a)[]).filter(k => a[k] !== b[k]).map(key => ({ key, was: a[key], now: b[key] }))
+  const redated = was.start !== now.start || was.end !== now.end
+  return (Object.keys(a) as (keyof typeof a)[]).filter(k => a[k] !== b[k] && !(k === 'target' && redated)).map(key => ({ key, was: a[key], now: b[key] }))
 })
 </script>
 
