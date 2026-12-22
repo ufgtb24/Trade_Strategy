@@ -277,8 +277,8 @@ const CHOICE_TIP = bi('this issue is shared and you changed it: pick all or only
   '这条 issue 是共享的，你改了它：在 all 和 only this 里选一个')
 const UNSAVED_TIP = bi('what is here is not saved yet', '这里的内容还没存')
 const NOTHING_NEW_TIP = bi('no changes to save; Esc closes', '没有要存的改动；Esc 关面板')
-const CANCEL_TIP = bi('cancel: close and drop every change made here since it was opened (same as Esc). A 定义 or a rename you already '
-  + 'finished was saved on its own and stays', 'cancel：关掉面板，这次打开后在这里改的都不保存（同 Esc）。已经写完的定义、改完的名字是单独存的，照留')
+const CANCEL_TIP = bi('cancel: close and drop what is not saved here (Esc closes too). What was saved on the spot stays: a finished 定义, '
+  + 'a renamed 特征, upheld / cleared', 'cancel：关掉面板，这里没存的改动都不要（按 Esc 也能关）。当场就存下的照留：写完的定义、特征改名、upheld / cleared')
 const SAVE_TIP = bi('save (Enter); Shift+Enter starts a new line; Esc closes without saving',
   '保存（Enter）；Shift+Enter 另起一行；Esc 不保存直接关')
 /** 打开面板先要选的那件事:想说的是哪一种,就用哪个操作(写在 nodes 的悬停里)。括号里是这种话多半落到哪;最后改哪里由
@@ -628,6 +628,7 @@ function onKey(e: KeyboardEvent) {
   e.preventDefault()
   e.stopPropagation()
   if (act === 'back') fb.escape()
+  else if (act === 'save' && t?.dataset.testid === 'feedback-cancel') cancel()       // 焦点在 cancel 上时 Enter 是按它
   else if (act === 'save' && !editor.value?.takeEnter()) trySave(null)     // 提示列表开着时 Enter 是挑提示
 }
 /**

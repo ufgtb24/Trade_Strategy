@@ -494,6 +494,19 @@ describe('FeedbackPanel · 样子', () => {
     expect(fb.dirty).toBe(false)
   })
 
+  it('焦点在 cancel 上按 Enter:也是取消,不存', async () => {
+    const { fb } = await setup(withRecord())
+    fb.open({ id: 'f-pc-1' })
+    await mountPanel()
+    await w!.get('[data-testid="feedback-note"]').setValue('改成别的')
+    const btn = w!.get('[data-testid="feedback-cancel"]').element as HTMLButtonElement
+    btn.focus()
+    btn.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
+    await settle()
+    expect(fb.panel).toBeNull()
+    expect(fake.batches).toEqual([])
+  })
+
   it('新建的:一个字没写时不写 unsaved,只挂了 node 也不写(还缺字、存不了);写了字才写', async () => {
     const { fb } = await setup()
     fb.open({ symbol: 'AAA', start: '2025-01-08', end: '2025-01-09', target: 'range' })

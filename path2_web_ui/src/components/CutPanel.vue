@@ -69,8 +69,8 @@ const SYMBOL_TIP = bi('symbol', '股票代码')
 const NEED_TIP = bi('missing before it can be saved', '存之前还缺这一项')
 const NOT_SAVED_TIP = bi('not saved; reload the page and try again', '没存上；刷新页面再试')
 const UNSAVED_TIP = bi('the 切法 here differs from what is saved', '这里的切法和存下的不一样')
-const CANCEL_TIP = bi('cancel: close and drop every change made here since it was opened (same as Esc)',
-  'cancel：关掉面板，这次打开后在这里改的都不保存（同 Esc）')
+const CANCEL_TIP = bi('cancel: close and drop what is not saved here (Esc closes too)',
+  'cancel：关掉面板，这里没存的改动都不要（按 Esc 也能关）')
 const SAVE_TIP = bi('save (Enter); Esc closes without saving', '保存（Enter）；Esc 不保存直接关')
 const CUT_HINT = bi('cut: how this node is cut on this shape here (a 切法记录). A record of its own, '
   + 'not tied to any feedback: a feedback or a positive sample here with the same node shows this same one',
@@ -200,6 +200,7 @@ function onKey(e: KeyboardEvent) {
   e.preventDefault()
   e.stopPropagation()
   if (act === 'back') bc.escape()
+  else if (act === 'save' && t?.dataset.testid === 'cut-cancel') bc.close()       // 焦点在 cancel 上时 Enter 是按它
   else if (act === 'save' && !editor.value?.takeEnter()) trySave()
 }
 /** 焦点在面板里时按键挡在面板里,不往页面的全局快捷键传;空格在不打字的地方不「点一下」 */
