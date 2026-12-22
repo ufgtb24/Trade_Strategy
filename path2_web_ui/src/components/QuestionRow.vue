@@ -32,7 +32,7 @@
           <span class="key" :title="tipText(APP_TIP)">app</span>
           <ChartRefText class="ann-biz say" data-testid="question-app" :text="filledText(q.app, items)" :pattern="q.pattern" :context="wordsOf(q)" />
         </div>
-        <div :class="{ laid: isLaid(q), ruled: isLaid(q) }">
+        <div :class="isLaid(q) ? 'laid ruled' : 'kv'">
           <span v-if="isLaid(q)" class="key" :title="tipText(ASK_TIP)">ask</span>
           <ChartRefText class="ann-biz say" data-testid="question-text" :text="filledText(q.text, items)" :pattern="q.pattern" :context="wordsOf(q)" :stale="isLaid(q) ? [] : stale" />
         </div>
@@ -473,6 +473,7 @@ const refs = computed<string[]>(() => {
 .kv { display: flex; align-items: baseline; gap: 6px; }
 /* 选择题的一格:左一列标签,同 QuestionFacts.vue 的列宽 */
 .laid { display: grid; grid-template-columns: 78px minmax(0, 1fr); gap: 6px; align-items: baseline; justify-items: start; }
+.laid .say { max-width: 30em; }   /* 左边多一列标签,字窄些 */
 .ruled { padding-top: 5px; border-top: 1px solid var(--line); }
 .gap { width: 10px; }
 /* 开着的题行头的股票、日期:和题面里能点的股票日期一个样子(白底带边) */

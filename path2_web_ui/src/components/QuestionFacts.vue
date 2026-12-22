@@ -53,11 +53,12 @@ const LABEL_TIP: Record<FactGroup['label'], Bi> = {
 .fact { display: grid; grid-template-columns: 78px minmax(0, 1fr); gap: 6px; padding: 5px 0; border-top: 1px solid var(--line); }
 .versus + .fact { border-top: none; }
 .rows { display: flex; flex-direction: column; gap: 6px; }
-.one { padding: 2px 0 2px 6px; border-left: 2px solid var(--line-strong); }
+.one { display: flex; padding: 2px 0 2px 6px; border-left: 2px solid var(--line-strong); }   /* flex:行内的字才认得最大宽度 */
 .versus { display: flex; align-items: center; gap: 8px; font-weight: 700; }
 .versus::before, .versus::after { content: ''; flex: 1; border-top: 2px solid var(--ink); }
 .key { font-family: var(--mono); font-size: 12px; }
 .label { padding-top: 3px; }
 .num { font-variant-numeric: tabular-nums; }
-.say { white-space: pre-wrap; max-width: 36em; }
+.say { white-space: pre-wrap; }
+.rows :deep(.say) { max-width: 30em; }   /* 左边多一列标签,字窄些,左栏不比没分格时宽多少 */
 </style>

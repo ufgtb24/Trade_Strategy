@@ -69,7 +69,7 @@ test.describe('题引的几条(new_step + 手写 mapping)', () => {
     fids = [`f-${MACHINE}-${seq}`, `f-${MACHINE}-${seq + 1}`]
     await say(0, WORDS[0])
     await say(1, WORDS[1])
-    ids = [place('还在买的两处', `[{ref: ${fids[0]}, text: 改过之后还买这一天}, {ref: ${fids[1]}}, {ref: s-pc-21, role: compare}]`),
+    ids = [place('还在买的两处', `[{ref: ${fids[0]}, text: 改过之后还买这一天}, {ref: ${fids[1]}}, {ref: s-pc-21, role: compare}, {text: ${'这一句很长，'.repeat(12)}, role: compare}]`),
            place('还在买的一处', `[{ref: ${fids[0]}}]`)]
   })
   test.afterAll(() => stopBackend(backend))
@@ -87,12 +87,15 @@ test.describe('题引的几条(new_step + 手写 mapping)', () => {
     await expect(items.nth(0).getByTestId('item-text')).toHaveText('改过之后还买这一天')
     // 分格:哪类题照两边写,两边中间一行 VS,app 现状与问话在后面;股票名由页面填
     await expect(page.getByTestId('question-kind')).toHaveText('该买的和不该买的，app 分不开')
-    await expect(page.getByTestId('fact-group').locator('.label')).toHaveText(['neg', 'pos'])
+    await expect(page.getByTestId('fact-group').locator('.label')).toHaveText(['neg', 'pos', 'fact'])
     const top = async (id: string) => (await page.getByTestId(id).first().boundingBox())!.y
     const tops = [await top('question-topic'), await top('question-facts'), (await items.nth(1).boundingBox())!.y, await top('question-vs'),
                   (await items.nth(2).boundingBox())!.y, await top('question-app'), await top('question-text'), await top('question-option-a')]
     expect(tops).toEqual([...tops].sort((a, b) => a - b))
     await expect(page.getByTestId('question-app')).toHaveText('CRNC、AAPL 都在买')
+    // 长句子折行,不把左栏撑宽
+    const wide = await page.getByTestId('fact-words').evaluate(e => e.getBoundingClientRect().width / parseFloat(getComputedStyle(e).fontSize))
+    expect(wide).toBeLessThanOrEqual(30.1)
     await expect.poll(() => at(page), { timeout: 60_000 }).toEqual(['compare', ...CHARTS[0]])
     await items.nth(1).getByTestId('chart-ref').click()
     await expect.poll(() => at(page), { timeout: 60_000 }).toEqual(['compare', ...CHARTS[1]])
