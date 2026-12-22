@@ -54,10 +54,10 @@
         </tr>
       </table>
       <div class="sec" data-testid="flow-noted-head" :title="tipText(notedTip(fixItems.fixing))">tool_noted {{ nav.noted }}</div>
-      <div v-if="fixItems.fixing.some(x => x.aside)" class="say" data-testid="flow-aside-todo">{{ tipText(ASIDE_TIP) }}</div>
+      <div v-for="k in heldIn(fixItems.fixing)" :key="k" class="say" data-testid="flow-held-todo">{{ tipText(HELD_TODO[k]) }}</div>
       <table v-if="fixItems.fixing.length" class="fixes" data-testid="flow-noted-items">
         <tr v-for="(x, i) in fixItems.fixing" :key="i" data-testid="flow-noted-item" :data-source="x.source">
-          <td class="key" :title="tipText(x.aside ? ASIDE_TIP : FIX_SOURCE_TIP[x.source])">{{ x.aside ? ASIDE_WORD : x.source }}</td>
+          <td class="key" :title="tipText(notedLead(x).tip)">{{ notedLead(x).word }}</td>
           <td><span class="word" :title="tipText(fixItemTip(x))">{{ x.text }}</span></td>
         </tr>
       </table>
@@ -79,16 +79,16 @@
  * - tool_needs_you N:在「修标注工具」窗口里等他的工具毛病几条(为 0 也写);有就写出要他做什么(WAITS_TODO,有哪种写哪种),
  *   下面一条一行:fixed(改好了等他看图)或 undecided(等他定)、那句话,悬停写原话和让他多花了什么(annotate/progress.ts 的
  *   WaitingItem)。只看不操作:看图、回话在那个窗口里。
- * - tool_noted N:记下、还没处理的几条,一条一行:来源、那句话;先不修的(他说了不急,或问过他、他还没应),来源的位置写 not_fixing,
- *   节里另写一句要他说了才修(ASIDE_TIP)。
+ * - tool_noted N:记下、还没处理的几条,一条一行:来源、那句话;没有人在做、要他说了才动的两种,来源的位置写
+ *   not_fixing(先不修的)、paused(停着的大件),节里另写一句怎么让它动起来(HELD_TODO,有哪种写哪种)。
  *   只看不操作:哪里不对在标注对话里直接说。
  *   两节一起在自己里面滚,要他做的那一节在前,面板不出窗口。
  * 说明句(做什么、做完、别的做法)是显示出来的说明句,同悬停说明一样随 tip 的语言切换。程序固定文字等宽黑字;tool_needs_you、
  * tool_noted 两节的那句话是业务内容,正常字体加浅灰底。
  */
 import {
-  ASIDE_TIP, ASIDE_WORD, DONE_LABEL, FIX_SOURCE_TIP, OTHER_WAYS, WAITS_TODO, WAITS_WORD, changedTip, fixItemTip, notedTip, roundLabel,
-  roundLabelTip, waitingTip, waitsIn,
+  DONE_LABEL, HELD_TODO, OTHER_WAYS, WAITS_TODO, WAITS_WORD, changedTip, fixItemTip, heldIn, notedLead, notedTip, roundLabel, roundLabelTip,
+  waitingTip, waitsIn,
   type FixItems, type FlowNav, type FlowNumbers, type RoundNumbers,
 } from '../annotate/progress'
 import { bi, tipText, type Bi } from '../i18n/tipText'

@@ -160,7 +160,7 @@ describe('页头 · 流程导航', () => {
       + '\n2 fixed, waiting for you to look at the screenshots\n1 waiting for you to say which way to change it')
     setTipLang('zh')
     await flushPromises()
-    expect(noted.attributes('title')).toBe('tool_noted：记下、还没修好的标注工具毛病，现在不用你做什么。又碰到哪里不对，在标注对话里直接说就行')
+    expect(noted.attributes('title')).toBe('tool_noted：记下、还没修好的标注工具毛病，在修或排着，改好了会挪到 tool_needs_you，等你看。又碰到哪里不对，在标注对话里直接说就行')
     expect(waiting.attributes('title')).toBe('tool_needs_you：标注工具有 3 处在「修标注工具」窗口里等你\n2 处改好了，等你看截图\n1 处有不止一种改法，等你定')
     setTipLang('en')
     setActivePinia(createPinia())
@@ -189,11 +189,12 @@ describe('页头 · 流程导航', () => {
     expect(chip(w).exists()).toBe(false)
     await again({ page_changed: 200.25 })
     expect(chip(w).text()).toBe('page outdated')
-    expect(chip(w).attributes('title')).toBe('page outdated: the tool was changed after this page was opened; refresh the page to get the new version '
-      + '(the browser asks first when something here is not saved yet)')
+    expect(chip(w).attributes('title')).toBe('page outdated: the tool was changed after this page was opened; refresh the page to get the new version. '
+      + 'If the browser asks first, something here is not saved yet: press Cancel and look for the box you left half-written')
     setTipLang('zh')
     await flushPromises()
-    expect(chip(w).attributes('title')).toBe('page outdated：这个页面打开以后，工具又换过新的；刷新页面就是新的（要是有没存的，浏览器会先问一句）')
+    expect(chip(w).attributes('title')).toBe('page outdated：这个页面打开以后，工具又换过新的；刷新页面就是新的。要是浏览器先问一句，就是还有东西没存：'
+      + '点取消，回去找写到一半的那格')
     setTipLang('en')
     await again({ page_changed: null })                            // 读不出当没变:不熄
     expect(chip(w).exists()).toBe(true)

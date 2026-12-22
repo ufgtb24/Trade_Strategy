@@ -147,6 +147,8 @@ export interface FixItem {
   cost: string | null
   /** 先不修的(他说了不急,或问过他、他还没应):没在修,他说要修才修。只有 fixing 里的会带;仍算在 tool_noted 的条数里 */
   aside?: boolean
+  /** 停着的大件(拆成几步做、没做完、现在没有人在做):他说接着做才做。也只有 fixing 里的会带,不和 aside 一起带 */
+  paused?: boolean
 }
 /** 等他做什么:look 改好了等他看图,answer 有不止一种改法等他定 */
 export type FixWaits = 'look' | 'answer'
@@ -158,7 +160,7 @@ export interface FixItems {
 export const NO_FIX_ITEMS: FixItems = { fixing: [], waiting: [] }
 
 /** 每种来源的悬停。 */
-export const FIX_SOURCE_TIP: Record<FixSource, Bi> = {
+const FIX_SOURCE_TIP: Record<FixSource, Bi> = {
   said: bi('said: you pointed it out in the session', 'said：你在会话里指出的'),
   moved_out: bi('moved_out: a place the session hit the problem at during a round and put off or worked around; the line '
                 + 'says why',
@@ -174,20 +176,43 @@ export function fixItemTip(x: FixItem): Bi {
                  x.cost ? bi(`cost: ${x.cost}`, `代价：${x.cost}`) : bi('cost: not recorded', '代价：没记')])
 }
 
-/** 先不修的(FixItem.aside:他说了不急,或问过他、他还没应)在行首写的词,代替来源:不标出来,会以为已经有人在修。 */
-export const ASIDE_WORD = 'not_fixing'
-export const ASIDE_TIP = bi('not_fixing: nobody is fixing this one; it gets fixed only when you say so. To have it fixed, say so in the '
-                            + 'annotation session',
-                            'not_fixing：这处没在修，你说要修才修。想修，在标注对话里说一声就去修')
+/** 记下的里没有人在做、要他说了才动的两种:aside 先不修的(他说了不急,或问过他、他还没应),paused 停着的大件。 */
+export type FixHeld = 'aside' | 'paused'
+const heldOf = (x: FixItem): FixHeld | null => (x.aside ? 'aside' : x.paused ? 'paused' : null)
+/** 这两种在行首写的词,代替来源:不标出来,会以为已经有人在做。 */
+const HELD_WORD: Record<FixHeld, string> = { aside: 'not_fixing', paused: 'paused' }
+/** 两种各怎么让它动起来(面板 tool_noted 节里写出来,也是那一行行首的悬停)。 */
+export const HELD_TODO: Record<FixHeld, Bi> = {
+  aside: bi('not_fixing: nobody is fixing this one; it gets fixed only when you say so. To have it fixed, say so in the '
+            + 'annotation session',
+            'not_fixing：这处没在修，你说要修才修。想修，在标注对话里说一声就去修'),
+  paused: bi('paused: a big one, done in several steps; not all of them are done and nobody is working on it now. To go on '
+             + 'with it, say so in the annotation session',
+             'paused：这件大，分成几步做，还没做完，先停着。想接着做，在标注对话里说一声'),
+}
+/** 记下的几条里有这两种的哪几种(aside 在前)。 */
+export const heldIn = (items: readonly FixItem[]): FixHeld[] =>
+  (['aside', 'paused'] as const).filter(k => items.some(x => heldOf(x) === k))
+/** tool_noted 节一行的行首:写什么词、它的悬停。 */
+export function notedLead(x: FixItem): { word: string; tip: Bi } {
+  const held = heldOf(x)
+  return held ? { word: HELD_WORD[held], tip: HELD_TODO[held] } : { word: x.source, tip: FIX_SOURCE_TIP[x.source] }
+}
 
-/** tool_noted 的悬停(导航与面板 tool_noted 节共用):里面有他说了才修的,写有几处。 */
+/** tool_noted 的悬停(导航与面板 tool_noted 节共用):要他说了才动的两种各几处,其余的不用他管。 */
 export function notedTip(items: readonly FixItem[]): Bi {
-  const aside = items.filter(x => x.aside).length
+  const count = (k: FixHeld) => items.filter(x => heldOf(x) === k).length
+  const aside = count('aside'), paused = count('paused'), held = aside + paused
+  const going = bi('being fixed or queued; once fixed they move to tool_needs_you for you to look at',
+                   '在修或排着，改好了会挪到 tool_needs_you，等你看')
   return biJoin([
     bi('tool_noted: problems of the annotation tool written down and not fixed yet', 'tool_noted：记下、还没修好的标注工具毛病'),
-    aside ? bi(`. not_fixing: ${aside}, fixed only when you say so; nothing for you to do about the others now`,
-               `。not_fixing 的 ${aside} 处没在修，你说一声才修；别的现在不用你做什么`)
-          : bi('; nothing for you to do about them now', '，现在不用你做什么'),
+    held ? bi('. ', '。') : bi(', ', '，'),
+    aside ? bi(`not_fixing: ${aside}, fixed only when you say so`, `not_fixing 的 ${aside} 处没在修，你说一声才修`) : null,
+    aside && paused ? bi('; ', '；') : null,
+    paused ? bi(`paused: ${paused}, goes on only when you say so`, `paused 的 ${paused} 处停着，你说一声才接着做`) : null,
+    held && held < items.length ? bi('; the others are ', '；其余的') : null,
+    held < items.length || !held ? going : null,
     bi('. When something else in the tool is wrong, just say so in the annotation session',
        '。又碰到哪里不对，在标注对话里直接说就行'),
   ])
