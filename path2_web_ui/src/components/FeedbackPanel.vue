@@ -115,6 +115,8 @@
       <span class="ann-sym" data-testid="feedback-share-count" :title="tipText(shareTitle)">shared by {{ fb.panelPlaces }} places</span>
       <span v-if="!saveOff" class="ann-sym" data-testid="feedback-unsaved" :title="tipText(UNSAVED_TIP)">unsaved</span>
       <span class="ann-grow" />
+      <button type="button" class="ann-btn" data-testid="feedback-cancel" :title="tipText(CANCEL_TIP)"
+              @mousedown.prevent @click="cancel">cancel</button>
       <button type="button" class="ann-btn" data-testid="feedback-share-all" :disabled="!!saveOff"
               :title="tipText(saveOff ?? (fb.panelNew ? SHARE_ALL_LINES : SHARE_ALL_ISSUE))"
               @mousedown.prevent @click="trySave('all')">all</button>
@@ -125,6 +127,8 @@
     <div v-else class="ann-hdr fb-foot">
       <span v-if="!saveOff" class="ann-sym" data-testid="feedback-unsaved" :title="tipText(UNSAVED_TIP)">unsaved</span>
       <span class="ann-grow" />
+      <button type="button" class="ann-btn" data-testid="feedback-cancel" :title="tipText(CANCEL_TIP)"
+              @mousedown.prevent @click="cancel">cancel</button>
       <button type="button" class="ann-btn" data-testid="feedback-save" :disabled="!!saveOff" :title="tipText(saveOff ?? SAVE_TIP)"
               @mousedown.prevent @click="trySave(null)">save</button>
     </div>
@@ -215,7 +219,8 @@
  *   save(与 all / only this)是灰的、点不了,悬停写原因;Enter 照旧试存、标出缺什么(规格
  *   `.scratch/def-nearby-gray-disabled/spec.md` D14、D17);
  * - 没有没存的改动(fb.dirty 为假)时 save 也是灰的;save 点得了时旁边写 `unsaved`(还缺字时不写,免得和灰的 save 连着读成
- *   「没存、又存不了」)。重新打开一条存过的,看这里就知道存没存上。
+ *   「没存、又存不了」)。重新打开一条存过的,看这里就知道存没存上;
+ * - 页脚的 cancel 一直点得了:关掉面板,这次打开后改的都不存。
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useFeedbackStore, type PanelProblem } from '../stores/feedback'
@@ -272,6 +277,8 @@ const CHOICE_TIP = bi('this issue is shared and you changed it: pick all or only
   '这条 issue 是共享的，你改了它：在 all 和 only this 里选一个')
 const UNSAVED_TIP = bi('what is here is not saved yet', '这里的内容还没存')
 const NOTHING_NEW_TIP = bi('no changes to save; Esc closes', '没有要存的改动；Esc 关面板')
+const CANCEL_TIP = bi('cancel: close and drop what is not saved here (Esc closes too). What was saved on the spot stays: a finished 定义, '
+  + 'a renamed 特征, upheld / cleared', 'cancel：关掉面板，这里没存的改动都不要（按 Esc 也能关）。当场就存下的照留：写完的定义、特征改名、upheld / cleared')
 const SAVE_TIP = bi('save (Enter); Shift+Enter starts a new line; Esc closes without saving',
   '保存（Enter）；Shift+Enter 另起一行；Esc 不保存直接关')
 /** 打开面板先要选的那件事:想说的是哪一种,就用哪个操作(写在 nodes 的悬停里)。括号里是这种话多半落到哪;最后改哪里由
@@ -511,6 +518,12 @@ function toggleNode(n: string) {
   if (i >= 0) void editor.value?.focusLine(i)
 }
 
+/** cancel:关掉不存,定义面板里正写着的也不要;不管上面叠着什么(提示列表、等你在图上拖一段)都直接关。 */
+function cancel() {
+  editor.value?.dropDef()
+  fb.close()
+}
+
 /** 保存;choice 是点 all / only this 时给的。只差没选 all / only this 时不算「没存成」(need 一行已经说了)。 */
 function trySave(choice: IssueChoice | null = null) {
   tried.value = true
@@ -615,6 +628,7 @@ function onKey(e: KeyboardEvent) {
   e.preventDefault()
   e.stopPropagation()
   if (act === 'back') fb.escape()
+  else if (act === 'save' && t?.dataset.testid === 'feedback-cancel') cancel()       // 焦点在 cancel 上时 Enter 是按它
   else if (act === 'save' && !editor.value?.takeEnter()) trySave(null)     // 提示列表开着时 Enter 是挑提示
 }
 /**

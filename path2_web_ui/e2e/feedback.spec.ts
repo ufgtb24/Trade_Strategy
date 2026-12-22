@@ -1630,7 +1630,7 @@ test.describe('反馈(new_step + 手写 mapping,CRNC)', () => {
     await expect(page.getByTestId('feedback-save')).toBeVisible()
     await page.getByTestId('feedback-note').fill(NOTE_ALL)
     await expect(page.getByTestId('feedback-share-count')).toHaveText('shared by 3 places')
-    await expect(page.getByTestId('feedback-share').locator('button')).toHaveText(['all', 'only this'])
+    await expect(page.getByTestId('feedback-share').locator('button')).toHaveText(['cancel', 'all', 'only this'])
     await expect(page.getByTestId('feedback-save')).toHaveCount(0)
     await page.keyboard.press('Enter')
     await expect(panel(page)).toBeVisible()
