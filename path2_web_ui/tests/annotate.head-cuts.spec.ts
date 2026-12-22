@@ -57,12 +57,25 @@ describe('拨', () => {
   it('不越过训练段末日', () => {
     expect(dial(null, c, 'end', 5, D, '2025-01-09')).toEqual({ end: '2025-01-09' })
   })
-  it('开口那一头第一次拨从 pivot 那段的值起,拨回它等于没动', () => {
+  it('开口那一头第一次拨从 pivot 那段的值起;一根一根拨,每一天都停得住、算拨过,pivot 那天也是;回到没动只有 Backspace', () => {
     const open = ctx([span('2025-01-06', '2025-01-07'), span('2025-01-06', '2025-01-09')],
                      { pivot: span('2025-01-06', '2025-01-07') })
-    expect(dial(null, open, 'end', 1, D, LAST)).toEqual({ end: '2025-01-08' })
-    expect(dial({ end: '2025-01-08' }, open, 'end', -1, D, LAST)).toEqual({})
-    expect(agree(null, open, 'end')).toEqual({ end: '2025-01-07' })
+    // 新平台到第一次买错的前一天为止(pivot 那天)是最常要说的;以前拨到它就被当成没动、变回 …
+    expect(dial(null, open, 'end', -1, D, LAST)).toEqual({ end: '2025-01-06' })
+    expect(dial({ end: '2025-01-06' }, open, 'end', 1, D, LAST)).toEqual({ end: '2025-01-07' })
+    expect(dial({ end: '2025-01-07' }, open, 'end', 1, D, LAST)).toEqual({ end: '2025-01-08' })
+    expect(dial({ end: '2025-01-08' }, open, 'end', -1, D, LAST)).toEqual({ end: '2025-01-07' })
+    expect(dialTo(null, open, 'end', '2025-01-07', D, LAST)).toEqual({ end: '2025-01-07' })
+    for (const day of ['2025-01-07', '2025-01-09']) {           // 等于哪个 hit 的那天都是拨过,不是认可
+      expect(endView({ end: day }, open, 'end')).toEqual({ day, state: 'moved', app: '2025-01-07' })
+    }
+    expect(reset({ end: '2025-01-07' }, open, 'end')).toEqual({})
+  })
+  it('开口那一头认可不了:空格什么都不改;不开口的另一头照样认可', () => {
+    const open = ctx([span('2025-01-06', '2025-01-07'), span('2025-01-06', '2025-01-09')])
+    expect(agree(null, open, 'end')).toEqual({})
+    expect(agree({ end: '2025-01-08' }, open, 'end')).toEqual({ end: '2025-01-08' })
+    expect(agree(null, open, 'start')).toEqual({ start: '2025-01-06' })
   })
   it('点事件起止一起挪、一起认可、一起回到没动', () => {
     const p = ctx([span('2025-01-07', '2025-01-07')], { point: true })

@@ -21,7 +21,8 @@ import { tagTitle } from '../src/annotate/headCuts'
  *    写前写后一样(写后来自状态接口的 cuts)。截图 feedback-cuts-panel.png。
  * 2. 两条反馈里拨同一只股票、同一 node、相交的两段:存储里只有一份,两处块显示一致。
  * 3. 删反馈:切法记录还在,撤销那一行写 annotated cut kept。
- * 4. 开口端:整族的 new_plat 终点各不相同,块上写 …;第一次拨从第一个买点日那段的终点起(D4)。
+ * 4. 开口端:整族的 new_plat 终点各不相同,块上写 …;第一次拨从第一个买点日那段的终点起(D4);一根一根拨过去,每天都停得住,
+ *    空格不起作用;拨到第一个买点日那段的终点也存得下,重新打开还是那天、没有没存的改动(save 灰、不写 unsaved)。
  * 5. 点事件 node(bb_v1 的 bo):一个日子,起止一起挪;`×n` 换到第二组后拨的是第二组(拨了第一组又换走的那份不存)。
  *
  * 环境变量 PATH2_E2E_SHOTS 给了目录时,截图另复制一份到那里(给人过目)。
@@ -297,7 +298,7 @@ test.describe('行首拨两头,写出切法记录', () => {
     await expect(page.getByTestId('notice-cuts-kept')).toHaveAttribute('title', /kept \(1\)/)
   })
 
-  test('开口端:整族的新平台终点各不相同,块上写 …;第一次拨从第一个买点日那段的终点起', async ({ page }) => {
+  test('开口端:整族的新平台终点各不相同,块上写 …;第一次拨从第一个买点日那段的终点起,拨到那天也停得住、存得下', async ({ page }, testInfo) => {
     plan.dates = await openCompare(page, SYMBOL, PATTERN, plan.dayA)
     await page.evaluate(i => (window as any).__e2e.view.clickFamilyLine(`hits@${i}`), plan.dates.indexOf(plan.fam[0].start))
     await page.keyboard.press('Enter')
@@ -308,17 +309,29 @@ test.describe('行首拨两头,写出切法记录', () => {
     await expect(end).toHaveText('…')
     const first = [...plan.fam].sort((a, b) => (a.buys[0] < b.buys[0] ? -1 : 1))[0].nodes.new_plat[0][1]
     await end.click()
+    await page.keyboard.press('Space')                                     // 几个 hit 不同天,没有哪一天可认
+    expect([await dayOf(end), await stateOf(end)]).toEqual(['', 'app'])
     await page.keyboard.press('ArrowUp')
     await expect.poll(() => dayOf(end)).toBe(shift(plan.dates, first, 1))
+    await page.keyboard.press('ArrowDown')
+    await expect.poll(() => dayOf(end)).toBe(first)
+    await expect(end).toHaveText(first.slice(5))                           // 写日子,不变回 …、不写 agree
+    expect(await stateOf(end)).toBe('moved')
+    await shot(page, testInfo, 'open-end-first-day.png')
     await panel(page).getByTestId('feedback-note').click()
-    await page.keyboard.type('新平台该再长一天')
+    await page.keyboard.type('新平台到这天就结束了')
     await save(page)
     const st = await annState(page)
     const rec = (chartOf(st, SYMBOL).feedback as any[]).find(f => f.target === 'family' && f.lines)
     const block = rec.lines[0].nodes[0]
     expect(block.seen.length, '块的见到的段是这一族各段').toBeGreaterThan(1)
     const cuts = await cutsOf(page, SYMBOL, 'new_plat')
-    expect(cuts.map(c => [c.end, c.seen, 'start' in c])).toEqual([[shift(plan.dates, first, 1), block.seen, false]])
+    expect(cuts.map(c => [c.end, c.seen, 'start' in c])).toEqual([[first, block.seen, false]])
+    // 重新打开:还是拨到的那天;没改动时 save 灰、不写 unsaved
+    await page.evaluate(i => (window as any).__e2e.view.clickFamilyLine(`hits@${i}`), plan.dates.indexOf(plan.fam[0].start))
+    await page.keyboard.press('Enter')
+    await expect(panel(page)).toBeVisible()
+    expect([await dayOf(end), await stateOf(end)]).toEqual([first, 'moved'])
   })
 
   test('点事件 node 起止一起挪;×n 换到第二组后拨的是第二组', async ({ page }) => {

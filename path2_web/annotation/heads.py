@@ -123,6 +123,12 @@ def seen_ends(cut: Mapping, key: str) -> list:
     return sorted({sp[0 if key == "start" else 1] for sp in cut["seen"]})
 
 
+def agrees(cut: Mapping, key: str) -> bool:
+    """切法记录的这一头(key 为 start 或 end)是不是认可:见到的各段在这一头是同一天,存的正是那天。各段不同(开口)时没有
+    认可,等于其中一天也是拨到了那天(同 path2_web_ui/src/annotate/headCuts.ts 的 endView)。"""
+    return cut.get(key) is not None and seen_ends(cut, key) == [cut[key]]
+
+
 def block_cuts(block: Mapping, cuts, day: Optional[str]) -> tuple[Optional[Mapping], Optional[Mapping]]:
     """cuts(同一只股票、同一个 pattern 的切法记录)里和行首挂的这个 node 对得上的两份:(拨过 / 认可 / 否认的那份,
     补认的那份),没有的为 None;day 是这一行所在记录的 record_day。同一种对得上两份时取先出现的:拨过的同一 node

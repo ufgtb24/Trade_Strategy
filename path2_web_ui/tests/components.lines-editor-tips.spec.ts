@@ -132,8 +132,14 @@ describe('行首一块、一头日期在说什么', () => {
     expect(at({ buy: true, deny: null, dialable: false }).block).toBe("plat: the app's segments here")
     expect(at({}, { single: true }).block).toBe("plat: the app's segments here")
   })
-  it('结束那一头在几个 hit 里不同一天:拨了照样是说 app 切错了', () => {
-    expect(at({}).dates.map(t => t.includes('the app cut this end wrong'))).toEqual([true, true])
+  it('结束那一头在几个 hit 里不同一天:拨了照样是说 app 切错了;空格写明不起作用,拨过的不拿某一天说成 app 的那天', () => {
+    const r = at({}).dates
+    expect(r.map(t => t.includes('the app cut this end wrong'))).toEqual([true, true])
+    expect(r.map(t => t.includes('Space (agree) does nothing here'))).toEqual([false, true])
+    expect(r.map(t => t.includes('Space: the app cuts this end right (agree)'))).toEqual([true, false])
+    expect(at({ end: end('moved', '2023-01-20', '2023-01-20') }).dates[1].split('\n')[0])
+      .toBe('end: yours 2023-01-20; the app cuts this end differently across the hits here')
+    expect(at({}, { seen: [['2023-01-18', '2023-01-20']] }).dates.some(t => t.includes('does nothing here'))).toBe(false)
   })
 })
 

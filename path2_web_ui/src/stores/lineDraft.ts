@@ -63,7 +63,7 @@ import {
   type Fallback, type HeadPlace, type OldSegments, type Span,
 } from '../annotate/lineHeads'
 import {
-  agree, blockHasCut, clashingNodes, cutEnds, dial, dialTo, endView, hullOf, isAdd, isBlank, isEmptyCut, pivotSpan, reset,
+  agree, blockHasCut, canAgree, clashingNodes, cutEnds, dial, dialTo, endView, hullOf, isAdd, isBlank, isEmptyCut, pivotSpan, reset,
   sameAdd, sameCut, tagTitle, type CutDraft, type HeadCtx, type HeadEnd, type HeadMoves, type HeadView,
 } from '../annotate/headCuts'
 import { headBars, type CutBar } from '../annotate/cutBars'
@@ -460,8 +460,11 @@ export function useLineDraft<D extends LineDraftCore>(host: LineDraftHost<D>) {
   function dialToHead(i: number, j: number, which: HeadEnd, day: string): void {
     editHead(i, j, (m, c) => dialTo(m, c, which, day, view.barDates, TRAIN_END))
   }
-  /** 认可第 i 行第 j 块的一头(空格)。 */
-  function agreeHead(i: number, j: number, which: HeadEnd): void { editHead(i, j, (m, c) => agree(m, c, which)) }
+  /** 认可第 i 行第 j 块的一头(空格);开口的那一头(各段不同天)认可不了,什么都不改。 */
+  function agreeHead(i: number, j: number, which: HeadEnd): void {
+    const at = headAt(i, j, true)
+    if (at && canAgree(headCtx(at.d, at.b)!, which)) editHead(i, j, (m, c) => agree(m, c, which))
+  }
   /** 第 i 行第 j 块的一头回到没动(Backspace)。 */
   function resetHead(i: number, j: number, which: HeadEnd): void { editHead(i, j, (m, c) => reset(m, c, which), false) }
   /** `deny`:否认第 i 行第 j 块(这里根本不该有):对着的那份改成否认(去掉动过的头);已是否认就点掉(两头回到没动)。
