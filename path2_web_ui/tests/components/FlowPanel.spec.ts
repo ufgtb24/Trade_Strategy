@@ -19,7 +19,7 @@ import { useFinderStore } from '../../src/stores/finder'
 import { usePopoverStore } from '../../src/stores/popovers'
 import { setTipLang, tipText } from '../../src/i18n/tipText'
 import {
-  DONE_LABEL, OTHER_WAYS, STEP_TEXT, WAITING_TEXT, WAITS_TODO, changedTip, flowNumbers, type StepText,
+  ASIDE_TIP, DONE_LABEL, OTHER_WAYS, STEP_TEXT, WAITING_TEXT, WAITS_TODO, changedTip, flowNumbers, type StepText,
 } from '../../src/annotate/progress'
 import { openQuestions, type Question } from '../../src/annotate/questions'
 import type { AnnState } from '../../src/annotate/model'
@@ -250,6 +250,7 @@ describe('页头 · 流程面板', () => {
       fixing: [item('said', '现在我该干啥'), item('spotted', '为啥不一致？', '多问一句才知道')], waiting: [] } })
     await w.get('[data-testid="flow-caret"]').trigger('click')
     expect(fixRows(w)).toEqual([['said', '现在我该干啥'], ['spotted', '为啥不一致？']])
+    expect(w.find('[data-testid="flow-aside-todo"]').exists()).toBe(false)
     const tips = () => w.findAll('[data-testid="flow-noted-item"] .word').map((x: any) => x.attributes('title'))
     expect(tips()).toEqual(['cost: not recorded', 'cost: 多问一句才知道'])
     const source = w.get('[data-testid="flow-noted-item"][data-source="spotted"] .key')
@@ -268,6 +269,7 @@ describe('页头 · 流程面板', () => {
     await w.get('[data-testid="flow-caret"]').trigger('click')
     expect(fixRows(w)).toEqual([['said', '日期拨不过去'], ['not_fixing', '这个以后再说吧']])
     expect(w.get('[data-testid="flow-noted-head"]').text()).toBe('tool_noted 2')
+    expect(w.get('[data-testid="flow-aside-todo"]').text()).toBe(tipText(ASIDE_TIP))
     const words = () => w.findAll('[data-testid="flow-noted-item"] .key').map((x: any) => x.attributes('title'))
     expect(words()[0]).toMatch(/^said: /)
     expect(words()[1]).toMatch(/^not_fixing: nobody is fixing this one\. You were asked/)
