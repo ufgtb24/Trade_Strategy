@@ -1,5 +1,5 @@
-"""把他说到的毛病交给维修窗口(deliver):记下就交、断了的接上,都走这里。哪条归哪个窗口、窗口活没活、什么算断了,认法在
-fix_window.py;命令行是 .claude/skills/annotation-fix/scripts/window.py 的 open。
+"""把他说到的毛病交给维修窗口(deliver):记下就交、断了的接上,都走这里;大件拆成的票交给调度窗口(dispatch)。哪条归哪个窗口、
+窗口活没活、什么算断了、什么是大件,认法在 fix_window.py;命令行是 .claude/skills/annotation-fix/scripts/window.py 的 open 与 dispatch。
 
 - 维修窗口开着:这几条归它,给出要发给它的话(脚本发不了,会话用 SendMessage 发)。没送到也不丢:清单里已经归它,它改下一件之前
   会重看。同一段对话开着两个窗口时不发:发给旧的那个,对话记录会岔成两支。
@@ -9,6 +9,9 @@ fix_window.py;命令行是 .claude/skills/annotation-fix/scripts/window.py 的 o
 开没开成只看预先定好的对话编号 WAIT 秒内有没有登记;没开成给他一条能粘贴的命令,不自动重试(会开出两个)。代理端口连不上的不开
 (窗口看着正常、其实一直在重试)。查不成现在开着哪些对话的也不开:当成一个都没开,会开出第二个。弹之前等他的手停下来(_hands_off):
 弹窗会抢键盘。会话一口气记两件时会同时跑两次,所以整段锁着。
+
+调度窗口同一套弹法,只是同一个仓库至多一个:已经有活着的就不弹,票留着、记在清单里。大件的票都做完了,交的时候顺手把那条标成修好
+(以后票归了档、或在另一台上看,都不会又算成没修)。
 
 只认主目录的轮次目录:给的是别的目录(试跑、测试)时什么也不开、不写,只说一句。
 """
@@ -25,6 +28,7 @@ import subprocess
 import tempfile
 import time
 import uuid
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Iterable, Optional
@@ -59,18 +63,20 @@ def deliver(rounds: Path, main: Path, machine: str, ids: Iterable[str] = (), *, 
 def _deliver(rounds: Path, main: Path, machine: str, ids: Iterable[str], read_through: bool, dry_run: bool) -> Sent:
     if Path(rounds).resolve() != tb.rounds_dir_of(main).resolve():
         return Sent(["（试跑：不交给维修窗口）"] if ids else [])
-    with open(Path(tempfile.gettempdir()) / f"annotation-fix-{os.getuid()}.lock", "w") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
+    with _one_at_a_time():
         running = F.agents()
         if running is None:
             return Sent(manual="没查到维修窗口开没开着，怕弹出第二个。你接着标，我过会儿再交一次。")
         b = F.look(rounds, lambda: main, machine, running)
+        for e in b.entries if not dry_run else ():
+            if "tickets" in e and e["status"] == tb.RECORDED and b.done(e):
+                tb.update(rounds, e["id"], machine=machine, status=tb.FIXED)
         named = [e for e in b.left if e["id"] in set(ids)]
         todo = [e for e in named if "aside" in e or b.state(e) in (None, F.CLOSED, F.STOPPED)]
         todo += [e for e in b.loose if e not in todo]
         if not todo and not read_through:
             return Sent()
-        alive = next((s for s in _windows(b, b.entries) if s in b.live), None)
+        alive = next((s for s in [*_windows(b, b.entries), *b.live] if s in b.live), None)
         if alive:
             return _hand_over(b, alive, todo, main, rounds, read_through, dry_run)
         return _open(b, todo, main, rounds, read_through, dry_run)
@@ -85,11 +91,30 @@ def hand_over_loose(rounds: Path, main: Path, machine: str) -> None:
         print("\n".join(["有他要修、没有人在改的毛病，接着交给维修窗口：", *sent.lines]))
 
 
+def dispatch(rounds: Path, main: Path, machine: str, ids: list[str], folder: str) -> Sent:
+    """大件拆好的票交给调度窗口(模块说明):ids 从此看 folder 里的票,没有活着的调度窗口就弹一个。"""
+    if Path(rounds).resolve() != tb.rounds_dir_of(main).resolve():
+        return Sent(["（试跑：不弹调度窗口）"])
+    with _one_at_a_time():
+        tb.put(rounds, ids, tickets={"dir": folder, "machine": machine}, window=None, aside=None)
+        doing = F.dispatching(main, F.agents())
+        if doing is None:
+            session = str(uuid.uuid4())
+            if manual := _pop(main, ["--session-id", session, "--name", F.BIG, f"/parallel-tickets {folder}"], session):
+                return Sent(manual=manual)
+            return Sent([f"弹出了「{F.BIG}」窗口（在 {machine} 上）。告诉他：开始了，在「{F.BIG}」窗口里做，要你定的也在那边问你。关了它就"
+                         "停下，说一声能接着做。"])
+    if folder in doing:
+        return Sent(["没弹，做这一套的调度窗口已经开着。告诉他：做它的窗口开着，到那边说「继续」就行。"])
+    return Sent([f"没弹，同一个仓库只能有一个调度窗口{'' if doing else '（认不出开着的那个在做哪一套）'}。告诉他：已经有一个调度窗口在做别的；"
+                 "它做完了请关掉它，说一声，我再开这个。"])
+
+
 def own(rounds: Path, entries: Iterable[dict], session: str, machine: str) -> None:
     """这几条归这个窗口;本来就归它的只去掉先不修,在等什么照旧。"""
     for e in entries:
         same = F.owner(e) == session
-        tb.put(rounds, [e["id"]], aside=None, window=e["window"] if same else
+        tb.put(rounds, [e["id"]], aside=None, tickets=None, window=e["window"] if same else
                {"session": session, "machine": machine, "at": tb._iso(dt.datetime.now(dt.timezone.utc))})
 
 
@@ -135,17 +160,32 @@ def _open(b: F.Board, todo: list[dict], main: Path, rounds: Path, read_through: 
     args = ["-r", old, prompt] if old else ["--session-id", session, "--name", F.NAME, prompt]
     if dry_run:
         return Sent([f"{'重开原来的' if old else '弹一个新的'}维修窗口：", shlex.join(_command(main, "<脚本>")), "<脚本>：", _script(args)])
-    if down := _proxy_down():
-        return Sent(manual=f"{down}。请先把代理打开，再跟我说一声，我接着弹。")
-    _hands_off()
-    if failed := _launch(main, args, session):
-        by_hand = shlex.join(["claude", *(args if old else args[2:])])       # 不带预先定的编号:这次可能已经占用了它
-        return Sent(manual=f"{failed}另开一个终端，粘贴这一行：`cd {shlex.quote(str(main))} && {by_hand}`")
+    if manual := _pop(main, args, session):
+        return Sent(manual=manual)
     own(rounds, todo, session, b.machine)
     return Sent([f"弹出了「{F.NAME}」窗口（在 {b.machine} 上）"])
 
 
 # ---------------------------------------------------------------- 弹窗
+
+@contextmanager
+def _one_at_a_time():
+    """查有没有开着的、弹、记下归谁,一次只许一个(模块说明)。"""
+    with open(Path(tempfile.gettempdir()) / f"annotation-fix-{os.getuid()}.lock", "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        yield
+
+
+def _pop(main: Path, args: list[str], session: str) -> Optional[str]:
+    """代理通着、等他的手停下来,弹一个跑 `claude <args>` 的窗口。弹成了为 None,没弹成是要他做的一句(给他看的话)。"""
+    if down := _proxy_down():
+        return f"{down}。请先把代理打开，再跟我说一声，我接着弹。"
+    _hands_off()
+    if failed := _launch(main, args, session):
+        by_hand = shlex.join(["claude", *(args[2:] if args[0] == "--session-id" else args)])       # 不带预先定的编号:这次可能已经占用了它
+        return f"{failed}另开一个终端，粘贴这一行：`cd {shlex.quote(str(main))} && {by_hand}`"
+    return None
+
 
 def _proxy_down() -> Optional[str]:
     """代理的端口连不上时说一句;连得上为 None。地址照新窗口会用的认:~/.bashrc 里设的(它自己会先打一行字,取末行)。"""
@@ -166,7 +206,7 @@ def _hands_off() -> None:
     end = time.monotonic() + PATIENCE
     while time.monotonic() < end:
         try:
-            r = subprocess.run(["gdbus", "call", "--session", "--dest", "org.gnome.Mutter.IdleMonitor", "--object-path",
+            r = subprocess.run([_program("gdbus"), "call", "--session", "--dest", "org.gnome.Mutter.IdleMonitor", "--object-path",
                                 "/org/gnome/Mutter/IdleMonitor/Core", "--method", "org.gnome.Mutter.IdleMonitor.GetIdletime"],
                                capture_output=True, text=True, timeout=2)
         except (OSError, subprocess.TimeoutExpired):
@@ -183,7 +223,7 @@ def _script(args: list[str]) -> str:
 
 
 def _program(name: str) -> str:
-    """动他桌面的命令用哪个:BIN_ENV 指了目录就只用那里的;否则优先用装在 home 目录里的,PATH 里的 ghostty 可能是临时挂载的,它重启后
+    """和他的桌面打交道的命令用哪个:BIN_ENV 指了目录就只用那里的;否则优先用装在 home 目录里的,PATH 里的 ghostty 可能是临时挂载的,它重启后
     就没了。"""
     if only := os.environ.get(BIN_ENV):
         return str(Path(only) / name)

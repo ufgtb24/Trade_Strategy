@@ -67,7 +67,7 @@ def _run(main, session=ME, script=None) -> str:
 
 
 def test_it_says_what_is_waiting_for_him(main, tmp_path):
-    """改好了等他看的、等他定的:叫会话结尾带半句。别的对话记的不算;维修窗口自己不递;worktree 里跑的读主目录那一份。"""
+    """改好了等他看的、等他定的:叫会话结尾带半句,在另一台机器窗口里的写明是哪台。别的对话记的不算;维修窗口自己不递;worktree 里跑的读主目录那一份。"""
     _said(main, "一", at="2026-12-20T10:00:00.000Z", waits="look")
     _said(main, "二", waits="look")
     _said(main, "三", waits="answer")
@@ -80,6 +80,8 @@ def test_it_says_what_is_waiting_for_him(main, tmp_path):
     _git(main, "commit", "-q", "-m", "钩子")
     _git(main, "worktree", "add", "-q", str(tmp_path / "wt"), "-b", "x")
     assert _run(main, script=tmp_path / "wt" / HOOK) == out
+    _said(main, "四", waits="look", machine="upc")
+    assert "（不急：「修标注工具」窗口有 2 处改好了，等你看图，有 1 处要你定；upc 上的「修标注工具」窗口有 1 处改好了，等你看图。）" in _run(main)
 
 
 @pytest.mark.parametrize("live", [{}, {"s_fix": "idle"}, {"s_fix": "busy"}, {"s_fix": "waiting"}])
@@ -87,7 +89,8 @@ def test_it_says_what_is_waiting_for_him(main, tmp_path):
     "ok, 动到页面以外", ["2026-12-19-1.json"]), ("ok, 动到页面以外", ["opened.yaml"]), (
     "ok, 动到页面以外", ["2026-12-19-1.json", "2026-12-19-1.handback.md"])])
 def test_what_counts_as_dropped_is_the_same_as_on_the_board(main, tmp_path, live, beside, files):
-    """断了的:和 fix_window.py 的 Board.loose 逐条对上(没归过、归了的窗口关了、停住了;先不修的、在另一台的、修好了的、他点过头在等交还的不算)。"""
+    """断了的:和 fix_window.py 的 Board.loose 逐条对上(没归过、归了的窗口关了、停住了;先不修的、拆成票的、在另一台的、修好了的、他点过头在等交还的
+    不算);窗口停住时只看这一件自己,同一个窗口里另一件在等他看也一样断了。"""
     rounds = tb.rounds_dir_of(main)
     (rounds / "p").mkdir(parents=True)
     for name in files:
@@ -98,6 +101,7 @@ def test_what_counts_as_dropped_is_the_same_as_on_the_board(main, tmp_path, live
     waits, _, beyond = (beside or "").partition(", ")
     _said(main, "同一个窗口里的另一件", machine="pc", **({"waits": waits} if waits else {}), **({"beyond": True} if beyond else {}))
     tb.put_aside(rounds, _said(main, "不急的"))
+    tb.put(rounds, [_said(main, "拆成票在做的")], tickets={"dir": ".scratch/x-implementation", "machine": "pc"})
     tb.update(rounds, _said(main, "标成修好的"), machine="pc", status=tb.FIXED)
     _git(main, "commit", "-q", "--allow-empty", "-m", "修", "-m", tb.trailer_line(_said(main, "合进来的")))
     _live(tmp_path, **live)
@@ -117,10 +121,21 @@ def test_nothing_to_say_or_nothing_it_can_read(main, tmp_path):
     assert _run(main) == ""                                       # 写了一半的跳过,别的照读
     (tmp_path / "agents.json").write_text("出错了", encoding="utf-8")
     assert _run(main) == ""
-    (folder / "pc-20261214T000000.001Z.bug").write_text("[]", encoding="utf-8")
-    assert _run(main) == ""
     r = subprocess.run(["python3", str(main / HOOK)], input="", capture_output=True, text=True)
     assert (r.returncode, r.stdout, r.stderr) == (0, "", "")
+
+
+def test_one_bad_file_does_not_silence_or_repeat_the_rest(main, tmp_path):
+    """两台同时改留下的冲突副本不当成另一条;他说记错了以后,副本还写着没修也不再提。内容不成样子的那条跳过,别的照说。"""
+    e = _said(main, "一")
+    folder = tb.bug_dir(tb.rounds_dir_of(main))
+    (folder / f"{e}.sync-conflict-20261222-010000-ABCDEFG.bug").write_bytes((folder / f"{e}.bug").read_bytes())
+    for i, text in enumerate(("[]", "3", '{"id": "pc-20261214T000000.002Z", "status": "recorded", "window": []}',
+                              '{"id": "pc-20261214T000000.003Z", "status": "recorded"}')):
+        (folder / f"pc-20261214T000000.00{i}Z.bug").write_text(text, encoding="utf-8")
+    assert f"有 1 处没有人在改了。答完他就跑 `{F.OPEN} {e}`" in _run(main)
+    tb.update(tb.rounds_dir_of(main), e, machine="pc", status=tb.UNFOUNDED, note="记错了")
+    assert _run(main) == ""
 
 
 def test_it_is_quick_and_wired_up(main, tmp_path):

@@ -43,13 +43,16 @@ def lines(main: Path, me: str) -> list:
     entries = []
     for f in sorted((main / "outputs/annotation_rounds/_tool_bugs").glob("[!.]*.bug")):
         try:
-            entries.append(json.loads(f.read_text(encoding="utf-8")))
-        except ValueError:                       # 写了一半的、冲突副本:清单命令会报,这里跳过
+            e = json.loads(f.read_text(encoding="utf-8"))
+        except ValueError:
             continue
-    windows = [(e, e.get("window") or {}) for e in entries if e.get("status") == "recorded"]
-    if any((e.get("window") or {}).get("session") == me for e in entries):
+        # 写坏的、两台同时改留下的冲突副本(里面写的编号是正本的):清单命令会报,这里跳过
+        if isinstance(e, dict) and e.get("id") == f.stem and isinstance(e.get("window", {}), dict):
+            entries.append(e)
+    if any(e.get("window", {}).get("session") == me for e in entries):
         return []
-    mine = [(e, w) for e, w in windows if e["source"] == "said" and e.get("session") == me and "aside" not in e]
+    mine = [(e, e.get("window", {})) for e in entries if e.get("status") == "recorded" and e.get("source") == "said"
+            and e.get("session") == me and not {"aside", "tickets"} & e.keys()]
     if not mine:
         return []
     here = machine(main)
@@ -57,13 +60,12 @@ def lines(main: Path, me: str) -> list:
     in_round = any(f for f in main.glob("outputs/annotation_rounds/[!_.]*/*") if f.name == "opened.yaml"
                    or re.fullmatch(r"\d{4}-\d{2}-\d{2}-\d+\.json", f.name)
                    and not any(f.with_name(f.stem + x).exists() for x in (".handback.md", ".report.md")))
-    asking = {w["session"] for _, w in windows if w.get("waits") in ("look", "answer") or in_round and w.get("beyond")}
 
     def loose(w: dict) -> bool:
-        if w and w["machine"] != here:
+        if w and w.get("machine") != here:
             return False
         now = live.get(w.get("session"), set())
-        return not now or not (now & {"busy", "waiting"} or w["session"] in asking)
+        return not now or not (now & {"busy", "waiting"} or w.get("waits") in ("look", "answer") or in_round and w.get("beyond"))
     broken = [e for e, w in mine if loose(w)]
     look, answer = ([e for e, w in mine if w.get("waits") == k and e not in broken] for k in ("look", "answer"))
     if not (broken or look or answer):
@@ -71,10 +73,13 @@ def lines(main: Path, me: str) -> list:
     done = subprocess.run(["git", "-C", str(main), "log", "HEAD", "--fixed-strings", "--grep=Tool-Bug:", "--format=%B"],
                           capture_output=True, text=True, timeout=2).stdout
     broken, look, answer = ([e for e in es if f"Tool-Bug: {e['id']}\n" not in done] for es in (broken, look, answer))
-    what = [f"有 {len(look)} 处改好了，等你看图"] * bool(look) + [f"有 {len(answer)} 处要你定"] * bool(answer)
-    out = []
+    what, out = [], []
+    for at in dict.fromkeys(e["window"].get("machine") for e in look + answer):          # 在另一台的,写明是哪台
+        n, m = (sum(e["window"].get("machine") == at for e in es) for es in (look, answer))
+        parts = [f"有 {n} 处改好了，等你看图"] * bool(n) + [f"有 {m} 处要你定"] * bool(m)
+        what.append(f"{'' if at == here else f'{at} 上的'}「{NAME}」窗口{'，'.join(parts)}")
     if what:
-        out.append(f"（自动看到的，不是用户说的）这条回话的结尾带半句：（不急：「{NAME}」窗口{'，'.join(what)}。）")
+        out.append(f"（自动看到的，不是用户说的）这条回话的结尾带半句：（不急：{'；'.join(what)}。）")
     if broken:
         out.append(f"（自动看到的，不是用户说的）他说过的标注工具毛病有 {len(broken)} 处没有人在改了。答完他就跑 `{OPEN} "
                    f"{' '.join(e['id'] for e in broken)}`，照打印的做，不用跟他提")
