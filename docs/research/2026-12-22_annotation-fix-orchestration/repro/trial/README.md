@@ -1,0 +1,1 @@
+在这个目录里依次跑（RUN 换成 r1 或 r2，可带后缀）：`./setup.sh RUN [分支]` → `./prove.sh RUN` → `./go.sh RUN` → `RUN=…; . ./env.sh; python3 check.py RUN` → `KEEP=1 ./clean.sh RUN`。判据在 `判据.md`，台词在 `items.json`。裁短的页面测试含 `page-left-open.spec.ts` 一份干等的；要整套给 `FULL=1`。

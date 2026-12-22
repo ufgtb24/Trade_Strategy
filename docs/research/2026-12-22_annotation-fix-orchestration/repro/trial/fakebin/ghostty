@@ -1,0 +1,3 @@
+#!/bin/bash
+# 假的:只记下来,返回 1(同「没有正在跑的 ghostty」),不开窗
+printf '%s ghostty %q\n' "$(date -u +%T)" "$*" >> "${TRIAL_LOG:-/tmp/claude-1000/s/741873430119/scratchpad}/fake.log"; exit 1
