@@ -169,7 +169,7 @@ test.describe('选择题(new_step + 手写 mapping)', () => {
       const v = (window as any).__e2e.view
       return [v.mode, v.symbol, v.currentDay === null ? null : v.barDates[v.currentDay]]
     })
-    for (const back of [rows(page).nth(0).getByTestId('question-type'), rows(page).nth(0).getByTestId('question-chart')]) {
+    for (const back of [rows(page).nth(0).locator('.head'), rows(page).nth(0).getByTestId('question-chart')]) {
       await card(page).locator('[data-role="compare"]').getByTestId('chart-ref').click()
       await expect.poll(at, { timeout: 60_000 }).toEqual(['compare', 'AAPL', '2024-05-10'])
       await expect(card(page).getByTestId('question-note')).toHaveValue(NOTE)

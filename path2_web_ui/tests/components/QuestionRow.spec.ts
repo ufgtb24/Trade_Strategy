@@ -83,7 +83,8 @@ describe('题引的几条', () => {
     const chart = { role: 'asked' as const, symbol: 'AAA', start: '2024-01-02', end: '2024-01-02' }
     expect((await row(null, { q: { ...Q, items: [chart, KULR] } })).text('question-kind')).toBe('和标过的放在一起比')
     const { has } = await row(null, { q: PLAIN })
-    expect([has('question-kind'), has('question-facts')]).toEqual([false, false])
+    expect([has('question-kind'), has('question-facts'), has('question-type')]).toEqual([false, false, true])
+    expect((await row(null)).has('question-type')).toBe(false)                       // kind 写了哪类题,行头不再写题型
   })
 
   it('改过的那条划掉,点 outdated 才写现在的样子;行头写过时几条;开着的题换到第一条有效的图', async () => {

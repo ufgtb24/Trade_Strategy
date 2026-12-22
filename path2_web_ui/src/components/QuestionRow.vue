@@ -10,7 +10,7 @@
         <span class="num">{{ chart.date }}</span>
       </template>
       <PatternNames :patterns="[q.pattern]" />
-      <span class="key" data-testid="question-type" :title="tipText(TYPE_TIP[q.type])">{{ q.type }}</span>
+      <span v-if="!(isLaid(q) && isCurrent(q))" class="key" data-testid="question-type" :title="tipText(TYPE_TIP[q.type])">{{ q.type }}</span>
       <span v-if="outdatedMark" class="key need" data-testid="question-outdated" :title="tipText(allOutdated ? OUTDATED_ALL_TIP : OUTDATED_TIP)">{{ outdatedMark }}</span>
       <span v-if="'topic' in q && !isCurrent(q)" class="ann-biz clip" data-testid="question-head-topic">{{ q.topic }}</span>
       <span v-if="saved && !isCurrent(q)" :class="['picked', 'clip', { key: !optionSaid }]" data-testid="question-head-answer"
@@ -211,7 +211,7 @@
  * 左栏 questions 页里的一道题(components/QuestionList.vue 用它画还摆着的题和答过的题;状态在 stores/questions.ts,纯函数在
  * annotate/questions.ts)。
  * - 行头:题号(点一下复制,components/QuestionId.vue)、股票、题问的那天(不带图的没有这两样)、pattern、题型,选择题再跟一句
- *   关于哪件事(题开着时这句只在答题那一格里显示整句,行头不重复);答过的题另跟他答的(选项原文或答法);
+ *   关于哪件事(题开着时这句、分了格的连题型,只在答题那一格里写,行头不重复);答过的题另跟他答的(选项原文或答法);
  * - 选择题的题面分格(用户 2026-12-22 定),自上而下:哪类题(kind,照题面自动写)、关于哪件事(topic)、几条事实(components/
  *   QuestionFacts.vue:他说的、标的,两边之间隔一行 VS)、app 现在怎样(app)、最后那一句问话(ask)、选项;早先摆的是一整段题干。
  *   他后来改过、删过引的标注的:那一条划掉(没分条的只列过时的那几条,题干里指到它们的日期也划掉),行头标 outdated
