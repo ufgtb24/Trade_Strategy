@@ -79,12 +79,27 @@ def test_each_source_is_recorded_with_all_fields(tmp_path):
 
 
 def test_entries_of_the_old_kinds_still_read(tmp_path):
-    """旧条目读得出:来源 spotted、引文带位置、档有值的,字段照原样在。"""
-    e = _said(tmp_path)
-    path = tb.bug_dir(tmp_path) / f"{e['id']}{tb.SUFFIX}"
-    old = {**e, "source": "spotted", "tier": "direct", "quotes": [{**e["quotes"][0], "locations": [{"line": 5}]}]}
-    path.write_text(json.dumps(old), encoding="utf-8")
-    assert tb.read(tmp_path).problems == [] and tb.get(tmp_path, e["id"]) == old
+    """真清单里有的旧条目读得出、字段照原样在,也改得动:来源 spotted、counted、moved_out,引文带位置,档有值,history 里
+    有不再用的状态。"""
+    def old(n, source, **kw):
+        at = f"2026-12-18T15:43:2{n}.431Z"
+        history = [{"at": at, "machine": "upc", "status": s, "note": None} for s in ("recorded", "fixed", "unfixable", "asked", "fixed")]
+        e = {"schema": 1, "id": f"upc-20261218T15432{n}.431Z", "source": source, "machine": "upc", "created": at,
+             "round": "new_step/2026-12-18-1", "step": "答题", "quotes": [{"kind": "error", "text": "数错了"}], "moved_out": False,
+             "place": None, "reason": None, "cost": "多问一句", "category": None, "status": "fixed", "summary": "改好了",
+             "tier": "notice", "history": history, **kw}
+        tb.bug_dir(tmp_path).mkdir(exist_ok=True)
+        (tb.bug_dir(tmp_path) / f"{e['id']}{tb.SUFFIX}").write_text(json.dumps(e), encoding="utf-8")
+        return e
+    entries = [
+        old(1, "spotted", quotes=[{"kind": "words", "text": "啥意思", "locations": [{"transcript": "/x/a.jsonl", "line": 5}]}]),
+        old(2, "counted", place="new_step 计数 open_questions"),
+        old(3, "moved_out", moved_out=True, place="feedback:f-pc-92", reason="检查判错"),
+        old(4, "said", files=["path2_web_ui/src/a.ts"])]
+    r = tb.read(tmp_path)
+    assert r.problems == [] and r.entries == entries
+    for e in entries:
+        assert tb.update(tmp_path, e["id"], machine="pc", status="recorded")["history"][:-1] == e["history"]
 
 
 def test_said_is_taken_literally_without_a_transcript(tmp_path):
@@ -113,7 +128,7 @@ def test_moved_out_needs_place_and_reason(tmp_path):
 
 def test_status_only_takes_listed_values_and_keeps_history(tmp_path):
     bug = _said(tmp_path)["id"]
-    for status, note, reason in [("done", None, "状态只能是"), ("unfixable", None, "改成 unfixable 要带说明"),
+    for status, note, reason in [("done", None, "状态只能是"), ("unfixable", "修不了", "状态只能是"),
                                  ("unfounded", "  ", "改成 unfounded 要带说明"), (None, "只有说明", "说明跟着状态写")]:
         with pytest.raises(tb.Refused) as e:
             tb.update(tmp_path, bug, machine="pc", status=status, note=note)
@@ -123,13 +138,13 @@ def test_status_only_takes_listed_values_and_keeps_history(tmp_path):
     assert tb.get(tmp_path, bug)["status"] == tb.RECORDED          # 拒了的一个也没写进去
 
     t1 = T0 + dt.timedelta(hours=1)
-    tb.update(tmp_path, bug, machine="pc", status="unfixable", note="钩子拦下了", now=t1)
-    tb.update(tmp_path, bug, machine="upc", status="unfixable", note="又一次", now=t1)
+    tb.update(tmp_path, bug, machine="pc", status="unfounded", note="会话判错了", now=t1)
+    tb.update(tmp_path, bug, machine="upc", status="recorded", note="他又报了一次", now=t1)
     e = tb.update(tmp_path, bug, machine="pc", status="fixed", summary="以后给你看的字里不会再有内部词",
                   category="内部词")
     assert (e["status"], e["summary"], e["category"]) == ("fixed", "以后给你看的字里不会再有内部词", "内部词")
     assert [(h["status"], h["machine"], h["note"]) for h in e["history"]] == [
-        ("recorded", "pc", None), ("unfixable", "pc", "钩子拦下了"), ("unfixable", "upc", "又一次"),
+        ("recorded", "pc", None), ("unfounded", "pc", "会话判错了"), ("recorded", "upc", "他又报了一次"),
         ("fixed", "pc", None)]
     assert e["history"][1]["at"] == "2026-12-14T04:04:05.678Z"
     assert tb.get(tmp_path, bug) == e
@@ -143,27 +158,13 @@ def test_update_unknown_or_malformed_id(tmp_path):
 
 
 def test_open_entries_put_his_words_first(tmp_path):
-    """没修完的 = 记下还没修的 + 修不了只记过一次的;他说的排前面。"""
+    """没修完的 = 记下还没修的;他说的排前面。"""
     moved = _moved(tmp_path, now=T0)
     moved2 = _moved(tmp_path, now=T0 + dt.timedelta(seconds=1))
     said = _said(tmp_path, now=T0 + dt.timedelta(seconds=2))
     done = _said(tmp_path, now=T0 + dt.timedelta(seconds=3))
     tb.update(tmp_path, done["id"], machine="pc", status="unfounded", note="会话判错了")
-    tb.update(tmp_path, moved["id"], machine="pc", status="unfixable", note="钩子拦下了")
     assert [e["id"] for e in tb.open_entries(tb.read(tmp_path).entries)] == [said["id"], moved["id"], moved2["id"]]
-    tb.update(tmp_path, moved["id"], machine="pc", status="asked", note="连着两次修不了,改成问他")
-    assert [e["id"] for e in tb.open_entries(tb.read(tmp_path).entries)] == [said["id"], moved2["id"]]
-
-
-def test_twice_unfixable_is_no_longer_open(tmp_path):
-    """连着两次修不了的,不再算没修完;又报了一次的重新算。"""
-    bug = _said(tmp_path)["id"]
-    tb.update(tmp_path, bug, machine="pc", status="unfixable", note="第一次")
-    assert [e["id"] for e in tb.open_entries(tb.read(tmp_path).entries)] == [bug]
-    e = tb.update(tmp_path, bug, machine="pc", status="unfixable", note="第二次,大到要另开 effort")
-    assert tb.unfixable_streak(e) == 2 and tb.open_entries(tb.read(tmp_path).entries) == []
-    tb.update(tmp_path, bug, machine="pc", status="recorded", note="他又报了一次")
-    assert [e["id"] for e in tb.open_entries(tb.read(tmp_path).entries)] == [bug]
 
 
 # ---------------------------------------------------------------- 写坏的文件、两台同时写
@@ -184,7 +185,7 @@ def test_broken_files_are_reported_without_hiding_the_rest(tmp_path):
     assert [e["id"] for e in r.entries] == [good["id"]]
     assert r.problems == [
         "pc-20261214T000000.001Z.bug：读不出(JSONDecodeError),可能只写了一半",
-        "pc-20261214T000000.002Z.bug：状态不在 ('recorded', 'fixed', 'declined', 'asked', 'unfixable', 'unfounded') "
+        "pc-20261214T000000.002Z.bug：状态不在 ('recorded', 'fixed', 'declined', 'unfounded') "
         "里:'merged';status 和 history 最后一条对不上",
         "pc-20261214T000000.003Z.bug：格式版本 2 比这份代码认得的 1 新,先更新代码再读",
         f"{good['id']}.sync-conflict-20261214-120000-ABCDEFG.bug：Syncthing 冲突副本(两台机器同时改了同一条)",
@@ -343,8 +344,8 @@ def test_cli_round_trip(tmp_path, repo, capsys):
     assert cli.main(["list", *base, "--status", "fixed"]) == 0
     assert bug in capsys.readouterr().out
     _fix(repo, bug, "f.txt")
-    assert cli.main(["effective", *base, bug]) == 0
-    assert capsys.readouterr().out == f"生效：{bug}(分支 work)\n"
+    assert cli.main(["show", *base, bug]) == 0
+    assert capsys.readouterr().out.endswith(f"\n生效：{bug}(分支 work)\n")
     assert cli.main(["show", *base, bug, "--branch", "HEAD~1"]) == 0
     out = capsys.readouterr().out
     assert json.loads(out[: out.rindex("}") + 1])["id"] == bug and out.endswith(f"没生效：{bug}(分支 HEAD~1)\n")
@@ -446,8 +447,8 @@ def test_cli_writes_the_main_checkout_from_a_linked_worktree(repo, tmp_path):
     assert "记下了，但窗口没弹出来" in p.stdout                     # 主目录的那一份会真去开窗:测试里指到 /bin/false(conftest)
     assert not (wt / "outputs").exists()
     _fix(repo, bug, "f.txt")                                       # 主目录检出的 work 上有修它的提交
-    p = run("effective", bug)
-    assert p.stdout == f"生效：{bug}(分支 work)\n", p.stdout + p.stderr
+    p = run("show", bug)
+    assert p.stdout.endswith(f"\n生效：{bug}(分支 work)\n"), p.stdout + p.stderr
 
 
 def test_main_checkout_from_worktree_and_outside_a_repo(repo, tmp_path):

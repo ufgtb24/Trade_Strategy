@@ -8,7 +8,6 @@
                                   [--held-done] [--aside]
     uv run python $P list  [--open | --status S …] [--place 那一处]
     uv run python $P show  <编号> [--branch B]
-    uv run python $P effective <编号> [--branch B]
 
 - said:annotation-round 记他说的,照字面、不核原话。存好就自己交给维修窗口(path2_web/annotation/fix_launch.py:弹一个、重开、
   或转给开着的那个,最多花 30 秒),再打印一行 📝,原样贴进给他的回话:他看见这一行,就是真的存进去了;窗口没弹成的,那行照实写,
@@ -17,13 +16,12 @@
   的事,写明他要的是什么,开轮前会先提这件;--session 缺省是跑命令的这段对话,补记别的对话里的事时另给。在维修窗口里记的直接归
   它。挪出这一轮的那一处不在这里记:用 move_out.py(同时贴页面上的旁注、认第二次,path2_web/annotation/move_out.py)。
 - 来源 counted(积压数连着涨、待办过期)由定格时的脚本自己记,不经这条命令;list、show 照常列出它。
-- update:改状态(recorded / fixed / declined / asked / unfixable / unfounded;unfixable、unfounded
-  要带 --note 写为什么)、给他看的一句话(--summary)。--held-done:他放下的那件弄好了,以后不再提。
+- update:改状态(recorded / fixed / declined / unfounded;unfounded 要带 --note 写为什么)、给他看的一句话(--summary)。--held-done:他放下的那件弄好了,以后不再提。
   --aside:他说这件先不修。撤掉、放下的那件正在维修窗口手上时,打印叫它停手的话。
 - list:默认列全部;--status 可给几次。单给 --open 是另一种列法,他说到标注工具时先跑它:还没修的(没修完、这台的代码里也没有
   修它的提交;他说的排前面)各到哪了、刚修好的,各一段,另报这段对话手上的 annotation-round 是不是旧的。读不出的
   文件在末尾逐个报出。
-- show:一条的全部字段,外加它在主目录检出的分支(或 --branch)上生效没有。effective:只报生效没有。
+- show:一条的全部字段,外加它在主目录检出的分支(或 --branch)上生效没有。
 - --rounds-dir(试跑用):轮次目录,缺省是主目录的 outputs/annotation_rounds。--repo(试跑用):认生效看的仓库,
   缺省是主目录。
 
@@ -70,10 +68,9 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("--open", action="store_true", help="还没修的、在维修窗口里的、刚修好的,分段列")
     p.add_argument("--status", action="append", default=[], help="只列这些状态(可给几次)")
     p.add_argument("--place", help="只列这一处的")
-    for name in ("show", "effective"):
-        p = sub.add_parser(name, parents=[common])
-        p.add_argument("id")
-        p.add_argument("--branch", help="认生效看的分支(缺省是主目录当前检出的分支)")
+    p = sub.add_parser("show", parents=[common], help="一条的全部字段,和它生效没有")
+    p.add_argument("id")
+    p.add_argument("--branch", help="认生效看的分支(缺省是主目录当前检出的分支)")
     return ap
 
 
@@ -102,11 +99,10 @@ def run(a, tb, rounds: Path, repo, machine: str) -> int:
         return _stop(e, a.note or "他不要了", tb, rounds, repo, machine) if a.status in (tb.UNFOUNDED, tb.DECLINED) else 0
     if a.cmd == "list":
         return _list(a, tb, rounds, repo, machine)
-    e = tb.get(rounds, a.id)                                  # show、effective
+    e = tb.get(rounds, a.id)
     branch = a.branch or tb.checked_out_branch(repo())
     on = e["id"] in tb.effective_ids(repo(), branch)
-    if a.cmd == "show":
-        print(json.dumps(e, ensure_ascii=False, indent=1))
+    print(json.dumps(e, ensure_ascii=False, indent=1))
     print(f"{'生效' if on else '没生效'}：{e['id']}(分支 {branch})")
     return 0
 

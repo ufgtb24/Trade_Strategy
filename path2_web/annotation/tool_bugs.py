@@ -39,11 +39,8 @@
   有它就不自动交给维修窗口,他应了就去掉;window 是 {session, machine, at, waits?, beyond?}:归哪台机器上的哪个维修窗口
   (对话编号)、几时交给它的,waits 取 WAITS——look 改好了等他看,answer 等他定一处,ok 他点过头、等测试或等开着的那一轮交还才合,没有这一格
   就是在改;beyond 随 ok 写,为真是那一批动到页面以外(开着轮时合不进来,等着是正常的);raised 是跟他提过一次的时刻。还没更新代码的那台机器读得出,只是不认。旧条目里的 files 不再用;
-- status 只取 STATUSES:recorded 记下 → fixed 修好、合进来了 / declined 他说不要 / asked 改成问他 /
-  unfixable 修不了 / unfounded 不是毛病;修不了、不是毛病必须带说明(为什么)。每次改状态在 history 末尾追加一条
-  (时刻、机器、新状态、说明)。
-- 没修完的(open_entries):recorded,以及只修不了过一次的 unfixable;history 末尾已连着 UNFIXABLE_TRIES 条
-  unfixable 的不再算没修完。
+- status 只取 STATUSES:recorded 记下、还没修完 → fixed 修好、合进来了 / declined 他说不要 / unfounded 不是毛病,必须带
+  说明(为什么)。每次改状态在 history 末尾追加一条(时刻、机器、新状态、说明);旧条目的 history 里还有不再用的状态,照读。
 - 「已生效」不存进记录:修好的改动每条毛病一个提交,提交说明里有一整行 `Tool-Bug: <编号>`(trailer_line 生成、
   ids_in_message 解析);一台机器认不认生效,看它自己的工作分支上有没有这样的提交、且没被 `git revert` 撤掉
   (effective_ids;按提交给出的是 live_fix_commits)。防:一台机器合了,另一台读到同步过来的「已生效」却还在跑旧版。
@@ -81,12 +78,8 @@ WORDS, ERROR = QUOTE_KINDS = ("words", "error")            # 一段引文是他�
 SAID, MOVED_OUT, SPOTTED, COUNTED = "said", "moved_out", "spotted", "counted"
 SOURCES = (SAID, MOVED_OUT, SPOTTED, COUNTED)
 
-RECORDED, FIXED, DECLINED, ASKED, UNFIXABLE, UNFOUNDED = (
-    "recorded", "fixed", "declined", "asked", "unfixable", "unfounded")
-STATUSES = (RECORDED, FIXED, DECLINED, ASKED, UNFIXABLE, UNFOUNDED)
-NEEDS_NOTE = (UNFIXABLE, UNFOUNDED)
+RECORDED, FIXED, DECLINED, UNFOUNDED = STATUSES = ("recorded", "fixed", "declined", "unfounded")
 LOOK, ANSWER, OK = WAITS = ("look", "answer", "ok")      # window.waits(模块说明)
-UNFIXABLE_TRIES = 2
 
 _ID_RE = re.compile(rf"(?:{MACHINE_PATTERN})-\d{{8}}T\d{{6}}\.\d{{3}}Z")
 _TRAILER_RE = re.compile(rf"^{TRAILER_KEY}:[ \t]*(\S+)[ \t]*$", re.MULTILINE)
@@ -191,16 +184,16 @@ def record_counted(rounds_dir: Path, *, rnd: str, step: str, place: str, text: s
 # check: verdict
 def update(rounds_dir: Path, bug_id: str, *, machine: str, status: str | None = None, note: str | None = None,
            summary: str | None = None, category: str | None = None, held_done: str | None = None, now: dt.datetime | None = None) -> dict:
-    """改一条:status 给了就改状态并在 history 追加一条(同一状态再给一次也追加,比如又一次修不了);summary、
+    """改一条:status 给了就改状态并在 history 追加一条(同一状态再给一次也追加);summary、
     category 给了就换成新的;held_done 给了(「弄好了」这类几个字)时,他放下的那件了结了:去掉 held,连同它记进 history 的说明(状态不变)。
-    返回改后的条目。状态不在可取的值里、修不了 / 不是毛病没带说明、什么都没给、没有放下的事却说弄好了、这一条不存在或
+    返回改后的条目。状态不在可取的值里、不是毛病没带说明、什么都没给、没有放下的事却说弄好了、这一条不存在或
     读不出 → Refused。"""
     reasons = []
     if status is None and summary is None and category is None and not held_done:
         reasons.append("什么都没给:要改状态、一句话或类,至少给一样")
     if status is not None and status not in STATUSES:
         reasons.append(f"状态只能是 {'、'.join(STATUSES)} 之一:{status!r}")
-    if status in NEEDS_NOTE and not (note or "").strip():
+    if status == UNFOUNDED and not (note or "").strip():
         reasons.append(f"改成 {status} 要带说明(为什么)")
     if status is None and note is not None:
         reasons.append("说明跟着状态写:只给说明、不改状态,说明没处放")
@@ -268,20 +261,8 @@ def get(rounds_dir: Path, bug_id: str) -> dict:
 
 
 def open_entries(entries: Iterable[dict]) -> list[dict]:
-    """没修完的(见模块说明):他说的排在前面,其余按编号。"""
-    left = [e for e in entries
-            if e["status"] == RECORDED or (e["status"] == UNFIXABLE and unfixable_streak(e) < UNFIXABLE_TRIES)]
-    return sorted(left, key=lambda e: (e["source"] != SAID, e["id"]))
-
-
-def unfixable_streak(entry: dict) -> int:
-    """history 末尾连着几条 unfixable(连着几次修不了)。"""
-    n = 0
-    for h in reversed(entry["history"]):
-        if h["status"] != UNFIXABLE:
-            break
-        n += 1
-    return n
+    """没修完的(recorded):他说的排在前面,其余按编号。"""
+    return sorted((e for e in entries if e["status"] == RECORDED), key=lambda e: (e["source"] != SAID, e["id"]))
 
 
 # ---------------------------------------------------------------- 生效
@@ -478,8 +459,8 @@ def _shape_problems(e, stem: str) -> list[str]:
             isinstance(q, dict) and q.get("kind") in QUOTE_KINDS and isinstance(q.get("text"), str) for q in qs):
         out.append("quotes 要是非空列表,每段带 kind(words / error)与 text")
     h = e["history"]
-    if not isinstance(h, list) or not h or not all(isinstance(x, dict) and x.get("status") in STATUSES for x in h):
-        out.append("history 要是非空列表,每条带可取的状态")
+    if not isinstance(h, list) or not h or not all(isinstance(x, dict) and x.get("status") for x in h):
+        out.append("history 要是非空列表,每条带状态")
     elif h[-1]["status"] != e["status"]:
         out.append("status 和 history 最后一条对不上")
     return out
