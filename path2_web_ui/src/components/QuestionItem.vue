@@ -4,7 +4,7 @@
       <ChartRefText data-testid="item-chart" :text="`${item.symbol} ${item.start}`" :pattern="pattern" :stale="item.outdated ? [item] : []" />
       <span v-if="item.end !== item.start" :class="['num', { gone: item.outdated }]">… {{ item.end }}</span>
       <span v-if="item.was?.judgment" class="key" data-testid="item-judgment" :title="tipText(JUDGMENT_TIP)">{{ item.was.judgment }}</span>
-      <span v-if="item.role === 'compare'" class="key need" data-testid="item-compare" :title="tipText(COMPARE_TIP)">compare</span>
+      <span v-if="item.role === 'compare'" class="key" data-testid="item-compare" :title="tipText(COMPARE_TIP)">compare</span>
       <button v-if="item.outdated" type="button" :class="['ann-btn', { on: open }]" data-testid="item-outdated" :data-open="String(open)"
               :title="tipText(answered ? OUTDATED_ANSWERED_TIP : item.role === 'compare' ? OUTDATED_COMPARE_TIP : OUTDATED_TIP)"
               @click="open = !open">{{ open ? '▾' : '▸' }} outdated</button>
@@ -24,6 +24,7 @@
         <span class="num">{{ spanOf(item.now.start, item.now.end) }}</span>
         <span v-if="item.now.judgment" class="key"> {{ item.now.judgment }}</span>
         <div v-for="(ln, i) in item.now.lines" :key="i" class="line">
+          <span class="key" :title="tipText(QUOTE_TIP)">quote</span>
           <span class="ann-biz say">{{ ln.body }}</span>
           <span v-if="differs(l => l.nodes ?? [])" class="key" data-testid="item-nodes" :title="tipText(NODES_TIP)">nodes {{ ln.nodes?.join(', ') ?? 'null' }}</span>
           <span v-if="ln.stretch && differs(l => l.stretch ?? null)" class="key" :title="tipText(STRETCH_TIP)">stretch
@@ -97,5 +98,4 @@ const differs = (of: (ln: RefSide['lines'][number]) => unknown): boolean => {
 .num { font-variant-numeric: tabular-nums; }
 .say { white-space: pre-wrap; max-width: 36em; }
 .key { font-family: var(--mono); font-size: 12px; }
-.need { padding: 0 3px; border: 1px solid var(--line-strong); border-radius: 2px; }
 </style>

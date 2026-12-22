@@ -66,7 +66,7 @@ describe('题引的几条', () => {
     expect(w.find('[data-testid="item-quote"]').classes()).toContain('gone')
     expect(has('item-now')).toBe(false)
     await w.find('[data-testid="item-outdated"]').trigger('click')
-    expect(text('item-now')).toBe('now2023-02-01 … 2023-03-15平台超涨')
+    expect(text('item-now')).toBe('now2023-02-01 … 2023-03-15quote平台超涨')
   })
 
   it('只动了拨过的头尾:写出拨到哪;删掉的写 null', async () => {
