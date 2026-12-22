@@ -9,7 +9,7 @@ remarks.write)和命令行(questions.py、remarks.py 的 --hold / --from / post,
   口径没写清的拒并逐处列出,目录里没交上来的那几份报了问题的同样拒(不能只交说对的那份);核对员写走了样(节里一句
   结论都没有、顶格行认不出)拒,没交上来的写走了样的不管;只有核过、对的、核不了、要猜的放行;
 - 摆题:该不该买的题与选择题没结果不摆;报了问题的不摆、一个文件也不写;照核对改了、重核之后摆得下;逐天题、
-  起草题、修工具转成的题不核;
+  起草题不核;
 - 贴说明:「读成 X」与其余说明没结果不写;挪出去的旁注不核;
 - 命令行:不带 --hold 的拒;--hold 写稿、打印指纹;--from 照稿摆,核对报了问题的拒,改过稿之后旧结果不算;
   说明的稿走 post;题的稿不能当说明贴;show 打印节首那一行。
@@ -95,13 +95,13 @@ def test_place_refuses_without_or_with_a_failing_check_and_places_after_fix(tmp_
     assert made["date"] == "2024-03-11" and len(Q.read(tmp_path, P).questions) == 1
 
 
-def test_choice_questions_need_it_and_day_draft_fix_do_not(tmp_path):
+def test_choice_questions_need_it_and_day_draft_do_not(tmp_path):
     choice = {"type": "reading", "topic": "t", "text": "前高按哪段看？", "options": ["甲", "乙"], "recommendation": "a"}
     with pytest.raises(Q.Refused, match="还没有事实核对结果"):
         Q.place(tmp_path, P, choice, machine="pc")
     assert Q.place(tmp_path, P, choice, machine="pc", factcheck=vouch(tmp_path, P, choice))["type"] == "reading"
-    assert set(Q.FACTCHECKED) == {"buy", *Q.CHOICE_TYPES} - {"fix"}
-    assert {"day", "draft", "fix"}.isdisjoint(Q.FACTCHECKED)
+    assert set(Q.FACTCHECKED) == {"buy", *Q.CHOICE_TYPES}
+    assert {"day", "draft"}.isdisjoint(Q.FACTCHECKED)
 
 
 def test_remarks_need_it_and_deferred_does_not(tmp_path):

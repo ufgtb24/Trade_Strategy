@@ -15,12 +15,10 @@
   同一处第二次被挪出去照它认)。字段 moved_out 为假的是同一种来源里这一处没挪的:会话绕过去照常做了;另带
   `deferral: true` 的是回来的那一处又出了毛病、改成问他一题(交还前的检查按它要那道题)。deferral 是可有可无的字段,
   只在为真时写;还没更新代码的那台机器读得出(不认多出的字段),只把没挪的也当成挪出去的数(多数一处)。
-- spotted:找毛病代理找出来的——过凭据关:每段引文都要在给定的对话记录里逐字找到(verbatim.check_quote;
-  原话在他打的字里找,报错在工具输出里找),还要写明让他多花了什么(cost);找到的位置随条目存下,以后不重核
-  (对话记录会被清理)。防:凭空反思出泛泛的建议、修一次加一条规则。
+- spotted:翻对话记录从他的话里找出来的,每段引文带着在哪份记录的哪一行(locations)。只有旧条目是这种,现在不再写;
+  维修窗口从对话里找出来的,他点了头才记,记成 said。
 - counted:开轮的脚本数出来的(spec §4.5、§4.6;path2_web/annotation/backlog.py)——每轮开头数的积压数连着两轮涨、
-  待办过期两轮还没做;以及开轮时的开头说明查出修的模块写给他的那句带内部词(tool_fixes.brief,键「开头说明里的一句
-  <毛病编号>」)。带一个键(place,如「new_step 计数 open_questions」「new_step 待办 t-3」:同一件事还没修完时
+  待办过期两轮还没做。带一个键(place,如「new_step 计数 open_questions」「new_step 待办 t-3」:同一件事还没修完时
   不重记)和脚本写的说明(quotes 里 kind 为 error 的一段:几轮各是多少、哪条待办等了几轮),不核原话。还没更新代码
   的那台机器读到它报「来源不在……」,这一条读不出、其余照读。
 
@@ -31,8 +29,8 @@
      history: [{at, machine, status, note}]}
 - round、step:哪一轮哪一步(写的人自己写,如「new_step/2026-12-11-1」「第 2 步」「两轮之间」);
 - cost:让他多花了什么(多问一题、多读一段、多懂一个机制);category:像哪一类;
-- summary:给他看的一句话——记他说的那条时是记的哪件事,处理完换成改成了什么;tier:后台修的模块给的档(TIERS:direct
-  直接修、notice 下一轮开头先告诉他会变什么、question 攒成题问他);
+- summary:给他看的一句话——记他说的那条时是记的哪件事,处理完换成改成了什么;tier:旧条目里才有值,新写的
+  恒为 null(没有这个键,还没更新代码的那台机器读不出这一条);
 - context:可有可无,记他说的那条时会话写的当时的情况——他在看什么、答案当时写没写、写在哪:事后从对话记录里看不出他
   眼前是什么。只给修的人当线索,不给他看;
 - session、held、aside、window、raised:可有可无,转给维修窗口、开轮前问一次时用(path2_web/annotation/fix_window.py)。session
@@ -41,15 +39,11 @@
   有它就不自动交给维修窗口,他应了就去掉;window 是 {session, machine, at, waits?, beyond?}:归哪台机器上的哪个维修窗口
   (对话编号)、几时交给它的,waits 取 WAITS——look 改好了等他看,answer 等他定一处,ok 他点过头、等测试或等开着的那一轮交还才合,没有这一格
   就是在改;beyond 随 ok 写,为真是那一批动到页面以外(开着轮时合不进来,等着是正常的);raised 是跟他提过一次的时刻。还没更新代码的那台机器读得出,只是不认。旧条目里的 files 不再用;
-- recommend_later:可有可无,改成问他(asked)的那条修的模块推荐「先不做」时写,值是给他看的一句为什么(spec §5.4、
-  D20);没有这个字段就是推荐「做」。每次改成 asked 都重定:带了写上,没带去掉。还没更新代码的那台机器读得出(不认
-  多出的字段),只是照旧推荐「做」;
-- status 只取 STATUSES:recorded 记下 → fixed 修好等他点头 → declined 他说不要 / asked 改成问他 /
+- status 只取 STATUSES:recorded 记下 → fixed 修好、合进来了 / declined 他说不要 / asked 改成问他 /
   unfixable 修不了 / unfounded 不是毛病;修不了、不是毛病必须带说明(为什么)。每次改状态在 history 末尾追加一条
-  (时刻、机器、新状态、说明),修的模块据此认「连着两次修不了」。
-- 没修完的(open_entries):recorded,以及只修不了过一次的 unfixable——修不了的下一次修的运行再试一次;history
-  末尾已连着 UNFIXABLE_TRIES 条 unfixable 的不再算没修完(修的模块改成 asked,或另开 effort 时就停在 unfixable),
-  免得补起修的运行时一次次去碰它。
+  (时刻、机器、新状态、说明)。
+- 没修完的(open_entries):recorded,以及只修不了过一次的 unfixable;history 末尾已连着 UNFIXABLE_TRIES 条
+  unfixable 的不再算没修完。
 - 「已生效」不存进记录:修好的改动每条毛病一个提交,提交说明里有一整行 `Tool-Bug: <编号>`(trailer_line 生成、
   ids_in_message 解析);一台机器认不认生效,看它自己的工作分支上有没有这样的提交、且没被 `git revert` 撤掉
   (effective_ids;按提交给出的是 live_fix_commits)。防:一台机器合了,另一台读到同步过来的「已生效」却还在跑旧版。
@@ -76,7 +70,6 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Iterable
 
-from path2_web.annotation import verbatim
 from path2_web.config import MACHINE_PATTERN
 
 SCHEMA = 1
@@ -84,6 +77,7 @@ DIR_NAME = "_tool_bugs"
 SUFFIX = ".bug"
 TRAILER_KEY = "Tool-Bug"
 
+WORDS, ERROR = QUOTE_KINDS = ("words", "error")            # 一段引文是他的原话还是报错
 SAID, MOVED_OUT, SPOTTED, COUNTED = "said", "moved_out", "spotted", "counted"
 SOURCES = (SAID, MOVED_OUT, SPOTTED, COUNTED)
 
@@ -93,12 +87,10 @@ STATUSES = (RECORDED, FIXED, DECLINED, ASKED, UNFIXABLE, UNFOUNDED)
 NEEDS_NOTE = (UNFIXABLE, UNFOUNDED)
 LOOK, ANSWER, OK = WAITS = ("look", "answer", "ok")      # window.waits(模块说明)
 UNFIXABLE_TRIES = 2
-TIERS = ("direct", "notice", "question")
 
 _ID_RE = re.compile(rf"(?:{MACHINE_PATTERN})-\d{{8}}T\d{{6}}\.\d{{3}}Z")
 _TRAILER_RE = re.compile(rf"^{TRAILER_KEY}:[ \t]*(\S+)[ \t]*$", re.MULTILINE)
 _REVERT_RE = re.compile(r"This reverts commit ([0-9a-f]{40})")
-RECOMMEND_LATER = "recommend_later"     # 可有可无的字段:改成问他的那条推荐先不做时的那句为什么(模块说明)
 _KEYS = ("schema", "id", "source", "machine", "created", "round", "step", "quotes", "moved_out", "place", "reason",
          "cost", "category", "status", "summary", "tier", "history")
 
@@ -160,7 +152,7 @@ def record_said(rounds_dir: Path, *, rnd: str, step: str, quotes: Iterable[str],
                 now: dt.datetime | None = None) -> dict:
     """记一条他说的(照字面,不核原话);summary 是记的哪件事,一句话;context 是当时的情况,session、held 见模块说明;aside
     为真时记成先不修(问了他要不要修、还没回)。返回写下的条目;缺哪一轮哪一步、没有原话 → Refused。"""
-    qs = [{"kind": verbatim.WORDS, "text": q} for q in quotes]
+    qs = _quotes(quotes, ())
     _require(round=rnd, step=step, quotes=qs)
     return _write_new(rounds_dir, machine, now, source=SAID, round=rnd, step=step, quotes=qs, moved_out=False,
                       cost=cost, category=category, summary=(summary or "").strip() or None,
@@ -197,54 +189,21 @@ def record_counted(rounds_dir: Path, *, rnd: str, step: str, place: str, text: s
 
 
 # check: verdict
-def record_spotted(rounds_dir: Path, *, rnd: str, step: str, transcripts: Iterable[Path], cost: str, machine: str,
-                 quotes: Iterable[str] = (), errors: Iterable[str] = (), category: str | None = None,
-                 now: dt.datetime | None = None) -> dict:
-    """记一条找毛病代理找出来的,先过凭据关:每段引文都在 transcripts 里逐字找到、写明了让他多花了什么。
-    任一段找不到、缺 cost → Refused(全部原因一起报,一条也不写)。"""
-    qs = _quotes(quotes, errors)
-    reasons = _missing(round=rnd, step=step, quotes=qs, cost=cost)
-    files = [Path(t) for t in transcripts]
-    if not files:
-        reasons.append("没给对话记录:找毛病代理记的每段引文都要在对话记录里逐字找得到")
-    for q in qs if files else ():
-        if not q["text"].strip():
-            continue
-        c = verbatim.check_quote(files, q["text"], q["kind"])
-        if c.found:
-            q["locations"] = [loc.to_dict() for loc in c.locations]
-        else:
-            reasons.append(f"「{clip(q['text'])}」{c.problem}")
-    if reasons:
-        raise Refused(reasons)
-    return _write_new(rounds_dir, machine, now, source=SPOTTED, round=rnd, step=step, quotes=qs, moved_out=False,
-                      cost=cost, category=category)
-
-
-# check: verdict
 def update(rounds_dir: Path, bug_id: str, *, machine: str, status: str | None = None, note: str | None = None,
-           summary: str | None = None, tier: str | None = None, category: str | None = None,
-           recommend_later: str | None = None, held_done: str | None = None, now: dt.datetime | None = None) -> dict:
-    """改一条:status 给了就改状态并在 history 追加一条(同一状态再给一次也追加,比如又一次修不了);summary、tier、
-    category 给了就换成新的;改成 asked 时 recommend_later 带了就写上(推荐先不做的那句为什么),没带就去掉(推荐做);
-    held_done 给了(「弄好了」这类几个字)时,他放下的那件了结了:去掉 held,连同它记进 history 的说明(状态不变)。
-    返回改后的条目。状态或档不在可取的值里、修不了 / 不是毛病没带说明、什么都没给、recommend_later 没跟着改成 asked
-    或是空的、没有放下的事却说弄好了、这一条不存在或读不出 → Refused。"""
+           summary: str | None = None, category: str | None = None, held_done: str | None = None, now: dt.datetime | None = None) -> dict:
+    """改一条:status 给了就改状态并在 history 追加一条(同一状态再给一次也追加,比如又一次修不了);summary、
+    category 给了就换成新的;held_done 给了(「弄好了」这类几个字)时,他放下的那件了结了:去掉 held,连同它记进 history 的说明(状态不变)。
+    返回改后的条目。状态不在可取的值里、修不了 / 不是毛病没带说明、什么都没给、没有放下的事却说弄好了、这一条不存在或
+    读不出 → Refused。"""
     reasons = []
-    if status is None and summary is None and tier is None and category is None and not held_done:
-        reasons.append("什么都没给:要改状态、一句话、档或类,至少给一样")
+    if status is None and summary is None and category is None and not held_done:
+        reasons.append("什么都没给:要改状态、一句话或类,至少给一样")
     if status is not None and status not in STATUSES:
         reasons.append(f"状态只能是 {'、'.join(STATUSES)} 之一:{status!r}")
     if status in NEEDS_NOTE and not (note or "").strip():
         reasons.append(f"改成 {status} 要带说明(为什么)")
     if status is None and note is not None:
         reasons.append("说明跟着状态写:只给说明、不改状态,说明没处放")
-    if tier is not None and tier not in TIERS:
-        reasons.append(f"档只能是 {'、'.join(TIERS)} 之一:{tier!r}")
-    if recommend_later is not None and status != ASKED:
-        reasons.append("推荐先不做只跟着改成问他写(status 给 asked)")
-    elif recommend_later is not None and not recommend_later.strip():
-        reasons.append("推荐先不做要带一句为什么")
     if reasons:
         raise Refused(reasons)
     path = _path(rounds_dir, bug_id)
@@ -257,11 +216,7 @@ def update(rounds_dir: Path, bug_id: str, *, machine: str, status: str | None = 
             raise Refused(["这一条没记着他放下的事"])
         entry["history"].append({"at": _iso(_now(now)), "machine": machine, "status": entry["status"],
                                  "note": f"他放下的事{held_done}:{entry.pop('held')}"})
-    if status == ASKED:
-        entry.pop(RECOMMEND_LATER, None)
-        if recommend_later is not None:
-            entry[RECOMMEND_LATER] = recommend_later.strip()
-    for key, value in (("summary", summary), ("tier", tier), ("category", category)):
+    for key, value in (("summary", summary), ("category", category)):
         if value is not None:
             entry[key] = value
     _replace(path, entry)
@@ -351,8 +306,8 @@ def effective_ids(repo: Path, branch: str = "HEAD") -> set[str]:
 
 
 def live_fix_commits(repo: Path, refs: Iterable[str]) -> dict[str, list[str]]:
-    """refs 上能走到的、还算数的修改提交 {完整提交号: 它修的毛病编号}(认法见 effective_ids)。合、撤要按提交做时用它
-    (path2_web/annotation/tool_fixes.py)。refs 为空 → {};git 出错 → RuntimeError。"""
+    """refs 上能走到的、还算数的修改提交 {完整提交号: 它修的毛病编号}(认法见 effective_ids)。一个副本里有几件、
+    各是哪几个提交照它认。refs 为空 → {};git 出错 → RuntimeError。"""
     refs = list(refs)
     if not refs:
         return {}
@@ -393,8 +348,7 @@ def checked_out_branch(repo: Path) -> str:
 # ---------------------------------------------------------------- 内部
 
 def _quotes(quotes: Iterable[str], errors: Iterable[str]) -> list[dict]:
-    return ([{"kind": verbatim.WORDS, "text": q} for q in quotes]
-            + [{"kind": verbatim.ERROR, "text": e} for e in errors])
+    return [{"kind": WORDS, "text": q} for q in quotes] + [{"kind": ERROR, "text": e} for e in errors]
 
 
 # check: verdict
@@ -498,8 +452,6 @@ def _shape_problems(e, stem: str) -> list[str]:
         out.append(f"来源不在 {SOURCES} 里:{e['source']!r}")
     if e["status"] not in STATUSES:
         out.append(f"状态不在 {STATUSES} 里:{e['status']!r}")
-    if e["tier"] is not None and e["tier"] not in TIERS:
-        out.append(f"档不在 {TIERS} 里:{e['tier']!r}")
     for k in ("machine", "created", "round", "step"):
         if not isinstance(e[k], str) or not e[k]:
             out.append(f"{k} 不是非空字符串")
@@ -510,8 +462,6 @@ def _shape_problems(e, stem: str) -> list[str]:
         out.append("moved_out 不是 true / false")
     elif e["moved_out"] and not (e["place"] and e["reason"]):
         out.append("挪出去的条目缺那一处或为什么挪")
-    if RECOMMEND_LATER in e and not (isinstance(e[RECOMMEND_LATER], str) and e[RECOMMEND_LATER].strip()):
-        out.append("recommend_later 要是一句非空的为什么")
     if "context" in e and not (isinstance(e["context"], str) and e["context"].strip()):
         out.append("context 要是一句非空的当时的情况")
     for k in ("session", "held", "aside", "raised"):
@@ -525,10 +475,8 @@ def _shape_problems(e, stem: str) -> list[str]:
         out.append("deferral 只在为真、且这一处没挪(moved_out 为 false)时写")
     qs = e["quotes"]
     if not isinstance(qs, list) or not qs or not all(
-            isinstance(q, dict) and q.get("kind") in verbatim.SCOPES and isinstance(q.get("text"), str) for q in qs):
+            isinstance(q, dict) and q.get("kind") in QUOTE_KINDS and isinstance(q.get("text"), str) for q in qs):
         out.append("quotes 要是非空列表,每段带 kind(words / error)与 text")
-    elif e["source"] == SPOTTED and not all(isinstance(q.get("locations"), list) and q["locations"] for q in qs):
-        out.append("找毛病代理记的条目,每段引文都要带找到的位置")
     h = e["history"]
     if not isinstance(h, list) or not h or not all(isinstance(x, dict) and x.get("status") in STATUSES for x in h):
         out.append("history 要是非空列表,每条带可取的状态")

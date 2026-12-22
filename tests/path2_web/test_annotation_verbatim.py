@@ -27,8 +27,8 @@ OTHER = FIX / "transcript_excerpt_other.jsonl"
 UNJUDGED = "「还没评的日子」是啥意思？前面并没有说明"
 
 
-def _check(quote, scope=V.WORDS, files=(MAIN,)):
-    return V.check_quote(list(files), quote, scope)
+def _check(quote, files=(MAIN,)):
+    return V.check_quote(list(files), quote)
 
 
 def _strings(o):
@@ -111,18 +111,10 @@ def test_short_quote_only_as_a_whole_message():
     assert not c.found and c.problem.startswith("引文太短")
 
 
-def test_error_scope_reads_tool_output_only():
-    c = _check("ls: cannot access '.claude/agents': No such file or directory", V.ERROR)
-    assert [(loc.line, loc.part) for loc in c.locations] == [(9, "tool_output")]
-    assert not _check(UNJUDGED, V.ERROR).found
-
-
 def test_missing_transcript_and_empty_quote():
     assert _check(UNJUDGED, files=(FIX / "nope.jsonl",)).problem.startswith("对话记录读不到")
     assert _check("  \n ").problem == "引文是空的"
     assert _check(UNJUDGED, files=()).problem == "没给对话记录"
-    with pytest.raises(ValueError):
-        list(V.texts(MAIN, "assistant"))
 
 
 def test_half_written_last_line_is_skipped(tmp_path):

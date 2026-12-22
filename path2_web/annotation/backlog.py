@@ -518,7 +518,7 @@ def supersede(rounds_dir: Path, pattern: str, qid: str, quote: str, said: str, *
     if rnd is not None:
         fields["round"] = rnd
     if transcripts:
-        c = verbatim.check_quote([Path(t) for t in transcripts], quote, verbatim.WORDS)
+        c = verbatim.check_quote([Path(t) for t in transcripts], quote)
         if not c.found:
             raise Q.Refused([f"「{tool_bugs.clip(quote)}」{c.problem}"])
         fields["locations"] = [loc.to_dict() for loc in c.locations]
