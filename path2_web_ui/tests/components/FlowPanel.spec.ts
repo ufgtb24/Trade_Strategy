@@ -244,6 +244,7 @@ describe('页头 · 流程面板', () => {
     await w.get('[data-testid="flow-caret"]').trigger('click')
     expect(fixRows(w)).toEqual([['said', '现在我该干啥'], ['spotted', '为啥不一致？']])
     expect(w.find('[data-testid="flow-held-todo"]').exists()).toBe(false)
+    expect(w.get('[data-testid="flow-going"]').text()).toBe('being fixed or queued; once fixed they move to tool_needs_you for you to look at')
     const tips = () => w.findAll('[data-testid="flow-noted-item"] .word').map((x: any) => x.attributes('title'))
     expect(tips()).toEqual(['cost: not recorded', 'cost: 多问一句才知道'])
     const source = w.get('[data-testid="flow-noted-item"][data-source="spotted"] .key')
@@ -265,6 +266,8 @@ describe('页头 · 流程面板', () => {
     expect(fixRows(w)).toEqual([['said', '日期拨不过去'], ['paused', '标注要能多人一起做'], ['not_fixing', '这个以后再说吧']])
     expect(w.get('[data-testid="flow-noted-head"]').text()).toBe('tool_noted 3')
     const todo = () => w.findAll('[data-testid="flow-held-todo"]').map((x: any) => x.text())
+    const going = () => w.get('[data-testid="flow-going"]').text()
+    expect(going()).toBe('the others are being fixed or queued; once fixed they move to tool_needs_you for you to look at')
     const words = () => w.findAll('[data-testid="flow-noted-item"] .key').map((x: any) => x.attributes('title'))
     expect(todo()).toEqual([tipText(HELD_TODO.aside), tipText(HELD_TODO.paused)])
     expect(words()[0]).toMatch(/^said: /)
@@ -275,6 +278,7 @@ describe('页头 · 流程面板', () => {
                             'paused：这件大，分成几步做，还没做完，先停着。想接着做，在标注对话里说一声'])
     expect(head()).toBe('tool_noted：记下、还没修好的标注工具毛病。not_fixing 的 1 处没在修，你说一声才修；paused 的 1 处停着，你说一声才接着做；'
                         + '其余的在修或排着，改好了会挪到 tool_needs_you，等你看。又碰到哪里不对，在标注对话里直接说就行')
+    expect(going()).toBe('其余的在修或排着，改好了会挪到 tool_needs_you，等你看')
     // 全是这两种时不说「其余的」;两种标记都有时只写 not_fixing
     expect(notedTip([aside] as any).zh).toBe('tool_noted：记下、还没修好的标注工具毛病。not_fixing 的 1 处没在修，你说一声才修。'
                                              + '又碰到哪里不对，在标注对话里直接说就行')

@@ -439,7 +439,8 @@ def test_show_marks_them_and_tells_him_once(window, repo, home, capsys):
     assert [F.waits(_now(repo, e)) for e in (a, b, c)] == [tb.LOOK, tb.LOOK, None]
     assert (home / "notified").read_text(encoding="utf-8") == (
         "-- 修标注工具 2 处改好了，请到「修标注工具」窗口看图（网页还没换）：「拨不到 1-31」「存过了 save 还能点」\n")
-    assert "**2 处改好了，请看图：都对就回一个「好」，不用等测试；哪处不对，说第几处、哪里不对。**\n" in out and "没带编号" not in out
+    assert "**2 处改好了，请看图：都对就回一个「好」，不用等测试；哪处不对，说第几处、哪里不对。**只说其中一处不对，另外的就算你点过头；那处改好再给你看，一起换上。\n" in out
+    assert "没带编号" not in out
     assert "\n网页上还是旧的：你回了「好」、测试也过了，我就换上。\n1. " in out
     assert "1. 拨不到 1-31。换上后" in out and "2. 存过了 save 还能点。换上后" in out and "出题的规矩" not in out
     assert window.main(["here", b["id"], "--redo"]) == 0 and F.waits(_now(repo, b)) is None
@@ -535,6 +536,7 @@ def test_merge_waits_for_the_round_unless_it_is_only_the_page(window, repo, home
     _ran(home, window.copy)
     _ran(home, window.copy.with_name("copy-2"))
     assert window.main(["show", "fix-rule", "fix-page"]) == window.main(["ok", "fix-rule"]) == window.main(["ok", "fix-page"]) == 0
+    assert "另外的就算你点过头；那处改好再给你看。\n" in capsys.readouterr().out           # 分在两个分支上的各合各的,不说一起换上
     _open_round(repo)
     capsys.readouterr()
     assert window.main(["merge", "fix-rule"]) == 1
@@ -570,12 +572,12 @@ def test_only_what_he_was_told_about_goes_in(window, repo, home, capsys):
     _git(window.copy, "commit", "-q", "--amend", "-m", "补齐了对不齐的一处", "-m", tb.trailer_line(a["id"]))
     assert window.main(["merge", "fix-1"]) == 0
     out = capsys.readouterr().out
-    assert "\n你点头以后又补了（你看过的样子没变，不用再看）：补齐了对不齐的一处\n" in out and out.count("你点头以后又补了") == 1
+    assert "\n你点头以后又补了（样子和用法没变，不用再看）：补齐了对不齐的一处\n" in out and out.count("你点头以后又补了") == 1
     assert set(_now(repo, a)["window"]) == {"session", "machine", "at"}
 
 
 def test_his_ok_counts_for_what_he_has_seen(window, repo, home, capsys):
-    """一批两处,他说第 2 处不对、第 1 处好:第 1 处当场记成点过头,不再写着在等他;第 2 处改好再给他看,他点头以后才合得进。"""
+    """一批两处,他说第 2 处不对(第 1 处说了好、或没提到):第 1 处当场记成点过头,不再写着在等他;第 2 处改好再给他看,他点头以后才合得进。"""
     a, b, _ = window.three
     _fix(repo, window.copy, "fix-1", a, b)
     assert window.main(["show", "fix-1"]) == window.main(["here", b["id"], "--redo"]) == 0
@@ -823,7 +825,9 @@ def test_a_big_one_goes_to_a_dispatcher_window(window, repo, home, capsys):
     (home / "ghostty.args").unlink()
     _alive(home, (ME, "idle"))
     assert a["id"] not in [e["id"] for e in [*_board(repo).loose, *_board(repo).free()]]
-    assert window.main(["open", a["id"]]) == 0 and a["id"] not in capsys.readouterr().out
+    assert window.main(["open", a["id"]]) == 0                         # 照旧拿 open 去交:告诉它换哪条命令,不说已经在改了
+    out = capsys.readouterr().out
+    assert f"不归维修窗口，没交：「拨不到 1-31」。停着的，他说接着做就跑 {F.DISPATCH} {a['id']}\n" in out and "不用交" not in out
     assert window.main(["here", a["id"]]) == 0
     out = capsys.readouterr().out
     assert "拆成票在做的，不认领：拨不到 1-31\n" in out and "归这个窗口的 2 条" in out and _now(repo, a) == got

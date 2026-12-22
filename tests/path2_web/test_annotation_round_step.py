@@ -426,7 +426,7 @@ def test_opening_reports_the_rest_in_one_line(ask, rounds):
     assert ask.handed == ["题干先说「这两条」"] and "没有人在改的毛病，接着交给维修窗口：\n弹出了窗口\n" in out
     assert "记下：" in out and re.search(
         r"开轮那条消息里带一句：工具还有 4 件没好，不耽误开轮。在改：1）「题干先说『这两条』」；2）「在另一台改的」（在 upc 上）。"
-        r"等你定：「要他定的」。等你回：「旧题不会提醒你」；要修就说一声。\n", out)
+        r"等你定：「要他定的」。问过你要不要修：「旧题不会提醒你」；要修就说一声，不回就先不修。\n", out)
     S.clear_opened(rounds / P)
     out = ask()
     assert "工具还有 3 件没好" in out and "旧题不会提醒你" not in out
@@ -494,10 +494,11 @@ def test_opening_says_where_the_fix_he_is_held_up_by_is(ask, rounds):
         assert words in out and "用绕法存好就开" in out and "处改好了，等你看图：" not in out
     tb.put_aside(rounds, e["id"])
     out = ask()
-    assert "工具这处还没修，你说要修就修。" in out and f"→ 他选了就把先不修的交过去：{F.OPEN} {e['id']}\n" in out and ask.handed == []
+    assert "工具这处还没修，你说要修就修。" in out and ask.handed == []
+    assert f"- 先弄好再开（推荐）——改好会叫你，弄完回来说「新一轮」 → 他选了就跑：{F.OPEN} {e['id']}\n" in out
 
 
-def test_opening_does_not_call_a_big_one_fixed_by_its_first_ticket(ask, rounds, repo):
+def test_opening_does_not_call_a_big_one_fixed_by_its_first_ticket(ask, rounds, repo, monkeypatch):
     """他放下的事等着一件拆成票的大件:先合进来的票按规矩不写编号,不列出来问是不是它修好的——照着标,剩下的票就没人提了。"""
     e = _noted(rounds, "拨到某一天变回 …", held="CBUS 要拨到 01-31")
     tb.put(rounds, [e["id"]], tickets={"dir": ".scratch/x-implementation", "machine": "pc"})
@@ -508,6 +509,10 @@ def test_opening_does_not_call_a_big_one_fixed_by_its_first_ticket(ask, rounds, 
     _commit(repo, "票 01:先改后端一半", path="path2_web/a.py")
     out = ask()
     assert "先改后端一半" not in out and "工具这处拆成 2 张票，做完 1 张，停着。" in out
+    first = "- 先弄好再开（推荐）——改好会叫你（拆成票的大件要等一阵），弄完回来说「新一轮」"       # 停着,选了要有人接着做
+    assert f"{first} → 他选了就跑：{F.DISPATCH} {e['id']}\n" in out
+    monkeypatch.setattr(F, "dispatching", lambda main: ".scratch/x-implementation")
+    assert f"{first}\n" in ask()
 
 
 def test_opening_does_not_ask_about_what_he_put_aside_himself(ask, rounds, repo):
@@ -527,7 +532,7 @@ def test_opening_does_not_ask_about_what_he_put_aside_himself(ask, rounds, repo)
     tb.put(rounds, [e["id"]], held="CBUS 要拨到 01-31", raised=None)
     S.clear_opened(rounds / P)
     out = ask()
-    assert "工具这处先放着（在走 wayfinder）。" in out and "把先不修的交过去" not in out
+    assert "工具这处先放着（在走 wayfinder）。" in out and f"→ 他选了就跑：{F.OPEN} {e['id']}\n" in out
 
 
 def test_opening_points_at_what_is_ready_for_him(ask, rounds):

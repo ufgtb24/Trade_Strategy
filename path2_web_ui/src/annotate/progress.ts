@@ -183,20 +183,28 @@ export function notedLead(x: FixItem): { word: string; tip: Bi } {
   return held ? { word: HELD_WORD[held], tip: HELD_TODO[held] } : { word: x.source, tip: FIX_SOURCE_TIP[x.source] }
 }
 
-/** tool_noted 的悬停(导航与面板 tool_noted 节共用):要他说了才动的两种各几处,其余的不用他管。 */
+const GOING = bi('being fixed or queued; once fixed they move to tool_needs_you for you to look at',
+                 '在修或排着，改好了会挪到 tool_needs_you，等你看')
+/** 要他说了才动的两种以外、不用他管的那几条现在怎样(面板 tool_noted 节里写出来,也接在节名的悬停里);一条都没有为 null。 */
+export function goingText(items: readonly FixItem[]): Bi | null {
+  const rest = items.filter(x => !heldOf(x)).length
+  if (!rest) return null
+  return biJoin([rest < items.length ? bi('the others are ', '其余的') : null, GOING])
+}
+
+/** tool_noted 的悬停(导航与面板 tool_noted 节共用):要他说了才动的两种各几处,其余的不用他管。旧后端没带清单时当作都不用他管。 */
 export function notedTip(items: readonly FixItem[]): Bi {
   const count = (k: FixHeld) => items.filter(x => heldOf(x) === k).length
   const aside = count('aside'), paused = count('paused'), held = aside + paused
-  const going = bi('being fixed or queued; once fixed they move to tool_needs_you for you to look at',
-                   '在修或排着，改好了会挪到 tool_needs_you，等你看')
+  const going = items.length ? goingText(items) : GOING
   return biJoin([
     bi('tool_noted: problems of the annotation tool written down and not fixed yet', 'tool_noted：记下、还没修好的标注工具毛病'),
     held ? bi('. ', '。') : bi(', ', '，'),
     aside ? bi(`not_fixing: ${aside}, fixed only when you say so`, `not_fixing 的 ${aside} 处没在修，你说一声才修`) : null,
     aside && paused ? bi('; ', '；') : null,
     paused ? bi(`paused: ${paused}, goes on only when you say so`, `paused 的 ${paused} 处停着，你说一声才接着做`) : null,
-    held && held < items.length ? bi('; the others are ', '；其余的') : null,
-    held < items.length || !held ? going : null,
+    held && going ? bi('; ', '；') : null,
+    going,
     bi('. When something else in the tool is wrong, just say so in the annotation session',
        '。又碰到哪里不对，在标注对话里直接说就行'),
   ])

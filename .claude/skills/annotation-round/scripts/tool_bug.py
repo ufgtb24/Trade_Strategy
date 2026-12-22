@@ -120,16 +120,16 @@ def _said(a, tb, rounds: Path, repo, machine: str) -> int:
     in_window = F.is_window(tb.read(rounds).entries, me)
     e = tb.record_said(rounds, rnd=a.round, step=a.step, quotes=a.quote, machine=machine, cost=a.cost, category=a.category,
                        summary=a.summary, context=a.context, held=a.held, aside=a.ask, session=a.session or me)
+    undo = f"uv run python {SELF} update {e['id']}"
     print(f"记下：{e['id']}")
     if a.ask:
-        print(f"答完他，末尾单独一段写（只问这一次）：\n{F.ASK}\n他应了：{F.OPEN} {e['id']}")
+        print(f"答完他，末尾单独一段写（只问这一次）：\n{F.ASK}\n他应了：{F.OPEN} {e['id']}\n他说不急：{undo} --aside --note \"你说过不急\"")
     elif in_window:
         L.own(rounds, [e], me, machine)
         print("归这个窗口了")
     else:
         sent = L.deliver(rounds, repo(), machine, [e["id"]])
         print("\n".join(["这一行原样贴进给他的回话，单独成行：", F.noted_line(e, sent.manual), *sent.lines]))
-    undo = f"uv run python {SELF} update {e['id']}"
     print(f"他说记错了：{undo} --status unfounded --note \"<他的话>\"" + ("" if a.ask else f"；说先不修：{undo} --aside --note \"<他的话>\""))
     return 0
 
