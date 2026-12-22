@@ -938,6 +938,19 @@ def test_progress_fixes_skip_unreadable_records_and_report_them(w, client):
     assert body["patterns"][P]["step"] in (2, 3, 4)
 
 
+def test_progress_tells_when_the_page_files_last_changed(w, client, tmp_path, monkeypatch):
+    """page_changed:前端源文件最新的修改时刻,页面拿它认载入以后换过新的;没有前端目录为 null。"""
+    import path2_web.api as api
+    monkeypatch.setattr(api, "__file__", str(tmp_path / "repo/path2_web/api.py"))
+    assert client.get("/progress").json()["page_changed"] is None
+    src = tmp_path / "repo/path2_web_ui/src/stores"
+    src.mkdir(parents=True)
+    for name, at in (("new.ts", 2000.5), ("old.ts", 1000)):
+        (src / name).write_text("x", encoding="utf-8")
+        os.utime(src / name, (at, at))
+    assert client.get("/progress").json()["page_changed"] == 2000.5
+
+
 def test_progress_fixes_degrade_when_git_cannot_be_read(w, client, monkeypatch):
     """认不出主目录(git 出错同理):两个数当作 0、原因进 fixes_problems(两版),各 pattern 的步照常。"""
     _round(w.rounds)

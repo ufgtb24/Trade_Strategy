@@ -140,6 +140,13 @@ def _main_checkout() -> Path:
     return annotation_tool_bugs.main_checkout(Path(__file__).resolve().parent)
 
 
+def _page_changed() -> Optional[float]:
+    """跑着的这份代码里前端源文件最新的修改时刻(秒);没有前端目录为 None。页面拿它认「载入以后换过新的」:用文件的修改时刻,不用
+    提交时刻——从另一台拉来的提交时刻是老的,普通对话里直接改的还没提交。"""
+    src = Path(__file__).resolve().parents[1] / "path2_web_ui" / "src"
+    return max((f.stat().st_mtime for f in src.rglob("*") if f.is_file()), default=None)
+
+
 def _tool_fix_counts(cfg: dict) -> dict:
     """GET /progress 顶层修工具的两个数、各是哪几条(fix_items)与读不出的毛病记录(path2_web/annotation/tool_fixes.py 的
     standing、page_items;只读,不取远端、不存说明记录、不记等回话、不补比修的运行)。认不出主目录、git 出错或跑不起来、机器名
@@ -953,7 +960,8 @@ def build_router(*, registry, config_path, get_config, set_config,
         顶层另给修工具的两个数(毛病记录各 pattern 共用一份):fixes {fixing, waiting},fixing 是记下、还没修好的条数,waiting 是
         其中在维修窗口里等他看图、等他定一处的,两个数不重叠;fix_items {fixing: [...], waiting: [...]} 是各是哪几条,一条
         {source, text, quote, cost},waiting 的另带 waits(look / answer)(形状见 tool_fixes.page_items);fixes_problems 是读不出的
-        毛病记录「文件名：原因」(不计数),fixes_problems_bi 是同一条的悬停两版(写法同 /questions 的 problems_bi)。见 _tool_fix_counts。"""
+        毛病记录「文件名：原因」(不计数),fixes_problems_bi 是同一条的悬停两版(写法同 /questions 的 problems_bi)。见 _tool_fix_counts。
+        page_changed 是前端源文件最新的修改时刻(_page_changed)。"""
         cfg = get_config()
         rd = rounds_dir(cfg)
         out = {}
@@ -963,7 +971,7 @@ def build_router(*, registry, config_path, get_config, set_config,
                          "ordinal": n.ordinal, "numbers_round": n.round, "numbers_ordinal": n.round_ordinal,
                          "changed": n.changed,
                          "problems": st.problems + n.problems, "problems_bi": st.problems_bi + n.problems_bi}
-        return {"patterns": out, **_tool_fix_counts(cfg)}
+        return {"patterns": out, "page_changed": _page_changed(), **_tool_fix_counts(cfg)}
 
     # ---- 反馈状态、自上次以来的变化(spec 6.13「状态判法」、6.14 第 2 条)----
     # 两个都是只读路由:状态接口跑 app(行情只经 app_run.load_bars,截到训练段末日),变化接口不读行情。
