@@ -193,3 +193,6 @@ def test_cli_hold_says_when_no_feedback_is_recognised(tmp_path, capsys):
     assert _cli().main(["place", "new_step", "--symbol", "AAPL", "--date", "2024-03-08", "--hold", str(tmp_path / "h.json"),
                         "--rounds-dir", str(tmp_path / "rounds"), "--annotation-dir", str(adir)]) == 0
     assert "没认出问的是他哪条反馈" in capsys.readouterr().out
+    assert _cli().main(["place", "new_step", "--symbol", "AAPL", "--date", "2024-03-08", "--unannotated", "--hold", str(tmp_path / "h.json"),
+                        "--rounds-dir", str(tmp_path / "rounds"), "--annotation-dir", str(adir)]) == 0
+    assert "没认出" not in capsys.readouterr().out                    # 没标过的买点本来就不冲着哪条反馈

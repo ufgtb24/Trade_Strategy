@@ -268,7 +268,7 @@ def _stale_help(pattern: str, stale: dict) -> str:
 _AFTER_CHANGE = {"drop": "点「不问了」只当这道题作废，这条照他的新话办，没改的那几条还要问的另摆一道",
                  "later": "进待办时这条写他的新话"}
 _ANSWERED_AFTER_CHANGE = "他是看着改前改后答的：意思没变，回答照用；意思变了，这条照新话办，回答只用在没改的那几条上"
-_POINTS_AHEAD = re.compile(r"[这那](?:[两几三四]|[一二三四五六七八九十]+)[条处段张天次]")
+_POINTS_AHEAD = re.compile(r"[这那](?:[两几三四]|[一二三四五六七八九十]+)(?:[条处段张天次句只]|个(?:例子|样本|买点|反馈|地方))")
 _CHART = re.compile(r"[A-Z]{1,5}\s*[（(]?\s*(?:\d{4}-)?\d{2}-\d{2}")
 
 
@@ -287,7 +287,7 @@ def _asks_about(a, q: dict, cfg: dict) -> list[str]:
         if found:
             out.append("问到的反馈（他改了哪条，题上会标给他看）：" + "、".join(
                 f"{fid} {v['symbol']} {v['start']}" for fid, v in found))
-        else:
+        elif not q.get("unannotated"):                   # 没标过的买点本来就不冲着哪条反馈
             out.append("没认出问的是他哪条反馈。冲着某条反馈问的：题干里写上股票、用「」照抄他的一截原话，他以后改了那条，题上才标得出来")
         if len({v.get("note") for _fid, v in found}) > 1:
             out.append("这几条他写的话不一样：说的不是同一个毛病，就分开各摆一道。并在一起的，选项管不到每一条，他改了其中一条整道题就答不了")
