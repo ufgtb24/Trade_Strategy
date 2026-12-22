@@ -2,7 +2,6 @@
 
 全部在临时目录上跑:轮次目录是 tmp_path 下的临时目录,认生效、找主目录用临时 git 仓库(含一个链接 worktree),
 绝不碰真主目录的 outputs/annotation_rounds/(autouse 守卫:进程内谁问到真主目录就当场失败)。
-对话记录用 test_annotation_verbatim.py 的同一份节选夹具。
 """
 from __future__ import annotations
 
@@ -25,15 +24,11 @@ import path2_apps.bo_only.dag_spec as bo_only
 from path2_web.annotation import fix_launch, fix_window
 from path2_web.annotation import round_checks as rc
 from path2_web.annotation import tool_bugs as tb
-from path2_web.annotation import verbatim
 from path2_web.config import load_config, machine_name
 from tests.path2_web.test_annotation_revision import _save, env  # noqa: F401  env 是 fixture
 
 REPO = Path(__file__).resolve().parents[2]
 SCRIPT = REPO / ".claude" / "skills" / "annotation-round" / "scripts" / "tool_bug.py"
-FIX = Path(__file__).parent / "fixtures"
-TRANSCRIPT = FIX / "transcript_excerpt.jsonl"
-UNJUDGED = "「还没评的日子」是啥意思？前面并没有说明"
 T0 = dt.datetime(2026, 12, 14, 3, 4, 5, 678000, tzinfo=dt.timezone.utc)
 
 
@@ -54,12 +49,6 @@ def _said(rounds, **kw):
     return tb.record_said(rounds, **{**args, **kw})
 
 
-def _spotted(rounds, **kw):
-    args = dict(rnd="new_step/2026-12-11-1", step="答题", transcripts=[TRANSCRIPT], quotes=[UNJUDGED],
-                cost="多懂一个词", machine="pc", now=T0)
-    return tb.record_spotted(rounds, **{**args, **kw})
-
-
 def _moved(rounds, **kw):
     args = dict(rnd="new_step/2026-12-11-1", step="定格后检查", place="feedback:f-pc-92",
                 reason="检查把暂时利空判成毛病还在", errors=["判成 still_buying"], machine="pc", now=T0)
@@ -71,13 +60,12 @@ def _files(rounds) -> list[str]:
     return sorted(p.name for p in d.iterdir()) if d.is_dir() else []
 
 
-# ---------------------------------------------------------------- 三种来源
+# ---------------------------------------------------------------- 各种来源
 
-def test_three_sources_each_recorded_with_all_fields(tmp_path):
-    said, moved = _said(tmp_path), _moved(tmp_path)
-    spotted = _spotted(tmp_path, machine="upc")
+def test_each_source_is_recorded_with_all_fields(tmp_path):
+    said, moved = _said(tmp_path, machine="upc"), _moved(tmp_path)
     r = tb.read(tmp_path)
-    assert r.problems == [] and [e["id"] for e in r.entries] == sorted([said["id"], moved["id"], spotted["id"]])
+    assert r.problems == [] and [e["id"] for e in r.entries] == sorted([said["id"], moved["id"]])
     for e in r.entries:
         assert set(e) == set(tb._KEYS)
         assert e["status"] == tb.RECORDED and e["history"][0]["status"] == tb.RECORDED
@@ -87,10 +75,31 @@ def test_three_sources_each_recorded_with_all_fields(tmp_path):
     assert (by["moved_out"]["moved_out"], by["moved_out"]["place"], by["moved_out"]["reason"]) == (
         True, "feedback:f-pc-92", "检查把暂时利空判成毛病还在")
     assert by["moved_out"]["quotes"] == [{"kind": "error", "text": "判成 still_buying"}]
-    [q] = by["spotted"]["quotes"]
-    assert q["locations"][0]["line"] == 5 and q["locations"][0]["part"] == "message"
-    assert by["spotted"]["cost"] == "多懂一个词" and by["spotted"]["machine"] == "upc"
-    assert spotted["id"] == "upc-20261214T030405.678Z"
+    assert by["said"]["machine"] == "upc" and said["id"] == "upc-20261214T030405.678Z"
+
+
+def test_entries_of_the_old_kinds_still_read(tmp_path):
+    """真清单里有的旧条目读得出、字段照原样在,也改得动:来源 spotted、counted、moved_out,引文带位置,档有值,history 里
+    有不再用的状态。"""
+    def old(n, source, **kw):
+        at = f"2026-12-18T15:43:2{n}.431Z"
+        history = [{"at": at, "machine": "upc", "status": s, "note": None} for s in ("recorded", "fixed", "unfixable", "asked", "fixed")]
+        e = {"schema": 1, "id": f"upc-20261218T15432{n}.431Z", "source": source, "machine": "upc", "created": at,
+             "round": "new_step/2026-12-18-1", "step": "答题", "quotes": [{"kind": "error", "text": "数错了"}], "moved_out": False,
+             "place": None, "reason": None, "cost": "多问一句", "category": None, "status": "fixed", "summary": "改好了",
+             "tier": "notice", "history": history, **kw}
+        tb.bug_dir(tmp_path).mkdir(exist_ok=True)
+        (tb.bug_dir(tmp_path) / f"{e['id']}{tb.SUFFIX}").write_text(json.dumps(e), encoding="utf-8")
+        return e
+    entries = [
+        old(1, "spotted", quotes=[{"kind": "words", "text": "啥意思", "locations": [{"transcript": "/x/a.jsonl", "line": 5}]}]),
+        old(2, "counted", place="new_step 计数 open_questions"),
+        old(3, "moved_out", moved_out=True, place="feedback:f-pc-92", reason="检查判错"),
+        old(4, "said", files=["path2_web_ui/src/a.ts"])]
+    r = tb.read(tmp_path)
+    assert r.problems == [] and r.entries == entries
+    for e in entries:
+        assert tb.update(tmp_path, e["id"], machine="pc", status="recorded")["history"][:-1] == e["history"]
 
 
 def test_said_is_taken_literally_without_a_transcript(tmp_path):
@@ -115,96 +124,30 @@ def test_moved_out_needs_place_and_reason(tmp_path):
     assert e.value.reasons == ["缺那一处(place)", "缺为什么挪(reason)"]
 
 
-# ---------------------------------------------------------------- 凭据关(找毛病代理)
-
-def test_gate_passes_verbatim_quote(tmp_path):
-    """放:「还没评的日子」是啥意思？前面并没有说明——原话找得到,代价是多懂一个词。"""
-    e = _spotted(tmp_path)
-    assert e["quotes"][0]["locations"][0]["transcript"] == str(TRANSCRIPT.resolve())
-
-
-def test_gate_one_entry_carries_every_quote(tmp_path):
-    """放:同一件事问了好几次,记成一条、带上每处原话,每处都核。"""
-    e = _spotted(tmp_path, quotes=[UNJUDGED, "现在需要我干啥"], cost="同一件事问了两次")
-    assert [q["locations"][0]["line"] for q in e["quotes"]] == [5, 2]
-    assert len(tb.read(tmp_path).entries) == 1
-
-
-@pytest.mark.parametrize("quote", [
-    "报告可以写得更简洁",                                   # 拦:对话记录里没有这句
-    "「还没评的日子」是什么意思？前面并没有说明",          # 拦:改了一个字
-    "「还没评的日子」说的是：你写一条反馈时",              # 拦:是会话的话,不是他的
-])
-def test_gate_rejects_quote_not_found_verbatim(tmp_path, quote):
-    with pytest.raises(tb.Refused) as e:
-        _spotted(tmp_path, quotes=[quote])
-    assert e.value.reasons == [f"「{quote}」在对话记录的他的原话里逐字找不到这段引文"]
-    assert _files(tmp_path) == []
-
-
-def test_gate_rejects_vague_entry_without_cost(tmp_path):
-    """拦:「报告可以写得更简洁」——指不出他在哪句话、多花了什么:原因一起报,一条也不写。"""
-    with pytest.raises(tb.Refused) as e:
-        _spotted(tmp_path, quotes=["报告可以写得更简洁", UNJUDGED], cost="")
-    assert e.value.reasons == ["缺让他多花了什么(cost)",
-                               "「报告可以写得更简洁」在对话记录的他的原话里逐字找不到这段引文"]
-    assert _files(tmp_path) == []
-
-
-def test_gate_needs_a_transcript_and_reads_errors_from_tool_output(tmp_path):
-    with pytest.raises(tb.Refused) as e:
-        _spotted(tmp_path, transcripts=[])
-    assert e.value.reasons == ["没给对话记录:找毛病代理记的每段引文都要在对话记录里逐字找得到"]
-    e = _spotted(tmp_path, quotes=[], errors=["ls: cannot access '.claude/agents'"], cost="多等一轮")
-    assert e["quotes"][0]["kind"] == verbatim.ERROR and e["quotes"][0]["locations"][0]["part"] == "tool_output"
-
-
 # ---------------------------------------------------------------- 状态
 
 def test_status_only_takes_listed_values_and_keeps_history(tmp_path):
-    bug = _spotted(tmp_path)["id"]
-    for status, note, reason in [("done", None, "状态只能是"), ("unfixable", None, "改成 unfixable 要带说明"),
+    bug = _said(tmp_path)["id"]
+    for status, note, reason in [("done", None, "状态只能是"), ("unfixable", "修不了", "状态只能是"),
                                  ("unfounded", "  ", "改成 unfounded 要带说明"), (None, "只有说明", "说明跟着状态写")]:
         with pytest.raises(tb.Refused) as e:
             tb.update(tmp_path, bug, machine="pc", status=status, note=note)
         assert any(r.startswith(reason) for r in e.value.reasons)
     with pytest.raises(tb.Refused):
-        tb.update(tmp_path, bug, machine="pc", tier="later")
-    with pytest.raises(tb.Refused):
         tb.update(tmp_path, bug, machine="pc")
     assert tb.get(tmp_path, bug)["status"] == tb.RECORDED          # 拒了的一个也没写进去
 
     t1 = T0 + dt.timedelta(hours=1)
-    tb.update(tmp_path, bug, machine="pc", status="unfixable", note="钩子拦下了", now=t1)
-    tb.update(tmp_path, bug, machine="upc", status="unfixable", note="又一次", now=t1)
+    tb.update(tmp_path, bug, machine="pc", status="unfounded", note="会话判错了", now=t1)
+    tb.update(tmp_path, bug, machine="upc", status="recorded", note="他又报了一次", now=t1)
     e = tb.update(tmp_path, bug, machine="pc", status="fixed", summary="以后给你看的字里不会再有内部词",
-                  tier="notice", category="内部词")
-    assert e["status"] == "fixed" and (e["summary"], e["tier"], e["category"]) == (
-        "以后给你看的字里不会再有内部词", "notice", "内部词")
+                  category="内部词")
+    assert (e["status"], e["summary"], e["category"]) == ("fixed", "以后给你看的字里不会再有内部词", "内部词")
     assert [(h["status"], h["machine"], h["note"]) for h in e["history"]] == [
-        ("recorded", "pc", None), ("unfixable", "pc", "钩子拦下了"), ("unfixable", "upc", "又一次"),
+        ("recorded", "pc", None), ("unfounded", "pc", "会话判错了"), ("recorded", "upc", "他又报了一次"),
         ("fixed", "pc", None)]
     assert e["history"][1]["at"] == "2026-12-14T04:04:05.678Z"
     assert tb.get(tmp_path, bug) == e
-
-
-def test_recommend_later_goes_with_asked_and_is_reset_each_time(tmp_path):
-    """推荐先不做(recommend_later)只跟着改成 asked 写、要带一句为什么;每次改成 asked 都重定:没带就去掉(推荐做)。
-    写坏的(空的、不是字符串)读不出。"""
-    bug = _said(tmp_path)["id"]
-    for kw, reason in [({"status": "fixed", "summary": "x", "tier": "direct"}, "推荐先不做只跟着改成问他写"),
-                       ({"status": "asked"}, "推荐先不做要带一句为什么")]:
-        with pytest.raises(tb.Refused) as e:
-            tb.update(tmp_path, bug, machine="pc", recommend_later="  " if kw["status"] == "asked" else "现在判得对", **kw)
-        assert any(r.startswith(reason) for r in e.value.reasons)
-    e = tb.update(tmp_path, bug, machine="pc", status="asked", tier="question", summary="要不要改",
-                  recommend_later=" 现在判得对 ")
-    assert e[tb.RECOMMEND_LATER] == "现在判得对" and tb.get(tmp_path, bug) == e
-    assert tb.RECOMMEND_LATER not in tb.update(tmp_path, bug, machine="pc", status="asked")
-    path = tb.bug_dir(tmp_path) / f"{bug}{tb.SUFFIX}"
-    path.write_text(json.dumps({**json.loads(path.read_text()), tb.RECOMMEND_LATER: ""}), encoding="utf-8")
-    with pytest.raises(tb.Refused, match="recommend_later"):
-        tb.get(tmp_path, bug)
 
 
 def test_update_unknown_or_malformed_id(tmp_path):
@@ -215,27 +158,13 @@ def test_update_unknown_or_malformed_id(tmp_path):
 
 
 def test_open_entries_put_his_words_first(tmp_path):
-    """没修完的 = 记下还没修的 + 修不了一次、下次再试的;他说的排前面。"""
+    """没修完的 = 记下还没修的;他说的排前面。"""
     moved = _moved(tmp_path, now=T0)
-    spotted = _spotted(tmp_path, now=T0 + dt.timedelta(seconds=1))
+    moved2 = _moved(tmp_path, now=T0 + dt.timedelta(seconds=1))
     said = _said(tmp_path, now=T0 + dt.timedelta(seconds=2))
     done = _said(tmp_path, now=T0 + dt.timedelta(seconds=3))
     tb.update(tmp_path, done["id"], machine="pc", status="unfounded", note="会话判错了")
-    tb.update(tmp_path, moved["id"], machine="pc", status="unfixable", note="钩子拦下了")
-    assert [e["id"] for e in tb.open_entries(tb.read(tmp_path).entries)] == [said["id"], moved["id"], spotted["id"]]
-    tb.update(tmp_path, moved["id"], machine="pc", status="asked", note="连着两次修不了,改成问他")
-    assert [e["id"] for e in tb.open_entries(tb.read(tmp_path).entries)] == [said["id"], spotted["id"]]
-
-
-def test_twice_unfixable_is_no_longer_open(tmp_path):
-    """连着两次修不了(比如要另开 effort、状态停在 unfixable)的,不再算没修完,补起修的运行时不会一次次碰它。"""
-    bug = _said(tmp_path)["id"]
-    tb.update(tmp_path, bug, machine="pc", status="unfixable", note="第一次")
-    assert [e["id"] for e in tb.open_entries(tb.read(tmp_path).entries)] == [bug]
-    e = tb.update(tmp_path, bug, machine="pc", status="unfixable", note="第二次,大到要另开 effort")
-    assert tb.unfixable_streak(e) == 2 and tb.open_entries(tb.read(tmp_path).entries) == []
-    tb.update(tmp_path, bug, machine="pc", status="recorded", note="他又报了一次")
-    assert [e["id"] for e in tb.open_entries(tb.read(tmp_path).entries)] == [bug]
+    assert [e["id"] for e in tb.open_entries(tb.read(tmp_path).entries)] == [said["id"], moved["id"], moved2["id"]]
 
 
 # ---------------------------------------------------------------- 写坏的文件、两台同时写
@@ -256,7 +185,7 @@ def test_broken_files_are_reported_without_hiding_the_rest(tmp_path):
     assert [e["id"] for e in r.entries] == [good["id"]]
     assert r.problems == [
         "pc-20261214T000000.001Z.bug：读不出(JSONDecodeError),可能只写了一半",
-        "pc-20261214T000000.002Z.bug：状态不在 ('recorded', 'fixed', 'declined', 'asked', 'unfixable', 'unfounded') "
+        "pc-20261214T000000.002Z.bug：状态不在 ('recorded', 'fixed', 'declined', 'unfounded') "
         "里:'merged';status 和 history 最后一条对不上",
         "pc-20261214T000000.003Z.bug：格式版本 2 比这份代码认得的 1 新,先更新代码再读",
         f"{good['id']}.sync-conflict-20261214-120000-ABCDEFG.bug：Syncthing 冲突副本(两台机器同时改了同一条)",
@@ -406,11 +335,7 @@ def test_cli_round_trip(tmp_path, repo, capsys):
     out = capsys.readouterr().out
     bug = out.split("记下：")[1].split()[0]
     assert "\n📝 **记下了，已经交给「修标注工具」窗口**：「deny / add 是啥意思」。你接着标，" in out and "试跑：不交给维修窗口" in out
-    assert cli.main(["spotted", *base, "--round", "r", "--step", "s", "--transcript", str(TRANSCRIPT),
-                     "--quote", "报告可以写得更简洁"]) == 1
-    out = capsys.readouterr().out
-    assert out.startswith("没记：\n- 缺让他多花了什么(cost)\n- 「报告可以写得更简洁」")
-    assert cli.main(["update", *base, bug, "--status", "fixed", "--tier", "direct"]) == 0
+    assert cli.main(["update", *base, bug, "--status", "fixed"]) == 0
     assert capsys.readouterr().out == f"改好：{bug} 状态 fixed\n"
     assert cli.main(["list", *base, "--open"]) == 0
     assert capsys.readouterr().out.startswith("没修的 0 条\n14 天内修好的 1 条")
@@ -419,13 +344,11 @@ def test_cli_round_trip(tmp_path, repo, capsys):
     assert cli.main(["list", *base, "--status", "fixed"]) == 0
     assert bug in capsys.readouterr().out
     _fix(repo, bug, "f.txt")
-    assert cli.main(["effective", *base, bug]) == 0
-    assert capsys.readouterr().out == f"生效：{bug}(分支 work)\n"
+    assert cli.main(["show", *base, bug]) == 0
+    assert capsys.readouterr().out.endswith(f"\n生效：{bug}(分支 work)\n")
     assert cli.main(["show", *base, bug, "--branch", "HEAD~1"]) == 0
     out = capsys.readouterr().out
     assert json.loads(out[: out.rindex("}") + 1])["id"] == bug and out.endswith(f"没生效：{bug}(分支 HEAD~1)\n")
-    assert cli.main(["find-quote", *base, "--transcript", str(TRANSCRIPT), "--quote", UNJUDGED]) == 0
-    assert f"{TRANSCRIPT.resolve()}:5(message," in capsys.readouterr().out
     assert cli.main(["show", *base, "pc-20261214T000000.000Z"]) == 1
     assert capsys.readouterr().out.startswith("读不出：没有这一条")
 
@@ -532,8 +455,8 @@ def test_cli_writes_the_main_checkout_from_a_linked_worktree(repo, tmp_path):
     assert "记下了，但窗口没弹出来" in p.stdout                     # 主目录的那一份会真去开窗:测试里指到 /bin/false(conftest)
     assert not (wt / "outputs").exists()
     _fix(repo, bug, "f.txt")                                       # 主目录检出的 work 上有修它的提交
-    p = run("effective", bug)
-    assert p.stdout == f"生效：{bug}(分支 work)\n", p.stdout + p.stderr
+    p = run("show", bug)
+    assert p.stdout.endswith(f"\n生效：{bug}(分支 work)\n"), p.stdout + p.stderr
 
 
 def test_main_checkout_from_worktree_and_outside_a_repo(repo, tmp_path):

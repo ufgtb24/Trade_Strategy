@@ -152,7 +152,7 @@ describe('选择题', () => {
     expect([isChoice(c('q-pc-1')), isChoice(q('q-pc-2'))]).toEqual([true, false])
     expect(chartOf(c('q-pc-1'))).toBeNull()
     expect(chartOf(c('q-pc-1', { symbol: 'AAA', date: '2025-01-08' }))).toEqual({ symbol: 'AAA', date: '2025-01-08' })
-    expect(CHOICE_TYPES).toHaveLength(11)
+    expect(CHOICE_TYPES).toHaveLength(10)
   })
 
   it('点了选项就存得了(不看图);没点选项存不了;存成 choice 回答记录、带选项键,附话去首尾空白', () => {

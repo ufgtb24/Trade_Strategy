@@ -227,7 +227,7 @@ def _day_evidence(cfg, a):
     --question 给的那道题(他在会话里答的题,轮次目录里还摆着的);没给 --transcript 时消息为空(库函数拒写并说明)。"""
     from path2_web.annotation import ledger as L
     from path2_web.annotation import verbatim
-    msgs = tuple(text for t in (a.transcript or ()) for _loc, text in verbatim.texts(Path(t), verbatim.WORDS))
+    msgs = tuple(text for t in (a.transcript or ()) for _loc, text in verbatim.texts(Path(t)))
     question = None
     if a.question:
         from path2_web.annotation import questions

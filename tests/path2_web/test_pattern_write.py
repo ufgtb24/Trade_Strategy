@@ -170,7 +170,7 @@ def _decoy(tmp_path) -> dict:
 
 
 def test_cli_annotation_dir_reads_and_writes_only_there(tmp_path):
-    """--annotation-dir(重放与修的运行用):这一次读和写都走给的那份,配置里那份一个文件不动;核对照旧。"""
+    """--annotation-dir(试跑用):这一次读和写都走给的那份,配置里那份一个文件不动;核对照旧。"""
     copy = _cfg(tmp_path)
     decoy = _decoy(tmp_path)
     before, copy_before = _listing(decoy), _listing(copy)

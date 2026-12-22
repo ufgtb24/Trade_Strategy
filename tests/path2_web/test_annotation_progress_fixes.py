@@ -8,7 +8,6 @@ import datetime as dt
 import json
 import os
 import subprocess
-from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -19,7 +18,6 @@ from path2_web.annotation import tool_bugs as tb
 from path2_web.app import create_app
 from tests.path2_web.conftest import data_cfg
 
-TRANSCRIPT = Path(__file__).parent / "fixtures" / "transcript_excerpt.jsonl"
 UNJUDGED = "「还没评的日子」是啥意思？前面并没有说明"
 T0 = dt.datetime(2026, 12, 14, 3, 4, 5, tzinfo=dt.timezone.utc)
 NONE = {"fixing": 0, "waiting": 0}
@@ -87,12 +85,14 @@ def test_each_one_is_counted_in_one_place(client, rounds, repo):
 
 
 def test_which_ones_they_are(client, rounds):
-    """还在修的写它说的事——他说的、代理找的是原话照字面(原话里的编号也不动),挪出来的是为什么挪,数出来的是脚本写的说明;他说的
+    """还在修的写它说的事——他说的、从对话里找出来的(旧条目)是原话照字面(原话里的编号也不动),挪出来的是为什么挪,数出来的是脚本写的说明;他说的
     排在前面;cost 去掉记录编号(题号留着,页面上有)。在等他的写记的哪件事那一句、原话放 quote,没写那句时直接写它说的事,带上在等
     什么。先不修的带个标记:没有人在改,页面要写明他说要修才修。毛病编号、对话记录的位置不给页面。"""
     kw = {"rnd": "p/2026-12-11-1", "step": "出题中", "machine": "pc"}
-    spotted = tb.record_spotted(rounds, transcripts=[TRANSCRIPT], quotes=[UNJUDGED], now=T0, cost=(
+    spotted = tb.record_said(rounds, quotes=[UNJUDGED], now=T0, cost=(
         "又出现一次（先前记在 pc-20261214T030405.678Z；这次更早）：多问一句反馈 f-pc-92 的事"), **kw)["id"]
+    tb.put(rounds, [spotted], source=tb.SPOTTED,
+           quotes=[{"kind": "words", "text": UNJUDGED, "locations": [{"transcript": "/x/a.jsonl", "line": 5}]}])
     counted = tb.record_counted(rounds, place="k", text="没答的题连着两轮涨", now=T0 + dt.timedelta(minutes=1), **kw)["id"]
     moved = tb.record_moved_out(rounds, place="q-pc-3", reason="题 q-pc-3 的检查判错", errors=["x"], now=T0 + dt.timedelta(minutes=2),
                                 **kw)["id"]

@@ -39,7 +39,6 @@
     orphan        还在买、却什么都没做的反馈:这一轮没改、没题、没待办、没挪出去
     escalation    连着两轮改了还在买的反馈,问他差在哪
     deferral      同一处第二次被挪出这一轮(不挪第三次,改成问他)
-    fix           修工具转成的题:会改变工具替他做什么、或改错了平时看不出的修改,问他做不做
     chat          会话里当场问过他、他没答的
   topic:一句「关于哪件事」(如「你 11-17 说的『上方有前高』」);text:题干(必有);options:两三个选项,每个是一句
   白话,键按先后是 a、b、c(store.OPTION_KEYS);recommendation:推荐的那个选项的键(必有,spec §4.1「其余推荐项放
@@ -120,7 +119,7 @@ D14,接口):
 - find(rounds_dir, 题号):按题号找一道题;unapproved(read_result, 题):起草题还不能照着写的原因(他点了「好」为 None);draft_part:写定义脚本
   要写的那一处(起草题里改这个定义的,且他点了「好」);
 - place(rounds_dir, pattern, question, machine=..., factcheck=...):摆一道题(只给会话侧脚本用),返回写下的题;不合格 →
-  Refused。会话写的题(FACTCHECKED:该不该买的题与选择题,修工具转成的题除外)摆之前要有核过这一道的事实核对结果
+  Refused。会话写的题(FACTCHECKED:该不该买的题与选择题)摆之前要有核过这一道的事实核对结果
   (path2_web/annotation/factcheck.py);check(pattern, question) 只核字段,写稿之前用;checked_content(question) 是稿里
   存的那一份(补上缺省的 type);
 - end_question(rounds_dir, pattern, 题号, kind, fields, machine=...):给一道还摆着的题写结束记录(只给会话侧脚本用,
@@ -146,13 +145,13 @@ SCHEMA = 1
 DIR_NAME = "questions"
 SUFFIX = ".json"
 CHOICE_TYPES = ("reading", "supersession", "granularity", "placement", "cap", "collision", "orphan", "escalation",
-                "deferral", "fix", "chat")    # 选择题,字段相同、只是来源不同(模块说明「选择题」)
+                "deferral", "chat")    # 选择题,字段相同、只是来源不同(模块说明「选择题」)
 DRAFT = "draft"                                # 起草题(模块说明「起草题」)
 DAY = "day"                                    # 逐天题(模块说明「逐天题」)
 TYPES = ("buy",) + CHOICE_TYPES + (DRAFT, DAY)
 # 摆之前要有事实核对结果的题型(path2_web/annotation/factcheck.py):会话写的该不该买的题与选择题。逐天题(材料由脚本照
-# 标注备齐)、起草题(出处由规则二逐字核)、修工具转成的题(修的模块写的)不核
-FACTCHECKED = ("buy",) + tuple(t for t in CHOICE_TYPES if t != "fix")
+# 标注备齐)、起草题(出处由规则二逐字核)不核
+FACTCHECKED = ("buy",) + CHOICE_TYPES
 BUY_ANSWERS = ("yes", "no")                    # 推荐的答法、回答的取值(该不该买)
 MIN_OPTIONS = 2                                # 选择题两三个选项(最多 len(OPTION_KEYS) 个)
 _COMMON_KEYS = (("schema", "id", "pattern", "type", "created", "machine", "rank"), ("round", "text"))

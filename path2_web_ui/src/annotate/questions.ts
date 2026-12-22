@@ -39,7 +39,7 @@ import type { EventDict, HitDict } from '../types'
 
 /** 选择题的来源(后端 questions.CHOICE_TYPES,各是什么见那里的模块说明「选择题」)。 */
 export const CHOICE_TYPES = ['reading', 'supersession', 'granularity', 'placement', 'cap', 'collision', 'orphan',
-                             'escalation', 'deferral', 'fix', 'chat'] as const
+                             'escalation', 'deferral', 'chat'] as const
 export type ChoiceType = typeof CHOICE_TYPES[number]
 
 /** 各题型共有的字段(后端 questions.py「一道题的字段」)。 */
