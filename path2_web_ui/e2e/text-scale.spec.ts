@@ -64,8 +64,9 @@ const layout = (page: Page) => page.evaluate(() => {
   return { left: size('[data-testid="left-clip"]'), right: size('.chart-area > .sidebar'), top: size('.top-bar'),
            header: size('.chart-col > :first-child'), chart: size('.main-chart') }
 })
-/** 等左栏的清单取完、栏宽不再变(隔半秒量两次一样)再量。 */
+/** 等左栏的清单取完(机器忙时要几秒,栏宽跟着清单变)、隔半秒量两次一样再量。 */
 async function settledLayout(page: Page) {
+  await page.waitForLoadState('networkidle')
   let was = await layout(page)
   await expect.poll(async () => {
     await page.waitForTimeout(500)
