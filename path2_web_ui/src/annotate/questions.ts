@@ -168,6 +168,13 @@ export interface ChatAnswer {
   at?: string; option?: OptionKey; scope?: QuestionScope | 'range'; other?: true; note?: string
 }
 
+/** 题问到的一条反馈,摆题时引的那一版(was)和现在的(now;删掉了为 null):起止与原话,一行一个。 */
+export interface AskedSide { start: string; end: string; lines: DayLine[] }
+export interface ChangedFeedback { feedback: string; symbol: string; at: string; was: AskedSide; now: AskedSide | null }
+/** 摆出来以后,问到的反馈被他改过、删过的一道题,asked 是一共问到几条(GET /questions 的 changed_feedback;怎么认见后端
+ *  path2_web/annotation/asked_feedback.py)。 */
+export interface ChangedAsked { pattern: string; question: string; asked: number; items: ChangedFeedback[] }
+
 /** 对话里答过的题的键(questionKey):后端照账本对好(逐天题对他在对话里说过的那一天),页面不再判。 */
 export function chatAnsweredKeys(chat: readonly ChatAnswer[] | undefined): Set<string> {
   return new Set((chat ?? []).map(c => questionKey(c.pattern, c.question)))

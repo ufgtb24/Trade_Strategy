@@ -41,10 +41,12 @@ path2_web/annotation/questions.py 的模块说明里;这里只是外壳。
   · 逐天题(day)不在这里摆:用 days.py ask(材料照标注备齐,不带推荐)。
   · --rank:要紧程度,1 最要紧(缺省 1);--round:哪一轮摆的(round 文件名去掉 .json;
     缺省是开着的那一轮),两轮之间摆的不带。
-- open:列这个 pattern 还没答的题(页面上摆着的就是它们),按页面上的先后。
+- open:列这个 pattern 还没答的题(页面上摆着的就是它们),按页面上的先后。问到的反馈在摆题之后改过的,下面写改前改后,
+  末尾写怎么定还问不问。
 - answers:列这个 pattern 已答的题与现在的作答:是 / 不是(这一天 / 这一族 / 拖成的一段、别的毛病)、选了哪个选项
   (连同选项原文)、起草题的好 / 不好、逐天题的还带 / 不带、不问了、先放着,附的话,时刻(到秒)与机器名。答「不是」的那条在页面侧栏里是一条反馈,他可能
-  改过,这里读的是现在的样子。他在页面上改过答案的(答过的题随时能改),下面另起一行写先前答的是什么、什么时候答的。
+  改过,这里读的是现在的样子。他在页面上改过答案的(答过的题随时能改),下面另起一行写先前答的是什么、什么时候答的;
+  答之前他已改过题问到的反馈的,也另起一行写。
 - --json:打印成 JSON(open 是题的数组;answers 是 [{question: 题, answer: 作答, earlier?: 先前答的几次}])。
 - 试跑用:--rounds-dir(轮次目录,缺省是本仓库的 outputs/annotation_rounds,与页面后端同一份)、--annotation-dir
   (标注目录,缺省是配置里的;读回回答读它)。
@@ -248,6 +250,17 @@ def _place_draft(a, cfg: dict, rounds: Path, Q) -> int:
     return 0
 
 
+def _stale_help(pattern: str, stale: dict) -> str:
+    """还没答、问到的反馈他改过的题怎么办(页面上告诉过他:说不通了就点 drop 或放着)。"""
+    return (f"上面 {len(stale)} 道（{'、'.join(stale)}）问到的反馈他改过，页面上已标给他看，告诉他题说不通了就点 drop 或放着。"
+            "开轮出题之前逐道照新话定还问不问，两轮之间不用动：\n"
+            "  - 意思没变：照旧摆着；\n"
+            "  - 意思变了：结束它，告诉他一句：uv run python .claude/skills/annotation-round/scripts/question_end.py "
+            f"superseded {pattern} <题号> --quote \"<他的新话>\" --said <他改的日子> --record <反馈编号>；"
+            "它还问到别的反馈、那几条没改的，另摆一道只问那几条；\n"
+            "  - 反馈删掉了：开轮那条消息里请他在这道题上点 drop。")
+
+
 def _hold(a, q: dict, Q) -> int:
     """不摆,把这道题写成稿交给事实核对(字段先核过,摆不下去的不写稿)。"""
     from path2_web.annotation import factcheck as FC
@@ -361,14 +374,22 @@ def main(argv=None) -> int:
         print(f"读不出 {a.pattern} 的账本（{e}）：只按页面上的作答算", file=sys.stderr)
         session = None
     answered = Q.current_answers(read_annotations(cfg), session, a.pattern, reading.questions)
+    from path2_web.annotation import asked_feedback as AF
+    from path2_web.annotation.store import feedback_versions
+    versions = feedback_versions(cfg)
     if a.cmd == "open":
         rows = Q.unanswered(reading.questions, answered)
         if a.json:
             print(json.dumps(rows, ensure_ascii=False, indent=1))
         else:
             print(f"{a.pattern} 还没答的题 {len(rows)} 道" + ("：" if rows else ""))
+            stale = {q["id"]: x for q in rows if (x := AF.changed(q, versions))}
             for q in rows:
                 print("  " + _show(q))
+                for x in stale.get(q["id"], ()):
+                    print(f"      反馈改过：{AF.describe(x)}")
+            if stale:
+                print(_stale_help(a.pattern, stale))
     else:
         rows = [(q, answered[(q["pattern"], q["id"])]) for q in reading.questions
                 if (q["pattern"], q["id"]) in answered]
@@ -382,6 +403,10 @@ def main(argv=None) -> int:
             print(f"{a.pattern} 已答的题 {len(rows)} 道" + ("：" if rows else ""))
             for q, x in rows:
                 print("  " + _show_answer(q, x, was.get((q["pattern"], q["id"]), ())))
+                for y in AF.changed(q, versions, until=x.at) if x.at else ():
+                    print(f"      答之前他已改过这条反馈：{AF.describe(y)}：这条照他的新话办，"
+                          + ("点「不问了」只当这道题作废，没改的那几条还要问的另摆一道" if x.value == "drop"
+                             else "他是看着改前改后答的：意思没变，回答照用；意思变了，回答只用在没改的那几条上"))
     for p in reading.problems:
         print(f"读不出：{p}", file=sys.stderr)
     return 0

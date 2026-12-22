@@ -11,6 +11,7 @@
 """
 from __future__ import annotations
 
+import datetime as dt
 import json
 import re
 
@@ -767,7 +768,8 @@ def test_questions_route_projects_question_files(snapshot, adir, tmp_path):
     rounds = tmp_path / "rounds"
     cfg = {**data_cfg(snapshot), "annotation_dir": str(adir), "machine": "pc", "rounds_dir": str(rounds)}
     client = TestClient(create_app(config_override=cfg, outputs_root=str(tmp_path / "outputs")))
-    assert client.get("/questions").json() == {"questions": [], "chat_answers": [], "problems": [], "problems_bi": []}
+    assert client.get("/questions").json() == {"questions": [], "chat_answers": [], "changed_feedback": [], "problems": [],
+                                               "problems_bi": []}
     b = placed(rounds, "p", {"symbol": "AAA", "date": "2025-12-03", "unannotated": True, "rank": 2}, machine="pc")
     a = placed(rounds, "p", {"symbol": "AAA", "date": "2025-12-04", "unannotated": False, "about": "放量够不够"},
                 machine="pc")
@@ -779,6 +781,31 @@ def test_questions_route_projects_question_files(snapshot, adir, tmp_path):
     assert zh == pair["zh"] and zh.startswith("p/questions/2026-12-14-q-pc-9.json：读不出")
     assert pair["en"].startswith("p/questions/2026-12-14-q-pc-9.json: 读不出")
     assert sorted(p.name for p in (rounds / "p" / "questions").iterdir()) == before
+
+
+def test_questions_route_lists_changed_feedback(snapshot, adir, tmp_path):
+    """GET /questions 另带 changed_feedback:摆出来以后,问到的反馈被他改过的题,改前改后各是什么;标注读不出时为空、题照列。"""
+    rounds = tmp_path / "rounds"
+    cfg = {**data_cfg(snapshot), "annotation_dir": str(adir), "machine": "pc", "rounds_dir": str(rounds)}
+    client = TestClient(create_app(config_override=cfg, outputs_root=str(tmp_path / "outputs")))
+    fb = {"id": "f-pc-1", "symbol": "AAA", "pattern": "p", "app_id": "a", "app_ver": "v", "start": "2025-12-03",
+          "end": "2025-12-03", "target": "point", "source": "picked", "note": "放量不够大",
+          "reference": {"node": "bo", "spans": [["2025-12-01", "2025-12-02"]]}}
+    write = lambda base, year, **kw: store.append_batch(   # noqa: E731
+        cfg, [{"kind": "feedback", "id": "f-pc-1", "base": base, "value": {**fb, **kw}}],
+        now=dt.datetime(year, 1, 1, tzinfo=dt.timezone.utc))
+    write(None, 2026)
+    q = placed(rounds, "p", {"symbol": "AAA", "date": "2025-12-03", "unannotated": False, "about": "放量不够大"}, machine="pc")
+    placed(rounds, "p", {"symbol": "AAA", "date": "2025-12-04", "unannotated": False, "about": "别的毛病"}, machine="pc")
+    assert client.get("/questions").json()["changed_feedback"] == []
+    write(store.read_annotations(cfg)["revs"]["feedback"]["f-pc-1"], 2099, note="平台超涨")
+    x, = client.get("/questions").json()["changed_feedback"]
+    side = lambda body: {"start": "2025-12-03", "end": "2025-12-03", "lines": [{"body": body}]}   # noqa: E731
+    assert (x["pattern"], x["question"], x["asked"]) == ("p", q["id"], 1) and [(i["was"], i["now"]) for i in x["items"]] == [
+        (side("放量不够大"), side("平台超涨"))]
+    (adir / "pc-20991231T000000.000Z-99.json").write_text("{", encoding="utf-8")
+    body = client.get("/questions").json()
+    assert body["changed_feedback"] == [] and len(body["questions"]) == 2
 
 
 def test_questions_route_lists_answers_said_in_chat(snapshot, adir, tmp_path, mapping_file):

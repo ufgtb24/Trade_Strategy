@@ -2,14 +2,15 @@
  * 答题那一块的 store(src/stores/questions.ts)里答过的题:点开就是存着的答案;点别的选项当场原地改那条记录(编号不变、只有
  * 一条);undo 退回改之前;附的话要 save 才存;第一次答的照旧关上那一格、undo 又摆回来;对话里答的在页面上改成页面记录;
  * 没存成的退回存着的答案;写进定义的起草题不让改;改答案不换位置;「不是」的反馈在侧栏里写过的,改成别的要 save 才存;
- * 逐天题的答案是在反馈面板上改判的,只能在还算 / 不算之间改。后端换成内存里的假实现(同 stores.feedback-deny-add.spec.ts)。
+ * 逐天题的答案是在反馈面板上改判的,只能在还算 / 不算之间改。问到的反馈改过的:他改了反馈、存好就重取一次题,当场标得出;
+ * 只存别的(答题、画框)不重取。后端换成内存里的假实现(同 stores.feedback-deny-add.spec.ts)。
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { setActivePinia, createPinia } from 'pinia'
 import type { AnnOp, AnnRead } from '../src/annotate/model'
 import type { ChoiceQuestion, DraftQuestion } from '../src/annotate/questions'
 
-const fake = vi.hoisted(() => ({ read: null as any, batches: [] as any[], n: 0, questions: [] as any[], chat: [] as any[], refuse: false }))
+const fake = vi.hoisted(() => ({ read: null as any, batches: [] as any[], n: 0, questions: [] as any[], chat: [] as any[], changed: [] as any[], fetched: 0, refuse: false }))
 
 vi.mock('../src/api', async (orig) => {
   const m: Record<string, any> = await orig()
@@ -19,7 +20,10 @@ vi.mock('../src/api', async (orig) => {
   return {
     ...out,
     getAnnotations: async () => structuredClone(fake.read),
-    getQuestions: async () => structuredClone({ questions: fake.questions, chat_answers: fake.chat, problems: [], problems_bi: [] }),
+    getQuestions: async () => {
+      fake.fetched += 1
+      return structuredClone({ questions: fake.questions, chat_answers: fake.chat, changed_feedback: fake.changed, problems: [], problems_bi: [] })
+    },
     postAnnotationBatch: async (ops: AnnOp[]) => {
       if (fake.refuse) throw new Error('refused')
       fake.batches.push(structuredClone(ops))
@@ -63,7 +67,7 @@ const rev = (hh: number) => `pc-20261219T${hh}0000.000Z-1#0`
 
 beforeEach(() => {
   setActivePinia(createPinia())
-  Object.assign(fake, { batches: [], n: 0, refuse: false })
+  Object.assign(fake, { batches: [], n: 0, changed: [], fetched: 0, refuse: false })
 })
 
 describe('答过的题', () => {
@@ -175,5 +179,31 @@ describe('答过的题', () => {
     qs.choose('upheld')
     await ann.flushed()
     expect(replies()).toEqual([{ ...verdict, question: 'q-pc-8', value: 'upheld' }])
+  })
+})
+
+describe('问到的反馈改过', () => {
+  const fb = { id: 'f-pc-1', pattern: P, app_id: 'new_step', app_ver: 'v', start: '2024-01-02', end: '2024-01-02', target: 'point',
+               source: 'picked', note: '旧话' }
+  const side = (body: string) => ({ start: '2024-01-02', end: '2024-01-02', lines: [{ body }] })
+  const item = { feedback: 'f-pc-1', symbol: 'AAA', at: '2026-12-20T00:00:00Z', was: side('旧话'), now: null }
+
+  it('删了反馈、存好 → 重取一次,那道题标得出;别的题没有;选选项(不动反馈)不重取', async () => {
+    const { ann, qs } = await setup({ charts: [{ symbol: 'AAA', boxes: [], samples: [], feedback: [fb] }],
+                                      revs: { feedback: { 'f-pc-1': rev(10) } } as any })
+    expect(fake.fetched).toBe(1)
+    expect(qs.changedOf(qs.shown[0])).toBeNull()
+    await qs.select(qs.shown[1])
+    qs.chooseOption('a')
+    qs.save()
+    await ann.flushed()
+    expect(fake.batches).toHaveLength(1)
+    expect(fake.fetched).toBe(1)
+    fake.changed = [{ pattern: P, question: 'q-pc-1', items: [item], asked: 1 }]
+    ann.deleteFeedback('f-pc-1')
+    await ann.flushed()
+    await vi.waitFor(() => expect(qs.changedOf(qs.shown[0])?.items).toEqual([item]))
+    expect(fake.fetched).toBe(2)
+    expect(qs.changedOf(qs.shown[1])).toBeNull()
   })
 })

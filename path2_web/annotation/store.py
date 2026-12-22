@@ -585,6 +585,18 @@ def answer_writes(cfg: dict) -> dict:
     return out
 
 
+def feedback_versions(cfg: dict) -> dict:
+    """每条反馈先后写成过什么:{编号: [(批次时间戳, 值), …]},按重放先后,删掉的那次值为 None;值的形状同批次文件(带 symbol)。
+    只读,不写任何文件。"""
+    batches, _ = _load_batches(annotation_dir(cfg))
+    out: dict = {}
+    for b in batches:
+        for op in b.ops:
+            if op["kind"] == "feedback":
+                out.setdefault(op["id"], []).append((b.ts, op["value"]))
+    return out
+
+
 def _machines(batches: list[_Batch]) -> dict:
     """{机器名: {"through": n}}:n 是这台机器的批次序号从 1 起连续到齐的最大值(缺 1 号时为 0),按机器名排。
 

@@ -3,7 +3,8 @@
  * 题的形状、排法、作答存成什么是 annotate/questions.ts 的纯函数。
  *
  * - 题:GET /questions(会话侧脚本写进轮次目录的全部题,后端只读投影)。页面打开时取一次,窗口重新拿到焦点时再取
- *   (同 stores/appLink.ts 重读 mapping 的时机:会话摆完题,切回浏览器就看得到)。只在页面内存里,不写浏览器存储。
+ *   (同 stores/appLink.ts 重读 mapping 的时机:会话摆完题,切回浏览器就看得到)。他改了、删了反馈存好以后也取一次:题问到的
+ *   反馈后来改过的(changedOf)由后端比,要当场标出来。只在页面内存里,不写浏览器存储。
  * - 摆着的题(shown):还没有作答的,按 rank、摆题时刻、题号排;跨轮常驻:题只要没答就一直在,换一轮、刷新都在。
  *   作答取当前显示的标注(含还没存完的),答完立刻不再摆;撤回、另一台机器的作答同步来了,照标注重算。
  * - 开着的题(current):点一行就开它——贴着图的题落到它那张图上(compare、当前 pattern 换成题的 pattern、当前日竖线
@@ -28,7 +29,8 @@ import type { OptionKey } from '../annotate/model'
 import {
   FIRST_SCREEN, UNSAVED_AT, answerProblems, askedFeedback, buyRanges, chartOf, chatAnsweredKeys, draftOf, isDay, isReplyChoice, isRevised,
   isWritten, losesWords, openQuestions, questionKey, replyOf, revisedFeedback, revisionProblems, sameAnswer, savedAnswers,
-  type AnswerDraft, type AnswerProblem, type AnswerRecord, type BuyRanges, type ChatAnswer, type Question, type QuestionChoice,
+  type AnswerDraft, type AnswerProblem, type AnswerRecord, type BuyRanges, type ChangedAsked, type ChatAnswer,
+  type Question, type QuestionChoice,
   type QuestionScope, type SavedAnswer,
 } from '../annotate/questions'
 import { useAnnotationStore } from './annotation'
@@ -55,6 +57,7 @@ export const useQuestionsStore = defineStore('questions', () => {
   const all = shallowRef<Question[]>([])
   const chat = shallowRef<ChatAnswer[]>([])
   const chatAnswered = computed(() => chatAnsweredKeys(chat.value))
+  const changedAsked = shallowRef<ChangedAsked[]>([])
   const fileProblems = shallowRef<Bi[]>([])
   const status = ref<QuestionsStatus>('idle')
   const unfolded = ref(false)
@@ -74,6 +77,7 @@ export const useQuestionsStore = defineStore('questions', () => {
       if (mine !== request) return
       all.value = r.questions
       chat.value = r.chat_answers ?? []
+      changedAsked.value = r.changed_feedback ?? []
       fileProblems.value = r.problems_bi
       status.value = 'ready'
     } catch {
@@ -83,6 +87,9 @@ export const useQuestionsStore = defineStore('questions', () => {
   function onFocus() { void refresh() }
   window.addEventListener('focus', onFocus)
   onScopeDispose(() => window.removeEventListener('focus', onFocus))
+
+  // 他改了、删了反馈并且存好了:重取一次,问到它的题当场标出来
+  watch(() => JSON.stringify(ann.server?.revs?.feedback ?? null), (_now, was) => { if (was !== 'null') void refresh() })
 
   /** 还摆着的题(没作答的),排好。 */
   const shown = computed(() => openQuestions(all.value, ann.state, chatAnswered.value))
@@ -121,6 +128,9 @@ export const useQuestionsStore = defineStore('questions', () => {
   watch(saved, (now, was) => {
     if (was ? !isRevised(draft.value, was) : draft.value.choice === null && !draft.value.note) draft.value = now ? draftOf(now) : blank()
   }, { flush: 'sync' })
+  /** 题 q 问到的反馈里,摆题以后他改过、删过的(没有为 null)。 */
+  const changedOf = (q: Question): ChangedAsked | null =>
+    changedAsked.value.find(x => x.pattern === q.pattern && x.question === q.id) ?? null
   /** q 是不是开着的那一道。 */
   const isCurrent = (q: Question): boolean => current.value !== null && keyOf(q) === currentKey.value
 
@@ -217,7 +227,7 @@ export const useQuestionsStore = defineStore('questions', () => {
 
   return {
     all, fileProblems, status, isCurrent, unfolded, shown, visible, folded, current, draft, landProblem, lastAnswer, ranges, problems,
-    answered, answeredOpen, saved, revised, unsaved, written, dayElsewhere, loses,
+    answered, answeredOpen, saved, revised, unsaved, written, dayElsewhere, loses, changedOf,
     refresh, select, openAnswered, toggleAnswered, choose, chooseOption, setScope, setNote, save, undo, ackLast,
   }
 })

@@ -11,12 +11,29 @@
       </template>
       <PatternNames :patterns="[q.pattern]" />
       <span class="key" data-testid="question-type" :title="tipText(TYPE_TIP[q.type])">{{ q.type }}</span>
+      <span v-if="edited.length" class="key need" data-testid="question-feedback-changed" :title="tipText(CHANGED_TIP)">feedback_changed{{ changedShare }}</span>
       <span v-if="'topic' in q && !isCurrent(q)" class="ann-biz clip" data-testid="question-head-topic">{{ q.topic }}</span>
       <span v-if="saved && !isCurrent(q)" :class="['picked', 'clip', { key: !optionSaid }]" data-testid="question-head-answer"
             :title="tipText(HEAD_ANSWER_TIP)">{{ optionSaid ?? saved.choice }}</span>
     </div>
 
     <div v-if="isCurrent(q)" class="card" data-testid="question-card">
+      <div v-for="x in edited" :key="x.feedback" class="edited" data-testid="changed-feedback" :title="tipText(CHANGED_TIP)">
+        <div v-for="side in (['was', 'now'] as const)" :key="side" class="kv">
+          <span class="key" :title="tipText(side === 'was' ? CHANGED_OLD_TIP : CHANGED_NEW_TIP)">{{ side === 'was' ? 'old' : 'new' }}</span>
+          <div v-if="x[side]" :class="{ fresh: side === 'now' }" :data-testid="`changed-${side}`">
+            <span v-if="side === 'was'" class="chip">{{ x.symbol }}</span> <span class="num">{{ spanOf(x[side]!.start, x[side]!.end) }}</span>
+            <div v-for="(ln, i) in x[side]!.lines" :key="i" class="line">
+              <span class="ann-biz say">{{ ln.body }}</span>
+              <template v-if="hangsDiffer(x)">
+                <span class="key" :title="tipText(NODES_TIP)">nodes {{ ln.nodes?.join(', ') ?? 'null' }}</span>
+                <span v-if="ln.stretch" class="key" :title="tipText(STRETCH_TIP)">stretch <span class="num">{{ stretchOf(ln.stretch) }}</span></span>
+              </template>
+            </div>
+          </div>
+          <span v-else class="ann-nil" :data-testid="`changed-${side}`">null</span>
+        </div>
+      </div>
       <template v-if="isChoice(q)">
         <div class="kv">
           <span class="key" :title="tipText(TOPIC_TIP)">topic</span>
@@ -101,7 +118,7 @@
           <span class="ann-biz say" data-testid="day-line-body">{{ ln.body }}</span>
           <span v-if="ln.nodes?.length" class="key" data-testid="day-line-nodes" :title="tipText(NODES_TIP)">nodes {{ ln.nodes.join(', ') }}</span>
           <span v-if="ln.stretch" class="key" data-testid="day-line-stretch" :title="tipText(STRETCH_TIP)">stretch
-            <span class="num">{{ ln.stretch.to_day ? `${ln.stretch.start} …` : spanOf(ln.stretch.start, ln.stretch.end ?? ln.stretch.start) }}</span></span>
+            <span class="num">{{ stretchOf(ln.stretch) }}</span></span>
         </div>
         <div v-for="w in q.features ?? []" :key="w.id" class="kv" data-testid="day-feature">
           <span class="chip" :title="tipText(FEATURE_TIP)">{{ w.name }}</span>
@@ -190,6 +207,7 @@
  * annotate/questions.ts)。
  * - 行头:题号(点一下复制,components/QuestionId.vue)、股票、题问的那天(不带图的没有这两样)、pattern、题型,选择题再跟一句
  *   关于哪件事(题开着时这句只在答题那一格里显示整句,行头不重复);答过的题另跟他答的(选项原文或答法);
+ * - 摆出来以后他改过、删过题问到的反馈的:行头标 feedback_changed(问到不止一条的带改了几条),答题那一格最上面写改前(old)、改后(new);答过的题不标;
  * - 点行头:贴着图的落到那张图(compare、当前日竖线停在那天),行下面摆开答题的那一格。
  *   · 该不该买:题干、题问的毛病(about)、答法(yes / no,带了 about 再加 other;推荐的排第一、标 rec,没标过的买点
  *     不标)、drop / later;no、other 再点 point(这一天)/ family(这一族),缺省都不点;
@@ -214,7 +232,8 @@ import { computed, toRef } from 'vue'
 import { counted, mentions } from '../annotate/mentions'
 import {
   DAY_CHOICES, DRAFT_CHOICES, addedSegs, chartOf, choiceOrder, draftRows, isChoice, isDay, isDraft, optionOrder, optionText,
-  shownRecommendation, type AnswerProblem, type DraftPart, type Question, type QuestionChoice, type SavedAnswer,
+  shownRecommendation, type AnswerProblem, type AskedSide, type ChangedFeedback, type DayLine, type DraftPart, type Question,
+  type QuestionChoice, type SavedAnswer,
 } from '../annotate/questions'
 import { useAnnotationStore } from '../stores/annotation'
 import { useQuestionsStore } from '../stores/questions'
@@ -280,6 +299,29 @@ const FEATURE_TIP = bi('a 特征 your words refer to; its 定义 as it was when 
                        '你原话引用到的特征；后面是摆题时它的定义原文')
 /** 两头的日期写成一段(同一天只写一个)。 */
 const spanOf = (a: string, b: string) => (a === b ? a : `${a} … ${b}`)
+/** 现象时段写成一段:标到买点当天的结尾留空。 */
+const stretchOf = (s: NonNullable<DayLine['stretch']>) => (s.to_day ? `${s.start} …` : spanOf(s.start, s.end ?? s.start))
+const CHANGED_TIP = bi('feedback_changed: after this question was put here you changed a feedback it asks about: old is what it was then, new is '
+                       + 'what it is now, null means you deleted it. If the question still makes sense, answer as usual; if not, click drop or just '
+                       + 'leave it: next round annotation-round goes by your new words, and asks separately about any unchanged feedback it still '
+                       + 'needs to ask about. 1/2: it asks about 2 feedback, 1 of them changed',
+                       'feedback_changed：这道题摆出来以后，你改过它问到的 feedback：old 是摆题时的，new 是现在的，null 是你删掉了。题还说得通，'
+                       + '照答；说不通了，点 drop，或放着不管：下一轮 annotation-round 照你的新话办，没改的那几条还要问的，会另外问。'
+                       + '1/2：问到 2 条，改了 1 条')
+const CHANGED_OLD_TIP = bi('old: this feedback as it was when the question was put here', 'old：摆这道题时，这条 feedback 的日期和原话')
+const CHANGED_NEW_TIP = bi('new: this feedback as it is now; null: you deleted it', 'new：这条 feedback 现在的日期和原话；null：你删掉了')
+/** 问到的反馈改过的(答过的题不标:那时怎么答的已经定了)。 */
+const edited = computed(() => (props.saved ? [] : qs.changedOf(q.value)?.items ?? []))
+/** 问到不止一条时写改了几条(「 1/2」)。 */
+const changedShare = computed(() => {
+  const n = qs.changedOf(q.value)?.asked ?? 0
+  return n > 1 ? ` ${edited.value.length}/${n}` : ''
+})
+/** 改的是挂的 node 或现象时段(两版不一样)才把它们写出来。 */
+const hangsDiffer = (x: ChangedFeedback): boolean => {
+  const of = (s: AskedSide) => JSON.stringify(s.lines.map(ln => [ln.nodes ?? [], ln.stretch ?? null]))
+  return !!x.now && of(x.was) !== of(x.now)
+}
 const DRAFT_PATTERN_TIP = bi('pattern: this change goes into the 定义 of this pattern', 'pattern：这一处改的是这个 pattern 的定义')
 const DRAFT_FEATURE_TIP = bi('feature: this change goes into the 定义 of this 特征', 'feature：这一处改的是这个特征的定义')
 const DRAFT_NEW_TIP = bi('new_feature: this 特征 does not exist yet; approving creates it under a name you said',
@@ -436,6 +478,8 @@ const refs = computed<string[]>(() => {
 .piece { display: flex; flex-direction: column; gap: 2px; padding-left: 8px; }
 .at { align-self: flex-start; }
 .fresh { padding-left: 6px; border-left: 3px solid var(--ink); }   /* 新句和不动的字挨着排,靠这道黑线分开 */
+/* 问到的反馈改过:旧话新话框在一起,和下面的题面分开 */
+.edited { display: flex; flex-direction: column; gap: 3px; padding: 4px 6px; border: 1px solid var(--line-strong); border-radius: 3px; }
 .added { text-decoration: underline; text-decoration-style: double; text-underline-offset: 3px; }
 /* 行头里的业务字只露一截,整句在答题那一格里 */
 .clip { max-width: 16em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

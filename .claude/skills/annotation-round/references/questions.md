@@ -1,6 +1,6 @@
 # 题与回答
 
-第 2 步摆题、第 4 步读回与交还前读。题摆在页面左栏的 `questions` 页（答题那一块），他点开一道就落到那张图上、当前日竖线停在题问的那天，就地点答、可附一句。题和回答存在哪、长什么样，见 `path2_web/annotation/questions.py` 的模块说明；你只经下面的命令读写，不手写轮次目录里的题文件、不碰标注里的回答（红线 4、9）。
+第 2 步摆题、第 4 步读回与交还前读。题摆在页面左栏的 `questions` 页（答题那一块），他点开一道就落到那张图上、当前日竖线停在题问的那天，就地点答、可附一句。题和回答存在哪、长什么样，见 `path2_web/annotation/questions.py` 的模块说明；你只经下面的命令读写（红线 4、9）。
 
 ```bash
 P=.claude/skills/annotation-round/scripts/questions.py
@@ -58,7 +58,7 @@ uv run python $P answers <P>       # 已答的题与现在的作答
 - **题怎么结束**：你不凭自己的判断关题，也不替他点答。
   - 他答了（是 / 不是 / 选了一个选项），或在对话里答了（照 ledger.md 记成 `answer <题号>`）；
   - 他说「不问了」「先放着」，先放着的进待办；
-  - 他后来的话盖掉了这道题问的那句（判法见 [sentence-landing.md](sentence-landing.md) 第 3、5 节）：写一条结束记录，原话要逐字找得到才写得进——这次对话里说的给对话记录，页面上写的给那条记录；写成后一句话告诉他「这题问的是你 X 那天说的 Y，已被你今天的话盖掉，不再问」：
+  - 他后来的话盖掉了这道题问的那句，在页面上改了题问到的反馈也算（判法见 [sentence-landing.md](sentence-landing.md) 第 3、5 节）：写一条结束记录，原话要逐字找得到才写得进——这次对话里说的给对话记录，页面上写的给那条记录；写成后一句话告诉他「这题问的是你 X 那天说的 Y，已被你今天的话盖掉，不再问」：
 
     ```bash
     uv run python .claude/skills/annotation-round/scripts/question_end.py superseded <P> <题号> --quote "<他的原话>" --said <他说的日子> (--transcript <对话记录> | --record <记录编号>) [--round <R 去掉 .json>]
