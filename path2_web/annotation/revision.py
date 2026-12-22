@@ -341,7 +341,8 @@ def start_round(pattern: str, out_path, *, no_app: bool = False, cfg: Optional[d
     if m is not None:
         symbols |= {x["symbol"] for x in L.said_samples(m["session"], read, pattern)}
     # 还摆着的题贴着的股票也跑:交还时要比题举的图改之前、改之后买不买(path2_web/annotation/backlog.py)
-    symbols |= {q["symbol"] for q in annotation_questions.read(out.parent.parent, pattern).questions if "symbol" in q}
+    symbols |= {s for q in annotation_questions.read(out.parent.parent, pattern).questions
+                for s in annotation_questions.symbols_of(q)}
     if prev is not None:
         prev_state = read_annotations(cfg, as_of=prev["seen"])["state"]
         symbols |= _symbols(*_pattern_objects(prev_state, pattern)) | heads.cut_symbols(prev_state, pattern)

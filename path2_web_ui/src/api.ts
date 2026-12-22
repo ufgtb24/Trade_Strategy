@@ -5,7 +5,7 @@ import type {
   FeedbackStatusResp,
 } from './types'
 import type { AnnOp, AnnRead } from './annotate/model'
-import type { ChangedAsked, ChatAnswer, Question } from './annotate/questions'
+import type { ChatAnswer, OutdatedQuestion, Question } from './annotate/questions'
 import type { ProgressRead } from './annotate/progress'
 import type { Remark } from './annotate/remarks'
 import type { Bi } from './i18n/tipText'
@@ -67,7 +67,7 @@ export function getFeedbackStatus(pattern: string): Promise<FeedbackStatusResp> 
 }
 /** annotation-round 摆在轮次目录里的全部题(GET /questions,只读;格式见 annotate/questions.ts):problems 是读不出的文件,
  *  problems_bi 是同一条的悬停两版。 */
-export function getQuestions(): Promise<{ questions: Question[]; chat_answers: ChatAnswer[]; changed_feedback?: ChangedAsked[];
+export function getQuestions(): Promise<{ questions: Question[]; chat_answers: ChatAnswer[]; outdated?: OutdatedQuestion[];
                                          problems: string[]; problems_bi: Bi[] }> {
   return getJson('/questions')
 }

@@ -44,7 +44,7 @@ from path2_web.annotation import membership as annotation_membership
 from path2_web.annotation import match as annotation_match
 from path2_web.annotation.cut_check import check_cut
 from path2_web.annotation import store as annotation_store
-from path2_web.annotation import asked_feedback as annotation_asked_feedback
+from path2_web.annotation import question_refs as annotation_question_refs
 from path2_web.annotation import questions as annotation_questions
 from path2_web.annotation import remarks as annotation_remarks
 from path2_web.annotation import round_step as annotation_round_step
@@ -906,16 +906,17 @@ def build_router(*, registry, config_path, get_config, set_config,
     @router.get("/questions")
     def questions_read():
         """annotation-round 摆在轮次目录里的全部题(path2_web/annotation/questions.py,只读投影;题只经会话侧脚本写):
-        {questions: [题…], chat_answers: [对话里答过的…], changed_feedback: [问到的反馈后来改过的…], problems: [读不出的
+        {questions: [题…], chat_answers: [对话里答过的…], outdated: [引的标注后来改过的…], problems: [读不出的
         文件「位置：原因」…], problems_bi: [同一条的悬停两版…]}。questions 按 pattern、rank、摆题时刻、题号排,这里不筛;
         答没答由页面判:标注里的作答(同
         questions.answers),加上 chat_answers。chat_answers 是会话在对话里替他记下作答的题(写在账本里、不在标注里):
         [{pattern, question, value, at?, option?, scope?, other?, note?}](后几样是他答的什么,questions.said_in_chat,
         页面上翻看答过的题用),照 ledger.question_answers 只看账本那一边(answer <题号>;逐天题另认他在对话里对那一天
         说的 days <反馈编号> <日期>);账本从写了这个 pattern 的 app 的 mapping 会话段读(两种格式都行),读不了的只按标注。
-        changed_feedback 是摆出来以后他改过、删过题问到的反馈的题:[{pattern, question, asked: 问到几条, items:
-        [{feedback, symbol, at, was, now}]}],was / now 是 {start, end, lines},删掉的 now 为 null(path2_web/annotation/
-        asked_feedback.py;答过的题也在内,标不标由页面定);标注读不出时为空。
+        outdated 是引的标注(反馈、样本)他后来改过、删过的题:[{pattern, question, gone, items: 题引的几条}],一条是
+        {role, symbol, start, end, outdated, ref?, was?, now?}(was / now 是 {start, end, judgment?, lines},删掉的 now 为
+        null),分了条的题先后同题里的 items;gone 为真的要他判的全过时了,页面没答就不摆(path2_web/annotation/
+        question_refs.py 的 look;答过的题也在内);标注读不出时为空。
         problems_bi 里原因是逐字段的形状原话,两版原样(同保存被拒里的形状校验原话,path2_web/tip_text.py),只有分隔
         换成各自那种语言的;外面那层说明由页面加。轮次目录取配置的 rounds_dir,不存在就是一道也没有。"""
         r = annotation_questions.read(rounds_dir(get_config()))
@@ -930,13 +931,13 @@ def build_router(*, registry, config_path, get_config, set_config,
                 chat += [{"pattern": pat, "question": qid,
                           **annotation_questions.said_in_chat(by_id[qid], said[(pat, qid)])} for pat, qid in sorted(said)]
         try:
-            history = annotation_store.feedback_history(get_config())
+            history = annotation_store.record_history(get_config())
         except (OSError, ValueError):            # 标注读不出由 GET /annotations 报
-            history = {"versions": {}, "renames": []}
-        changed = [{"pattern": q["pattern"], "question": q["id"], "asked": len(annotation_asked_feedback.asked(q, history)),
-                    "items": items} for q in r.questions
-                   if (items := annotation_asked_feedback.changed(q, history))]
-        return {"questions": r.questions, "chat_answers": chat, "changed_feedback": changed, "problems": r.problems,
+            history = {"records": {}, "cuts": {}, "renames": []}
+        looks = [(q, annotation_question_refs.look(q, history)) for q in r.questions]
+        outdated = [{"pattern": q["pattern"], "question": q["id"], **seen} for q, seen in looks
+                    if any(x["outdated"] for x in seen["items"])]
+        return {"questions": r.questions, "chat_answers": chat, "outdated": outdated, "problems": r.problems,
                 "problems_bi": [bi(f"{where}: {why}", f"{where}：{why}") for where, why in r.unreadable]}
 
     @router.get("/remarks")

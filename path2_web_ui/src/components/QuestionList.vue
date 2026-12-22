@@ -27,6 +27,14 @@
     <span v-if="qs.fileProblems.length" class="status" data-testid="questions-unreadable"
           :title="tipText(biJoin([UNREADABLE_TIP, biJoin(qs.fileProblems, '\n')]))">unreadable {{ qs.fileProblems.length }}</span>
 
+    <template v-if="qs.withdrawn.length">
+      <button type="button" class="more" data-testid="withdrawn-toggle" :data-open="String(qs.withdrawnOpen)"
+              :title="tipText(WITHDRAWN_TIP)" @click="qs.toggleWithdrawn()">{{ qs.withdrawnOpen ? '▾' : '▸' }} outdated {{ qs.withdrawn.length }}</button>
+      <div v-if="qs.withdrawnOpen" data-testid="withdrawn-list">
+        <QuestionRow v-for="q in qs.withdrawn" :key="`${q.pattern}/${q.id}`" :question="q" />
+      </div>
+    </template>
+
     <template v-if="qs.answered.length">
       <button type="button" class="more" data-testid="answered-toggle" :data-open="String(qs.answeredOpen)"
               :title="tipText(ANSWERED_TIP)" @click="qs.toggleAnswered()">{{ qs.answeredOpen ? '▾' : '▸' }} answered {{ qs.answered.length }}</button>
@@ -60,6 +68,7 @@
  * components/QuestionRow.vue)。
  * - 还摆着的题一行一道,按要紧排,前几道摆开、其余折在 more 后面(D3);
  * - 刚答完那道在顶上一行 answered … undo 可撤回,点这一行就在下面答过的题里打开它;
+ * - 要他判的几条他后来全改了的题收在 outdated N 后面(缺省收起):不用答,下一轮定格时会话那边正式结束它;
  * - 答过的题收在 answered N 后面(缺省收起,各轮的都在,后答的在前):点开看他答的,点别的答法就改;
  * - annotation-round 改版时贴在页面上的说明(components/RemarkItem.vue):贴在还摆着的题旁的,画在那道题下面;其余的在题
  *   下面的 remarks 一览(新写的在前),每条带它贴着的那张图与贴在哪,贴在答过的题旁的另带题干与他的作答;读错了点 wrong。
@@ -104,6 +113,11 @@ const NEXT_ROUND_TIP = bi('next_round: places not handled in this round; they ar
                           'next_round：这一轮没处理的几处，下一轮处理')
 const REMARKS_UNREADABLE_TIP = bi('unreadable: remark files this page cannot read (written by newer code on another machine, or broken); they are left out:\n',
                                   'unreadable：这个页面读不出的说明文件（另一台机器的新代码写的，或写坏了），没贴出来：\n')
+const WITHDRAWN_TIP = bi('outdated: you changed every feedback or sample these questions ask about, so there is nothing to answer here; '
+                         + 'annotation-round goes by what they say now and closes the questions when the next round starts. '
+                         + 'Change one back and its question returns',
+                         'outdated：这些题问的 feedback 或 sample 你后来全改过了，不用答；annotation-round 照你改后的办，下一轮开始时结束它们。'
+                         + '改回原样，题就回来')
 const ANSWERED_TIP = bi('answered: the questions you answered, in every round, newest first; open one to see your answer, click another to change it',
                         'answered：你答过的题，各轮的都在，后答的在前；点开一道看你答的，点别的答法就改')
 

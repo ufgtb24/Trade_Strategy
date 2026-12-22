@@ -1,11 +1,13 @@
 /**
- * 一道题(components/QuestionRow.vue)里「问到的反馈改过」那一块:行头标 feedback_changed,问到不止一条的写改了几条;开着时最上面写 old、new 两版的日期与
- * 原话,删掉的 new 是 null;挂的 node、现象时段变了才写出来;没改过的、答过的题都不标。
+ * 一道题(components/QuestionRow.vue)里题引的几条(components/QuestionItem.vue)与过时:分了条的题一条一条列(股票与日子能点、
+ * 原话、只属于这一条的一句,样本带正负,拿来比的标 compare);他后来改过、删过的那条划掉,点 outdated 看现在的样子(删掉的是
+ * null;挂的 node、拨过的头尾变了才写);行头标过时几条(只数要他判的;答过的题不标);贴着的图过时了落到第一条有效的;没分条
+ * 的旧题只列过时的,题干里指到它的日期也划掉。
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import type { AskedSide, ChangedFeedback, ChoiceQuestion, SavedAnswer } from '../../src/annotate/questions'
+import type { ChoiceQuestion, ItemState, RefSide, SavedAnswer } from '../../src/annotate/questions'
 
 vi.mock('../../src/api', async (orig) => {
   const m: Record<string, any> = await orig()
@@ -16,49 +18,78 @@ vi.mock('../../src/api', async (orig) => {
 import QuestionRow from '../../src/components/QuestionRow.vue'
 import { useQuestionsStore } from '../../src/stores/questions'
 
+const side = (start: string, body: string, extra = {}): RefSide => ({ start, end: '2023-03-15', lines: [{ body, ...extra }] })
+const CBUS: ItemState = { role: 'asked', symbol: 'CBUS', start: '2023-01-20', end: '2023-03-15', ref: 'f-pc-114', quote: '一直很大',
+                          text: '改过之后还买 17 天', was: side('2023-01-20', '一直很大', { nodes: ['new_plat'] }), outdated: false }
+const CYPH: ItemState = { role: 'asked', symbol: 'CYPH', start: '2025-10-14', end: '2025-10-14', ref: 'f-pc-110', quote: '下跌还没稳定',
+                          was: { start: '2025-10-14', end: '2025-10-14', lines: [{ body: '下跌还没稳定' }] }, outdated: false }
+const KULR: ItemState = { role: 'compare', symbol: 'KULR', start: '2024-04-01', end: '2024-04-01', ref: 's-pc-7',
+                          was: { start: '2024-04-01', end: '2024-04-01', judgment: 'pos', lines: [] }, outdated: false }
+const old = (x: ItemState, now: RefSide | null): ItemState => ({ ...x, outdated: true, now })
 const Q: ChoiceQuestion = {
-  schema: 1, id: 'q-pc-55', pattern: 'new_step', type: 'escalation', created: '2026-12-16T03:41:51Z', machine: 'pc', rank: 2,
-  topic: '你标的「稳定」还在买', text: '差在哪？', options: ['甲', '乙'], recommendation: 'a' }
-const side = (start: string, body: string, extra = {}): AskedSide => ({ start, end: '2023-03-15', lines: [{ body, ...extra }] })
-const item = (was: AskedSide, now: AskedSide | null): ChangedFeedback => ({ feedback: 'f-pc-114', symbol: 'CBUS', at: '', was, now })
+  schema: 2, id: 'q-pc-55', pattern: 'new_step', type: 'escalation', created: '2026-12-16T03:41:51Z', machine: 'pc', rank: 2,
+  topic: '你标的「稳定」还在买', text: '还有效的几处，和你的正样本差在哪？', options: ['甲', '乙'], recommendation: 'a',
+  symbol: 'CBUS', date: '2023-01-20', items: [CBUS, CYPH, KULR].map(({ outdated: _o, ...x }) => x) }
+const PLAIN: ChoiceQuestion = { ...Q, schema: 1, items: undefined, text: 'CBUS 2023-01-20～03-15 你写「一直很大」；CYPH 2025-10-14 你写「下跌还没稳定」。差在哪？' }
 const SAVED: SavedAnswer = { via: 'page', at: '2026-12-20T00:00:00Z', choice: 'option', option: 'a', scope: null, note: '', said: null,
                              records: [], ownNote: true }
 
 beforeEach(() => { setActivePinia(createPinia()) })
 
-async function row(items: ChangedFeedback[], saved: SavedAnswer | null = null, asked = 1) {
+async function row(items: ItemState[] | null, { q = Q, saved = null as SavedAnswer | null } = {}) {
   const qs = useQuestionsStore()
-  vi.spyOn(qs, 'changedOf').mockReturnValue(items.length ? { pattern: Q.pattern, question: Q.id, asked, items } : null)
-  qs.all = [Q]
-  await qs.select(Q)
-  const w = mount(QuestionRow, { props: { question: Q, saved } })
-  return { w, text: (id: string) => w.find(`[data-testid="${id}"]`).text().replace(/\s+/g, ' ') }
+  qs.all = [q]
+  vi.spyOn(qs, 'outdatedOf').mockReturnValue(items && { pattern: q.pattern, question: q.id, gone: false, items })
+  if (!qs.isCurrent(q)) void qs.select(q)                       // 落图在这里取不到,不等它
+  const w = mount(QuestionRow, { props: { question: q, saved } })
+  const text = (id: string, at = 0) => w.findAll(`[data-testid="${id}"]`)[at].text().replace(/\s+/g, ' ')
+  return { w, text, has: (id: string) => w.find(`[data-testid="${id}"]`).exists() }
 }
 
-describe('问到的反馈改过', () => {
-  it('行头标出来,开着时写旧话、新话与各自的日期;挂的 node 没变不写', async () => {
-    const { w, text } = await row([item(side('2023-01-20', '一直很大', { nodes: ['new_plat'] }), side('2023-02-01', '平台超涨', { nodes: ['new_plat'] }))])
-    expect(text('question-feedback-changed')).toBe('feedback_changed')
-    expect(text('changed-was')).toBe('CBUS 2023-01-20 … 2023-03-15一直很大')
-    expect(text('changed-now')).toBe('2023-02-01 … 2023-03-15平台超涨')
-    expect(w.find('[data-testid="changed-feedback"]').text()).not.toContain('nodes')
+describe('题引的几条', () => {
+  it('一条一只股票:能点的股票日子、原话、只属于它的一句;样本写正负,拿来比的标 compare;没过时的没有 outdated', async () => {
+    const { w, text, has } = await row(null)
+    const rows = w.findAll('[data-testid="question-item"]')
+    expect(rows.map(r => r.attributes('data-ref'))).toEqual(['f-pc-114', 'f-pc-110', 's-pc-7'])
+    expect(rows[0].text().replace(/\s+/g, ' ')).toBe('CBUS 2023-01-20… 2023-03-15quote一直很大fact改过之后还买 17 天')
+    expect(rows[2].text().replace(/\s+/g, ' ')).toBe('KULR 2024-04-01poscompare')
+    expect(w.findAll('[data-testid="item-chart"] a')).toHaveLength(3)
+    expect([has('item-outdated'), has('question-outdated')]).toEqual([false, false])
+    expect(text('question-text')).toBe('还有效的几处，和你的正样本差在哪？')
   })
-  it('只换了挂的 node:两版各写挂在哪', async () => {
-    const { text } = await row([item(side('2023-01-20', '话', { nodes: ['step'] }), side('2023-01-20', '话'))])
-    expect(text('changed-was')).toContain('nodes step')
-    expect(text('changed-now')).toContain('nodes null')
+
+  it('改过的那条划掉,点 outdated 才写现在的样子;行头写过时几条;开着的题换到第一条有效的图', async () => {
+    const { w, text, has } = await row([old(CBUS, side('2023-02-01', '平台超涨', { nodes: ['new_plat'] })), CYPH, KULR])
+    expect(text('question-outdated')).toBe('outdated 1/2')
+    expect(text('question-chart')).toBe('CYPH 2025-10-14')
+    expect(w.findAll('.ref.stale').map(a => a.text())).toEqual(['CBUS 2023-01-20'])
+    expect(w.find('[data-testid="item-quote"]').classes()).toContain('gone')
+    expect(has('item-now')).toBe(false)
+    await w.find('[data-testid="item-outdated"]').trigger('click')
+    expect(text('item-now')).toBe('now2023-02-01 … 2023-03-15平台超涨')
   })
-  it('问到不止一条的写改了几条', async () => {
-    expect((await row([item(side('2023-01-20', '话'), null)], null, 2)).text('question-feedback-changed')).toBe('feedback_changed 1/2')
+
+  it('只动了拨过的头尾:写出拨到哪;删掉的写 null', async () => {
+    const cut = (d: string) => side('2023-01-20', '一直很大', { nodes: ['new_plat'], cuts: [['new_plat', 'cut', null, d]] })
+    const { w, text, has } = await row([old({ ...CBUS, was: cut('2023-02-01') }, cut('2023-01-31')), old(CYPH, null), KULR])
+    for (const b of w.findAll('[data-testid="item-outdated"]')) await b.trigger('click')
+    expect(text('item-cut')).toBe('cut new_plat … 2023-01-31')
+    expect(has('item-nodes')).toBe(false)
+    expect(text('item-now', 1)).toBe('nownull')
   })
-  it('删掉的写 null', async () => {
-    const { text } = await row([item(side('2023-01-20', '话'), null)])
-    expect(text('changed-now')).toBe('null')
+
+  it('过时的只有拿来比的那条:行头不标;答过的题行头也不标', async () => {
+    expect((await row([CBUS, CYPH, old(KULR, null)])).has('question-outdated')).toBe(false)
+    const { has } = await row([old(CBUS, null), CYPH, KULR], { saved: SAVED })
+    expect([has('question-outdated'), has('item-outdated')]).toEqual([false, true])
   })
-  it('没改过的不标;答过的题不标', async () => {
-    expect((await row([])).w.find('[data-testid="question-feedback-changed"]').exists()).toBe(false)
-    const { w } = await row([item(side('2023-01-20', '话'), null)], SAVED)
-    expect(w.find('[data-testid="question-feedback-changed"]').exists()).toBe(false)
-    expect(w.find('[data-testid="changed-feedback"]').exists()).toBe(false)
+
+  it('没分条的旧题:只列过时的那条,题干里指到它的日期也划掉;一条都没过时就什么也不多', async () => {
+    const { w, text } = await row([old({ ...CBUS, quote: undefined, text: undefined }, null), CYPH], { q: PLAIN })
+    expect(w.findAll('[data-testid="question-item"]')).toHaveLength(1)
+    expect(text('item-quote')).toBe('一直很大')
+    expect(w.findAll('[data-testid="question-text"] .stale').map(a => a.text())).toEqual(['CBUS 2023-01-20～03-15'])
+    expect(text('question-chart')).toBe('CBUS 2023-01-20')
+    expect((await row(null, { q: PLAIN })).has('question-items')).toBe(false)
   })
 })

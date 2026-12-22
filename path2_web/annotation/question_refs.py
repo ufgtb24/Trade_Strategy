@@ -1,0 +1,304 @@
+"""题引的标注:题面分条(items)、哪条过时了、题还摆不摆(他 2026-12-22 定)。纯计算,不读文件:标注的历次修改(history)由
+调用方经 store.record_history 读好传进来。
+
+一条(item)
+-----------
+{role, symbol, start, end, ref?, quote?, text?, was?}:
+- role:asked 是这道题要他判的,compare 是拿来比的例子(如他的正样本);
+- ref:引的那条标注的编号(反馈 f-…、样本 s-…);没有标注可指的(只是某只股票某天)不带,这种永远不过时;
+- symbol、start、end:股票与日子(样本、只一天的,起止同一天);quote:他的原话(整条,或其中一截);
+- text:会话写的一句事实;
+- was:写稿那一刻这条标注的样子(side),之后拿它和现在的比。存在题里而不按时刻去历史里取:题的稿先写、后摆,摆题的
+  机器也可能还没同步到另一台的修改。
+
+题上的几条从哪来(items_of)
+---------------------------
+- 新样子的选择题:题文件里的 items(写稿时 build 照标注备齐,会话只写 ref、role、text 和要引的一截原话);
+- 逐天题:它的 feedback 就是唯一的一条 asked,was 是题里存的 marked、lines;
+- 旧样子的题(题干是一整段字)、该不该买的题:照题面认出他的反馈(_recognised),不一定认得全,所以只标过时、不拿来
+  决定摆不摆;起草题不认(出处在写进定义时另核)。
+_recognised:题面里写着这条反馈的股票(或题就贴在这只股票上),并且用「」『』照抄了它的一截原话(about 整句也算一截);
+比的时候不看空白和标点,省略号两边各算一截,不到 MIN_CHARS 个字的要等于它的一整行。同一只股票上有几条都写着这句的,取
+题面写着起点、或题贴着的那天落在起止里的那条;分不出就都算。取摆题那一刻的那版;照抄的话那一刻哪条里都找不到,才往前
+找带着它的最晚一版。
+
+过时(look)
+-----------
+和 was 比,这几样有一样变了就算过时,不判意思变没变:起止(样本日)、每一行的字(不看空白)、每一行挂的 node、现象时段、
+拨过的那一头(只认可、没拨动的不算)、样本的正负;删掉的、挪到别的 pattern 的也算。不算的:样本增减框;给特征改名、合并
+特征时页面把引用它的原话一起换了字(特征叫过的几个名字当同一个字比);特征定义(多半是会话起草、他点头后写的)。
+是比出来的、不另存:他改回原样,就又有效。
+
+题还摆不摆:要他判的几条全过时(gone)就收走;compare 的不算在内,一条 asked 都没有的、旧样子的题不收。页面随时照现在的
+标注算;下一轮定格时由脚本给还收着的写结束记录(backlog.close_outdated),此后会话那一侧也不再当它摆着。
+"""
+from __future__ import annotations
+
+import re
+from typing import Mapping, Optional, Sequence
+
+from path2_web.annotation import store
+from path2_web.annotation.heads import agrees, block_cut, cut_form, record_day
+from path2_web.annotation.questions import ASKED, COMPARE, DAY, DRAFT, ITEM_ROLES, Refused
+from path2_web.annotation.skill_days import lines_of
+from path2_web.annotation.verbatim import squeeze
+
+MIN_CHARS = 4            # 题面里照抄的一截原话,至少几个字才拿来认反馈
+_QUOTED = re.compile(r"「([^「」]+)」|『([^『』]+)』")
+_ELLIPSIS = re.compile(r"…+|\.{3,}")
+_NOT_WORDS = re.compile(r"[\s，。、；：！？,.;:!?（）()“”\"'·]+")
+_CHART = re.compile(r"(\S+)\s+(\d{4}-\d{2}-\d{2})(?:\s*[～~]\s*(\d{4}-\d{2}-\d{2}))?")
+
+
+# ---------------------------------------------------------------- 标注在某一刻的样子
+
+def stamp(at: str) -> str:
+    """UTC 时刻 YYYY-MM-DDTHH:MM:SSZ(旧账本里只到天)写成批次时间戳的样子,取这一秒、这一天的末尾,按字串比先后。"""
+    s = at.replace("-", "").replace(":", "").rstrip("Z")
+    return (s if "T" in s else s + "T235959") + ".999Z"
+
+
+def _value(versions: Sequence[tuple], by: Optional[str]) -> Optional[dict]:
+    """到批次时间戳 by 为止(None 是现在)的最后一版;还没有、删了为 None。"""
+    seen = [v for ts, v in versions if by is None or ts <= by]
+    return seen[-1] if seen else None
+
+
+def _cuts(history: Mapping, symbol: str, pattern: str, by: Optional[str]) -> list:
+    """那一刻这只股票、这个 pattern 的切法记录。"""
+    now = (_value(vs, by) for vs in history["cuts"].values())
+    return [c for c in now if c is not None and c["symbol"] == symbol and c["pattern"] == pattern]
+
+
+def _dialed(record: Mapping, line: Mapping, cuts: Sequence[Mapping]) -> list:
+    """这一行挂的 node 上他拨过、否认、补认的:[[node, 哪一种, 起, 止]],没拨动的那一头为 None。只认可的不列。"""
+    out = []
+    for block in line.get("nodes") or ():
+        c = block_cut(block, cuts, record_day(record))
+        ends = [] if c is None else [None if c.get(k) is None or (c["seen"] and agrees(c, k)) else c[k] for k in ("start", "end")]
+        if c is not None and (c.get("deny") or c.get("add") or any(ends)):
+            out.append([block["node"], cut_form(c), *ends])
+    return out
+
+
+def side(record: Mapping, cuts: Sequence[Mapping] = ()) -> dict:
+    """一条标注(反馈、样本)给人看、拿来比的几样:{start, end, judgment?, lines: [{body, nodes?, stretch?, cuts?}]},
+    空的行不列。"""
+    rows = lines_of(record)
+    for row, line in zip(rows, record.get("lines") or ()):
+        if dialed := _dialed(record, line, cuts):
+            row["cuts"] = dialed
+    days = {"start": record["start"], "end": record["end"]} if "start" in record else {"start": record["date"], "end": record["date"]}
+    return {**days, **({"judgment": record["judgment"]} if "judgment" in record else {}),
+            "lines": [r for r in rows if r["body"].strip()]}
+
+
+def _side_at(ref: str, pattern: str, history: Mapping, by: Optional[str]) -> Optional[dict]:
+    """标注 ref 在那一刻的样子;没有、删了、挪到别的 pattern 的为 None。"""
+    v = _value(history["records"].get(ref, ()), by)
+    return None if v is None or v["pattern"] != pattern else side(v, _cuts(history, v["symbol"], pattern, by))
+
+
+def _same_names(renames: Sequence[tuple]) -> list[tuple[str, str]]:
+    """改过名、合并过的特征:[(名字, 同一个特征的几个名字共用的记号)],长的名字在前(短的可能是长的一截)。"""
+    group: dict = {}
+    for _ts, old, new in renames:
+        both = group.get(old, {old}) | group.get(new, {new})
+        group.update({n: both for n in both})
+    return [(n, f"\x00{sorted(group).index(min(group[n]))}\x00") for n in sorted(group, key=len, reverse=True)]
+
+
+def differs(was: Mapping, now: Optional[Mapping], renames: Sequence[tuple] = ()) -> bool:
+    """这条标注从 was 到 now 改没改过(模块说明「过时」);now 为 None 是删了、挪走了。"""
+    if now is None:
+        return True
+    names = _same_names(renames)
+
+    def words(body: str) -> str:
+        for name, mark in names:
+            body = body.replace(name, mark)
+        return "".join(body.split())
+
+    def content(s: Mapping) -> tuple:
+        return s["start"], s["end"], s.get("judgment"), [
+            (words(ln["body"]), sorted(ln.get("nodes") or ()), ln.get("stretch"), ln.get("cuts") or []) for ln in s["lines"]]
+    return content(was) != content(now)
+
+
+# ---------------------------------------------------------------- 题上的几条
+
+def _item(role: str, symbol: str, was: Optional[Mapping], **extra) -> dict:
+    return {"role": role, "symbol": symbol, **({"start": was["start"], "end": was["end"], "was": dict(was)} if was else {}), **extra}
+
+
+def is_split(q: Mapping) -> bool:
+    """这道题的几条是题里存着的(分了条的选择题、逐天题):认得全,过时了可以据此收走、对到反馈。"""
+    return "items" in q or q["type"] == DAY
+
+
+def items_of(q: Mapping, history: Mapping) -> list[dict]:
+    """题 q 引的几条(模块说明「题上的几条从哪来」),按题里的先后。"""
+    if "items" in q:
+        return [dict(x) for x in q["items"]]
+    by = stamp(q["created"]) if "created" in q else None
+    if q["type"] == DAY:
+        was = {"start": q["marked"][0], "end": q["marked"][1], "lines": [dict(ln) for ln in q["lines"]]}
+        then = _side_at(q["feedback"], q["pattern"], history, by)
+        for ln, old in zip(was["lines"], then["lines"] if then else ()):      # 题里没存拨过的那一头,照摆题那一刻补上
+            if "cuts" in old:
+                ln["cuts"] = old["cuts"]
+        return [_item(ASKED, q["symbol"], was, ref=q["feedback"])]
+    return [_item(ASKED, v["symbol"], side(v, _cuts(history, v["symbol"], v["pattern"], by)), ref=fid)
+            for fid, v in _recognised(q, history, by)]
+
+
+def look(q: Mapping, history: Mapping, until: Optional[str] = None) -> dict:
+    """题 q 引的几条现在怎样:{items: [{…一条, outdated, now?}], gone}。outdated 是过时了,过时的带 now(现在的样子,删了、
+    挪走了为 None);gone 是要他判的全过时、这道题该收走。until 给了 UTC 时刻就照那一刻的标注算(他答题时看到的)。"""
+    by = None if until is None else stamp(until)
+    out = []
+    for it in items_of(q, history):
+        known = any(by is None or ts <= by for ts, _v in history["records"].get(it.get("ref"), ()))    # 还没同步到这台的不算删了
+        now = _side_at(it["ref"], q["pattern"], history, by) if known else None
+        old = known and differs(it["was"], now, history["renames"])
+        out.append({**it, "outdated": old, **({"now": now} if old else {})})
+    asked = [it for it in out if it["role"] == ASKED]
+    return {"items": out, "gone": is_split(q) and bool(asked) and all(it["outdated"] for it in asked)}
+
+
+def waiting(questions: Sequence[Mapping], history: Mapping) -> tuple[list, list]:
+    """没答的题分成 (页面上还摆着的, 收走的)(先后照给的)。questions 是 questions.unanswered 的结果。"""
+    gone = [q for q in questions if look(q, history)["gone"]]
+    return [q for q in questions if q not in gone], gone
+
+
+def where(it: Mapping) -> str:
+    """一条写成「股票 日期」。"""
+    return f"{it['symbol']} {it['start']}" + ("" if it["start"] == it["end"] else f"～{it['end']}")
+
+
+def _hangs(line: Mapping) -> str:
+    """一行原话以外的几样写成一句:挂的 node、拨过的头尾、现象时段。"""
+    out = list(line.get("nodes") or ())
+    for node, form, start, end in line.get("cuts") or ():
+        out.append(f"{node} " + ("、".join(f"{k}拨到 {d}" for k, d in (("起", start), ("止", end)) if d) or form))
+    st = line.get("stretch")
+    return "，".join(out + ([f"现象时段 {st['start']}～{st.get('end', '买点当天')}"] if st else []))
+
+
+def describe(it: Mapping) -> str:
+    """过时的一条(look 的一项)写成给会话看的一句:改前 → 改后;原话以外的几样只在变了时写。"""
+    was, now = it["was"], it["now"]
+    hangs = now is not None and [_hangs(ln) for ln in was["lines"]] != [_hangs(ln) for ln in now["lines"]]
+
+    def said(s: Optional[Mapping]) -> str:
+        if s is None:
+            return "（删掉或挪走了）"
+        days = s["start"] if s["start"] == s["end"] else f"{s['start']}～{s['end']}"
+        rows = [ln["body"] + (f"（{h}）" if hangs and (h := _hangs(ln)) else "") for ln in s["lines"]]
+        return f"{days}{' ' + s['judgment'] if 'judgment' in s else ''}「{' / '.join(rows)}」"
+    return f"{it['ref']} {it['symbol']} {said(was)} → {said(now)}"
+
+
+# ---------------------------------------------------------------- 写稿时备齐
+
+# check: verdict
+def build(rows, pattern: str, history: Mapping) -> list[dict]:
+    """会话写的几条(每条 {ref 或 chart, role?, quote?, text?})照现在的标注备齐成题里存的 items。chart 是「股票 日期」或
+    「股票 起～止」,只给没有标注可指的;quote 是要引的一截原话,不写就引整条。写法不对、编号找不到、引的不是原话 →
+    questions.Refused(全部原因一起报)。"""
+    if not isinstance(rows, list) or not rows or not all(isinstance(r, dict) for r in rows):
+        raise Refused(["items 应为非空列表,每条是 {ref 或 chart, role?, quote?, text?}"])
+    out, bad = [], []
+    for i, r in enumerate(rows, 1):
+        extra = sorted(set(r) - {"ref", "chart", "role", "quote", "text"})
+        if ("ref" in r) == ("chart" in r) or extra or r.get("role", ASKED) not in ITEM_ROLES:
+            bad.append(f"第 {i} 条要写 ref(标注编号)或 chart(「股票 日期」)之一,role 是 {' / '.join(ITEM_ROLES)}(多出 {extra})")
+            continue
+        role, text = r.get("role", ASKED), {"text": str(r["text"]).strip()} if r.get("text") else {}
+        if "chart" in r:
+            m = _CHART.fullmatch(str(r["chart"]).strip())
+            if m is None or "quote" in r:
+                bad.append(f"第 {i} 条的 chart 写成「股票 YYYY-MM-DD」或「股票 起～止」,没有标注可指,不带 quote")
+                continue
+            out.append({"role": role, "symbol": m[1], "start": m[2], "end": m[3] or m[2], **text})
+            continue
+        v = _value(history["records"].get(r["ref"], ()), None)
+        if v is None or v["pattern"] != pattern or ("start" in v and not store.own_feedback(v)):
+            bad.append(f"第 {i} 条的 {r['ref']}:这个 pattern 里没有这条反馈或样本")
+            continue
+        now = side(v, _cuts(history, v["symbol"], pattern, None))
+        said = "\n".join(ln["body"] for ln in now["lines"])
+        quote = str(r.get("quote") or said).strip()
+        if squeeze(quote) not in squeeze(said):
+            bad.append(f"第 {i} 条引的「{quote}」不是 {r['ref']} 的原话(逐字找不到)")
+            continue
+        out.append(_item(role, v["symbol"], now, ref=r["ref"], **({"quote": quote} if quote else {}), **text))
+    if not bad and all(it["role"] == COMPARE for it in out):
+        bad.append("至少一条是要他判的(role: asked);全是拿来比的,这道题答了没处用")
+    if bad:
+        raise Refused(bad)
+    return out
+
+
+# ---------------------------------------------------------------- 旧样子的题:照题面认
+
+def _squeeze(s: str) -> str:
+    """去掉空白和标点,只留字。"""
+    return _NOT_WORDS.sub("", s)
+
+
+def _text(q: Mapping) -> str:
+    return "\n".join(q.get(k) or "" for k in ("topic", "text", "about"))
+
+
+def _fragments(q: Mapping) -> list[str]:
+    """题面里照抄他原话的几截(也会有不是他的话的,对不上任何反馈就没用)。"""
+    quoted = [a or b for a, b in _QUOTED.findall(_text(q))] + ([q["about"]] if q.get("about") else [])
+    return [w for x in quoted for part in _ELLIPSIS.split(x) if (w := _squeeze(part))]
+
+
+def _names(q: Mapping, symbol: str) -> bool:
+    """题面里写没写这只股票,或题就贴在它上面。"""
+    return q.get("symbol") == symbol or \
+        re.search(rf"(?<![A-Za-z0-9.^-]){re.escape(symbol)}(?![A-Za-z0-9])", _text(q)) is not None
+
+
+def _quoted_in(fb: Mapping, fragments: Sequence[str]) -> set:
+    """这几截里,哪几截是从这一版反馈里抄的。"""
+    lines = [_squeeze(ln["body"]) for ln in lines_of(fb)]
+    whole = "".join(lines)
+    return {x for x in fragments if x in lines or (len(x) >= MIN_CHARS and x in whole)}
+
+
+def _dated(q: Mapping, fb: Mapping) -> bool:
+    """题面写着这条反馈的起点(写全的,或省了年份的月日),或题贴着的那天落在它的起止里。"""
+    return re.search(rf"(?<!\d)(?:{fb['start'][:5]})?{fb['start'][5:]}(?!\d)", _text(q)) is not None or \
+        (q.get("symbol") == fb["symbol"] and "date" in q and fb["start"] <= q["date"] <= fb["end"])
+
+
+def _recognised(q: Mapping, history: Mapping, by: Optional[str]) -> list[tuple[str, dict]]:
+    """照题面认出它问的几条反馈与那一版的值(模块说明 _recognised),按编号第一次出现的先后。"""
+    if q["type"] == DRAFT:
+        return []
+    past = {fid: seen for fid, all_ in history["records"].items() if fid.startswith("f-")     # 摆题那一刻还在的,各版从早到晚
+            if (seen := [v for ts, v in all_ if by is None or ts <= by]) and seen[-1] is not None}
+
+    def quoted(v: Optional[Mapping], fragments) -> set:
+        """题面从这一版里抄了哪几截;别的 pattern 的、不是他的反馈的、题面没提这只股票的为空。"""
+        if v is None or not store.own_feedback(v) or v["pattern"] != q.get("pattern", v["pattern"]) or not _names(q, v["symbol"]):
+            return set()
+        return _quoted_in(v, fragments)
+    fragments = _fragments(q)
+    hits = {fid: (seen[-1], x) for fid, seen in past.items() if (x := quoted(seen[-1], fragments))}
+    left = set(fragments).difference(*(x for _v, x in hits.values()))
+    for fid, seen in past.items():                                       # 那一刻哪条里都找不到的几截,往前找
+        old = next(((v, x) for v in reversed(seen[:-1]) if (x := quoted(v, left))), None)
+        if fid not in hits and old is not None:
+            hits[fid] = old
+    said: dict = {}                                                      # 题面点了日子的那几条,各股票抄自它们的几截
+    for v, x in hits.values():
+        if _dated(q, v):
+            said.setdefault(v["symbol"], set()).update(x)
+    return [(fid, hits[fid][0]) for fid in past if fid in hits
+            and (_dated(q, hits[fid][0]) or not hits[fid][1] <= said.get(hits[fid][0]["symbol"], set()))]

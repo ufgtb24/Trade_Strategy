@@ -585,28 +585,28 @@ def answer_writes(cfg: dict) -> dict:
     return out
 
 
-def feedback_history(cfg: dict) -> dict:
-    """反馈与特征名的历次修改 {versions, renames},都按重放先后。versions 是每条反馈先后写成过什么 {编号: [(批次时间戳, 值), …]},
-    删掉的那次值为 None,值的形状同批次文件(带 symbol);renames 是特征改名与合并 [(批次时间戳, 原来的名字, 换成的名字)]:
-    那一批里引用它的反馈原话跟着换了字,不是他改了反馈。只读,不写任何文件。"""
+def record_history(cfg: dict) -> dict:
+    """标注的历次修改 {records, cuts, renames},都按重放先后。records 是每条反馈、样本先后写成过什么 {编号: [(批次时间戳, 值), …]},
+    cuts 同形、是切法记录;删掉的那次值为 None,值的形状同批次文件(带 symbol)。renames 是特征改名与合并
+    [(批次时间戳, 原来的名字, 换成的名字)]:那一批里引用它的原话跟着换了字,不是他改了标注。只读,不写任何文件。"""
     batches, _ = _load_batches(annotation_dir(cfg))
-    versions: dict = {}
+    out: dict = {"records": {}, "cuts": {}, "renames": []}
+    where = {"feedback": out["records"], "sample": out["records"], "annotated_cut": out["cuts"]}
     names: dict = {}
-    renames = []
     merged: dict = {}
     for m in _replay(batches).merges:
         merged.setdefault(m["ref"].rsplit("#", 1)[0], []).append(m)
     for b in batches:
         for op in b.ops:
-            if op["kind"] == "feedback":
-                versions.setdefault(op["id"], []).append((b.ts, op["value"]))
+            if op["kind"] in where:
+                where[op["kind"]].setdefault(op["id"], []).append((b.ts, op["value"]))
             elif op["kind"] == "feature" and op["value"] is not None:
                 old, new = names.get(op["id"]), op["value"]["name"]
                 if old is not None and old != new:
-                    renames.append((b.ts, old, new))
+                    out["renames"].append((b.ts, old, new))
                 names[op["id"]] = new
-        renames += [(b.ts, m["feature"]["name"], names[m["into"]]) for m in merged.get(b.stem, ()) if m["into"] in names]
-    return {"versions": versions, "renames": renames}
+        out["renames"] += [(b.ts, m["feature"]["name"], names[m["into"]]) for m in merged.get(b.stem, ()) if m["into"] in names]
+    return out
 
 
 def _machines(batches: list[_Batch]) -> dict:

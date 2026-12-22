@@ -5,8 +5,7 @@ path2_web/annotation/questions.py 的模块说明里;这里只是外壳。
     uv run python $P place <pattern> --symbol S --date YYYY-MM-DD [--unannotated] [--recommendation yes|no]
                          [--about 题问的毛病] [--text 题干补一句] [--rank N] [--round R] --hold 稿.json
     uv run python $P place <pattern> --type <选择题的来源> --topic 关于哪件事 --text 题干 --option 选项 --option 选项
-                         [--option 选项] --recommendation a|b|c [--symbol S --date YYYY-MM-DD] [--rank N] [--round R]
-                         --hold 稿.json
+                         [--option 选项] --recommendation a|b|c [--items 几条.yaml] [--rank N] [--round R] --hold 稿.json
     uv run python $P place <pattern> --from 稿.json --factcheck 核对结果.md [--factcheck 核对结果.md …]
     uv run python $P place <pattern> --type draft --draft 起草.yaml [--transcript 对话记录.jsonl …] [--text 补一句]
                          [--rank N] [--round R]
@@ -25,8 +24,17 @@ path2_web/annotation/questions.py 的模块说明里;这里只是外壳。
     --unannotated:这是他没标过的买点(不许带 --recommendation、--text、--about:题面只给哪只、哪天、那一根);--about:题问的是哪个毛病,带了页面上多一个
     「不是这个毛病、是别的」;
   · --type 是一种选择题的来源(各是什么见 place --help 的 --type,TYPE_FROM):--topic 一句关于哪件事,--text 题干,
-    --option 照先后给两三个选项(键依次是 a、b、c),--recommendation 推荐的那个选项的键;--symbol 与 --date
-    一起给就贴着那张图,不给就是不带图的题;
+    --option 照先后给两三个选项(键依次是 a、b、c),--recommendation 推荐的那个选项的键。举了图的都要分条,--items 是一份
+    YAML(一两条的可直接写成 '[{ref: f-pc-110}]'),一只股票、一条标注写一条,页面照这个先后列在题干上面,点开先落到第一条要
+    他判的:
+        - ref: f-pc-110            # 引他的哪条标注(反馈或样本编号);股票、日期、原话由脚本照标注抄
+          quote: 没有真的稳定      # 只引其中一截时写,不写就引整条
+          text: 第 3 轮改过之后还买 17 天     # 只属于这一条的一句事实,可不写
+        - ref: s-pc-12
+          role: compare            # 拿来比的(如他的正样本);不写就是要他判的(asked)
+        - chart: KULR 2022-11-25   # 他没标过的图:「股票 日期」或「股票 起～止」
+    他后来改了哪条标注(字、日期、挂的 node、拨的起止、正负,或删了),那一条页面上划掉;要他判的全改过,整道收走,下一轮
+    定格时自动结束。答案只用在没过时的那几条上(answers 逐条写)。题干只写几条公共的背景和问法,写着股票和日期的不摆;
   · --type draft:起草题(写进定义之前摆给他看,他点「好」才写;模块说明「起草题」)。--draft 是一份 YAML:
         topic: 一句关于哪件事
         parts:                      # 同一次谈话里的几处合成一道题,每处改一个定义
@@ -41,15 +49,15 @@ path2_web/annotation/questions.py 的模块说明里;这里只是外壳。
   · 逐天题(day)不在这里摆:用 days.py ask(材料照标注备齐,不带推荐)。
   · --rank:要紧程度,1 最要紧(缺省 1);--round:哪一轮摆的(round 文件名去掉 .json;
     缺省是开着的那一轮),两轮之间摆的不带。
-    写成稿时另打印:认出这道题问到他哪几条反馈(path2_web/annotation/asked_feedback.py;没认出的,他以后改了那条反馈
-    题上标不出来)、几条的话不一样时提醒分开摆、题干里先说「这两条」后面才列出来的地方。只提醒,不拦。
-- open:列这个 pattern 还没答的题(页面上摆着的就是它们),按页面上的先后。问到的反馈在摆题之后改过的,下面写改前改后,
-  末尾写怎么定还问不问。
+    写成稿时另打印几句提醒(引了哪几条、他改掉一条之后题会不会读不通),不拦。
+- open:列这个 pattern 还没答的题(页面上摆着的就是它们),按页面上的先后。他改过的那几条在下面写改前改后;末尾写收走了
+  几道、没分条的旧题怎么换。
 - answers:列这个 pattern 已答的题与现在的作答:是 / 不是(这一天 / 这一族 / 拖成的一段、别的毛病)、选了哪个选项
   (连同选项原文)、起草题的好 / 不好、逐天题的还带 / 不带、不问了、先放着,附的话,时刻(到秒)与机器名。答「不是」的那条在页面侧栏里是一条反馈,他可能
   改过,这里读的是现在的样子。他在页面上改过答案的(答过的题随时能改),下面另起一行写先前答的是什么、什么时候答的;
-  答之前他已改过题问到的反馈的,也另起一行写。
-- --json:打印成 JSON(open 是题的数组;answers 是 [{question: 题, answer: 作答, earlier?: 先前答的几次}])。
+  再下面写这个回答用在哪几条上、哪几条他已改过不用。
+- --json:打印成 JSON(open 是题的数组;answers 是 [{question: 题, answer: 作答, items: 题引的几条
+  (outdated 为真的,答的时候已经过时,答案不用在它上), earlier?: 先前答的几次}])。
 - 试跑用:--rounds-dir(轮次目录,缺省是本仓库的 outputs/annotation_rounds,与页面后端同一份)、--annotation-dir
   (标注目录,缺省是配置里的;读回回答读它)。
 
@@ -79,6 +87,9 @@ TYPE_FROM = {
 }
 
 
+Q_ASKED = "asked"                 # questions.ASKED(顶上不导入 path2_web:从别处调起时先要接上仓库根)
+
+
 def _parser() -> argparse.ArgumentParser:
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument("--rounds-dir", help="轮次目录(试跑用;缺省是本仓库的 outputs/annotation_rounds)")
@@ -90,7 +101,7 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("--type", default="buy",
                    help="题型:buy(缺省,该不该买)、draft(起草题),或一种选择题的来源——"
                         + ";".join(f"{k}:{v}" for k, v in TYPE_FROM.items()))
-    p.add_argument("--symbol", help="股票(该不该买必有;选择题可选,与 --date 一起给)")
+    p.add_argument("--symbol", help="股票(该不该买必有;选择题不用给,取 --items 里第一条要他判的)")
     p.add_argument("--date", help="买点日 / 贴着的那天 YYYY-MM-DD")
     p.add_argument("--unannotated", action="store_true", help="该不该买:他没标过的买点(不带推荐、--text、--about)")
     p.add_argument("--recommendation", help="推荐:该不该买是 yes / no,选择题是选项键 a / b / c")
@@ -98,6 +109,10 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("--topic", help="选择题:一句关于哪件事")
     p.add_argument("--option", action="append", help="选择题:一个选项(照先后给两三次,键依次是 a、b、c)")
     p.add_argument("--text", help="题干(该不该买是补一句,选择题必有)")
+    p.add_argument("--items", metavar="YAML", 
+                   help="选择题:题引的几条,一份 YAML 列表(文件,或直接写成 '[{ref: …}, …]'),一只股票、一条标注写一条。每条写 ref(标注编号,股票、日期、原话由脚本照"
+                        "标注抄)或 chart(他没标过的图:「股票 日期」或「股票 起～止」);可带 quote(只引原话的一截)、"
+                        "text(只属于这一条的一句事实)、role: compare(拿来比的,如他的正样本;不写就是要他判的)")
     p.add_argument("--draft", help="起草题:写着各处改动的 YAML(见上)")
     p.add_argument("--transcript", action="append", default=[], help="起草题:核对话出处的对话记录(可给几次)")
     p.add_argument("--mapping", action="append", default=[], metavar="PATTERN=FILE",
@@ -152,6 +167,8 @@ def _show(q: dict) -> str:
     else:
         from path2_web.annotation.store import OPTION_KEYS
         bits.append(f"关于「{q['topic']}」")
+        bits += [("拿来比的 " if x["role"] != Q_ASKED else "") + _ref(x) + (f"「{x['quote']}」" if x.get("quote") else "")
+                 + (f"（{x['text']}）" if x.get("text") else "") for x in q.get("items") or ()]
         bits.append(f"「{q['text']}」")
         bits += [f"{k}「{o}」" + ("（推荐）" if k == q["recommendation"] else "")
                  for k, o in zip(OPTION_KEYS, q["options"])]
@@ -253,48 +270,105 @@ def _place_draft(a, cfg: dict, rounds: Path, Q) -> int:
     return 0
 
 
-def _stale_help(pattern: str, stale: dict) -> str:
-    """还没答、问到的反馈他改过的题怎么办(页面上告诉过他:说不通了就点 drop 或放着)。"""
-    return (f"上面 {len(stale)} 道（{'、'.join(stale)}）问到的反馈他改过，页面上已标给他看，告诉他题说不通了就点 drop 或放着。"
-            "开轮出题之前逐道照新话定还问不问，两轮之间不用动：\n"
-            "  - 意思没变：照旧摆着；\n"
-            "  - 意思变了：结束它，告诉他一句：uv run python .claude/skills/annotation-round/scripts/question_end.py "
-            f"superseded {pattern} <题号> --quote \"<他的新话>\" --said <他改的日子> --record <反馈编号>；"
-            "它还问到别的反馈、那几条没改的，另摆一道只问那几条；\n"
-            "  - 反馈删掉了：题里只问到它的，照旧摆着、不催他（他点 drop 就没了），也别照它改 app；还问到别的，那几条另摆一道。")
+def _open_help(pattern: str, rows: list, gone: list, looks: dict) -> list[str]:
+    """列完没答的题之后的几句:收走的几道不用管;没分条的旧题什么时候、怎么换成分条的。"""
+    out = []
+    if gone:
+        out.append(f"另有 {len(gone)} 道（{'、'.join(q['id'] for q in gone)}）要他判的几条他后来全改过：页面上收走了，下一轮定格时"
+                   "自动结束，照他的新话做，不重摆")
+    old = [q["id"] for q in rows if q["type"] in TYPE_FROM and "symbol" in q and "items" not in q]
+    if old:
+        out.append(f"没分条的旧题 {len(old)} 道（{'、'.join(old)}）：开轮出题时照新样子重摆（place 带 --items、--topic 一字不差，"
+                   "他改过意思、问不着了的那条不放），再 uv run python .claude/skills/annotation-round/scripts/question_end.py "
+                   f"replaced {pattern} <旧题号> --by <新题号>；一条都不用再问的，用 superseded 结束。两轮之间不用动")
+    split = [q["id"] for q in rows if "items" in q and any(x["outdated"] for x in looks[q["id"]])]
+    if split:
+        out.append(f"{'、'.join(split)} 过时的那几条页面上已划掉：答案只用在其余几条上，题不用动")
+    return out
 
 
-# 答之前反馈已经改过的,这个回答怎么用(按答的是什么;其余是给了答案的)
-_AFTER_CHANGE = {"drop": "点「不问了」只当这道题作废，这条照他的新话办，没改的那几条还要问的另摆一道",
-                 "later": "进待办时这条写他的新话"}
-_ANSWERED_AFTER_CHANGE = "他是看着改前改后答的：意思没变，回答照用；意思变了，这条照新话办，回答只用在没改的那几条上"
-_POINTS_AHEAD = re.compile(r"[这那](?:[两几三四]|[一二三四五六七八九十]+)(?:[条处段张天次句只]|个(?:例子|样本|买点|反馈|地方))")
+def _answer_use(q: dict, a, history: dict) -> list[str]:
+    """一个回答用在题引的哪几条上(按他答那一刻各条过没过时):分了条的题几条都写,别的题有过时的才写。"""
+    from path2_web.annotation import question_refs as R
+    then, now = R.look(q, history, until=a.at or None)["items"], R.look(q, history)["items"]
+    asked = [(t, n) for t, n in zip(then, now) if t["role"] == Q_ASKED]
+    on = [t for t, _n in asked if not t["outdated"]]
+    out = []
+    if on and ("items" in q or len(on) < len(asked)):
+        out.append("用在：" + "、".join(_ref(t) for t in on))
+    out += [f"不用在：{R.describe(t)}（答之前他已改过，这条照他的新话办）" for t, _n in asked if t["outdated"] and on]
+    if asked and not on:
+        out += [f"答之前他已改过：{R.describe(t)}" for t, _n in asked]
+        out.append("要他判的几条都改过：回答照用，和他的新话对不上的以新话为准")
+    out += [f"答之后他又改了：{R.describe(n)}（这条照新话办，已经照回答改好的不用先撤）"
+            for t, n in asked if n["outdated"] and not t["outdated"]]
+    return out + [f"拿来比的那条他改过：{R.describe(t)}（选项说的差别还成不成立，重看一遍）"
+                  for t in then if t["role"] != Q_ASKED and t["outdated"]]
+
+
+_COUNTED = re.compile(r"[这那](?:[两几三四]|[一二三四五六七八九十]+)(?:[条处段张天次句只]|个(?:例子|样本|买点|反馈|地方))")
 _CHART = re.compile(r"[A-Z]{1,5}\s*[（(]?\s*(?:\d{4}-)?\d{2}-\d{2}")
 
 
-def _asks_about(a, q: dict, cfg: dict) -> list[str]:
-    """写成稿时打印的几句:这道题问到哪几条反馈(他改了哪条,题上照这个标给他看),和题干里先指后说的地方。只提醒,不拦。"""
-    from path2_web.annotation import asked_feedback as AF
-    from path2_web.annotation.store import feedback_history
+def _ref(it: dict) -> str:
+    """一条写成「股票 日期」加标注编号。"""
+    from path2_web.annotation.question_refs import where
+    return where(it) + (f" {it['ref']}" if "ref" in it else "")
+
+
+# check: verdict
+def _split(a, q: dict, cfg: dict) -> str:
+    """选择题分条:--items 的几条照标注备齐放进 q;没分条、或题干里还混着股票和日期的,返回不摆的原因(能摆为空串)。"""
+    import yaml
+    from path2_web.annotation import question_refs as R
+    from path2_web.annotation import questions as Q
+    from path2_web.annotation.store import record_history
     from path2_web.config import with_annotation_dir
-    out = []
-    try:
-        found = AF.asked({**q, "pattern": a.pattern},
-                         feedback_history(cfg if a.annotation_dir is None else with_annotation_dir(cfg, a.annotation_dir)))
-    except (ValueError, OSError) as e:
-        out.append(f"问到哪几条反馈认不出（标注读不出：{e}）")
-    else:
+    if a.items:
+        try:
+            body = a.items if a.items.lstrip().startswith("[") else Path(a.items).read_text(encoding="utf-8")
+            q["items"] = R.build(yaml.safe_load(body), a.pattern, record_history(
+                cfg if a.annotation_dir is None else with_annotation_dir(cfg, a.annotation_dir)))
+        except Q.Refused as e:
+            return "；".join(e.reasons)
+        except (OSError, ValueError, yaml.YAMLError) as e:
+            return f"--items 读不出（{e}）"
+        first = next(x for x in q["items"] if x["role"] == Q.ASKED)
+        if "symbol" not in q and "date" not in q:
+            q.update(symbol=first["symbol"], date=first["start"])
+    elif "symbol" in q or "date" in q:
+        return "贴着图的选择题要分条：引的每只股票、每条标注各写一条，用 --items 给（写法见 --help）"
+    m = _CHART.search(q.get("text") or "")
+    return f"题干里写着「{m.group()}」：股票和日期写进 --items 的那一条，题干只留几条公共的背景和问法" if m else ""
+
+
+def _reminders(a, q: dict, cfg: dict) -> list[str]:
+    """写成稿时打印的几句:这道题引了哪几条标注,他改掉一条之后题会不会读不通。只提醒,不拦。"""
+    from path2_web.annotation import question_refs as R
+    from path2_web.annotation.store import record_history
+    from path2_web.config import with_annotation_dir
+    if q["type"] in TYPE_FROM and "items" not in q:
+        return ["没分条：冲着他哪条标注、哪只股票问的，用 --items 写成条（他改过哪条，页面才标得出来）"]
+    if "items" not in q:
+        try:
+            found = R.items_of({**q, "pattern": a.pattern},
+                               record_history(cfg if a.annotation_dir is None else with_annotation_dir(cfg, a.annotation_dir)))
+        except (ValueError, OSError) as e:
+            return [f"问到哪几条反馈认不出（标注读不出：{e}）"]
         if found:
-            out.append("问到的反馈（他改了哪条，题上会标给他看）：" + "、".join(
-                f"{fid} {v['symbol']} {v['start']}" for fid, v in found))
-        elif not q.get("unannotated"):                   # 没标过的买点本来就不冲着哪条反馈
-            out.append("没认出问的是他哪条反馈。冲着某条反馈问的：题干里写上股票、用「」照抄他的一截原话，他以后改了那条，题上才标得出来")
-        if len({v.get("note") for _fid, v in found}) > 1:
-            out.append("这几条他写的话不一样：说的不是同一个毛病，就分开各摆一道。并在一起的，选项管不到每一条，他改了其中一条整道题就答不了")
-    text = q.get("text") or ""
-    m = _POINTS_AHEAD.search(text)
-    if m and _CHART.search(text, m.end()) and not _CHART.search(f"{q.get('topic') or ''}\n{text[:m.start()]}"):
-        out.append(f"题干先说「{m.group()}」、后面才写是哪几个，他读到这里要猜：先列出来再指")
+            return ["问到的反馈（他改了哪条，题上会标给他看）：" + "、".join(map(_ref, found))]
+        return [] if q.get("unannotated") else [
+            "没认出问的是他哪条反馈。冲着某条反馈问的：--about 或 --text 里用「」照抄他的一截原话，他以后改了那条，题上才标得出来"]
+    asked = [x for x in q["items"] if x["role"] == Q_ASKED]
+    out = ["要他判的：" + "、".join(map(_ref, asked))]
+    if len({tuple(ln["body"] for ln in x["was"]["lines"]) for x in asked if "was" in x}) > 1:
+        out.append("这几条他写的话不一样：说的不是同一个毛病，就分开各摆一道。并在一起的，选项管不到每一条")
+    words = "\n".join([q["topic"], q["text"], *q["options"]])
+    if m := _COUNTED.search(words):
+        out.append(f"写着「{m.group()}」：他改掉一条，数就对不上了，换成「还有效的几处」这种不带数的")
+    named = sorted(s for s in {x["symbol"] for x in q["items"]} if re.search(rf"(?<![A-Za-z]){re.escape(s)}(?![A-Za-z])", words))
+    if named:
+        out.append(f"几条以外的字里提到 {'、'.join(named)}：那条过时了这句还留着，只说它的话挪进它那一条的 text")
     return out
 
 
@@ -307,7 +381,7 @@ def _hold(a, q: dict, Q, cfg: dict) -> int:
         return 1
     h = FC.write_hold(Path(a.hold), "question", a.pattern, Q.checked_content(q))
     print(f"稿写好了：{a.hold}（指纹 {h.stamp}，还没摆：派核对员照稿核，核过再 --from 摆）")
-    for line in _asks_about(a, q, cfg):
+    for line in _reminders(a, q, cfg):
         print(f"- {line}")
     return 0
 
@@ -338,12 +412,13 @@ def _place_held(a, cfg: dict, rounds: Path, Q) -> int:
 
 
 def _internal_words(pattern: str, q: dict) -> str:
-    """题面里会话写的字(题干、题问的毛病、关于哪件事、选项;起草题另加各处会话加的那几段 added)里的内部词,给会话看
-    的一句;没有为空串。起草题的出处与他的原话不查:出处本来就指着记录,原话是他写的。"""
+    """题面里会话写的字(questions.written_words;起草题另加各处会话加的那几段 added)里的内部词,给会话看的一句;没有为
+    空串。起草题的出处与他的原话不查:出处本来就指着记录,原话是他写的。"""
     from path2_web.annotation import internal_words as iw
+    from path2_web.annotation.questions import written_words
     added = [x for p in q.get("parts") or () for x in [*(p.get("added") or ()),
                                                        *(y for c in p.get("pieces") or () for y in c.get("added") or ())]]
-    text = "\n".join([q.get(k) or "" for k in ("text", "about", "topic")] + list(q.get("options") or ()) + added)
+    text = "\n".join(written_words(q) + added)
     hits = iw.find(text, iw.allowed(pattern))
     return iw.describe(hits) if hits else ""
 
@@ -385,9 +460,13 @@ def main(argv=None) -> int:
         for key in ("symbol", "date", "recommendation", "about", "topic", "text", "round"):
             if getattr(a, key) is not None:
                 q[key] = getattr(a, key)
-        words = _internal_words(a.pattern, q)
-        if words:
-            print(f"没摆：题面里{words}")
+        if a.items and a.type not in Q.CHOICE_TYPES:
+            print("没摆：--items 只给选择题")
+            return 1
+        why = _split(a, q, cfg) if a.type in Q.CHOICE_TYPES else ""
+        words = _internal_words(a.pattern, q)            # 分条之后查:几条里的 text 也在内
+        if why or words:
+            print(f"没摆：{why or f'题面里{words}'}")
             return 1
         if a.type in Q.FACTCHECKED and not a.hold:
             print("没摆：该不该买的题与选择题摆之前要过事实核对：加 --hold <稿> 写成稿、派核对员核，"
@@ -413,28 +492,31 @@ def main(argv=None) -> int:
         print(f"读不出 {a.pattern} 的账本（{e}）：只按页面上的作答算", file=sys.stderr)
         session = None
     answered = Q.current_answers(read_annotations(cfg), session, a.pattern, reading.questions)
-    from path2_web.annotation import asked_feedback as AF
-    from path2_web.annotation.store import feedback_history
-    history = feedback_history(cfg)
+    from path2_web.annotation import question_refs as R
+    from path2_web.annotation.store import record_history
+    history = record_history(cfg)
     if a.cmd == "open":
-        rows = Q.unanswered(reading.questions, answered)
+        rows, gone = R.waiting(Q.unanswered(reading.questions, answered), history)
         if a.json:
             print(json.dumps(rows, ensure_ascii=False, indent=1))
         else:
             print(f"{a.pattern} 还没答的题 {len(rows)} 道" + ("：" if rows else ""))
-            stale = {q["id"]: x for q in rows if (x := AF.changed(q, history))}
+            looks = {q["id"]: R.look(q, history)["items"] for q in rows}
             for q in rows:
                 print("  " + _show(q))
-                for x in stale.get(q["id"], ()):
-                    print(f"      反馈改过：{AF.describe(x)}")
-            if stale:
-                print(_stale_help(a.pattern, stale))
+                for x in looks[q["id"]]:
+                    if x["outdated"]:
+                        print(f"      过时，他改过：{R.describe(x)}")
+            for line in _open_help(a.pattern, rows, gone, looks):
+                print(line)
     else:
         rows = [(q, answered[(q["pattern"], q["id"])]) for q in reading.questions
                 if (q["pattern"], q["id"]) in answered]
         was = Q.earlier_answers(answer_writes(cfg), session, a.pattern, reading.questions, answered)
         if a.json:
             print(json.dumps([{"question": q, "answer": x.to_dict(),
+                               "items": [{k: y[k] for k in ("role", "symbol", "start", "end", "ref", "outdated") if k in y}
+                                         for y in R.look(q, history, until=x.at or None)["items"]],
                                **({"earlier": [w.to_dict() for w in was[(q["pattern"], q["id"])]]}
                                   if (q["pattern"], q["id"]) in was else {})} for q, x in rows],
                              ensure_ascii=False, indent=1))
@@ -442,8 +524,8 @@ def main(argv=None) -> int:
             print(f"{a.pattern} 已答的题 {len(rows)} 道" + ("：" if rows else ""))
             for q, x in rows:
                 print("  " + _show_answer(q, x, was.get((q["pattern"], q["id"]), ())))
-                for y in AF.changed(q, history, until=x.at) if x.at else ():
-                    print(f"      答之前他已改过这条反馈：{AF.describe(y)}：{_AFTER_CHANGE.get(x.value, _ANSWERED_AFTER_CHANGE)}")
+                for line in _answer_use(q, x, history):
+                    print(f"      {line}")
     for p in reading.problems:
         print(f"读不出：{p}", file=sys.stderr)
     return 0
