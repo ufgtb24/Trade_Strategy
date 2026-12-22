@@ -86,7 +86,7 @@ def test_each_one_is_counted_in_one_place(client, rounds, repo):
 def test_which_ones_they_are(client, rounds):
     """还在修的写它说的事——他说的、从对话里找出来的(旧条目)是原话照字面(原话里的编号也不动),挪出来的是为什么挪,数出来的是脚本写的说明;他说的
     排在前面;cost 去掉记录编号(题号留着,页面上有)。在等他的写记的哪件事那一句、原话放 quote,没写那句时直接写它说的事,带上在等
-    什么。毛病编号、对话记录的位置不给页面。"""
+    什么。先不修的带个标记:没有人在改,页面要写明他说要修才修。毛病编号、对话记录的位置不给页面。"""
     kw = {"rnd": "p/2026-12-11-1", "step": "出题中", "machine": "pc"}
     spotted = tb.record_said(rounds, quotes=[UNJUDGED], now=T0, cost=(
         "又出现一次（先前记在 pc-20261214T030405.678Z；这次更早）：多问一句反馈 f-pc-92 的事"), **kw)["id"]
@@ -98,10 +98,12 @@ def test_which_ones_they_are(client, rounds):
     said = _said(rounds, "反馈 f-pc-92 那处不对\n怎么回事")
     look = _said(rounds, "拨不到 1-31", waits=tb.LOOK, summary="日期拨不到某一天")
     answer = _said(rounds, "两种都行？", waits=tb.ANSWER)
+    aside = _said(rounds, "能不能拖着拨日期？", aside=True)
     r = client.get("/progress")
     assert r.json()["fix_items"] == {
         "fixing": [
             {"source": "said", "text": "反馈 f-pc-92 那处不对\n怎么回事", "quote": None, "cost": None},
+            {"source": "said", "text": "能不能拖着拨日期？", "quote": None, "cost": None, "aside": True},
             {"source": "spotted", "text": UNJUDGED, "quote": None,
              "cost": "又出现一次（先前记在另一条；这次更早）：多问一句反馈的事"},
             {"source": "counted", "text": "没答的题连着两轮涨", "quote": None, "cost": None},
@@ -109,7 +111,7 @@ def test_which_ones_they_are(client, rounds):
         "waiting": [
             {"source": "said", "text": "日期拨不到某一天", "quote": "拨不到 1-31", "cost": None, "waits": "look"},
             {"source": "said", "text": "两种都行？", "quote": None, "cost": None, "waits": "answer"}]}
-    assert not any(b in r.text for b in (spotted, counted, moved, said, look, answer)) and "jsonl" not in r.text
+    assert not any(b in r.text for b in (spotted, counted, moved, said, look, answer, aside)) and "jsonl" not in r.text
 
 
 def test_unreadable_records_are_reported_not_counted(client, rounds):

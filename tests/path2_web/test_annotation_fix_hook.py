@@ -67,7 +67,7 @@ def _run(main, session=ME, script=None) -> str:
 
 
 def test_it_says_what_is_waiting_for_him(main, tmp_path):
-    """改好了等他看的、等他定的:叫会话结尾带半句。别的对话记的不算;维修窗口自己不递;worktree 里跑的读主目录那一份。"""
+    """改好了等他看的、等他定的:叫会话结尾带半句,在另一台机器窗口里的写明是哪台。别的对话记的不算;维修窗口自己不递;worktree 里跑的读主目录那一份。"""
     _said(main, "一", at="2026-12-20T10:00:00.000Z", waits="look")
     _said(main, "二", waits="look")
     _said(main, "三", waits="answer")
@@ -80,6 +80,8 @@ def test_it_says_what_is_waiting_for_him(main, tmp_path):
     _git(main, "commit", "-q", "-m", "钩子")
     _git(main, "worktree", "add", "-q", str(tmp_path / "wt"), "-b", "x")
     assert _run(main, script=tmp_path / "wt" / HOOK) == out
+    _said(main, "四", waits="look", machine="upc")
+    assert "（不急：「修标注工具」窗口有 2 处改好了，等你看图，有 1 处要你定；upc 上的「修标注工具」窗口有 1 处改好了，等你看图。）" in _run(main)
 
 
 @pytest.mark.parametrize("live", [{}, {"s_fix": "idle"}, {"s_fix": "busy"}, {"s_fix": "waiting"}])

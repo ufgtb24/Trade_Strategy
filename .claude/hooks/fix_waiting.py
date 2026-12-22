@@ -73,10 +73,13 @@ def lines(main: Path, me: str) -> list:
     done = subprocess.run(["git", "-C", str(main), "log", "HEAD", "--fixed-strings", "--grep=Tool-Bug:", "--format=%B"],
                           capture_output=True, text=True, timeout=2).stdout
     broken, look, answer = ([e for e in es if f"Tool-Bug: {e['id']}\n" not in done] for es in (broken, look, answer))
-    what = [f"有 {len(look)} 处改好了，等你看图"] * bool(look) + [f"有 {len(answer)} 处要你定"] * bool(answer)
-    out = []
+    what, out = [], []
+    for at in dict.fromkeys(e["window"].get("machine") for e in look + answer):          # 在另一台的,写明是哪台
+        n, m = (sum(e["window"].get("machine") == at for e in es) for es in (look, answer))
+        parts = [f"有 {n} 处改好了，等你看图"] * bool(n) + [f"有 {m} 处要你定"] * bool(m)
+        what.append(f"{'' if at == here else f'{at} 上的'}「{NAME}」窗口{'，'.join(parts)}")
     if what:
-        out.append(f"（自动看到的，不是用户说的）这条回话的结尾带半句：（不急：「{NAME}」窗口{'，'.join(what)}。）")
+        out.append(f"（自动看到的，不是用户说的）这条回话的结尾带半句：（不急：{'；'.join(what)}。）")
     if broken:
         out.append(f"（自动看到的，不是用户说的）他说过的标注工具毛病有 {len(broken)} 处没有人在改了。答完他就跑 `{OPEN} "
                    f"{' '.join(e['id'] for e in broken)}`，照打印的做，不用跟他提")
