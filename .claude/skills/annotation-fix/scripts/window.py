@@ -68,6 +68,14 @@ def _on_branch(main: Path, branch: str) -> dict[str, list[str]]:
     return out
 
 
+def _where(main: Path) -> dict[str, str]:
+    """还没合的修改各在哪个分支 {编号: 分支}:后一批从前一批的末尾长出来,也带着前一批的,取比工作分支多得最少的那个。"""
+    work = tb.checked_out_branch(main)
+    refs = _git(main, "for-each-ref", "refs/heads", "--no-merged", work, f"--format=%(ahead-behind:{work}) %(refname:short)").stdout
+    ahead = sorted((ln.split() for ln in refs.splitlines()), key=lambda x: int(x[0]), reverse=True)
+    return {i: br for _, _, br in ahead for i in _on_branch(main, br)}
+
+
 def _beyond_page(main: Path, branch: str) -> list[str]:
     """这个分支动到的页面以外的文件(规则、脚本、后端):开着一轮时换上,前后半轮就不是一套。"""
     files = _git(main, "diff", "--name-only", f"{tb.checked_out_branch(main)}...{branch}").stdout.splitlines()
@@ -114,7 +122,7 @@ def _here(a, main: Path, rounds: Path, machine: str) -> int:
         _mark(rounds, a.id, None)
     b = F.look(rounds, lambda: main, machine, running)
     mine = [e for e in b.left if F.owner(e) == me and "aside" not in e]
-    where = {i: br for br in _copies(main) for i in _on_branch(main, br)}
+    where = _where(main)
     print(f"归这个窗口的 {len(mine)} 条（`{F.BUG} show <编号>` 看原话和当时的情况）：")
     for e in mine:
         now = {tb.LOOK: "在等他看", tb.ANSWER: "在等他定", tb.OK: "他点过头，还没合"}.get(F.waits(e))

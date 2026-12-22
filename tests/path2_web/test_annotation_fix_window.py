@@ -489,6 +489,24 @@ def test_he_can_turn_down_one_of_them(window, repo, capsys):
     assert (repo / PAGE).read_text(encoding="utf-8") == f"{b['id']}\n"
 
 
+def test_the_next_batch_grows_from_the_one_he_is_looking_at(window, repo, capsys):
+    """等他看的时候接着改下一批(从前一批的末尾另起分支,副本换过去):各在哪个分支认得清,给他看只列新的,他点头的只是前一批。"""
+    a, b, _ = window.three
+    _fix(repo, window.copy, "fix-1", a)
+    assert window.main(["show", "fix-1"]) == 0
+    _git(window.copy, "switch", "-q", "-c", "fix-2")
+    _fix(repo, window.copy, "fix-2", b)
+    capsys.readouterr()
+    assert window.main(["here"]) == 0
+    out = capsys.readouterr().out
+    assert "拨不到 1-31 | 在等他看 | 分支 fix-1\n" in out and "存过了 save 还能点 | 改过了，还没给他看 | 分支 fix-2\n" in out
+    assert window.main(["show", "fix-2"]) == 0
+    out = capsys.readouterr().out
+    assert "**1 处改好了" in out and "1. 存过了 save 还能点" in out
+    assert window.main(["ok", "fix-1"]) == window.main(["merge", "fix-1"]) == 0
+    assert (_now(repo, a)["status"], F.waits(_now(repo, b))) == (tb.FIXED, tb.LOOK)
+
+
 def test_merge_reports_what_git_refuses(window, repo, capsys):
     """主目录里同一个文件有没提交的改动:git 不合,照实说,什么也没标。"""
     a, *_ = window.three
