@@ -192,6 +192,112 @@ def test_changing_the_place_of_an_unanswered_question_is_stopped(env, qtype):
     assert not _has(_check(env, R).problems, "这一轮不改")
 
 
+def _items_q(env, *rows, **extra) -> dict:
+    """一道分了条的题(照现在的标注备齐)的字段。"""
+    from path2_web.annotation import question_refs as QR
+    items = QR.build(list(rows), P, store.record_history(env.cfg))
+    text = "{asked} 和 {compare} 差在哪?" if any(x["role"] == "compare" for x in items) else "{asked} 差在哪?"
+    return _reading_q(items=items, symbol=items[0]["symbol"], date=items[0]["start"], text=text, **extra)
+
+
+def _edit(env, oid: str, *, now=None, **changes) -> None:
+    """他在页面上改一条反馈(delete=True 是删掉);now 是什么时候改的,缺省此刻。"""
+    fb = next({**f, "symbol": c["symbol"]} for c in store.read_annotations(env.cfg)["state"]["charts"] for f in c["feedback"] if f["id"] == oid)
+    store.append_batch(env.cfg, [{"kind": "feedback", "id": oid, "base": store.read_annotations(env.cfg)["revs"]["feedback"][oid],
+                                  "value": None if changes.get("delete") else {**fb, **changes}}], now=now)
+
+
+def test_a_split_question_is_about_what_it_refers_to_not_its_chart(env):
+    """分了条的题牵涉的是它引的那几条,不只看贴着的那张图:两条都拦着不改;拿来比的那条、同一张图上没引的那条不算牵涉。"""
+    _setup(env)
+    other = {"note": "别的毛病"}
+    _save(env, _fb("f-pc-1", "AAA", DAY, **other), _fb("f-pc-2", "AAA", D[21], **other), _fb("f-pc-3", "AAA", DAY, note="另一句"),
+          _fb("f-pc-4", "AAA", D[21], note="拿来比的"))
+    q = _place(env, **_items_q(env, {"ref": "f-pc-1"}, {"ref": "f-pc-2"}, {"ref": "f-pc-4", "role": "compare"}))
+    R, _msg = _freeze(env, "2026-12-14-1")
+    for n in (2, 3, 4):
+        _cond(f"f-pc-{n}", where=f"bo.w{n}")
+    out = _check(env, R)
+    held = [x for x in out.problems if "这一轮不改" in x]
+    assert len(held) == 1 and q["id"] in held[0] and "f-pc-2" in held[0]
+    assert out.numbers["waiting_feedback"] == ["f-pc-1", "f-pc-2"]
+
+
+def test_outdated_item_lets_the_new_words_through(env):
+    """题引的两条里他改了一条(开轮之前):那条的新话这一轮改得动,不被这道题拦着,也不能拿这道题当去处;没改的那条照拦。"""
+    _setup(env)
+    _save(env, _fb("f-pc-1", "AAA", DAY), _fb("f-pc-2", "AAA", D[21]))
+    q = _place(env, now=dt.datetime.now(UTC), **_items_q(env, {"ref": "f-pc-1"}, {"ref": "f-pc-2"}))
+    _edit(env, "f-pc-1", note="平台超涨")
+    R, _msg = _freeze(env, "2026-12-14-1")
+    out = _check(env, R)
+    assert _has(out.problems, "f-pc-1", "orphan") and not _has(out.problems, "f-pc-2", "orphan")
+    _cond("f-pc-1")
+    _cond("f-pc-2", where="bo.w2")
+    out = _check(env, R)
+    assert not _has(out.problems, "f-pc-1") and _has(out.problems, q["id"], "f-pc-2", "这一轮不改")
+
+
+def test_a_question_whose_items_all_changed_is_closed_at_freeze(env):
+    """要他判的几条他全改了:定格时写 outdated 结束记录、报给会话、不算进没答的;新话这一轮改得动。定格之后才改的归下一轮:
+    这一轮照旧拦着,下一次定格才结束;交还那几句数没答的题时不算它(页面上已收走)。"""
+    _setup(env)
+    _save(env, _fb("f-pc-1", "AAA", DAY), _fb("f-pc-2", "AAA", D[21]))
+    a = _place(env, now=dt.datetime.now(UTC), **_items_q(env, {"ref": "f-pc-1"}))
+    b = _place(env, now=dt.datetime.now(UTC), **_items_q(env, {"ref": "f-pc-2"}, topic="另一件"))
+    _edit(env, "f-pc-1", note="平台超涨")
+    R, msg = _freeze(env, "2026-12-14-1")
+    r = Q.read(_rounds(env), P)
+    assert [q["id"] for q in r.questions] == [b["id"]]
+    assert [(q["id"], e["kind"], e["refs"], e["round"]) for q, e in r.ended] == [(a["id"], "outdated", ["f-pc-1"], R.stem)]
+    bl = json.loads(R.read_text(encoding="utf-8"))["backlog"]
+    assert [x[0] for x in bl["open_questions"]] == [b["id"]] and [x[0] for x in bl["outdated"]] == [a["id"]]
+    assert bl["counts"]["open_questions"] == 1 and f"  - {a['id']}" in msg and "→" in msg and "平台超涨" in msg
+    _cond("f-pc-1")
+    assert not _has(_check(env, R).problems, a["id"])
+    _edit(env, "f-pc-2", now=dt.datetime(2099, 1, 1, tzinfo=UTC), note="平台超涨")
+    _cond("f-pc-2", where="bo.w2")
+    out = _check(env, R)
+    assert _has(out.problems, b["id"], "f-pc-2", "这一轮不改") and out.numbers["unanswered"] == 0
+
+
+def test_collision_question_may_quote_the_sample_as_an_example(env):
+    """挡掉他的正样本时要的相撞题:样本写成拿来比的(反馈才是要他判的)也算引着它。"""
+    _setup(env, {D[18]: [D[20], D[21]], D[60]: [D[60]]})
+    _save(env, _fb("f-pc-1", "AAA", DAY), _sample("s-pc-1", "AAA", D[60]))
+    R, _msg = _freeze(env, "2026-12-14-1")
+    env.app.buys["AAA"] = _buys(OLD)
+    assert _has(_check(env, R).problems, "collision", D[60])
+    _place(env, now=dt.datetime.now(UTC), **{**_items_q(env, {"ref": "f-pc-1"}, {"ref": "s-pc-1", "role": "compare"}), "type": "collision"})
+    assert not _has(_check(env, R).problems, "collision")
+
+
+def test_every_item_is_watched_for_a_chart_that_changed(env):
+    """题举的图变了:分了条的逐条看,不只看第一条。"""
+    _setup(env)
+    env.app.buys["BBB"] = _buys(OLD)
+    _save(env, _fb("f-pc-1", "AAA", DAY), _fb("f-pc-2", "BBB", D[21]))
+    q = _place(env, **_items_q(env, {"ref": "f-pc-1"}, {"ref": "f-pc-2"}))
+    R, _msg = _freeze(env, "2026-12-14-1")
+    env.app.buys["BBB"] = _buys({D[18]: [D[20]]})
+    assert _has(_check(env, R).todo, q["id"], f"BBB {D[21]} 改之前买、现在不买")
+
+
+def test_a_day_question_is_closed_and_the_day_is_judged_again(env):
+    """逐天题问的那条反馈他改了:定格时结束,那天重新算没判过的。"""
+    from path2_web.annotation import skill_days
+    _setup(env)
+    _save(env, _fb("f-pc-1", "AAA", DAY, note="放量不够", reference={"node": "bo", "spans": [[D[18], D[18]]]}))
+    q = _place(env, now=dt.datetime.now(UTC), **{**_day_q(D[21]), "lines": [{"body": "放量不够"}]})
+    R, _msg = _freeze(env, "2026-12-14-1")
+    assert skill_days.to_judge(B.gather(P, R, cfg=env.cfg, registry=env.registry)) == {}
+    _done(R)
+    _edit(env, "f-pc-1", note="平台超涨")
+    R2, _msg = _freeze(env, "2026-12-14-2")
+    assert [(x["id"], e["kind"]) for x, e in Q.read(_rounds(env), P).ended] == [(q["id"], "outdated")]
+    assert skill_days.to_judge(B.gather(P, R2, cfg=env.cfg, registry=env.registry)) == {"f-pc-1": [D[21]]}
+
+
 def test_later_goes_into_a_todo_and_leaves_the_page(env):
     """他在页面上点「先放着」:没有记着这道题的待办 → 拦;记了(带原话)就过;题从页面上撤下。对话里替他记的「先放着」
     同样要待办;「不问了」不要。"""

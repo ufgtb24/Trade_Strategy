@@ -168,9 +168,10 @@ def run(a, cfg: dict | None = None) -> str:
     """照参数读好标注、账本、题,返回要打印的 Markdown;读不出抛 ValueError。"""
     from path2_web.annotation import attach as A
     from path2_web.annotation import ledger as L
+    from path2_web.annotation import question_refs as R
     from path2_web.annotation import questions as Q
     from path2_web.annotation.ledger_legacy import LedgerError, find_feature
-    from path2_web.annotation.store import read_annotations
+    from path2_web.annotation.store import read_annotations, record_history
     from path2_web.config import load_config, rounds_dir, with_annotation_dir
 
     cfg = cfg if cfg is not None else load_config()
@@ -184,7 +185,10 @@ def run(a, cfg: dict | None = None) -> str:
     path = _mapping_file(a)
     led = L.load(path) if path is not None else L.read_session(None)
     values = L.now(led.session, L.page_values(read, a.pattern))
-    items = A.entries(state, a.pattern, session=led.session, values=values, questions=reading.questions,
+    _left, gone = R.waiting(Q.unanswered(reading.questions, Q.current_answers(read, led.session, a.pattern,
+                                                                              reading.questions)), record_history(cfg))
+    items = A.entries(state, a.pattern, session=led.session, values=values,
+                      questions=[q for q in reading.questions if q not in gone],
                       history=hist["by_name"], gone=A.survivors(hist))
 
     body, kind, exits, shown = _sentence(a, state)

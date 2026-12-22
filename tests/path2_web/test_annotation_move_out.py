@@ -407,7 +407,7 @@ def test_ending_early_needs_the_app_to_crash_everywhere(env, monkeypatch, how):
 
 # ───────────────────────── 命令 ─────────────────────────
 def test_the_command_moves_reports_and_turns_a_second_time_into_a_question(env):
-    """命令:挪出去打印毛病编号、旁注编号与这一轮的处数;下一轮再挪同一处以 1 退出,打印一条贴着那张图的 deferral
+    """命令:挪出去打印毛病编号、旁注编号与这一轮的处数;下一轮再挪同一处以 1 退出,打印一条引着它的 deferral
     摆题命令;提前结束要带告诉他的那一句。"""
     _setup(env)
     _save(env, _fb("f-pc-1", "AAA", DAY))
@@ -418,7 +418,7 @@ def test_the_command_moves_reports_and_turns_a_second_time_into_a_question(env):
     R2, _ = _freeze(env, "2026-12-14-2")
     code, out = _cli(env, R2, "--step", "第 4 步", "--feedback", "f-pc-1", "--reason", "又判错了", "--error", "报错")
     assert code == 1 and out.startswith("没挪（第二次）：") and "--type deferral" in out and "记下这一次的毛病" in out
-    assert f"--symbol AAA --date {DAY}" in out and f"--round {R2.stem}" in out and "--hold" in out   # 先写成稿、核过再摆
+    assert "--items '[{ref: f-pc-1}]'" in out and f"--round {R2.stem}" in out and "--hold" in out   # 先写成稿、核过再摆
     code, out = _cli(env, R2, "--step", "第 4 步", "--whole-round", "--reason", "跑崩", "--error", "报错")
     assert code == 1 and "--say" in out
     code, out = _cli(env, R2, "--step", "第 4 步", "--chart", "AAA", DAY, "--say", "一句", "--reason", "x",

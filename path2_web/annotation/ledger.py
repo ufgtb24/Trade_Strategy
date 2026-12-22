@@ -2102,7 +2102,7 @@ def freeze_round(pattern: str, round_path, *, no_app: bool = False, cfg=None, re
     """定格一条命令做完:先看 mapping 写不写得进快照(写不进就不定格)→ revision.start_round(它的各种拦截照旧;
     有 app 时连同开轮的积压数 backlog 一起写进 round 文件,path2_web/annotation/backlog.py)→ 存 mapping 原样到
     <round 文件去掉 .json>.mapping-before.yaml → 写快照 → 核对除快照外没变,不过就用原样恢复、LedgerError →
-    把连着涨的积压数、过期两轮的待办记成毛病。no_app=True(还没有 app)时只定格、不写 mapping。cfg 只决定读哪份
+    给收走的题写结束记录(backlog.close_outdated),把连着涨的积压数、过期两轮的待办记成毛病。no_app=True(还没有 app)时只定格、不写 mapping。cfg 只决定读哪份
     标注与行情(改指标注副本时传 with_annotation_dir 换过的);mapping 照旧写这份代码里 app 的那份。code_version
     原样交给 start_round 写进 round 文件;single_task 是只做一件事的一轮做的那件事(backlog.SINGLE_TASKS:cut 只改切法、
     tuning 只调参),记进 backlog,交还前的检查据此认这一轮。返回 (round 文件内容,
@@ -2145,6 +2145,10 @@ def freeze_round(pattern: str, round_path, *, no_app: bool = False, cfg=None, re
     else:
         todos = (load(mapping_mod.mapping_path(mod)).user.get("todos") or [])
         notes += backlog_mod.opening_lines(bl, todos)
+        try:
+            backlog_mod.close_outdated(round_path, bl, machine=machine_name(cfg))
+        except (backlog_mod.Q.Refused, OSError) as e:
+            notes.append(f"收走的题没写成结束记录(页面上照样收着,交还前的检查也不再等它):{e}")
         try:
             notes += backlog_mod.record_bugs(pattern, round_path, bl, machine=machine_name(cfg))
         except (backlog_mod.tool_bugs.Refused, OSError, ValueError) as e:

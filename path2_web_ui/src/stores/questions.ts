@@ -3,9 +3,12 @@
  * 题的形状、排法、作答存成什么是 annotate/questions.ts 的纯函数。
  *
  * - 题:GET /questions(会话侧脚本写进轮次目录的全部题,后端只读投影)。页面打开时取一次,窗口重新拿到焦点时再取
- *   (同 stores/appLink.ts 重读 mapping 的时机:会话摆完题,切回浏览器就看得到)。只在页面内存里,不写浏览器存储。
+ *   (同 stores/appLink.ts 重读 mapping 的时机:会话摆完题,切回浏览器就看得到)。他改了、删了反馈、样本、拨过的切法存好以后
+ *   也取一次:题引的标注过没过时(outdatedOf)由后端比,要当场标出来。只在页面内存里,不写浏览器存储。
  * - 摆着的题(shown):还没有作答的,按 rank、摆题时刻、题号排;跨轮常驻:题只要没答就一直在,换一轮、刷新都在。
  *   作答取当前显示的标注(含还没存完的),答完立刻不再摆;撤回、另一台机器的作答同步来了,照标注重算。
+ *   要他判的几条全过时的(他改了标注)收到底下 outdated 那一段(withdrawn),不算还摆着;正开着的那道等他收起再挪过去;
+ *   他改回原样,题就回来。
  * - 开着的题(current):点一行就开它——贴着图的题落到它那张图上(compare、当前 pattern 换成题的 pattern、当前日竖线
  *   停在题问的那天,走直达链接同一条路 stores/directLinks.ts 的 openCompare),行下面摆开答题的那一格;落不了 compare
  *   的原因放在 landProblem,那一格里显示。不带图的选择题只摆开那一格,图不动。再点一次同一行收起。
@@ -26,9 +29,10 @@ import { feedbackValue, findFeedback } from '../annotate/model'
 import type { Bi } from '../i18n/tipText'
 import type { OptionKey } from '../annotate/model'
 import {
-  FIRST_SCREEN, UNSAVED_AT, answerProblems, askedFeedback, buyRanges, chartOf, chatAnsweredKeys, draftOf, isDay, isReplyChoice, isRevised,
-  isWritten, losesWords, openQuestions, questionKey, replyOf, revisedFeedback, revisionProblems, sameAnswer, savedAnswers,
-  type AnswerDraft, type AnswerProblem, type AnswerRecord, type BuyRanges, type ChatAnswer, type Question, type QuestionChoice,
+  FIRST_SCREEN, UNSAVED_AT, answerProblems, askedFeedback, buyRanges, chatAnsweredKeys, draftOf, isDay, isReplyChoice, isRevised,
+  isWritten, landingOf, losesWords, openQuestions, questionKey, replyOf, revisedFeedback, revisionProblems, sameAnswer, savedAnswers,
+  type AnswerDraft, type AnswerProblem, type AnswerRecord, type BuyRanges, type ChatAnswer,
+  type OutdatedQuestion, type Question, type QuestionChoice,
   type QuestionScope, type SavedAnswer,
 } from '../annotate/questions'
 import { useAnnotationStore } from './annotation'
@@ -55,14 +59,20 @@ export const useQuestionsStore = defineStore('questions', () => {
   const all = shallowRef<Question[]>([])
   const chat = shallowRef<ChatAnswer[]>([])
   const chatAnswered = computed(() => chatAnsweredKeys(chat.value))
+  const outdated = shallowRef<OutdatedQuestion[]>([])
   const fileProblems = shallowRef<Bi[]>([])
   const status = ref<QuestionsStatus>('idle')
   const unfolded = ref(false)
   const answeredOpen = ref(false)
+  const withdrawnOpen = ref(false)
+  /** 开着的时候才过时的那道:等他收起再挪走,不在他眼前消失。 */
+  const heldKey = ref<string | null>(null)
   const currentKey = ref<string | null>(null)
   const draft = ref<AnswerDraft>(blank())
   const landProblem = ref<LinkProblem | null>(null)
   const lastAnswer = shallowRef<LastAnswer | null>(null)
+
+  const keyOf = (q: Question): string => questionKey(q.pattern, q.id)
 
   let request = 0
   /** 取全部题;连着取时只认最后一次的结果。 */
@@ -74,6 +84,8 @@ export const useQuestionsStore = defineStore('questions', () => {
       if (mine !== request) return
       all.value = r.questions
       chat.value = r.chat_answers ?? []
+      if (current.value && shown.value.includes(current.value)) heldKey.value = currentKey.value
+      outdated.value = r.outdated ?? []
       fileProblems.value = r.problems_bi
       status.value = 'ready'
     } catch {
@@ -84,12 +96,22 @@ export const useQuestionsStore = defineStore('questions', () => {
   window.addEventListener('focus', onFocus)
   onScopeDispose(() => window.removeEventListener('focus', onFocus))
 
-  /** 还摆着的题(没作答的),排好。 */
-  const shown = computed(() => openQuestions(all.value, ann.state, chatAnswered.value))
+  // 他改了、删了反馈、样本或拨过的切法并且存好了:重取一次,引着它的题当场标出来
+  watch(() => (ann.server?.revs ? JSON.stringify((['feedback', 'sample', 'annotated_cut'] as const).map(k => ann.server!.revs[k] ?? null)) : null),
+        (_now, was) => { if (was !== null) void refresh() })
+
+  /** 题 q 引的标注里有他后来改过、删过的:哪几条、改成了什么(没有为 null)。 */
+  const outdatedOf = (q: Question): OutdatedQuestion | null =>
+    outdated.value.find(x => x.pattern === q.pattern && x.question === q.id) ?? null
+  const unanswered = computed(() => openQuestions(all.value, ann.state, chatAnswered.value))
+  const isWithdrawn = (q: Question): boolean => !!outdatedOf(q)?.gone && keyOf(q) !== heldKey.value
+  /** 还摆着的题(没作答、也没收走的),排好。 */
+  const shown = computed(() => unanswered.value.filter(q => !isWithdrawn(q)))
+  /** 收走的题:没作答,要他判的几条他后来全改了。 */
+  const withdrawn = computed(() => unanswered.value.filter(isWithdrawn))
   /** 首屏摆开的几道与折起的几道(D3)。 */
   const folded = computed(() => (unfolded.value ? 0 : Math.max(0, shown.value.length - FIRST_SCREEN)))
   const visible = computed(() => (folded.value ? shown.value.slice(0, FIRST_SCREEN) : shown.value))
-  const keyOf = (q: Question): string => questionKey(q.pattern, q.id)
   const saves = computed(() => savedAnswers(all.value, ann.state ? { state: ann.state, revs: ann.server?.revs ?? {} } : null, chat.value))
   /** 这次打开页面以来第一次见到一道题答过时,它那个作答的时刻(刚答、还没存完的取此刻):列表按它排,改答案不换位置。 */
   const firstAt = new Map<string, string>()
@@ -127,11 +149,13 @@ export const useQuestionsStore = defineStore('questions', () => {
   /** 开一道题:摆开答题的那一格,贴着图的落到它那张图上;再点开着的那道就收起。 */
   async function select(q: Question): Promise<void> {
     const key = keyOf(q)
+    heldKey.value = null
     if (currentKey.value === key) { currentKey.value = null; return }
+    if (withdrawn.value.includes(q)) withdrawnOpen.value = true
     currentKey.value = key
     draft.value = saved.value ? draftOf(saved.value) : blank()
     landProblem.value = null
-    const chart = chartOf(q)
+    const chart = landingOf(q, outdatedOf(q))
     if (!chart) return
     const problem = await useDirectLinkStore().openCompare({ kind: 'compare', symbol: chart.symbol, date: chart.date,
                                                              pattern: q.pattern })
@@ -147,6 +171,12 @@ export const useQuestionsStore = defineStore('questions', () => {
   function toggleAnswered(): void {
     answeredOpen.value = !answeredOpen.value
     if (!answeredOpen.value && saved.value) currentKey.value = null
+  }
+
+  /** 展开、收起收走的题那一段;收起时开着的那道一起收。 */
+  function toggleWithdrawn(): void {
+    withdrawnOpen.value = !withdrawnOpen.value
+    if (!withdrawnOpen.value && current.value && withdrawn.value.includes(current.value)) currentKey.value = null
   }
 
   /** 开着的那道该不该买的题在当前这张图上的范围;不是该不该买的题,或图还没落到它(不在 compare、不是这只股票或
@@ -201,6 +231,7 @@ export const useQuestionsStore = defineStore('questions', () => {
                          option: d.option, was, before }
     if (!was) {
       currentKey.value = null
+      heldKey.value = null
       draft.value = blank()
     }
     return true
@@ -217,7 +248,8 @@ export const useQuestionsStore = defineStore('questions', () => {
 
   return {
     all, fileProblems, status, isCurrent, unfolded, shown, visible, folded, current, draft, landProblem, lastAnswer, ranges, problems,
-    answered, answeredOpen, saved, revised, unsaved, written, dayElsewhere, loses,
+    answered, answeredOpen, saved, revised, unsaved, written, dayElsewhere, loses, outdatedOf,
+    withdrawn, withdrawnOpen, toggleWithdrawn,
     refresh, select, openAnswered, toggleAnswered, choose, chooseOption, setScope, setNote, save, undo, ackLast,
   }
 })

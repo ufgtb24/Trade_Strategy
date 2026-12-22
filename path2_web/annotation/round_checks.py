@@ -323,16 +323,20 @@ def _shown(p: Path) -> str:
 def _question_counts(cfg, rounds_dir: Path, pattern: str, stem: str,
                      session=None) -> tuple[Optional[list], Optional[int], str]:
     """答题那一块:(这个 pattern 还摆着没答的题, 这一轮摆过的道数, 给判断依据的一行)。数法同 questions.py open:页面上
-    答了的、会话在对话里替他记进账本(session,会话段原样)的都算答过;标注或题读不出时前两样都为 None、那一行写原因。"""
-    from path2_web.annotation import questions as Q            # 推迟导入:questions 经 draft 一路引到这里会成环
+    答了的、会话在对话里替他记进账本(session,会话段原样)的都算答过,要他判的几条全过时、页面上收走了的不算摆着;标注或
+    题读不出时前两样都为 None、那一行写原因。"""
+    from path2_web.annotation import question_refs as R        # 推迟导入:questions 经 draft 一路引到这里会成环
+    from path2_web.annotation import questions as Q
     try:
         reading = Q.read(rounds_dir, pattern)
-        waiting = Q.unanswered(reading.questions, Q.current_answers(revision.read_annotations(cfg), session, pattern,
-                                                                    reading.questions))
+        waiting, gone = R.waiting(Q.unanswered(reading.questions, Q.current_answers(
+            revision.read_annotations(cfg), session, pattern, reading.questions)), store.record_history(cfg))
     except (OSError, ValueError) as e:
         return None, None, f"答题那一块读不出({type(e).__name__}: {e})"
     placed = sum(q.get("round") == stem for q in reading.questions) + sum(q.get("round") == stem for q, _ in reading.ended)
     line = f"答题那一块:这个 pattern 还摆着 {len(waiting)} 道没答;这一轮摆过 {placed} 道"
+    if gone:
+        line += f";另有 {len(gone)} 道问到的标注他全改过,页面上收走了"
     if reading.unreadable:
         line += f";读不出的题文件 {len(reading.unreadable)} 个"
     return waiting, placed, line

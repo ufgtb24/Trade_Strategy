@@ -20,7 +20,7 @@ import { MACHINE, REPO, routeTo, settled, startBackend, stopBackend, type Backen
  * 2. 第一道(带图):落到 compare、当前日竖线停在那天;点不是推荐的那个选项、附一句带特征名「派发」的话(refs 列出 派发)
  *    → save;截图(答题那一格)。第二道(不带图):图不动、没有落图的毛病,点推荐的选项 → save。第三道 drop 附一句,
  *    第四道 later → save;页签上数 6;刚答那一行显示选项原文。
- *    存之前点题面里的「AAPL 2024-05-10」:图换成那张,题照开着、附的话还在;点题头、点行头的股票日期都回到第一道的图。
+ *    存之前点拿来比的那条「AAPL 2024-05-10」:图换成那张,题照开着、附的话还在;点题头、点行头的股票日期都回到第一道的图。
  * 3. 会话侧命令读回四条:choice(选项键、选项原文、附话)、choice、drop(附话)、later;时刻到秒、机器名 e2e。
  * 4. 第五道点一个选项存下,undo 撤回,它又摆回来;读回仍是四条。
  * 5. 答过的题:第五道再答一次,点顶上那一行 → 下面 answered 5 展开、开着这一道,点的选项深底白字;点另一个选项 → 当场存,
@@ -45,7 +45,7 @@ const MAPPING = [
 ].join('\n')
 const TYPES = ['reading', 'supersession', 'granularity', 'placement', 'cap', 'collision', 'orphan', 'escalation',
                'deferral', 'chat']
-const FIRST = { topic: '你 11-17 说的「上方有前高」', text: '前高按哪段看？和 AAPL 2024-05-10 那次比。',
+const FIRST = { topic: '你 11-17 说的「上方有前高」', text: '{asked} 的前高按哪段看？和 {compare} 那次比。',
                 options: ['按阶跃冲高时看：这几天不再买', '按之前的下跌横盘里看：照旧买', '两段都看'], rec: 'b' }
 const NOTE = '横盘里那段在派发'
 
@@ -107,7 +107,7 @@ test.describe('选择题(new_step + 手写 mapping)', () => {
     const placed = (out: string) => /摆好了：(q-\S+)/.exec(out)![1]
     ids = TYPES.map((type, i) => {
       const opts = optionsOf(i).flatMap(o => ['--option', o])
-      const chart = i === 0 ? ['--symbol', SYMBOL, '--date', DAY] : []
+      const chart = i === 0 ? ['--items', `[{chart: ${SYMBOL} ${DAY}}, {chart: AAPL 2024-05-10, role: compare}]`] : []
       const topic = i === 0 ? FIRST.topic : `关于 ${type} 的那件事`
       const text = i === 0 ? FIRST.text : `${type} 该怎样？`
       return placed(checked('place', PATTERN, '--type', type, '--topic', topic, '--text', text, ...opts,
@@ -152,7 +152,7 @@ test.describe('选择题(new_step + 手写 mapping)', () => {
 
     // ── 第一道(贴着图):落到 compare、当前日竖线停在那天;点不是推荐的 a、附一句带特征名的话 → save ──
     await expect(card(page).getByTestId('question-topic')).toHaveText(FIRST.topic)
-    await expect(card(page).getByTestId('question-text')).toHaveText(FIRST.text)
+    await expect(card(page).getByTestId('question-text')).toHaveText(`${SYMBOL} 的前高按哪段看？和 AAPL 那次比。`)
     await expect.poll(() => view(page, 'mode'), { timeout: 60_000 }).toBe('compare')
     await expect.poll(() => view(page, 'symbol')).toBe(SYMBOL)
     await expect.poll(() => page.evaluate(() => {
@@ -164,13 +164,13 @@ test.describe('选择题(new_step + 手写 mapping)', () => {
     await expect(card(page).getByTestId('question-refs')).toContainText('派发')
     await expect(card(page).getByTestId('question-save')).toBeEnabled()
 
-    // ── 点题面里的股票日期:换到那张图,题照开着、已填的不变;点题头回到这道题自己的图(不收起),再点行头的股票日期也回 ──
+    // ── 点拿来比的那条的股票日期:换到那张图,题照开着、已填的不变;点题头回到这道题自己的图(不收起),再点行头的股票日期也回 ──
     const at = () => page.evaluate(() => {
       const v = (window as any).__e2e.view
       return [v.mode, v.symbol, v.currentDay === null ? null : v.barDates[v.currentDay]]
     })
     for (const back of [rows(page).nth(0).getByTestId('question-type'), rows(page).nth(0).getByTestId('question-chart')]) {
-      await card(page).getByTestId('question-text').getByTestId('chart-ref').click()
+      await card(page).locator('[data-role="compare"]').getByTestId('chart-ref').click()
       await expect.poll(at, { timeout: 60_000 }).toEqual(['compare', 'AAPL', '2024-05-10'])
       await expect(card(page).getByTestId('question-note')).toHaveValue(NOTE)
       await back.click()

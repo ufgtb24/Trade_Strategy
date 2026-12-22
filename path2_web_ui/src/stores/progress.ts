@@ -83,11 +83,11 @@ export const useProgressStore = defineStore('progress', () => {
     return flowNav(p === null ? null : patterns.value[p], open.value, fixes.value)
   })
 
-  /** 流程面板 numbers 节的数(当前 pattern 的;题与答没答取 stores/questions.ts);还没取到、取失败为 null。 */
+  /** 流程面板 numbers 节的数(当前 pattern 的;题与答没答取 stores/questions.ts,收走的题不算摆过);还没取到、取失败为 null。 */
   const numbers = computed<FlowNumbers | null>(() => {
     if (status.value !== 'ready') return null
     const p = ann.currentPattern
-    return flowNumbers(p === null ? null : patterns.value[p], p, qs.all, qs.shown)
+    return flowNumbers(p === null ? null : patterns.value[p], p, qs.all.filter(q => !qs.withdrawn.includes(q)), qs.shown)
   })
 
   /** 别的 pattern 有轮在走的(通知区 other 一块);还没取到、取失败为空。 */
