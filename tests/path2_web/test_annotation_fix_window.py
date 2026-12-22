@@ -376,7 +376,7 @@ def window(cli, repo, home, monkeypatch, tmp_path):
     cli.three = [_said(repo, x) for x in ("拨不到 1-31", "存过了 save 还能点", "说明写错了")]
     for e in cli.three:
         _own(repo, e, ME)
-    cli.copy = tmp_path / "copy"
+    cli.copy = repo / ".claude/worktrees/fix-11111111"
     return cli
 
 
@@ -450,7 +450,7 @@ def test_merge_only_what_he_has_seen(window, repo, home, capsys):
     got = _now(repo, a)
     assert got["status"] == tb.FIXED and "waits" not in got["window"] and (repo / PAGE).is_file()
     assert "你放下的事现在能弄了：CBUS 要拨到 01-31" in (home / "notified").read_text(encoding="utf-8")
-    assert [e["summary"] for e in _board(repo).left] == ["说明写错了"]
+    assert [e["summary"] for e in _board(repo).left] == ["说明写错了"] and window.copy.is_dir()      # 副本在改 fix-2,不删
 
 
 def test_merge_waits_for_the_round_unless_it_is_only_the_page(window, repo, capsys):
@@ -466,9 +466,13 @@ def test_merge_waits_for_the_round_unless_it_is_only_the_page(window, repo, caps
     assert "有开着的轮（p 2026-12-19-1）" in out and RULE in out and "round_step.py open --wait" in out
     assert F.waits(_now(repo, a)) == tb.OK and not (repo / RULE).exists()
     assert window.main(["merge", "fix-page"]) == 0 and _now(repo, b)["status"] == tb.FIXED
+    assert window.copy.is_dir() and not window.copy.with_name("copy-2").exists()                   # 合进来的那份副本顺手删掉
     (tb.rounds_dir_of(repo) / "p" / "2026-12-19-1.handback.md").write_text("交还了\n", encoding="utf-8")
     _git(window.copy, "merge", "-q", "--no-edit", "work")
+    (window.copy / "忘了提交的").write_text("x", encoding="utf-8")
+    capsys.readouterr()
     assert window.main(["merge", "fix-rule"]) == 0 and _now(repo, a)["status"] == tb.FIXED
+    assert "没删：里面还有没提交的改动" in capsys.readouterr().out and window.copy.is_dir()
 
 
 def test_he_can_turn_down_one_of_them(window, repo, capsys):

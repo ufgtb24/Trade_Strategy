@@ -14,7 +14,7 @@ here:还没修、没在活着的窗口手上、也不是先不修的都认下(�
 不动「在等他看」的标记(窗口压缩后会照开场白的编号再跑一次);他答了、他说不对要重改、他看过之后又改了那处的,带 --redo 才清掉。
 show:几个分支一起给他看就一起写,提醒只发一条。已经在等他看的不再列(只有改过的那处要再看);全都已经在等的,全列。
 merge:不合的几种——分支上有他没点头的;工作分支没并进来(测过的不是合出来的样子);规则总量超了上限;开着一轮而动到页面以外
-的文件(等交还)。一个分支合的是给他看过的全部:他不要的那件,先把它的每个提交逐个 git revert,清单就认得出没生效。
+的文件(等交还)。合好把这个分支的副本删掉(里面还有没提交的就留着)。一个分支合的是给他看过的全部:他不要的那件,先把它的每个提交逐个 git revert,清单就认得出没生效。
 
 --rounds-dir(试跑用):轮次目录,缺省是主目录的 outputs/annotation_rounds(从哪个 worktree 跑都一样);给了别的目录就不弹窗。
 """
@@ -136,7 +136,7 @@ def _here(a, main: Path, rounds: Path, machine: str) -> int:
     copies = [f"{d}（分支 {br}）" for br, d in _copies(main).items() if d.name.startswith(first.name)]
     print(f"副本：{'；'.join(copies)}。在副本里改，不在主目录里改" if copies else
           f"还没有副本：动手前从工作分支建一份，`git -C {main} worktree add {first} -b <分支>`，照 CLAUDE.md「在 git worktree 里开发」补齐；"
-          "同时要第二份的，目录名后面加 -2")
+          "每批一份，下一批的目录名后面加 -2、-3")
     now = open_now(rounds)
     print(f"有开着的轮（{'、'.join(now)}）：动到页面以外的，从工作分支另起一份副本改，等交还才合得进" if now else "没有开着的轮")
     return 0
@@ -219,6 +219,10 @@ def _merge(a, main: Path, rounds: Path, machine: str) -> int:
     for e in entries:
         tb.update(rounds, e["id"], machine=machine, status=tb.FIXED)
     print(f"合好了，这几条标成修好了：{'；'.join(names)}")
+    if (copy := _copies(main).get(a.branch)) and copy.is_relative_to(main / ".claude" / "worktrees"):
+        dirty = _git(copy, "status", "--porcelain").stdout.strip()
+        gone = not dirty and _git(main, "worktree", "remove", "--force", str(copy), check=False).returncode == 0
+        print(f"副本 {copy} " + ("删了" if gone else f"没删：{'里面还有没提交的改动' if dirty else 'git 删不掉'}"))
     print("告诉他：**<第几处>换上了，刷新页面就是新的。** 他看过之后又补的小处，逐条列出来；有还在等交还的，说一句我自己换")
     if held := [e["held"] for e in entries if e.get("held")]:
         _notify(f"换上了，刷新页面就是新的。你放下的事现在能弄了：{'；'.join(held)}")
