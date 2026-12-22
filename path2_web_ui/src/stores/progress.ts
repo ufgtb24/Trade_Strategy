@@ -4,7 +4,8 @@
  * 纯函数。
  *
  * - 步、第几轮、修工具的两个数与清单:GET /progress(会话侧命令记在轮次目录里的步与毛病记录,后端只读投影)。页面打开时取
- *   一次,窗口重新拿到焦点时再取(同 stores/questions.ts 取题的时机:会话记完一步,切回浏览器就看得到)。只在页面内存里,
+ *   一次,窗口重新拿到焦点时再取(同 stores/questions.ts 取题的时机:会话记完一步,切回浏览器就看得到);页面看得见时另外
+ *   每分钟取一次(POLL_MS):他答题可能两三个小时没离开过页面,工具改好了在等他看,要在这期间就写出来。只在页面内存里,
  *   不写浏览器存储。
  * - 导航只说当前 pattern(页头下拉里那个;后端没列的、没选 pattern 是第 1 步、第 1 轮)。别的 pattern 有轮在走时
  *   (others,annotate/progress.ts 的 otherRounds)由通知区的 other 一块说(NoticeArea.vue)。
@@ -23,6 +24,9 @@ import {
 import { useAnnotationStore } from './annotation'
 import { useQuestionsStore } from './questions'
 
+/** 页面看得见时多久重取一次(毫秒;待验证) */
+export const POLL_MS = 60_000
+
 export type ProgressStatus = 'idle' | 'loading' | 'ready' | 'load_failed'
 
 export const useProgressStore = defineStore('progress', () => {
@@ -31,7 +35,7 @@ export const useProgressStore = defineStore('progress', () => {
 
   const patterns = shallowRef<Record<string, PatternProgress>>({})
   const fixes = shallowRef<ToolFixes | null>(null)
-  /** 记下、还没处理的工具毛病是哪几条(流程面板 tool_noted 节);旧后端没带为空 */
+  /** 记下、还没处理的,和改好了在等他看的工具毛病各是哪几条(流程面板 tool_noted、tool_ready 两节);旧后端没带为空 */
   const fixItems = shallowRef<FixItems>(NO_FIX_ITEMS)
   const status = ref<ProgressStatus>('idle')
 
@@ -45,7 +49,7 @@ export const useProgressStore = defineStore('progress', () => {
       if (mine !== request) return
       patterns.value = r.patterns
       fixes.value = r.fixes ?? null
-      fixItems.value = r.fix_items ?? NO_FIX_ITEMS
+      fixItems.value = { ...NO_FIX_ITEMS, ...r.fix_items }
       status.value = 'ready'
     } catch {
       if (mine === request) status.value = 'load_failed'
@@ -53,7 +57,8 @@ export const useProgressStore = defineStore('progress', () => {
   }
   function onFocus() { void refresh() }
   window.addEventListener('focus', onFocus)
-  onScopeDispose(() => window.removeEventListener('focus', onFocus))
+  const timer = window.setInterval(() => { if (document.visibilityState === 'visible') void refresh() }, POLL_MS)
+  onScopeDispose(() => { window.removeEventListener('focus', onFocus); window.clearInterval(timer) })
 
   /** 当前 pattern 还没答的题数(questions N;不靠 /progress,取失败时照样有)。 */
   const open = computed(() => {

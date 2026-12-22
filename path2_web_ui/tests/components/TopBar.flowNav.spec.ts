@@ -6,10 +6,11 @@
 //   (完整说明在流程面板,见 FlowPanel.spec.ts);
 // - questions N 在 answer 那步里,只数当前 pattern 还没答的题;点它展开左栏、切到 questions 页、要求滚一次;走到 answer
 //   那步不自动切页签;
-// - tool_noted N 取 /progress 顶层 fixes.fixing,为 0 不显示,旧后端没带也不显示;
+// - tool_noted N 取 /progress 顶层 fixes.fixing,tool_ready N(改好了、在等他看图的)取 fixes.to_merge:为 0 不显示,旧后端没带也不显示;
 // - 别的 pattern 有轮在走(不在第 1 步)时通知区出 other 一块:名字浅灰底、写步名,点开列出来并写那句话,不切 pattern;
 //   别的 pattern 在第 1 步时不出;
-// - 还没取到进度:只有 pattern 下拉和 questions N;取失败:各步的位置写 load_failed,questions N 照常;窗口重新拿到焦点时重取;
+// - 还没取到进度:只有 pattern 下拉和 questions N;取失败:各步的位置写 load_failed,questions N 照常;窗口重新拿到焦点时重取,
+//   页面看得见时每分钟也重取;
 // - 流程面板开着时重取失败:面板随导航那一段一起没了,弹层开关跟着关上,下一次点击照常落下去、不被当成点外面吞掉;
 // - 悬停中英两版各断言一次。
 import { describe, it, expect, beforeEach, vi } from 'vitest'
@@ -23,7 +24,7 @@ import { useFinderStore } from '../../src/stores/finder'
 import { usePanelsStore } from '../../src/stores/panels'
 import { setTipLang } from '../../src/i18n/tipText'
 import { flowNav, otherRounds, roundLabel, roundLabelTip, STEPS, STEP_TEXT, WAITING_TEXT } from '../../src/annotate/progress'
-import { useProgressStore } from '../../src/stores/progress'
+import { POLL_MS, useProgressStore } from '../../src/stores/progress'
 import { installPopoverGuards, usePopoverStore } from '../../src/stores/popovers'
 import type { BuyQuestion } from '../../src/annotate/questions'
 import * as api from '../../src/api'
@@ -146,23 +147,49 @@ describe('页头 · 流程导航', () => {
       .toBe('p\n当前 pattern，管三样：新放的 sample 归它，旁边的 round 和各步说的是它，compare / app 用它的 app')
   })
 
-  it('tool_noted N 取顶层 fixes.fixing,为 0 的不显示;旧后端没带也不显示;后端照旧带着的 to_merge 不显示', async () => {
+  it('tool_noted N 取顶层 fixes.fixing,tool_ready N 取 fixes.to_merge;为 0 的不显示;旧后端没带也不显示', async () => {
     const w = await mountIt({ p: progress(1) }, 'p', { fixes: { fixing: 1, to_merge: 2 } })
     const noted = w.get('[data-testid="flow-noted"]')
-    expect(noted.text()).toBe('tool_noted1')
-    expect(w.get('[data-testid="flow-opener"]').text()).not.toContain('to_merge')
+    const ready = w.get('[data-testid="flow-ready"]')
+    expect([noted.text(), ready.text()]).toEqual(['tool_noted1', 'tool_ready(you)2'])
     expect(noted.attributes('title')).toMatch(/^tool_noted: problems of the annotation tool written down/)
+    expect(ready.attributes('title')).toMatch(/^tool_ready: problems of the annotation tool that are fixed and wait for you\. Look at the screenshots/)
     setTipLang('zh')
     await flushPromises()
-    expect(noted.attributes('title')).toBe('tool_noted：记下、还没修好的标注工具毛病。想改就在标注对话里说「修」，或另开一个会话打 /annotation-fix')
+    expect(noted.attributes('title')).toBe('tool_noted：记下、还没修好的标注工具毛病。又碰到哪里不对，在标注对话里直接说就行')
+    expect(ready.attributes('title')).toBe('tool_ready：改好了、等你看的标注工具毛病。'
+      + '到「修标注工具」窗口看改好后的截图，你在那里回「好」之后才换上；在那之前这个页面还是旧的')
     setTipLang('en')
     setActivePinia(createPinia())
-    const w2 = await mountIt({ p: progress(1) }, 'p', { fixes: { fixing: 0, to_merge: 3 },
+    const w2 = await mountIt({ p: progress(1) }, 'p', { fixes: { fixing: 0, to_merge: 0 },
                                                         fixes_problems: ['x.bug：读不出'], fixes_problems_bi: [] })
     expect(w2.find('[data-testid="flow-noted"]').exists()).toBe(false)
+    expect(w2.find('[data-testid="flow-ready"]').exists()).toBe(false)
     setActivePinia(createPinia())
     const w3 = await mountIt({ p: progress(1) })
     expect(w3.find('[data-testid="flow-noted"]').exists()).toBe(false)
+    expect(w3.find('[data-testid="flow-ready"]').exists()).toBe(false)
+  })
+
+  it('页面看得见时每分钟重取一次,不等窗口重新拿到焦点;看不见时不取', async () => {
+    vi.useFakeTimers()
+    const seen = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible')
+    try {
+      const w = await mountIt({ p: progress(1) })
+      expect(w.find('[data-testid="flow-ready"]').exists()).toBe(false)
+      vi.mocked(api.getProgress).mockResolvedValue({ patterns: { p: progress(1) }, fixes: { fixing: 0, to_merge: 1 } } as any)
+      await vi.advanceTimersByTimeAsync(POLL_MS)
+      await flushPromises()
+      expect(w.get('[data-testid="flow-ready"]').text()).toBe('tool_ready(you)1')
+      expect(api.getProgress).toHaveBeenCalledTimes(2)
+      seen.mockReturnValue('hidden')
+      await vi.advanceTimersByTimeAsync(3 * POLL_MS)
+      expect(api.getProgress).toHaveBeenCalledTimes(2)
+    } finally {
+      useProgressStore().$dispose()
+      seen.mockRestore()
+      vi.useRealTimers()
+    }
   })
 
   it('点 questions N:左栏收着先展开,切到 questions 页,要求滚一次;再点再滚一次', async () => {
@@ -344,9 +371,10 @@ describe('flowNav、otherRounds', () => {
     expect(flowNav(old as any, 0).ordinal).toBeNull()
   })
 
-  it('noted:照搬后端的 fixing,没有当 0', () => {
-    expect(flowNav(progress(1) as any, 0, { fixing: 2 })).toMatchObject({ noted: 2 })
-    expect(flowNav(progress(1) as any, 0, null)).toMatchObject({ noted: 0 })
+  it('noted、ready:照搬后端的 fixing、to_merge,没有当 0', () => {
+    expect(flowNav(progress(1) as any, 0, { fixing: 2, to_merge: 3 })).toMatchObject({ noted: 2, ready: 3 })
+    expect(flowNav(progress(1) as any, 0, { fixing: 2 })).toMatchObject({ noted: 2, ready: 0 })
+    expect(flowNav(progress(1) as any, 0, null)).toMatchObject({ noted: 0, ready: 0 })
   })
 
   it('otherRounds:当前以外、不在第 1 步的,按名字排;等回话的 ask 该 you', () => {

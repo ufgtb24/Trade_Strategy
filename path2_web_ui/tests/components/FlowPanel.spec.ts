@@ -6,7 +6,8 @@
 // - changed 为 null 时的悬停:开着的这一轮写还没交还,已经交还的上一轮(含第 2 步还没定格时)写交还时没存、列出几种;
 //   有数时说它是什么;
 // - 点导航(pattern 下拉、questions N 之外)开关面板;look 一节、一轮三步一节的完整说明来自 STEP_TEXT / WAITING_TEXT,末尾是
-//   OTHER_WAYS;answer 那行的 questions 和导航上的一样跳到左栏 questions 页,并收起面板;fixes 节两个数与各是哪几条;
+//   OTHER_WAYS;answer 那行的 questions 和导航上的一样跳到左栏 questions 页,并收起面板;tool_noted、tool_ready 两节各写几条、
+//   是哪几条;
 // - 中英两版各断言一次。
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
@@ -259,20 +260,33 @@ describe('页头 · 流程面板', () => {
     expect(source.attributes('title')).toMatch(/^spotted：你没说它是毛病/)
   })
 
-  it('tool_noted:后端照旧带着的修好、等合的那几条不显示;旧后端没带清单时只有条数,悬停说想改时怎么做', async () => {
+  it('tool_ready:改好了、在等他看的单列一节,不混进 tool_noted;旧后端没带清单时只有条数,悬停只教直接说', async () => {
     const w = await mountIt(atLook, { fixes: { fixing: 1, to_merge: 1 }, fix_items: {
       fixing: [item('counted', '没答的题连着两轮涨')], to_merge: [item('said', '以后会说该谁', '多问一句')] } })
     await w.get('[data-testid="flow-caret"]').trigger('click')
     expect(fixRows(w)).toEqual([['counted', '没答的题连着两轮涨']])
-    expect(w.get('[data-testid="flow-panel"]').text()).not.toContain('to_merge')
+    const ready = w.get('[data-testid="flow-ready-head"]')
+    expect(ready.text()).toBe('tool_ready(you) 1')
+    expect(w.get('[data-testid="flow-ready-todo"]').text()).toMatch(/^Look at the screenshots of the result in the 「修标注工具」 window/)
+    expect(w.findAll('[data-testid="flow-ready-item"]').map((r: any) => r.findAll('td').map((c: any) => c.text())))
+      .toEqual([['said', '以后会说该谁']])
+    expect(w.get('[data-testid="flow-ready-item"] .word').attributes('title')).toBe('cost: 多问一句')
     w.unmount()
     setActivePinia(createPinia())
     const old = await mountIt()
     await old.get('[data-testid="flow-caret"]').trigger('click')
     const head = old.get('[data-testid="flow-noted-head"]')
     expect(head.text()).toBe('tool_noted 1')
-    expect(head.attributes('title')).toMatch(/^tool_noted: .*say "fix it" in the annotation session.*\/annotation-fix in another session$/)
+    expect(head.attributes('title')).toMatch(/^tool_noted: .*just say so in the annotation session$/)
     expect(old.find('[data-testid="flow-noted-items"]').exists()).toBe(false)
+    expect(old.get('[data-testid="flow-ready-head"]').text()).toBe('tool_ready(you) 0')
+    expect(old.find('[data-testid="flow-ready-todo"]').exists()).toBe(false)
+    expect(old.find('[data-testid="flow-ready-items"]').exists()).toBe(false)
+    for (const lang of ['en', 'zh'] as const) {                 // 哪一处都不再教「修」和 /annotation-fix
+      setTipLang(lang)
+      await flushPromises()
+      expect(old.get('[data-testid="flow-panel"]').html()).not.toMatch(/annotation-fix|fix it|「修」/)
+    }
   })
 
   it('numbers_round 为 null:只有两轮之间那一行', async () => {

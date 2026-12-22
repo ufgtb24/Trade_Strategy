@@ -42,19 +42,24 @@
         numbers.earlier }}</span>
     </div>
 
-    <div class="sec" data-testid="flow-noted-head" :title="tipText(NOTED_TIP)">tool_noted {{ nav.noted }}</div>
-    <table v-if="fixItems.fixing.length" class="noted" data-testid="flow-noted-items">
-      <tr v-for="(x, i) in fixItems.fixing" :key="i" data-testid="flow-noted-item" :data-source="x.source">
-        <td class="key" :title="tipText(FIX_SOURCE_TIP[x.source])">{{ x.source }}</td>
-        <td><span class="word" :title="tipText(fixItemTip(x))">{{ x.text }}</span></td>
-      </tr>
-    </table>
+    <div class="tools" data-testid="flow-tools">
+      <template v-for="s in toolSecs" :key="s.key">
+        <div class="sec" :data-testid="`flow-${s.key}-head`" :title="tipText(s.tip)">tool_{{ s.key }}{{ s.todo ? '(you)' : '' }} {{ s.n }}</div>
+        <div v-if="s.todo && s.n" class="say todo" data-testid="flow-ready-todo">{{ tipText(s.todo) }}</div>
+        <table v-if="s.items.length" class="fixes" :data-testid="`flow-${s.key}-items`">
+          <tr v-for="(x, i) in s.items" :key="i" :data-testid="`flow-${s.key}-item`" :data-source="x.source">
+            <td class="key" :title="tipText(FIX_SOURCE_TIP[x.source])">{{ x.source }}</td>
+            <td><span class="word" :title="tipText(fixItemTip(x))">{{ x.text }}</span></td>
+          </tr>
+        </table>
+      </template>
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
 /**
- * 流程面板(点页头流程导航打开,从导航往下展开;开关与弹层规矩在 FlowNav.vue),四节:
+ * 流程面板(点页头流程导航打开,从导航往下展开;开关与弹层规矩在 FlowNav.vue),五节:
  * - between rounds 与 round N(还没开的写 next round N):前一节只有 look,后一节是一轮的三步 ask、answer、revise,分法同导航;
  *   各一行——步名与该谁、做什么、做完怎么告诉会话(annotate/progress.ts 的 STEP_TEXT、WAITING_TEXT;
  *   导航上每步的悬停只一句,完整说明在这里);当前一步那行加黑框和底部粗线,同导航;answer 那行的 questions 是跳到左栏 questions
@@ -63,19 +68,28 @@
  *   上一轮);两轮之间摆的题另起一行;更早几轮还没答的题有就再起一行(annotate/progress.ts 的 flowNumbers)。三行的
  *   open 加起来就是导航上 questions N 的 N。changed 为 null 时写 null,悬停按开着的这一轮、已经交还的上一轮分开说
  *   为什么没有(changedTip)。
- * - tool_noted N:记下、还没处理的工具毛病几条(为 0 也写);下面一条一行列出是哪几条:来源、那句话,悬停写让他多花了什么
- *   (annotate/progress.ts 的 FixItem)。只看不操作:想改时在标注对话里说「修」,或另开一个会话打 /annotation-fix。
- * 说明句(做什么、做完、别的做法)是显示出来的说明句,同悬停说明一样随 tip 的语言切换。程序固定文字等宽黑字;tool_noted 节
- * 的那句话是业务内容,正常字体加浅灰底。
+ * - tool_ready(you) N:改好了、在等他看图的工具毛病几条(为 0 也写);有就写一句要他做什么(READY_TODO),下面一条一行列出是
+ *   哪几条:来源、那句话,悬停写让他多花了什么(annotate/progress.ts 的 FixItem)。只看不操作:看图、回话在「修标注工具」窗口里。
+ * - tool_noted N:记下、还没处理的几条,列法同上。只看不操作:哪里不对在标注对话里直接说。
+ *   两节一起在自己里面滚,要他做的那一节在前,面板不出窗口。
+ * 说明句(做什么、做完、别的做法)是显示出来的说明句,同悬停说明一样随 tip 的语言切换。程序固定文字等宽黑字;tool_noted、
+ * tool_ready 两节的那句话是业务内容,正常字体加浅灰底。
  */
+import { computed } from 'vue'
 import {
-  DONE_LABEL, FIX_SOURCE_TIP, NOTED_TIP, OTHER_WAYS, changedTip, fixItemTip, roundLabel, roundLabelTip,
+  DONE_LABEL, FIX_SOURCE_TIP, NOTED_TIP, OTHER_WAYS, READY_TIP, READY_TODO, changedTip, fixItemTip, roundLabel, roundLabelTip,
   type FixItems, type FlowNav, type FlowNumbers, type RoundNumbers,
 } from '../annotate/progress'
 import { bi, tipText, type Bi } from '../i18n/tipText'
 
-defineProps<{ nav: FlowNav; numbers: FlowNumbers; fixItems: FixItems }>()
+const props = defineProps<{ nav: FlowNav; numbers: FlowNumbers; fixItems: FixItems }>()
 const emit = defineEmits<{ jump: [] }>()
+
+/** 工具毛病的两节:改好了在等他看的,记下、还没修好的 */
+const toolSecs = computed(() => [
+  { key: 'ready', n: props.nav.ready, items: props.fixItems.to_merge, tip: READY_TIP, todo: READY_TODO },
+  { key: 'noted', n: props.nav.noted, items: props.fixItems.fixing, tip: NOTED_TIP, todo: null },
+])
 
 const BETWEEN_ROUNDS_TIP = bi('between rounds: no round is in progress', 'between rounds：两轮之间，没有轮在走')
 const QUESTIONS_TIP = bi('open the questions page in the left column', '打开左栏 questions 页')
@@ -104,12 +118,16 @@ function roundTip(r: RoundNumbers): Bi {
 </script>
 
 <style scoped>
-/* 字体与色值见 App.vue 的 :root 变量。程序固定文字等宽黑色,tool_noted 节的那句话正常字体加浅灰底。当前一步靠黑框和底部粗线
+/* 字体与色值见 App.vue 的 :root 变量。程序固定文字等宽黑色,工具毛病两节的那句话正常字体加浅灰底。当前一步靠黑框和底部粗线
    认出,同导航 */
-.flow-panel { display: flex; flex-direction: column; }
+/* 面板最高到窗口下沿(56 是页头、面板的边与内距,加 8 的空),放不下时只有工具毛病那一块压矮、自己滚 */
+.flow-panel { display: flex; flex-direction: column; max-height: calc(100vh - 56px); }
+.flow-panel > * { flex: none; }
+.flow-panel > .tools { flex: 0 1 auto; min-height: 60px; overflow-y: auto; }
 .sec, .key, .val, .say, .qbtn { font-family: var(--mono); font-size: 12px; color: var(--ink); }
 .sec { font-size: 11px; font-weight: 700; padding: 6px 0 3px; margin-bottom: 4px; border-bottom: 1px solid var(--line); }
 .sec:first-child { padding-top: 0; }
+.tools > .sec:first-child { padding-top: 6px; }
 .steps { border-collapse: collapse; }
 .steps td { padding: 2px 4px; vertical-align: top; line-height: 1.55; }
 .steps td.name { white-space: nowrap; padding-right: 12px; }
@@ -119,6 +137,7 @@ function roundTip(r: RoundNumbers): Bi {
 .steps tr.cur td { box-shadow: inset 0 -2px 0 var(--ink); }
 .say { line-height: 1.55; }
 .done { font-weight: 700; }
+.todo { margin-bottom: 2px; }
 .ways { margin-top: 6px; padding: 0 4px; white-space: pre-line; }
 .qbtn {
   line-height: 16px; padding: 0 5px; border: 1px solid var(--line-strong); border-radius: 3px; background: #fff;
@@ -127,10 +146,9 @@ function roundTip(r: RoundNumbers): Bi {
 .qbtn:focus:not(:focus-visible) { outline: none; }
 .prow { display: flex; align-items: center; gap: 6px; margin: 4px 0; white-space: nowrap; }
 .lead { min-width: 76px; }
-/* 清单长了在自己里面滚,不把面板撑出窗口 */
-.noted { display: block; max-height: 30vh; overflow-y: auto; border-collapse: collapse; }
-.noted td { padding: 2px 10px 2px 0; vertical-align: baseline; line-height: 1.55; }
-.noted td.key { white-space: nowrap; }
+.fixes { border-collapse: collapse; }
+.fixes td { padding: 2px 10px 2px 0; vertical-align: baseline; line-height: 1.55; }
+.fixes td.key { white-space: nowrap; }
 .word {
   font-size: 13px; color: var(--ink); background: var(--chip-bg); padding: 1px 6px; border-radius: 3px;
   white-space: pre-wrap; overflow-wrap: anywhere; box-decoration-break: clone; -webkit-box-decoration-break: clone;

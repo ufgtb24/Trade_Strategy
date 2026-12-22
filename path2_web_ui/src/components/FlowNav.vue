@@ -25,6 +25,9 @@
             </template>
           </div>
         </div>
+        <span v-if="prog.nav.ready" class="grp" data-testid="flow-ready" :title="tipText(READY_TIP)">
+          <span class="key">tool_ready(you)</span><span class="val">{{ prog.nav.ready }}</span>
+        </span>
         <span v-if="prog.nav.noted" class="grp" data-testid="flow-noted" :title="tipText(NOTED_TIP)">
           <span class="key">tool_noted</span><span class="val">{{ prog.nav.noted }}</span>
         </span>
@@ -49,7 +52,7 @@
 <script setup lang="ts">
 /**
  * 页头的流程导航(只在标注块,紧跟块页签;页头见 TopBar.vue),一行写全:
- *   [pattern ▾]  [look(you)] ┃ next round N  ask(skill) → answer(you) [questions N] → revise(skill) ┃  tool_noted N  ▾
+ *   [pattern ▾]  [look(you)] ┃ next round N  ask(skill) → answer(you) [questions N] → revise(skill) ┃  tool_ready(you) N  tool_noted N  ▾
  * - pattern 下拉在最前,不写键名:当前 pattern,管三样——新放的 sample 归它、导航说它、compare / app 用它的 app。三种
  *   看法下都能切;app、compare 下切到没有 app 的 pattern 就回到 annotate(stores/appLink.ts)。名字长了截短,完整的在悬停。
  * - 分两段:look 是两轮之间(没有轮在走),不是一轮里的步;两道竖线之间是一轮,左边那道就是新一轮开始的地方,紧跟着写第几轮
@@ -59,7 +62,8 @@
  * - questions N(answer 那步里):当前 pattern 还没答的题数,字和左栏页签同名。在哪一步都显示、都能点:点它展开左栏、
  *   切到 questions 页、滚到这个 pattern 第一道没答的题(stores/finder.ts 的 jumpToQuestions);不自动切页签(走到这一步
  *   就自动翻页,会打断正在 rally 里翻图的人)。
- * - tool_noted N:记下、还没处理的工具毛病几条,为 0 不显示。
+ * - tool_ready(you) N:改好了、在等他到「修标注工具」窗口看图的工具毛病几条(该他,写法同各步,排在前面);tool_noted N:记下、还没处理的
+ *   几条。为 0 都不显示。
  * - 末尾 ▾:点 pattern 下拉之后的这一整段(questions N 除外)开关流程面板(FlowPanel.vue):从导航往下展开,非模态,
  *   照弹层共用的开关规矩(stores/popovers.ts,key flow):一个时刻只开一个(开它会关掉显示设置、通知下拉)、Esc 只关它、
  *   点外面收回、再点这一段也收回。面板开着时点 pattern 下拉,照规矩第一下只收起面板。questions N 在这一段里面,照
@@ -77,7 +81,7 @@ import { useAnnotationStore } from '../stores/annotation'
 import { useFinderStore } from '../stores/finder'
 import { usePopoverStore } from '../stores/popovers'
 import { useProgressStore } from '../stores/progress'
-import { NOTED_TIP, roundLabel, roundLabelTip } from '../annotate/progress'
+import { NOTED_TIP, READY_TIP, roundLabel, roundLabelTip } from '../annotate/progress'
 import { bi, biJoin, tipText, type Bi } from '../i18n/tipText'
 import FlowPanel from './FlowPanel.vue'
 import PatternPicker from './PatternPicker.vue'
@@ -91,8 +95,8 @@ const QUESTIONS_TIP = bi('questions of this pattern waiting for your answer; cli
 const NEXT_FAILED_TIP = bi('could not fetch which step the round is at; it is fetched again when the window gets focus',
                            '没取到这一轮走到哪一步；窗口重新拿到焦点时再取')
 const CARET_TIP = bi('click anywhere from look to here to open a panel below: each step in full, the numbers of the '
-                     + 'round, the tool problems written down',
-                     '点 look 到这里这一段的任何地方，往下打开一个面板：每一步的完整说明、这一轮的数、记下的工具毛病')
+                     + 'round, the tool problems written down and those fixed',
+                     '点 look 到这里这一段的任何地方，往下打开一个面板：每一步的完整说明、这一轮的数、记下的和改好了的工具毛病')
 
 const KEY = 'flow'
 
@@ -150,6 +154,7 @@ watch(() => !!(prog.nav && prog.numbers), (shown) => { if (!shown) pop.close(KEY
 }
 .opener.open { outline: 1px solid var(--ink); }
 .grp { display: flex; align-items: center; gap: 6px; }
+.grp + .grp { margin-left: 6px; }
 .key, .val, .status, .arr { font-family: var(--mono); font-size: 12px; color: var(--ink); }
 .status { padding: 0 6px; border: 1px solid var(--ink); border-radius: 3px; }
 .steps { display: flex; align-items: center; gap: 8px; }

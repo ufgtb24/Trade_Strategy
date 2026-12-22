@@ -1,7 +1,7 @@
 import { test, expect, type Page, type TestInfo } from '@playwright/test'
 import { copyFileSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { REPO, routeTo, startBackend, stopBackend, type Backend } from './annotateHelpers'
+import { REPO, drag, routeTo, startBackend, stopBackend, type Backend } from './annotateHelpers'
 import { apiBase } from './ports'
 import { NEW_STEP_SEED, openSeedChart, smallScanName, useSeedScan } from './smallScan'
 import { CHART_ONE_ROW_MIN, PAGE_ONE_ROW_MIN, chartHeaderFit, type ChartFold } from '../src/components/headerFit'
@@ -12,14 +12,13 @@ import { CHART_ONE_ROW_MIN, PAGE_ONE_ROW_MIN, chartHeaderFit, type ChartFold } f
  *    留白,纵向的底线);annotate、compare、app 来回切,来了 same_name、conflict、save rejected、撤销那一行,开关 peaks,
  *    开关拓扑浮窗:每种看法里 K 线区(主图的 grid)的上沿与高度每次都一样;三种看法之间两条头的行数与高度、图头收起多少、
  *    K 线那一块(.kline-wrap-v2)的上沿与高度都一样(主图顶上的留白 annotate 8、compare / app 40,是看法本身定的,不比;
- *    compare 有标注侧栏、app 默认没有右栏,图那一列不一样宽,三种看法都按其中最窄的那一列收起)。左栏拖宽到 compare 那一列
- *    只剩 965 宽(左栏的大涨段清单到了以后的样子)时三种看法照样都是一行、一样高,都收起 app 名(app 那一列自己放得下
- *    全露,也照 compare 那一列收);
+ *    compare 有标注侧栏、app 默认没有右栏,图那一列不一样宽,三种看法都按其中最窄的那一列收起)。标注侧栏拖宽到
+ *    compare 那一列只剩 965 宽时三种看法照样都是一行、一样高,都收起 app 名(app 那一列自己放得下全露,也照 compare 那一列收);
  * 2. 扫描块同样量一遍:开关拓扑浮窗、来了休眠草稿、点亮 brush、开显示设置,K 线区不动;两条头和 K 线那一块与标注块一样高;
  * 3. 收窄:页头到 PAGE_ONE_ROW_MIN 以下整条两行、第二行是通知区和 tip;图那一列(左右栏收起,宽度就是图头的宽度)跨过
  *    各条界线时依次收起 app 名、mode / tool 键名、改两行;同一宽度下三种看法收起的一样多、图头一样高;两条头一起按宽度
  *    变,K 线那一块的上沿随之移动;
- * 4. 最长的内容(很长的 pattern 名、round 两位数、questions 三位数、tool_noted 两位数、四种通知;最宽的五个字母的
+ * 4. 最长的内容(很长的 pattern 名、round 两位数、questions 三位数、tool_noted、tool_ready 两位数、四种通知;最宽的五个字母的
  *    股票代码、12 个字符的 app 名、运行状态和 peaks 都是 load_failed)在界线上刚好排成一行,不叠、不出界,undo、ok 露着;
  * 5. 三种看法的图那一列不一样宽(标注侧栏开着、诊断侧栏收着):compare 那一列跨过界线时 app 那一列还宽,三种看法仍收起
  *    一样多、一样高,都按最窄的 compare 那一列算;
@@ -221,11 +220,13 @@ test.describe('两条头的高度只看宽度(标注块)', () => {
     await shot(page, testInfo, 'heights-annotate-notices-1640.png')
     await clearNotices(page)
 
-    // compare 那一列只剩 965 宽(左栏更宽时):三种看法都还是一行、一样高,annotate 下 K 线区上沿 ≤ 71;app 那一列宽
-    // 965 + 320(没有标注侧栏),自己放得下全露,也照 compare 那一列收起 app 名
+    // compare 那一列只剩 965 宽(标注侧栏拖宽):三种看法都还是一行、一样高,annotate 下 K 线区上沿 ≤ 71;app 那一列没有
+    // 标注侧栏、还宽,自己放得下全露,也照 compare 那一列收起 app 名
     await enterView(page, 'compare')
     const cmpWidth = await headWidth(page)
-    await page.setViewportSize({ width: 1640 - (cmpWidth - 965), height: 850 })
+    const edge = (await page.getByTestId('ann-edge').boundingBox())!
+    const x = edge.x + edge.width / 2, y = edge.y + edge.height / 4
+    await drag(page, x, y, x - (cmpWidth - 965), y)
     await expect.poll(() => headWidth(page)).toBe(965)
     const seen: Layout[] = []
     const widths: number[] = []
@@ -412,7 +413,7 @@ test.describe('两条头的高度只看宽度(标注块)', () => {
     const row = (no: number) => ({ step: no, round: no > 1 ? '2026-12-14-1' : null, last: no > 1 ? 'asked' : null, waiting: null, ordinal: 12,
       numbers_round: '2026-12-14-1', numbers_ordinal: 12, changed: null, problems: [], problems_bi: [] })
     await page.route(u => u.href === `${apiBase}/progress`,
-                     r => r.fulfill({ json: { patterns: { [LONG]: row(1), 'W底': row(3) }, fixes: { fixing: 12 } } }))
+                     r => r.fulfill({ json: { patterns: { [LONG]: row(1), 'W底': row(3) }, fixes: { fixing: 12, to_merge: 12 } } }))
     const questions = Array.from({ length: 120 }, (_, i) => ({
       schema: 1, id: `q-e2e-${i}`, pattern: LONG, created: '20261214T010203.000Z', machine: 'pc', rank: 1,
       round: '2026-12-14-1', type: 'cap', topic: `第 ${i} 题`, text: '算不算？', options: ['算', '不算'], recommendation: 'a' }))
@@ -423,7 +424,7 @@ test.describe('两条头的高度只看宽度(标注块)', () => {
     await page.route(u => u.href.startsWith(`${apiBase}/preview?`), r => r.fulfill({ status: 500, body: 'e2e' }))
     await page.route(u => u.href.startsWith(`${apiBase}/peaks?`), r => r.fulfill({ status: 500, body: 'e2e' }))
 
-    // 页头:很长的 pattern 名、next round 12、questions 120、tool_noted 12、四种通知,宽度正好是界线
+    // 页头:很长的 pattern 名、next round 12、questions 120、tool_noted 12、tool_ready 12、四种通知,宽度正好是界线
     await page.setViewportSize({ width: PAGE_ONE_ROW_MIN, height: 850 })
     await page.goto('/')
     await page.waitForFunction(() => !!(window as any).__e2e)
@@ -432,6 +433,7 @@ test.describe('两条头的高度只看宽度(标注块)', () => {
     await page.evaluate(n => (window as any).__e2e.ann().setCurrentPattern(n), LONG)
     await expect(page.getByTestId('next-open')).toHaveText('questions 120')
     await expect(page.getByTestId('flow-noted')).toBeVisible()
+    await expect(page.getByTestId('flow-ready')).toBeVisible()
     await putNotices(page)
     await page.keyboard.press('Escape')
     await expect(page.getByTestId('notice-merged-chip')).toBeVisible()
