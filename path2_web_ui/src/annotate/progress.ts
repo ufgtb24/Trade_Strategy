@@ -25,7 +25,7 @@
  * - 面板 numbers 节的数(flowNumbers)与 changed 的悬停(changedTip),见各自的说明。
  */
 import { bi, biJoin, type Bi } from '../i18n/tipText'
-import type { Question } from './questions'
+import { questionRows, rowKey, type Question } from './questions'
 
 export type StepNo = 1 | 2 | 3 | 4
 export type StepName = 'look' | 'ask' | 'answer' | 'revise'
@@ -363,7 +363,8 @@ export interface FlowNumbers {
   earlier: number
 }
 
-/** 面板里的数(前端算;只数 pattern 这个 pattern 的题,别的 pattern 的同名轮不算):
+/** 面板里的数(前端算;只数 pattern 这个 pattern 的题,别的 pattern 的同名轮不算;照清单上的行数,逐天题一条反馈算一道、算在最新
+ *  摆的那一天的轮里):
  *  - 摆了几道:all 里 round 等于 numbers_round 的题;还剩几道:其中仍在 shown 里的;答了几道:两者之差。shown 是还摆着的题
  *    (stores/questions.ts 的 shown,即 annotate/questions.ts 的 openQuestions:标注里有作答、在对话里答过的、逐天题在页面上
  *    对那一天说过的,都算答了),所以答没答的判法只有那一处。
@@ -373,9 +374,9 @@ export interface FlowNumbers {
  *    null,只有两轮之间那一行。开着的轮:后端的 round(开着的那一轮)就是 numbers_round。 */
 export function flowNumbers(progress: PatternProgress | null | undefined, pattern: string | null,
                             all: readonly Question[], shown: readonly Question[]): FlowNumbers {
-  const mine = (qs: readonly Question[]) => qs.filter(q => pattern !== null && q.pattern === pattern)
-  const asked = mine(all)
-  const open = mine(shown)
+  const asked = questionRows(all.filter(q => pattern !== null && q.pattern === pattern)).map(r => r.question)
+  const left = new Set(shown.map(rowKey))
+  const open = asked.filter(q => left.has(rowKey(q)))
   const numbersRound = progress?.numbers_round ?? null
   const count = (qs: Question[], f: (q: Question) => boolean) => qs.filter(f).length
   const inRound = (q: Question) => numbersRound !== null && q.round === numbersRound

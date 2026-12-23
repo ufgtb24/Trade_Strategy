@@ -139,6 +139,9 @@ import { useLandingStore } from '../stores/landing'
 import { buyDatesIn, posSamplesInside } from '../annotate/feedback'
 import { dateSpanToIdx, feedbackMarks, feedbackRowCount, feedbackTip } from '../render/feedbackStrip'
 import { stretchBarsOf, stretchSeries } from '../render/stretchBars'
+import { askedDaysSeries, type AskedDay } from '../render/askedDays'
+import { useQuestionsStore } from '../stores/questions'
+import { isDay } from '../annotate/questions'
 import { storedStretch } from '../annotate/draftLines'
 import { useBandCutStore } from '../stores/bandCut'
 import { storedBars, type CutBar } from '../annotate/cutBars'
@@ -263,6 +266,12 @@ const shownStretches = computed(() => {
   const f = id ? cmpFeedbackList.value.find(x => x.id === id && isOwnFeedback(x)) : null
   return f?.lines ? stretchBarsOf(f.lines, f.end, null) : []
 })
+// 左栏 questions 页开着的那一行并了几天逐天题:给这几天编号(render/askedDays.ts),画法随他点的变,只在 compare
+const qs = useQuestionsStore()
+const shownAskedDays = computed<AskedDay[]>(() => (comparing.value && qs.days.length > 1 && qs.days[0].symbol === symbol.value
+  ? qs.days.map((d, i) => ({ date: d.date, n: i + 1, value: qs.answers.get(d.id) ?? null })) : []))
+const askedSeries = () => askedDaysSeries(bars.value, shownAskedDays.value,
+                                          shownAskedDays.value.length && qs.current && isDay(qs.current) ? qs.current.marked : null)
 // ── 副图 band 上的横杠(annotate/cutBars.ts、render/cutBars.ts;原子反馈 spec 第 2 节「图上」「拨」)──
 // 正在编辑的那一份草稿各行行首的块画成实线横杠,当前行拨得动的块端头能拖;这只股票、当前 app 存下的切法记录里
 // 不在编辑的画虚线、细一号(compare 里一直画)。正在编辑的是哪一份:副图上起的切法记录(bandCut)开着就是它,
@@ -1085,7 +1094,7 @@ function renderBarsOnly(forceResetZoom: boolean) {
   Object.assign(slider, { bottom: 6, height: 22 })
   mainOpt.series.push(mainMarksSeries(annDates.value, null, null), mainSamplesSeries(bars.value, []),
                       afterDimSeries(annDates.value, null), peaksSeries(annDates.value, shownPeaks.value),
-                      stretchSeries(annDates.value, shownStretches.value))
+                      stretchSeries(annDates.value, shownStretches.value), askedSeries())
   chartMain.setOption(mainOpt, true)
   reapplyTipOff()
   lastMarkLineKey = null
@@ -1167,6 +1176,12 @@ function renderCutBars() {
 function renderStretches() {
   if (!annotating.value || !chartMain || !bars.value.length) return
   chartMain.setOption({ series: [stretchSeries(annDates.value, shownStretches.value)] })
+}
+
+// 逐天题的编号变了(开、关那一行,点了某一天):只重画它这一个系列
+function renderAskedDays() {
+  if (!annotating.value || !chartMain || !bars.value.length) return
+  chartMain.setOption({ series: [askedSeries()] })
 }
 
 // 参照层开关或峰变了:只重画峰线这一个系列
@@ -1803,6 +1818,7 @@ watch(() => [compareReady.value, effectiveAnalysis.value, view.barDates] as cons
 })
 watch(shownPeaks, () => renderRefLayers())
 watch(shownStretches, () => renderStretches())
+watch(shownAskedDays, () => renderAskedDays())
 watch(shownCutBars, () => renderCutBars())
 // 换图:拖到一半的手势作废,选中的框或样本(在原来那张图上)清掉,当前样本也清掉(冻结)
 watch(symbol, () => { annGestures.cancel(); shiftCopy.cancel(); hoverMarker = null; ann.clearSelection() })
