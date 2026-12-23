@@ -432,6 +432,9 @@ const props = withDefaults(defineProps<{
   /** 只有一行、只写字(副图上起的切法记录的那句话):Shift+Enter 不另起行,粘贴、拖进来的换行换成空格,没有 `to feature`
    *  (Alt+M 也不标) */
   single?: boolean
+  /** 存下的只有字、不带标记(题的附话):标成特征的字存的时候只用来建特征。退出没处存,所以 `to text` 只管刚标的:去掉标记,
+   *  不划线;照名字认上的点不了 */
+  textOnly?: boolean
   /** 对照窗(stores/atomPeek.ts;装它的一方给):count 是一处引用的字(主动引用的字或自动匹配上的特征名)或特征名指的
    *  特征被引用的处数,open 打开那个特征的对照窗;不给时工具行没有 `places`、提示列表里特征的处数不能点 */
   places?: { count: (word: string) => number; open: (word: string) => void }
@@ -442,7 +445,7 @@ const props = withDefaults(defineProps<{
    *  特征名,fid 是它的编号(还没有特征记录为 null),text 是写下的字。不给时那块面板只读 */
   define?: (name: string, fid: string | null, text: string) => void
 }>(), { tid: 'lines', placeholder: '', maxLineH: NOTE_MAX_H, historyKey: 0, hints: null, foreign: () => [],
-        stretchRedrag: null, single: false })
+        stretchRedrag: null, single: false, textOnly: false })
 
 const LINE_NO_TIP = bi('line number (added by the page, not saved)', '行号（页面加的，不存）')
 /** 主动引用的悬停(该往里放什么) */
@@ -488,6 +491,10 @@ const PLACES_OFF_HINT = bi('places: with the cursor next to a 引用, look throu
   'places：光标挨着一处引用时，翻看引用了它指的特征的各处')
 const PLACES_NONE_HINT = bi('places 0: no saved place has a 引用 of this 特征 in its own words yet',
   'places 0：这个特征还没在哪一处存下的原话里被引用过')
+const TO_TEXT_UNMARK_HINT = bi('to text: take off the mark you just put on these words; the words stay', 'to text：去掉刚给这几个字标的记号；字不动')
+const TO_TEXT_UNMARK_OFF_HINT = bi('to text: with the cursor next to words you just marked with to feature, take the mark off. Here '
+  + 'only the words are saved, so underlined words equal to a 特征名 always count',
+  'to text：光标挨着刚用 to feature 标的字时，去掉那个记号。这里存下的只有字，所以画着线、和特征名一样的字总是算')
 const TO_TEXT_OFF_HINT = bi('to text: with the cursor next to a 引用 (words marked by hand, or underlined words equal to a '
   + '特征名), make that one place plain words that do not count',
   'to text：光标挨着一处引用（亲手标的字，或画着线、和特征名一样的字）时，让这一处退成普通的字、不算')
@@ -906,6 +913,7 @@ const curTarget = computed<{ kind: 'atom' | 'auto_matched' | 'exit'; s: number; 
   const x = sel.value
   const line = x ? props.lines[x.line] : null
   if (!x || !line) return null
+  if (props.textOnly) return spanAt((line.atoms ?? []).map(a => ({ kind: 'atom' as const, s: a.s, e: a.e })), x.s, x.e)
   const exits = (line.exits ?? []).map(a => ({ kind: 'exit' as const, s: a.s, e: a.e, prior: a.prior }))
   return spanAt([...mentionSpans(line), ...exits].sort((a, b) => a.s - b.s), x.s, x.e)
 })
@@ -914,6 +922,7 @@ const toTextEnabled = computed(() => curTarget.value !== null)
 const toTextOn = computed(() => curTarget.value?.kind === 'exit')
 const toTextTip = computed<Bi>(() => {
   const k = curTarget.value?.kind
+  if (props.textOnly) return k ? TO_TEXT_UNMARK_HINT : TO_TEXT_UNMARK_OFF_HINT
   return k === 'exit' ? TO_TEXT_ON_HINT : k === 'atom' ? TO_TEXT_ATOM_HINT : k === 'auto_matched' ? TO_TEXT_AUTO_HINT : TO_TEXT_OFF_HINT
 })
 /** 焦点所在那一行里光标挨着、落在的那处引用(主动引用,或自动匹配上的特征名;取法同 spanAt,退出的不算)的字
@@ -1289,7 +1298,8 @@ function toggleExit(i: number) {
   if (t.kind === 'exit') {
     const r = restoreExit(atoms, exits, t)
     setMarks(i, el, r.atoms, r.exits, s, e)
-  } else if (t.kind === 'atom') {
+  } else if (props.textOnly) setMarks(i, el, atoms.filter(a => a.s !== t.s), exits, s, e)
+  else if (t.kind === 'atom') {
     const r = exitAtom(atoms, exits, t)
     setMarks(i, el, r.atoms, r.exits, s, e)
   } else setMarks(i, el, [...atoms], exitAuto(exits, t), s, e)

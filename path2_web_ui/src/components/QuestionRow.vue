@@ -182,12 +182,17 @@
         <span class="key" :title="tipText(SAID_TIP)">said</span>
         <span class="ann-biz say" data-testid="question-said">{{ saved.said }}</span>
       </div>
-      <input class="ann-input note" data-testid="question-note" :value="qs.draft.note" placeholder="note"
-             :disabled="noteLocked" :title="tipText(noteTip)" @input="qs.setNote(($event.target as HTMLInputElement).value)"
-             @keydown.enter.prevent="qs.save()" />
-      <div v-if="refs.length" class="row" data-testid="question-refs">
-        <span class="key" :title="tipText(REFS_TIP)">refs</span>
-        <span v-for="n in refs" :key="n" class="chip">{{ n }}</span>
+      <div v-if="noteLocked" class="kv" data-testid="question-note-locked">
+        <span class="key" :title="tipText(noteTip)">note</span>
+        <span v-if="qs.draft.note" class="ann-biz say">{{ qs.draft.note }}</span>
+        <span v-else class="ann-nil">null</span>
+      </div>
+      <div v-else :class="isLaid(q) ? 'laid ruled' : 'kv'">
+        <span class="key" :title="tipText(noteTip)">note</span>
+        <div class="note" @keydown="onNoteKey">
+          <LinesEditor :lines="qs.note.lines" :cur="qs.note.cur" :ops="qs.noteOps" tid="question" :history-key="qs.noteOpens"
+                       :hints="qs.noteHints" :fresh="qs.note.fresh" :define="ann.writeDefinition" text-only />
+        </div>
       </div>
 
       <div class="row">
@@ -243,7 +248,8 @@
  *     upheld(这天还带着这个毛病)/ cleared(不带),不标推荐(读不出的日子问的是他自己看图的判断)、drop / later;
  *     不看当前 app 买不买。同一条反馈的几天并成一行(days):一天一排,编号同图上的(render/askedDays.ts),点日期竖线挪过去、图窗
  *     不动,点 upheld / cleared 定这一天;rest 那一排给没点的几天一起定;存时没定的几天照旧摆着(left);
- *   都有一句可附的话(写到特征的名字就算引用它,refs 列出认到的特征);save 存,缺什么在旁边标出;
+ *   都有可附的话:原话编辑器(./LinesEditor.vue,同写反馈的那个,没有行首;多行、提示已有特征、选中字标成特征),存下的只有字,
+ *     标的字还没有特征叫它的,存的时候建一个;在 feedback 页里写过的只显示、不能在这里改;save 存,缺什么在旁边标出;
  * - 选中的那个答法深底白字(用户 2026-12-20 定,是「文字一律黑」的例外)。答过的题点开就是存着的答案,点别的答法当场存,
  *   下面一行写改之前答的(was)、可 undo;没有没存的改动时标 saved;改附的话要点 save,会丢掉他在侧栏里写的话的改法也要(标 need save);在对话里答的,原话列在 said;起草题
  *   已经写进定义的标 written、不让改;
@@ -253,7 +259,6 @@
  * 题面的字(text、about)是会话写的业务话:正常字体、浅灰底;按钮、字段名是程序固定文字:等宽(界面文字风格)。
  */
 import { computed, toRef } from 'vue'
-import { counted, mentions } from '../annotate/mentions'
 import {
   DAY_CHOICES, DRAFT_CHOICES, addedSegs, choiceOrder, draftRows, filledText, isChoice, isDay, isDraft, isJudged, isLaid, itemText, itemsOf, kindText, landingOf, optionOrder,
   optionText, shownRecommendation, type AnswerProblem, type DayLine, type DayQuestion, type DraftPart, type Question,
@@ -266,7 +271,10 @@ import { useDirectLinkStore } from '../stores/directLinks'
 import { dayIndexOnOrAfter } from '../stores/landing'
 import { useViewStore } from '../stores/view'
 import ChartRefText from './ChartRefText.vue'
+import { isComposingKey } from './feedbackPanel'
 import { landTip } from './landTip'
+import LinesEditor from './LinesEditor.vue'
+import { noteLineOf } from './noteFocus'
 import PatternNames from './PatternNames.vue'
 import QuestionFacts from './QuestionFacts.vue'
 import QuestionId from './QuestionId.vue'
@@ -404,9 +412,9 @@ const POINT_TIP = bi('point: only this day', 'point：只是这一天')
 const FAMILY_TIP = bi('family: every buy point of this family (the hits starting together with the one buying on this day)',
                       'family：这一族的全部 buy point（和这天在买的那个 hit 同一起点的那些 hit）')
 const NO_FAMILY_TIP = bi('family: no family can be taken on this day', 'family：这天取不出一族')
-const NOTE_TIP = bi('note: one line you may add (optional); writing the name of a 特征 refers to it',
-                    'note：可附的一句（可不写）；写到特征的名字就算引用它')
-const REFS_TIP = bi('refs: the 特征 this line refers to (by name)', 'refs：这句引用到的特征（按名字认）')
+const NOTE_TIP = bi('note: what you want to add (optional). Shift+Enter starts a new line, Enter saves the answer. Writing the name of a 特征 '
+                    + 'refers to it; to name something new, select the words and click to feature',
+                    'note：想补的话（可不写）。Shift+Enter 换行，Enter 存回答。写到特征的名字就算引用它；要起一个新的，选中那几个字点 to feature')
 const RESAVE_TIP = bi('save: save the note you changed here (Enter in note does the same); picking another answer saves at once',
                       'save：存下这里改了的 note（在 note 里按 Enter 也一样）；点别的答法当场就存')
 const SAVED_TIP = bi('saved: what is dark here is your saved answer; click another answer to change it',
@@ -488,15 +496,12 @@ function onHead(q: Question): void {
   else void qs.select(q)
 }
 const headTip = (q: Question): Bi => (!chart.value ? ROW_BARE_TIP : away(q) ? BACK_TIP : ROW_TIP)
-/** 附的那句里按名字认到的特征(自动匹配,同反馈原话的认法)。 */
-const refs = computed<string[]>(() => {
-  const st = ann.state
-  const note = qs.draft.note
-  if (!st || !note.trim()) return []
-  const byId = new Map(st.features.map(f => [f.id, f.name]))
-  const ms = mentions(note, 'feedback', st.features, { history: ann.server?.name_history?.by_name }).filter(counted)
-  return [...new Set(ms.flatMap(m => m.fids.map(id => byId.get(id) ?? '')).filter(Boolean))]
-})
+/** 附的话里按 Enter 存这个回答(提示列表开着时编辑器先挑了提示;定义面板里的 Enter 不归这里)。 */
+function onNoteKey(e: KeyboardEvent): void {
+  if (e.key !== 'Enter' || e.shiftKey || e.defaultPrevented || isComposingKey(e) || !noteLineOf(e.target as Element)) return
+  e.preventDefault()
+  qs.save()
+}
 </script>
 
 <style src="./annotationPanel.css"></style>
@@ -540,7 +545,7 @@ const refs = computed<string[]>(() => {
 .added { text-decoration: underline; text-decoration-style: double; text-underline-offset: 3px; }
 /* 行头里的业务字只露一截,整句在答题那一格里 */
 .clip { max-width: 16em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.note { min-width: 18em; }
+.note { flex: 1; width: 100%; min-width: 18em; max-width: 36em; }
 /* 逐天题的一行原话:他的字(浅灰底)后面跟行首挂的阶段与现象时段(等宽) */
 .line { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
 .done .head .clip { max-width: 11em; }   /* 答过的题行头多一截他答的:各露短些,左栏不因展开它们宽出太多 */

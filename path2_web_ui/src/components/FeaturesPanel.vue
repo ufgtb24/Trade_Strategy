@@ -1,5 +1,6 @@
 <template>
-  <div class="features-panel" data-testid="features-panel">
+  <div ref="root" class="features-panel" data-testid="features-panel">
+    <FeatureNew @created="reveal" />
     <span v-if="!features.length" class="ann-nil">empty</span>
     <div v-else class="ann-hdr">
       <span class="ann-grow" />
@@ -11,7 +12,7 @@
       <div class="ann-row seg" data-testid="features-segment" :data-key="seg.key" :title="tipText(seg.tip)">
         <span class="ann-sym">{{ seg.label }}</span><span class="ann-sym">×{{ seg.features.length }}</span>
       </div>
-      <div v-for="f in seg.features" :key="f.id" class="ann-blk" :data-testid="`feature-${f.name}`"
+      <div v-for="f in seg.features" :key="f.id" class="ann-blk" :data-testid="`feature-${f.name}`" :data-fid="f.id"
            :data-collapsed="String(isCollapsed(f.id))" :data-segment="seg.key">
         <!-- 名字加定义的那一块(FeatureNameDef.vue):名字、rename(在名字下面开改名的确认)、定义;收起只藏定义不拆,写到
              一半的字还在 -->
@@ -63,6 +64,7 @@
  *   和侧栏 feedback 页特征组组头的 `rename` 同一个):先报会换几处原话里的主动引用、另有几处没标的旧名改后不再算,
  *   确认后同一批改特征记录的名字(框和属性跟着显示新名)和原话里主动引用它的字,可撤;和别的特征重名不改,报 name_taken;
  *   再点 `rename` 收起;作答面板开着时也能改(开着的草稿跟着换),`rename` 带 data-feedback-keep,点它面板不关;
+ * - 最上面一行新建(./FeatureNew.vue):填名字就建;建好后它那一块展开、滚进来,光标放进定义那一格;
  * - 列出全部特征,含只有名字的(原话里主动引用了、保存时补建出来的,规格 `.scratch/feature-unification/spec.md` 第 5 节);
  * - merge 选一个目标,在下面开合并的预览(components/MergePreview.vue,同改名时打了已有名字开的那一块:两边各几个框、
  *   属性、主动引用),点 merge 才并(框、属性改指目标,原话里主动引用它的字换成目标的名字,它连同定义拿掉;
@@ -85,12 +87,13 @@
  *   目标照常;选了目标后的预览行照常显示,否则没法确认),定义和已合并的那几行藏起来;定义还空着的收起时写 def null。
  *   页头 collapse all / expand all 一次全收、全展,之后新加的特征跟它走。
  */
-import { computed } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 import { useAnnotationStore } from '../stores/annotation'
 import { useItemCollapseStore } from '../stores/itemCollapse'
 import { canDelete, featureSegment, mappedFeatures, usedBy, type FeatureSegment, type UsedBy } from '../annotate/featureRecords'
 import { useAppLinkStore } from '../stores/appLink'
 import FeatureNameDef from './FeatureNameDef.vue'
+import FeatureNew from './FeatureNew.vue'
 import MergePreview from './MergePreview.vue'
 import ToCurrentName from './ToCurrentName.vue'
 import { unmergeBlocked, type MergeRecord } from '../annotate/featureMerge'
@@ -132,8 +135,8 @@ const SEGMENTS: { key: FeatureSegment; label: string; tip: Bi }[] = [
       + 'mapping of an app', 'words：没在框上，但还用着的特征：原话里亲手标过（主动引用）、写了定义，或写进了某个 app 的 mapping') },
   { key: 'empty', label: 'empty',
     tip: bi('empty: 特征 with no box, attribute, 定义 or 主动引用, and in no mapping; only these can be deleted. Words equal to '
-      + 'the name that are not marked (自动匹配) do not keep a 特征 here',
-            'empty：没有框、属性、定义、主动引用，也没写进 mapping 的特征；只有它们能删。没标、和名字一样的字（自动匹配）'
+      + 'the name that are not marked (自动匹配, as in the note of a question) do not keep a 特征 here',
+            'empty：没有框、属性、定义、主动引用，也没写进 mapping 的特征；只有它们能删。没标、和名字一样的字（自动匹配，如答题的 note 里写到的）'
       + '不算用着') },
 ]
 const DELETE_TIP = bi('delete: remove this 特征 (nothing uses it); undo is in the page header. Words equal to its name '
@@ -174,6 +177,16 @@ function unmergeOff(m: MergeRecord): Bi | null {
 const isCollapsed = (fid: string) => collapse.isCollapsed('features', '', fid)
 /** 这一页的特征是不是都收起了(页头按钮写 expand all 还是 collapse all) */
 const allCollapsed = computed(() => features.value.every(f => isCollapsed(f.id)))
+
+const root = ref<HTMLElement | null>(null)
+/** 刚建好的那一块:展开、滚进来,光标放进定义那一格。 */
+async function reveal(fid: string): Promise<void> {
+  if (isCollapsed(fid)) collapse.toggle('features', '', fid)
+  await nextTick()
+  const block = [...root.value?.querySelectorAll<HTMLElement>('.ann-blk') ?? []].find(x => x.dataset.fid === fid)
+  block?.scrollIntoView?.({ block: 'nearest' })
+  block?.querySelector<HTMLTextAreaElement>('[data-testid="definition-input"]')?.focus({ preventScroll: true })
+}
 
 function pickMerge(from: string, e: Event) {
   const into = (e.target as HTMLSelectElement).value
