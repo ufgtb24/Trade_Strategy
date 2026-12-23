@@ -50,7 +50,7 @@ import { storeToRefs } from 'pinia'
 import { getRandom, getSymbols } from '../api'
 import { useViewStore } from '../stores/view'
 import { useFinderStore } from '../stores/finder'
-import { mayLeave } from '../stores/leaveDraft'
+import { leavingDrops, mayLeave } from '../stores/leaveDraft'
 import { resolveSymbolInput } from '../annotate/symbolInput'
 import { bi, tipText, type Bi } from '../i18n/tipText'
 
@@ -108,7 +108,7 @@ async function onRandom() {
     const w = await getRandom()
     randomStatus.value = null
     finder.addDraw(w)
-    if (!mayLeave()) return                       // 取的这会儿又写了字;不换的话,抽到的已在 random 页里
+    if (leavingDrops()) return                    // 取的这会儿又写了字:不换也不问(他可能正在打字),抽到的已在 random 页里
     view.openSymbol(w.symbol, { start: w.start, end: w.end })
   } catch (e: any) {
     randomStatus.value = e?.status === 404 ? 'empty' : 'load_failed'

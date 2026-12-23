@@ -72,7 +72,7 @@ export const useScanStore = defineStore('scan', () => {
     history.value = await listScans()
   }
 
-  /** 打开一份扫描结果,返回换没换:读回来、换上之前看有没有没存的字(stores/leaveDraft.ts)。auto = 跑完自动打开的,不是他点的:
+  /** 打开一份扫描结果,返回换没换:读回来、换上之前看有没有没存的字(stores/leaveDraft.ts)。auto = 跑完、刷新后自动打开的,不是他点的:
    *  有就不换也不问,结果在历史里点开。 */
   async function open(name: string, auto = false): Promise<boolean> {
     const f = await loadScan(name)

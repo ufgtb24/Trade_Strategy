@@ -63,7 +63,7 @@ export function mayLeave(to?: LeaveTo): boolean {
   return store.ask([...(panelStays ? [] : PANELS), ...(noteStays ? [] : ['note' as const]), ...(to?.question ? ['question' as const] : [])])
 }
 
-/** 换图会不会丢掉没存的:不问,给不是他点出来的换图用(扫描跑完自动打开结果:会丢就不打开)。 */
+/** 换图会不会丢掉没存的:不问,给不是他当场点出来的换图用(扫描跑完、刷新后自动打开结果,random 取回来时:会丢就不换)。 */
 export function leavingDrops(): boolean {
   const store = useLeaveDraftStore()
   return [...PANELS, 'note' as const].some(store.dirty)

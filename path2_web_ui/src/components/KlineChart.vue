@@ -469,6 +469,9 @@ watch(() => fb.editRequest, async (id) => {
 })
 
 // ── 反馈面板(选中的是副图 band 上的事件时是 cut 面板):对选中的那一个打开(Enter、显示栏的 feedback 按钮);默认落点 ──
+/** 焦点在这些里面时 Enter 归它们,不开面板:自己管按键的几块(feedbackPanel.ts 的 OWN_KEYS)、pattern 选择框(收着也算:Tab 到它
+ *  按 Enter 是要展开它) */
+const ENTER_KEEPS = `${OWN_KEYS}, .pattern-picker`
 /** 显示栏 feedback 按钮的样子:不在 compare 没有按钮;反馈面板或 cut 面板开着 open;能开(app 跑完、选中的是买点日 /
  *  它上面的一次 hit / 一族 / 一条反馈,或副图 band 上一个非买点 node 的事件)on;否则 off */
 const walkFeedback = computed<WalkFeedbackState | undefined>(() => {
@@ -1293,7 +1296,7 @@ function onKeyDown(e: KeyboardEvent) {
   // 点过的:图上按下鼠标不夺焦点)也照样开面板,并截下浏览器默认的「Enter 点按钮」、放掉那个焦点;
   // 不能作答时不接,按钮照常吃 Enter。下拉框里的 Enter 归下拉框(输入框、文本区开头已整体放行);对话框、
   // pattern 选择框、右键菜单里的按钮也归它们自己(多半是用 Tab 走过去的,Enter 就是要点它)
-  if (comparing.value && isFeedbackOpenKey(e) && t?.tagName !== 'SELECT' && !t?.closest?.(OWN_KEYS)) {
+  if (comparing.value && isFeedbackOpenKey(e) && t?.tagName !== 'SELECT' && !t?.closest?.(ENTER_KEEPS)) {
     if ((fb.panel && !fb.selMoved) || (bandCut.draft && !bandCut.selMoved)) return
     if (!compareReady.value || (!fb.selTarget && !bandCut.target)) return
     e.preventDefault()

@@ -97,6 +97,7 @@ import KlineChart from '../../src/components/KlineChart.vue'
 import FeedbackPanel from '../../src/components/FeedbackPanel.vue'
 import { useAnnotationStore } from '../../src/stores/annotation'
 import { useAppLinkStore } from '../../src/stores/appLink'
+import { useBandCutStore } from '../../src/stores/bandCut'
 import { useDirectLinkStore } from '../../src/stores/directLinks'
 import { useFeedbackStore } from '../../src/stores/feedback'
 import { useViewStore } from '../../src/stores/view'
@@ -400,6 +401,43 @@ describe('KlineChart · 对选中的那一个打开反馈面板', () => {
     await settle()
     enter()
     expect([save.mock.calls.length, fb.panel]).toEqual([1, null])
+  })
+
+  it('换条路选到面板对着的那一处(反馈的记号 ↔ 那天的 ▼):Enter 照旧是存,不问', async () => {
+    const { ann, view, fb } = await setup()
+    const save = vi.spyOn(ann, 'saveFeedback'), ask = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    const ways = [() => view.clickFeedback({ id: 'f-pc-2' }), () => view.clickBuyDay('hits@0', 8)]
+    for (const [i, [from, to]] of [[ways[0], ways[1]], [ways[1], ways[0]]].entries()) {
+      from()
+      enter()
+      expect(fb.panel?.editingId).toBe('f-pc-2')
+      fb.setLineText(0, `改了 ${i}`)
+      to()
+      await settle()
+      enter()
+      expect([save.mock.calls.length, fb.panel, ask.mock.calls.length]).toEqual([i + 1, null, 0])
+      await settle()
+    }
+    ask.mockRestore()
+  })
+
+  it('cut 面板有没存的、又选中了买点日:Enter 先问,不要就都不动,要就换成那天的反馈面板', async () => {
+    const { view, fb } = await setup()
+    const bc = useBandCutStore()
+    view.focusMark([P8.instance_id])
+    enter()
+    expect(bc.draft?.instanceId).toBe(P8.instance_id)
+    bc.lineOps.setText(0, '写了半句', [], [])
+    await settle()
+    view.clickBuyDay('hits@0', 4)
+    await settle()
+    const ask = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    enter()
+    expect([ask.mock.calls.length, bc.draft?.lines[0].text, fb.panel]).toEqual([1, '写了半句', null])
+    ask.mockReturnValue(true)
+    enter()
+    expect([ask.mock.calls.length, bc.draft, fb.panel?.start]).toEqual([2, null, DATES[4]])
+    ask.mockRestore()
   })
 
   it('显示栏的 feedback 按钮:点了打开,再点关掉;有没存的字先问一声,他确认了才关(不存)', async () => {

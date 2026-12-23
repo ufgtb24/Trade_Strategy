@@ -163,7 +163,7 @@ describe('左栏顶行 · 状态行', () => {
 })
 
 describe('左栏顶行 · 有没存的字时先问(stores/leaveDraft.ts)', () => {
-  it('random:点的那一下问过、取的这会儿又写了字,换图之前再问一次;不要就图不动,抽到的仍记在 random 页', async () => {
+  it('random:点的那一下问过、取的这会儿又写了字,就不换、也不再弹框(他可能正在打字);抽到的仍记在 random 页', async () => {
     const w = await mountRow()
     const view = useViewStore(), finder = useFinderStore()
     let dirty = false
@@ -176,7 +176,7 @@ describe('左栏顶行 · 有没存的字时先问(stores/leaveDraft.ts)', () =>
     dirty = true
     give({ symbol: 'MSFT', start: '2023-01-03', end: '2023-12-28' })
     await flushPromises()
-    expect([ask.mock.calls.length, view.symbol, dirty, finder.draws.length]).toEqual([1, null, true, 1])
+    expect([ask.mock.calls.length, view.symbol, dirty, finder.draws.length]).toEqual([0, null, true, 1])
     ask.mockRestore()
   })
 })

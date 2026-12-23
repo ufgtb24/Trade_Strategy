@@ -325,18 +325,30 @@ export const useFeedbackStore = defineStore('feedback', () => {
     return { node, spans: referenceSpansIn(a.hits, a.events, view.endNode, view.barDates, start, end, node) }
   }
 
+  /** 这只股票、当前 pattern 上范围完全相同的那条反馈(要对这个范围打开时,打开的是它);没有为 null。 */
+  const sameRange = (r: FeedbackRange) =>
+    (ann.state && findSameRange(chartOf(ann.state, r.symbol), ann.currentPattern, r.start, r.end)) || null
+  /** 要打开的就是面板开着的这一处:同一条反馈,或范围相同的新的一处。 */
+  function isHere(what: FeedbackRange | { id: string }): boolean {
+    const p = panel.value
+    if (!p) return false
+    const id = 'id' in what ? what.id : sameRange(what)?.id
+    if (id) return p.editingId === id
+    const r = what as FeedbackRange
+    return !p.editingId && p.symbol === r.symbol && p.start === r.start && p.end === r.end && p.target === r.target
+      && p.family_start === r.family_start
+  }
+
   /**
    * 打开面板:给范围(选中的一天 / 一族、拖选)或给已有反馈的编号。只在 compare 下;返回开没开
    * (找不到那条、那条是盲看标记、或旧的有没存的而他不要换时不开)。面板开着时关旧开新,不存。
    */
   function open(what: FeedbackRange | { id: string }): boolean {
     if (!view.comparing || !ann.state) return false
+    if (dirty.value && isHere(what)) return true                          // 正写着的就是这一处:接着写
     if ('id' in what) return openRecord(what.id)
-    const same = findSameRange(chartOf(ann.state, what.symbol), ann.currentPattern, what.start, what.end)
+    const same = sameRange(what)
     if (same) return openRecord(same.id)
-    const cur = panel.value
-    if (cur && !cur.editingId && dirty.value && cur.symbol === what.symbol && cur.start === what.start && cur.end === what.end
-        && cur.target === what.target && cur.family_start === what.family_start) return true   // 正写着的就是这一处:接着写
     if (!mayClosePanel()) return false
     openedFrom = null
     const base: FeedbackPanel = { symbol: what.symbol, start: what.start, end: what.end, target: what.target,
@@ -657,11 +669,12 @@ export const useFeedbackStore = defineStore('feedback', () => {
     return !covered || left
   }
   watch(() => view.moveSeq, () => { if (panel.value && movedAway(panel.value) && !dirty.value) panel.value = null })
-  /** 面板里有没存的,打开之后又去选中了别处、走出了面板对着的那一块:这时在面板外按 Enter 是对新选中的打开(先问一声),
+  /** 面板里有没存的,打开之后又去选中了别处(换条路选到面板这一处的不算)、走出了面板对着的那一块:这时在面板外按 Enter 是对新选中的打开(先问一声),
    *  不是存这里的(components/FeedbackPanel.vue、KlineChart.vue)。 */
   let openedSel = ''
   watch(opens, () => { openedSel = JSON.stringify(view.selPath) }, { flush: 'sync' })
-  const selMoved = computed(() => !!panel.value && dirty.value && JSON.stringify(view.selPath) !== openedSel && movedAway(panel.value))
+  const selMoved = computed(() => !!panel.value && dirty.value && JSON.stringify(view.selPath) !== openedSel && movedAway(panel.value)
+    && !(selTarget.value && isHere(selTarget.value)))
   watch(() => view.linkedRun, () => { panel.value = null })
 
   // ── issue ──

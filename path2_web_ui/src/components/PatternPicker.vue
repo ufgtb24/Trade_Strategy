@@ -1,5 +1,5 @@
 <template>
-  <div ref="root" class="pattern-picker" :data-testid="tid">
+  <div ref="root" class="pattern-picker" :data-testid="tid" :data-own-keys="open || undefined">
     <button type="button" class="cur" :data-testid="`${tid}-button`" :aria-expanded="open"
             :title="tipText(pending ? PICK_TIP : tip)" @click="toggle">
       <span v-if="move" class="ann-sym">move</span>

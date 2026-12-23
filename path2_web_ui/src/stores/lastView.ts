@@ -110,7 +110,7 @@ export const useLastViewStore = defineStore('lastView', () => {
       const front = resolve(last.front)
       if (front) view.openSymbol(front)
       if (!last.scan) return
-      try { await useScanStore().open(last.scan) } catch { return }
+      try { await useScanStore().open(last.scan, true) } catch { return }
       if (!view.scanView) return
       const s = last.symbol
       if (s && s !== view.symbol && view.scanFile?.results.some(r => r.symbol === s)) view.selectSymbol(s, { picked: false })

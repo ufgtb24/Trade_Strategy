@@ -978,13 +978,13 @@ describe('FeedbackPanel · 按键', () => {
     expect(fb.panel).not.toBeNull()
   })
 
-  it('焦点在自己管按键的那几块里(样本的 note、对话框、pattern 选择框)的按钮上:Enter、Esc 归它们,面板不截', async () => {
+  it('焦点在自己管按键的那几块里(样本的 note、对话框、展开着的 pattern 下拉)的按钮上:Enter、Esc 归它们,面板不截;收着的 pattern 下拉上照旧归面板', async () => {
     const { fb } = await setup()
     fb.open(RANGE)
     await mountPanel()
     fb.setLineText(0, '写了半句')
     for (const html of ['<div data-own-keys><button></button></div>', '<div role="dialog"><button></button></div>',
-                        '<div class="pattern-picker"><button></button></div>']) {
+                        '<div class="pattern-picker" data-own-keys="true"><button></button></div>']) {
       const box = document.createElement('div')
       box.innerHTML = html
       document.body.appendChild(box)
@@ -992,6 +992,11 @@ describe('FeedbackPanel · 按键', () => {
       expect([key('Enter', {}, b), key('Escape', {}, b), noteOf(fb)], html).toEqual([true, true, '写了半句'])
       box.remove()
     }
+    const shut = document.createElement('div')
+    shut.innerHTML = '<div class="pattern-picker"><button></button></div>'
+    document.body.appendChild(shut)
+    expect([key('Escape', {}, shut.querySelector('button')!), fb.panel]).toEqual([false, null])
+    shut.remove()
     expect(fake.batches).toEqual([])
   })
 })
