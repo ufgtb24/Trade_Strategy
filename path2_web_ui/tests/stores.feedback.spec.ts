@@ -397,6 +397,7 @@ describe('作答面板', () => {
     expect(fb.problems).toEqual(['reference'])
     expect(fb.save()).toBe(false)
     view.setSelSources({ referenceNode: () => 'step' })
+    fb.close()
     // 改已有的:存下的原样带着(不按当前版重算);没有的不补
     expect(fb.open({ id: 'f-pc-1' })).toBe(true)
     expect(fb.panel?.reference).toEqual(stored)
@@ -593,7 +594,22 @@ describe('作答面板', () => {
     expect(fb.editRequest).toBeNull()
   })
 
-  it('resize:note、node 不变,同编号覆盖,target 改 range、去掉 family_start、reference 按当前版重取;面板正开着这一条时关掉、草稿不存', async () => {
+  it('resize:note、node 不变,同编号覆盖,target 改 range、去掉 family_start、reference 按当前版重取;面板正开着这一条、没改什么时关掉', async () => {
+    const r = twoRecords()
+    r.state.charts[0].feedback![0] = { ...r.state.charts[0].feedback![0], note: '不像' }
+    r.revs.feedback = { 'f-pc-1': 'pc-batch-0#0' }
+    const { ann, view, fb } = await setup(r)
+    await enterCompare(view)
+    fb.open({ id: 'f-pc-1' })
+    expect(fb.resize('f-pc-1', '2025-01-07', '2025-01-10')).toBe('saved')
+    expect(fb.panel).toBeNull()
+    await ann.flushed()
+    expect(fake.batches).toEqual([[{ kind: 'feedback', id: 'f-pc-1', base: 'pc-batch-0#0', value: {
+      id: 'f-pc-1', symbol: 'AAA', pattern: 'p', app_id: 'app1', app_ver: 'v1', start: '2025-01-07', end: '2025-01-10',
+      target: 'range', source: 'picked', note: '不像', nodes: ['step'], reference: REF06 } }]])
+  })
+
+  it('resize:面板正开着这一条、写了没存:字留着,范围换进面板、不直接存;在面板里存时一起写;拖回原来的范围也照样', async () => {
     const r = twoRecords()
     r.state.charts[0].feedback![0] = { ...r.state.charts[0].feedback![0], note: '不像' }
     r.revs.feedback = { 'f-pc-1': 'pc-batch-0#0' }
@@ -601,12 +617,51 @@ describe('作答面板', () => {
     await enterCompare(view)
     fb.open({ id: 'f-pc-1' })
     setNote(fb, '草稿里改的字')
-    expect(fb.resize('f-pc-1', '2025-01-07', '2025-01-10')).toBe('saved')
-    expect(fb.panel).toBeNull()
+    const n = fb.opens
+    expect(fb.resize('f-pc-1', '2025-01-06', '2025-01-10')).toBe('panel')
+    expect(fb.resize('f-pc-1', '2025-01-07', '2025-01-10')).toBe('panel')
+    expect(fb.panel).toMatchObject({ editingId: 'f-pc-1', start: '2025-01-07', end: '2025-01-10', target: 'range', reference: REF06 })
+    expect(fb.panel).not.toHaveProperty('family_start')
+    expect([fb.opens, fb.panel!.lines[0].text, fake.batches.length]).toEqual([n, '草稿里改的字', 0])
+    expect(fb.save()).toBe(true)
     await ann.flushed()
-    expect(fake.batches).toEqual([[{ kind: 'feedback', id: 'f-pc-1', base: 'pc-batch-0#0', value: {
-      id: 'f-pc-1', symbol: 'AAA', pattern: 'p', app_id: 'app1', app_ver: 'v1', start: '2025-01-07', end: '2025-01-10',
-      target: 'range', source: 'picked', note: '不像', nodes: ['step'], reference: REF06 } }]])
+    expect(fake.batches).toHaveLength(1)
+    expect(fake.batches[0][0].value).toMatchObject({ id: 'f-pc-1', start: '2025-01-07', end: '2025-01-10', target: 'range',
+                                                     note: '草稿里改的字', reference: REF06 })
+  })
+
+  it('删正写着的那条:有没存的先问,不要就不删;没改什么、删别的不问', async () => {
+    const r = twoRecords()
+    r.state.charts[0].feedback!.push(fbRec('f-pc-3', { target: 'point', start: '2025-01-07', end: '2025-01-07', note: '太早', family_start: undefined }))
+    const { ann, view, fb } = await setup(r)
+    await enterCompare(view)
+    const ask = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    fb.open({ id: 'f-pc-1' })
+    setNote(fb, '写了一半')
+    fb.remove('f-pc-3')
+    expect(ask).not.toHaveBeenCalled()
+    fb.remove('f-pc-1')
+    expect([ask.mock.calls.length, fb.panel?.lines[0].text]).toEqual([1, '写了一半'])
+    ask.mockReturnValue(true)
+    fb.remove('f-pc-1')
+    expect([ask.mock.calls.length, fb.panel]).toEqual([2, null])
+    await ann.flushed()
+    expect(fake.batches.flat().map((o: any) => [o.id, o.value])).toEqual([['f-pc-3', null], ['f-pc-1', null]])
+    ask.mockRestore()
+  })
+
+  it('正写着的新的一处,再对同一段打开:接着写,不问、不重开;换一段才问', async () => {
+    const { view, fb } = await setup(twoRecords())
+    await enterCompare(view)
+    const ask = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    const at = { symbol: 'AAA', start: '2025-01-09', end: '2025-01-10', target: 'range' as const }
+    fb.open(at)
+    setNote(fb, '写了一半')
+    const n = fb.opens
+    expect([fb.open({ ...at }), ask.mock.calls.length]).toEqual([true, 0])
+    expect([fb.open({ ...at, end: '2025-01-13' }), ask.mock.calls.length]).toEqual([false, 1])
+    expect([fb.opens, fb.panel?.end, fb.panel?.lines[0].text]).toEqual([n, '2025-01-10', '写了一半'])
+    ask.mockRestore()
   })
 
   it('resize 不存的情形:和另一条同范围(same);不在 compare、盲看标记、别的 pattern 的、找不到的(null)', async () => {
@@ -670,6 +725,7 @@ describe('作答面板', () => {
     // 这一处没有它的事件:见到的段为空,ref 取这一处存下的第一段基准 event 起止(补认靠它对回这一块)
     expect(fb.panel?.lines[0].nodes).toEqual([{ node: 'gone', seen: [], ver: 'v1', ref: fb.panel!.reference!.spans[0] }])
     expect(fb.panelNodes).toEqual([...ALL, 'gone'])
+    fb.close()
     fb.open({ symbol: 'AAA', start: '2025-01-02', end: '2025-01-07', target: 'range' })
     expect(fb.panelNodes).toEqual(ALL)
     fb.open({ id: 'f-pc-1' })                                                // 旧形状:原来点出的 node 也算

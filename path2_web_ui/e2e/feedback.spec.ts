@@ -749,10 +749,17 @@ test.describe('反馈(new_step + 手写 mapping,CRNC)', () => {
     await expect(panel(page)).toHaveCount(0)
     expect([await view(page, 'currentDay'), await view(page, 'selPath')]).toEqual(before)
 
-    // ── 点别处(主图 K 线区)关,不存 ──
+    // ── 点别处(主图 K 线区):写了没存的不关、字还在,按 Esc 才关,不存;什么都没写的点别处就关 ──
     await clickBuy(page, g0)
     await openFb(page)
     await page.getByTestId('feedback-note').fill('写了一半')
+    await page.mouse.click(await xOf(page, g0 - 2), await klineY(page))
+    await page.waitForTimeout(200)
+    await expect(page.getByTestId('feedback-note')).toHaveValue('写了一半')
+    await page.keyboard.press('Escape')
+    await expect(panel(page)).toHaveCount(0)
+    await clickBuy(page, g0)
+    await openFb(page)
     await page.mouse.click(await xOf(page, g0 - 2), await klineY(page))
     await expect(panel(page)).toHaveCount(0)
     await settled(page)

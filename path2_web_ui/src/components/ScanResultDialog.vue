@@ -211,11 +211,10 @@ async function performDelete() {
 async function onOpen() {
   if (selected.value.size !== 1) return
   const ts = Array.from(selected.value)[0]
-  try { await scan.open(ts) } catch (e) { openFailed(e); return }
-  emit('close')
+  try { if (await scan.open(ts)) emit('close') } catch (e) { openFailed(e) }
 }
 function openOne(name: string) {
-  scan.open(name).then(() => emit('close'), openFailed)
+  scan.open(name).then((ok) => { if (ok) emit('close') }, openFailed)
 }
 // 打不开(如越过数据墙的旧扫描,后端 409):提示后端给的说明,列表留着
 function openFailed(e: any) {

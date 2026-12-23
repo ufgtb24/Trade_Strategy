@@ -39,6 +39,7 @@ vi.mock('../src/api', async () => {
 
 import { useAnnotationStore } from '../src/stores/annotation'
 import { useAppLinkStore } from '../src/stores/appLink'
+import { useLeaveDraftStore } from '../src/stores/leaveDraft'
 import { useDirectLinkStore } from '../src/stores/directLinks'
 import { useViewStore } from '../src/stores/view'
 import { chartLinkWindow } from '../src/annotate/directLinks'
@@ -100,6 +101,21 @@ describe('股票 + 日期', () => {
     expect(view.viewWindow).toEqual({ start: '2023-11-12', end: '2024-07-09' })
     expect(view.mode).toBe('annotate')
     expect(useDirectLinkStore().problem).toEqual({ code: 'not_found', kind: 'symbol', id: 'ZZZZ' })
+  })
+  it('有没存的字:先核代码、换图之前才问——代码不对不用丢;不要就图不动、也不记原因', async () => {
+    const view = useViewStore(), links = useDirectLinkStore()
+    await links.follow('#symbol=MSFT&date=2024-05-10')
+    let dirty = true
+    useLeaveDraftStore().hold('note', { dirty: () => dirty, drop: () => { dirty = false } })
+    const ask = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    await links.follow('#symbol=ZZZZ&date=2024-05-10')
+    expect([ask.mock.calls.length, dirty, links.problem?.code]).toEqual([0, true, 'not_found'])
+    await links.follow('#symbol=AAPL&date=2024-05-10')
+    expect([ask.mock.calls.length, dirty, view.symbol, links.problem]).toEqual([1, true, 'MSFT', null])
+    ask.mockReturnValue(true)
+    await links.follow('#symbol=AAPL&date=2024-05-10')
+    expect([ask.mock.calls.length, dirty, view.symbol]).toEqual([2, false, 'AAPL'])
+    ask.mockRestore()
   })
   it('股票列表拿不到:不拦,交给后端判', async () => {
     fake.symbols = null

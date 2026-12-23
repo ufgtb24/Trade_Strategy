@@ -320,6 +320,7 @@ describe('这一处当前版已不买时:见到的段的退路', () => {
     fb.toggleNode('step')
     expect(fb.panel!.lines[0].nodes).toEqual([{ node: 'step', seen: STEP_SEEN, ver: 'v0', ref: REF, seen_from: 'old' }])
     expect(fb.panelHeads[0][0]).toMatchObject({ from: 'old', dialable: true, groups: 1, group: 0 })
+    fb.close()
     fb.open({ id: 'f-pc-2' })
     expect(fb.panelHeads.map(l => l[0].from)).toEqual(['hit', null])   // 存下的块原样显示
     fb.toggleNode('mark')                                              // 当前行(第二行)写了字:照样挂在这一行

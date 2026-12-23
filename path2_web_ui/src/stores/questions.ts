@@ -12,7 +12,7 @@
  *   作答取当前显示的标注(含还没存完的),答完立刻不再摆;撤回、另一台机器的作答同步来了,照标注重算。
  *   要他判的几条全过时的(他改了标注)收到底下 outdated 那一段(withdrawn),不算还摆着;正开着的那道等他收起再挪过去;
  *   他改回原样,题就回来。
- * - 开着的题(current):点一行就开它——贴着图的题落到它那张图上(compare、当前 pattern 换成题的 pattern、当前日竖线
+ * - 开着的题(current):有点了、写了没存的,收起、换一道之前先问一声(dirty,stores/leaveDraft.ts)。点一行就开它——贴着图的题落到它那张图上(compare、当前 pattern 换成题的 pattern、当前日竖线
  *   停在题问的那天,走直达链接同一条路 stores/directLinks.ts 的 openCompare),行下面摆开答题的那一格;落不了 compare
  *   的原因放在 landProblem,那一格里显示。不带图的选择题只摆开那一格,图不动。再点一次同一行收起。
  * - 答:先点答法——该不该买是 yes / no / other,选择题是它的一个选项(option,点的哪个在 draft.option),起草题是
@@ -45,6 +45,7 @@ import { useAnnotationStore } from './annotation'
 import { useHintPoolStore } from './hintPool'
 import { plainLineOps, type PlainDraft } from './plainLines'
 import { useDirectLinkStore, type LinkProblem } from './directLinks'
+import { mayLeave, mayLeaveQuestion, useLeaveDraftStore } from './leaveDraft'
 import { useViewStore } from './view'
 
 export type QuestionsStatus = 'idle' | 'loading' | 'ready' | 'load_failed'
@@ -182,9 +183,13 @@ export const useQuestionsStore = defineStore('questions', () => {
   const loses = computed(() => !!saved.value && losesWords(draft.value, saved.value))
   /** 开着的那道,点的、写的和存着的不一样,或附的话里标了要新建的特征(没答过的题恒为真)。 */
   const revised = computed(() => !saved.value || isRevised(draft.value, saved.value) || toMake.value.length > 0)
-  /** 有没有点了、写了还没存的(刷新页面会丢,stores/unsaved.ts):开着的那道没答过的看点没点、写没写;逐天点的,收起了的也算。 */
-  const unsaved = computed(() => (!!current.value && (saved.value ? revised.value : draft.value.choice !== null || !!draft.value.note.trim()))
-    || unanswered.value.some(q => keyOf(q) in marks.value))
+  /** 开着的那道有没有点了、写了还没存的,收起、换一道就丢(stores/leaveDraft.ts 先问):没答过的看点没点、写没写。只剩一天的
+   *  逐天题,答法是照他点过的填进来的,没再改就不算(那一下收起也留着)。 */
+  const dirty = computed(() => !!current.value && (saved.value ? revised.value
+    : draft.value.choice !== (days.value.length === 1 ? markOf(days.value[0]) ?? null : null) || !!draft.value.note.trim()))
+  useLeaveDraftStore().hold('question', { dirty: () => dirty.value, drop: close })
+  /** 刷新页面会丢的(stores/unsaved.ts):上面那些,加上逐天点的,收起了的也算。 */
+  const unsaved = computed(() => dirty.value || unanswered.value.some(q => keyOf(q) in marks.value))
   /** 标了的字里还没有特征叫它的(存的时候要建)。 */
   const toMake = computed(() => marked.value.filter(n => !ann.state?.features.some(f => f.name === n)))
   /** 附的话里标了字、还没存:合并特征这类要等它存(stores/openDrafts.ts);改名时标着的字跟着换。 */
@@ -213,6 +218,9 @@ export const useQuestionsStore = defineStore('questions', () => {
   async function select(q: Question): Promise<void> {
     const key = openKey(q)
     const shut = isCurrent(q)
+    const to = shut ? null : landingOf(q, outdatedOf(q))
+    // 开着的那道没存的会丢,开题又会换图:先问一声,他不要就都不动
+    if (to ? !mayLeave({ symbol: to.symbol, pattern: q.pattern, question: true }) : !mayLeaveQuestion()) return
     held.value = new Set()
     if (shut) { currentKey.value = null; return }
     fromWithdrawn.value = withdrawn.value.includes(q)
@@ -233,17 +241,23 @@ export const useQuestionsStore = defineStore('questions', () => {
 
   /** 展开答过的题那一段,开着这一道(已经开着的不收起)。 */
   async function openAnswered(q: Question): Promise<void> {
+    const was = answeredOpen.value
     answeredOpen.value = true
-    if (!isCurrent(q)) await select(q)
+    if (isCurrent(q)) return
+    const opening = select(q)
+    if (!isCurrent(q)) answeredOpen.value = was               // 开着的那道有没存的,他不换
+    await opening
   }
   /** 展开、收起答过的题那一段;收起时开着的那道一起收。 */
   function toggleAnswered(): void {
+    if (answeredOpen.value && saved.value && !mayLeaveQuestion()) return
     answeredOpen.value = !answeredOpen.value
     if (!answeredOpen.value && saved.value) currentKey.value = null
   }
 
   /** 展开、收起收走的题那一段;收起时开着的那道一起收。 */
   function toggleWithdrawn(): void {
+    if (withdrawnOpen.value && current.value && withdrawn.value.includes(current.value) && !mayLeaveQuestion()) return
     withdrawnOpen.value = !withdrawnOpen.value
     if (!withdrawnOpen.value && current.value && withdrawn.value.includes(current.value)) currentKey.value = null
   }
@@ -338,7 +352,7 @@ export const useQuestionsStore = defineStore('questions', () => {
 
   return {
     all, fileProblems, status, isCurrent, unfolded, shown, visible, folded, current, draft, landProblem, lastAnswer, ranges, problems,
-    answered, answeredOpen, saved, revised, unsaved, written, dayElsewhere, loses, outdatedOf,
+    answered, answeredOpen, saved, revised, dirty, unsaved, written, dayElsewhere, loses, outdatedOf,
     withdrawn, withdrawnRows, withdrawnOpen, toggleWithdrawn, rows, days, markOf, answers,
     refresh, select, openAnswered, toggleAnswered, choose, markDay, chooseOption, setScope, note, noteOps, noteOpens, noteHints, noteOpen, save, undo, ackLast,
   }

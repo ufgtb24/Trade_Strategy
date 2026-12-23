@@ -4,7 +4,7 @@
  * (stores/lineDraft.ts),这里给样本的几样。负样本的 note 是同一格,一样用它。
  *
  * 草稿(draft):选中哪个样本就对着哪个样本(换了选中、删了样本、取消选中、样本换了 pattern 时换掉或清掉,没存的
- * 丢掉——同反馈面板关掉不存);note 按它现在存下的打开:带 lines 的原样(行首各块原样带着,不按当前版重取),旧写法的一段 note 按换行
+ * 丢掉;有没存的时,点空白、按键走开不取消选中,别的几样先问一声,见 stores/leaveDraft.ts);note 按它现在存下的打开:带 lines 的原样(行首各块原样带着,不按当前版重取),旧写法的一段 note 按换行
  * 拆成没有行首的行。opens 每打开一次加一(编辑器据此清空撤销栈)。
  *
  * 和反馈的差别(spec 第 8 节):
@@ -44,6 +44,7 @@ import { useAtomPeekStore } from './atomPeek'
 import { useAnnotationStore } from './annotation'
 import { useAppLinkStore } from './appLink'
 import { useFeedbackStore } from './feedback'
+import { useLeaveDraftStore } from './leaveDraft'
 import { useLineDraft, type LineDraftCore } from './lineDraft'
 import { useViewStore } from './view'
 
@@ -68,7 +69,7 @@ export const useSampleNoteStore = defineStore('sampleNote', () => {
   const sampleOf = (d: SampleDraft) => (ann.state ? findSample(ann.state, d.sampleId)?.sample ?? null : null)
 
   // ── Esc 逐层退:叠在编辑器上的层;换一份草稿、清掉时全部退掉 ──
-  const escLayers = createEscLayers(() => {}, [useAtomPeekStore().escLayer])
+  const escLayers = createEscLayers(() => {}, [useAtomPeekStore().escLayer, ann.toolEscLayer])
   watch(() => draft.value === null, (gone) => { if (gone) escLayers.clear() }, { flush: 'sync' })
   watch(opens, () => escLayers.clear(), { flush: 'sync' })
   function holdEsc(layer: EscLayer, exit: () => void): () => void {
@@ -148,6 +149,8 @@ export const useSampleNoteStore = defineStore('sampleNote', () => {
   function discard(): void {
     if (draft.value) open(draft.value.sampleId)
   }
+
+  useLeaveDraftStore().hold('note', { dirty: () => dirty.value, drop: discard, sampleId: () => draft.value?.sampleId ?? null })
 
   // 改名时草稿跟着换(stores/annotation.ts 的「开着的草稿跟着改名」):有没存的改动的照改名换,没有的按存下的重开
   ann.registerDraftHost({

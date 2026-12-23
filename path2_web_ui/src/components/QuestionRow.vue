@@ -490,7 +490,7 @@ function lineTo(d: DayQuestion): void {
 }
 /** 题开着,图却停在别的股票上(落不成的不算)。 */
 const away = (q: Question): boolean => isCurrent(q) && !qs.landProblem && !!chart.value && view.symbol !== chart.value.symbol
-/** 点题头:没开的打开,开着的收起;开着、但图在别的股票上时先回到它的图(收起会丢掉已填的)。 */
+/** 点题头:没开的打开,开着的收起;开着、但图在别的股票上时先回到它的图(收起时有没存的,先问一声)。 */
 function onHead(q: Question): void {
   if (away(q)) void backTo(q)
   else void qs.select(q)

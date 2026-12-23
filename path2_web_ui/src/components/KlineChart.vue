@@ -110,7 +110,7 @@ import { bi, tipText, type Bi } from '../i18n/tipText'
 import ResizableDivider from './ResizableDivider.vue'
 import CrosshairOverlay from './CrosshairOverlay.vue'
 import FeedbackPanel from './FeedbackPanel.vue'
-import { rangeBandPx, selectedBandPx, type PanelAnchor } from './feedbackPanel'
+import { OWN_KEYS, rangeBandPx, selectedBandPx, type PanelAnchor } from './feedbackPanel'
 import { useAnnotationStore } from '../stores/annotation'
 import { chartOf, computeLanes, isOwnFeedback, type AnnBox } from '../annotate/model'
 import { emptySlots } from '../annotate/membership'
@@ -150,6 +150,7 @@ import {
   cutBarEnds, cutBarsSeries, cutBarY, cutEndHit, cutEndIndex, placeCutBars, type CutEndGrab, type PlacedCutBar,
 } from '../render/cutBars'
 import type { BandGeom } from '../render/subGeometry'
+import { mayClosePanel, mayLeaveNote } from '../stores/leaveDraft'
 import { keepPress } from './pressKeep'
 import { bandZoomSlot } from './bandZoomSlot'
 import CutPanel from './CutPanel.vue'
@@ -409,7 +410,7 @@ function onRangeDone(start: string, end: string, at: { x: number; y: number }) {
   fb.open({ symbol: sym, start, end, target: 'range' })
 }
 /** 拖完选中那条反馈竖带的一条边(工具已熄):新范围里没有买点就不改、提示 no buy in range;
- *  否则交给 store 直接存(和另一条同范围时不存、提示;以前存下的没写 note 的,store 打开它的面板补 note) */
+ *  否则交给 store 直接存(和另一条同范围时不存、提示;以前存下的没写 note 的,store 打开它的面板补 note;面板正开着它、有没存的,范围换进面板) */
 function onFeedbackResized(id: string, start: string, end: string, at: { x: number; y: number }) {
   if (!hasBuyIn(start, end)) { showFbHint(at, 'no_buy'); return }
   if (fb.resize(id, start, end) === 'same') showFbHint(at, 'same_range')
@@ -421,6 +422,7 @@ function selectedFeedbackRange(): { id: string; start: string; end: string } | n
   const id = focusedFeedbackId.value
   if (fb.panel && fb.panel.editingId !== id) return null
   const f = id ? cmpFeedbackList.value.find(x => x.id === id && isOwnFeedback(x)) : null
+  if (f && fb.panel) return { id: f.id, start: fb.panel.start, end: fb.panel.end }   // 竖带画的是面板的范围(拖过边还没存的是新的)
   return f ? { id: f.id, start: f.start, end: f.end } : null
 }
 // 作答面板管的那段日期(面板开着时),或选中的那条反馈的竖带(相对 kline-wrap 的像素):反馈是这只股票、当前 pattern、
@@ -467,8 +469,9 @@ watch(() => fb.editRequest, async (id) => {
 })
 
 // ── 反馈面板(选中的是副图 band 上的事件时是 cut 面板):对选中的那一个打开(Enter、显示栏的 feedback 按钮);默认落点 ──
-/** 焦点在这些容器里时 Enter 归它们,不开反馈面板:对话框(扫描配置、停止扫描等的 .backdrop)、pattern 选择框、右键菜单 */
-const ENTER_KEEPS = '.backdrop, [role="dialog"], dialog, .pattern-picker, .driver-menu'
+/** 焦点在这些里面时 Enter 归它们,不开面板:自己管按键的几块(feedbackPanel.ts 的 OWN_KEYS)、pattern 选择框(收着也算:Tab 到它
+ *  按 Enter 是要展开它) */
+const ENTER_KEEPS = `${OWN_KEYS}, .pattern-picker`
 /** 显示栏 feedback 按钮的样子:不在 compare 没有按钮;反馈面板或 cut 面板开着 open;能开(app 跑完、选中的是买点日 /
  *  它上面的一次 hit / 一族 / 一条反馈,或副图 band 上一个非买点 node 的事件)on;否则 off */
 const walkFeedback = computed<WalkFeedbackState | undefined>(() => {
@@ -480,10 +483,13 @@ const walkFeedback = computed<WalkFeedbackState | undefined>(() => {
 function openSelectedFeedback(): boolean {
   return compareReady.value && (fb.openSelected() || bandCut.openSelected())
 }
-/** 显示栏的 feedback 按钮:面板开着就关(不存),没开就对选中的那一个打开 */
+/** 显示栏的 feedback 按钮:面板开着就关(有没存的字先问一声),没开就对选中的那一个打开 */
 function toggleFeedbackPanel() {
-  if (fb.panel) fb.close()
-  else if (bandCut.draft) bandCut.close()
+  if (fb.panel || bandCut.draft) {
+    if (!mayClosePanel()) return
+    fb.close()
+    bandCut.close()
+  }
   else openSelectedFeedback()
 }
 const walkBarRef = ref<InstanceType<typeof WalkStatusBar> | null>(null)
@@ -1285,12 +1291,14 @@ function onKeyDown(e: KeyboardEvent) {
   }
   // Enter(compare 下):选中的那一个能作答时,对它打开反馈面板(stores/feedback.ts 的 selTarget);选中的是副图 band
   // 上的一个事件时打开切法记录的 cut 面板(stores/bandCut.ts 的 target)。
-  // 面板开着时 Enter 归面板(保存),在捕获阶段就被截下,走不到这里。焦点停在别处的按钮、链接上(多半是刚用鼠标
+  // 面板开着时 Enter 归面板(保存),在捕获阶段就被截下,走不到这里;面板有没存的、又选中了图上另一处时它不截,这里对新选中的
+  // 打开(先问一声)。焦点停在别处的按钮、链接上(多半是刚用鼠标
   // 点过的:图上按下鼠标不夺焦点)也照样开面板,并截下浏览器默认的「Enter 点按钮」、放掉那个焦点;
   // 不能作答时不接,按钮照常吃 Enter。下拉框里的 Enter 归下拉框(输入框、文本区开头已整体放行);对话框、
   // pattern 选择框、右键菜单里的按钮也归它们自己(多半是用 Tab 走过去的,Enter 就是要点它)
   if (comparing.value && isFeedbackOpenKey(e) && t?.tagName !== 'SELECT' && !t?.closest?.(ENTER_KEEPS)) {
-    if (fb.panel || bandCut.draft || !compareReady.value || (!fb.selTarget && !bandCut.target)) return
+    if ((fb.panel && !fb.selMoved) || (bandCut.draft && !bandCut.selMoved)) return
+    if (!compareReady.value || (!fb.selTarget && !bandCut.target)) return
     e.preventDefault()
     if (t && t !== document.body) t.blur()
     openSelectedFeedback()
@@ -1317,7 +1325,7 @@ function onKeyDown(e: KeyboardEvent) {
   if (e.key !== 'Escape') return
   if (contextMenuVisible.value) { contextMenuVisible.value = false; return }
   // 工具亮着时 Esc 只熄灭工具,选中的框、样本和当前样本都留着(画到一半退出,接着画的框照样并进当前样本)
-  // (反馈面板开着时 Esc 先归面板:FeedbackPanel 在捕获阶段截下,只关面板,走不到这里)
+  // (反馈面板、cut 面板开着时 Esc 归面板:面板在捕获阶段截下,逐层退里照样先熄工具,走不到这里)
   if (annotating.value && ann.tool) {
     annGestures.cancel()
     ann.tool = null
@@ -1338,7 +1346,11 @@ function onKeyDown(e: KeyboardEvent) {
     ;(document.activeElement as HTMLElement | null)?.blur()
     return
   }
-  if (annotating.value) { annGestures.cancel(); ann.clearSelection() }
+  if (annotating.value) {
+    annGestures.cancel()
+    if (!mayLeaveNote()) return                       // 选中的样本 note 里有没存的字
+    ann.clearSelection()
+  }
   fb.select(null)                                     // 选中的反馈(粗边与竖带)也一并取消
   view.clearFocus()
   // Esc 也熄掉 brush(主图光标态跟着切回平移)。
@@ -1432,19 +1444,25 @@ const annGestures = createAnnotateGestures({
   resizeFeedback: onFeedbackResized,
   setPreview: (b) => { preview.value = b },
   setStop: (st) => { resizeStop.value = st },
-  createBox: (start, end, feature) => { if (symbol.value) ann.createBox(symbol.value, start, end, feature) },
+  createBox: (start, end, feature) => {
+    if (!mayLeaveNote()) return false                 // 他不换:不画,工具照旧亮着
+    if (symbol.value) ann.createBox(symbol.value, start, end, feature)
+  },
   resizeBox: (id, start, end) => ann.resizeBox(id, start, end),
   select: (id) => {
     // 点空白(K 线区、用户区上没点中东西):一下全清——标注的选中,连同 app 的选中、选着的反馈、选中的轨名
-    if (!id) { ann.clearSelection(); clearAllOnBlank(); return }
+    // 选中的样本 note 里有没存的字时,它还选着
+    if (!id) { if (!sampleNote.dirty) ann.clearSelection(); clearAllOnBlank(); return }
+    if (!mayLeaveNote()) return
     ann.selectBox(id)
     if (compareReady.value) cmp.focusBox(id, { reset: true })   // 再点同一个框也回到只选中它(点过 app 的格、按键进去之后)
   },
   selectSample: (id) => {
+    if (!mayLeaveNote(id ?? undefined)) return
     ann.selectSample(id)
     if (compareReady.value && id) cmp.focusSample(id, { reset: true })
   },
-  placeSample: (date) => { if (symbol.value && date) ann.placeSample(symbol.value, date) },
+  placeSample: (date) => { if (symbol.value && date && mayLeaveNote()) ann.placeSample(symbol.value, date) },
   take: (boxId) => { if (annSelSample.value) ann.toggleMember(annSelSample.value.id, boxId) },
   // compare:副图 band 上当前行横杠的端头,拖它是拨那一头
   cutEndAt,
@@ -1486,6 +1504,7 @@ const shiftCopy = createShiftCopyGesture({
 
 // 换股票、换模式时熄灭工具:亮着的工具只对眼前这张图用一次;停着的记号也作废(图换了,鼠标没动也不再算停在它上面)
 watch([symbol, mode], () => { ann.tool = null; hoverMarker = null })
+watch(() => ann.tool, (t) => { if (!t) annGestures.cancel() })      // 面板上按 Esc 熄的,拖到一半的手势一起放下
 
 
 // ── 挂钩 chart 生命周期 ─────────────────────────────────────────────

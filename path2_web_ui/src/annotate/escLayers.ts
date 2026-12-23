@@ -14,10 +14,11 @@ import { bi, type Bi } from '../i18n/tipText'
  * peek = 对照窗(stores/atomPeek.ts;它不属于哪个
  * 面板,开着时各个面板都把它算作叠在自己上面的一层,见 createEscLayers 的 shared);await_drag = 等你在图上拖一段——
  * 点了行首块上的 `add` 给补认日期,或点了 `+stretch`、现象时段的日期给现象时段(stores/lineDraft.ts 的 awaiting);
- * 退掉它只是不再等,补认留着、不带日期,新挂的现象时段什么都不留,重拖的照旧。
+ * 退掉它只是不再等,补认留着、不带日期,新挂的现象时段什么都不留,重拖的照旧;
+ * tool = 亮着的画图工具(stores/annotation.ts 的 toolEscLayer,也不属于哪个面板):按 Esc 是熄工具,不能把写了一半的面板关掉。
  * 先后是固定的,和哪一层先叠上去无关。
  */
-export const ESC_LAYERS = ['hints', 'def', 'peek', 'await_drag'] as const
+export const ESC_LAYERS = ['hints', 'def', 'peek', 'await_drag', 'tool'] as const
 export type EscLayer = typeof ESC_LAYERS[number]
 /** 显示栏 Esc 一格的悬停:这一下退掉哪一层 */
 export const ESC_LAYER_TIP: Record<EscLayer, Bi> = {
@@ -25,10 +26,11 @@ export const ESC_LAYER_TIP: Record<EscLayer, Bi> = {
   def: bi('Esc: close the panel opened by def', 'Esc：关掉 def 打开的面板'),
   peek: bi('Esc: close the 对照窗', 'Esc：关掉对照窗'),
   await_drag: bi('Esc: stop waiting for a drag on the chart', 'Esc：不再等你在图上拖一段'),
+  tool: bi('Esc: turn off the tool', 'Esc：关掉工具'),
 }
 
 /**
- * 不属于这个面板、开着时算叠在它上面的一层(对照窗):held 说它此刻开没开着,exit 是 Esc 退掉它时做的事。
+ * 不属于这个面板、开着时算叠在它上面的一层(对照窗、亮着的画图工具):held 说它此刻开没开着,exit 是 Esc 退掉它时做的事。
  * 它不经 hold 登记、面板关了也不跟着退(clear 不碰它):它自己开关。
  */
 export interface SharedEscLayer { layer: EscLayer; held: () => boolean; exit: () => void }

@@ -17,6 +17,7 @@
  */
 import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
+import { useLeaveDraftStore } from './leaveDraft'
 import { useViewStore } from './view'
 import { useAnnotationStore } from './annotation'
 import { useAppLinkStore } from './appLink'
@@ -245,6 +246,7 @@ export const useCompareStore = defineStore('compare', () => {
       return s && c ? [...memberIds(s, c)] : []
     },
     onAnchor: (s) => {
+      if (useLeaveDraftStore().dirty('note')) return             // 选中的样本 note 里有没存的字:它还选着(stores/leaveDraft.ts)
       if (s.kind === 'sample') { focusedSampleId.value = s.sampleId; ann.selectSample(s.sampleId) }
       else if (s.kind === 'box') ann.selectBox(s.boxId)
     },

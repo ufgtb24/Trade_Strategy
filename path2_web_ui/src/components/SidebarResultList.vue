@@ -81,27 +81,27 @@
           <template v-for="row in visibleRows" :key="row.symbol">
           <tr :class="{ active: row.symbol === symbol }">
             <td class="sym" :data-symbol="row.symbol"
-                @click="view.selectSymbol(row.symbol)">{{ row.symbol }}</td>
+                @click="pick(row.symbol)">{{ row.symbol }}</td>
             <template v-for="cell in row.cells" :key="cell.pid">
               <td v-if="view.isColumnVisible(cell.pid, 'num')"
                   :data-cell-pid="cell.pid" data-cell-field="num"
                   :data-symbol="row.symbol"
                   :class="['col col-num', { 'has-hit': cell.hasHit }]"
-                  @click="view.selectSymbol(row.symbol)">
+                  @click="pick(row.symbol)">
                 {{ cell.num == null ? '—' : cell.num }}
               </td>
               <td v-if="view.isColumnVisible(cell.pid, 'fr')"
                   :data-cell-pid="cell.pid" data-cell-field="fr"
                   :data-symbol="row.symbol"
                   :class="['col col-fr', { 'has-hit': cell.hasHit }]"
-                  @click="view.selectSymbol(row.symbol)">
+                  @click="pick(row.symbol)">
                 {{ cell.fr == null ? '—' : fmt(cell.fr) }}
               </td>
               <td v-if="view.isColumnVisible(cell.pid, 'fd')"
                   :data-cell-pid="cell.pid" data-cell-field="fd"
                   :data-symbol="row.symbol"
                   :class="['col col-fd', { 'has-hit': cell.hasHit }]"
-                  @click="view.selectSymbol(row.symbol)">
+                  @click="pick(row.symbol)">
                 {{ cell.fd == null ? '—' : fmt(cell.fd) }}
               </td>
             </template>
@@ -171,6 +171,7 @@
 import { computed, onMounted, onBeforeUnmount, reactive, ref, watch, nextTick } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useViewStore, SYMBOL_SORT_KEY } from '../stores/view'
+import { mayLeave } from '../stores/leaveDraft'
 import PatternStatsTooltip from './PatternStatsTooltip.vue'
 import { fixedPx, zoomOf } from './textScale'
 const view = useViewStore()
@@ -271,6 +272,9 @@ function onDocKey(e: KeyboardEvent) {
 
 const CHAR_RE = /^[a-zA-Z0-9.\-]$/
 
+/** 看列表里这只股票的扫描结果;开着的面板里有没存的字先问一声(stores/leaveDraft.ts) */
+function pick(s: string) { if (mayLeave()) view.selectSymbol(s) }
+
 // 敲字母搜股票、PageUp / PageDown 切股是扫描列表的按键,只在 scan 档起作用:前三档里字母留给标注(Delete、Shift+B 等
 // 要焦点不在输入框里),PageUp / PageDown 不能把人踢进 scan 档。在前三档点列表的行照旧进到 scan 档看那只。
 function onGlobalCharKey(e: KeyboardEvent) {
@@ -325,7 +329,7 @@ function onArrowKey(e: KeyboardEvent) {
       ? Math.min(cur + 1, rows.length - 1)
       : Math.max(cur - 1, 0)
   if (rows[next].symbol === symbol.value) return
-  view.selectSymbol(rows[next].symbol)
+  pick(rows[next].symbol)
   scrollRowIntoView(next)
 }
 

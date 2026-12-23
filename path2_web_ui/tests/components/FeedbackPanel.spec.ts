@@ -4,7 +4,7 @@
 // 已有记录多 delete、日期范围的悬停写怎么改起止,pos sample inside、app 还在跑时写 app running;
 // 按键(Enter 保存、Shift+Enter 不截、Esc 逐层退、输入法组字不截、焦点在按钮上 Enter 也是保存;焦点在面板里时
 // 按键不往页面的全局快捷键传、空格在按钮上不「点」);
-// 点面板外就关:点一下才关、拖开不关(拖完焦点还回面板),滚动条与带 data-feedback-keep 的控件上按不算
+// 点面板外就关(有没存的字不关):点一下才关、拖开不关(拖完焦点还回面板),滚动条与带 data-feedback-keep 的控件上按不算
 // (每次打开后隔一轮才挂上;显示栏的 feedback 按钮除外)、不抢焦点;
 // 位置(默认靠在竖带旁、底边贴住显示栏上沿;按住页头拖动、整块留在视口里;重新打开回默认位置;没拖过时跟着 anchor 走)。
 // 后端换成内存里的假实现(同 stores.feedback.spec.ts)。
@@ -507,14 +507,14 @@ describe('FeedbackPanel · 样子', () => {
     expect(fake.batches).toEqual([])
   })
 
-  it('新建的:一个字没写时不写 unsaved,只挂了 node 也不写(还缺字、存不了);写了字才写', async () => {
+  it('新建的:什么都没动不写 unsaved;只挂了 node、还缺字存不了也写(点面板外不关,要看得出为什么);写了字照样写', async () => {
     const { fb } = await setup()
     fb.open({ symbol: 'AAA', start: '2025-01-08', end: '2025-01-09', target: 'range' })
     await mountPanel()
     expect(has('feedback-unsaved')).toBe(false)
     fb.toggleNode('step')
     await nextTick()
-    expect(has('feedback-unsaved')).toBe(false)
+    expect(has('feedback-unsaved')).toBe(true)
     await w!.get('[data-testid="feedback-note"]').setValue('太高了')
     expect(has('feedback-unsaved')).toBe(true)
   })
@@ -910,20 +910,23 @@ describe('FeedbackPanel · 按键', () => {
       .toEqual([[['整体不像'], ['plateau']]])
   })
 
-  it('Esc 第一下只关面板(没有叠着的层时):不熄工具、不往下传;组字中的 Esc 不截', async () => {
+  it('Esc:工具亮着时第一下只熄工具(写着的字留着),第二下才关面板;都不往下传;组字中的 Esc 不截', async () => {
     const { fb, ann } = await setup()
     ann.tool = 'feedback'
     fb.open(RANGE)
     await mountPanel()
+    fb.setLineText(0, '写了半句')
+    expect(fb.escTop).toBe('tool')
     expect(key('Escape', { isComposing: true })).toBe(true)
     expect(fb.panel).not.toBeNull()
     const bubbled = vi.fn()
     window.addEventListener('keydown', bubbled)
     key('Escape')
+    expect([ann.tool, fb.panel?.lines[0].text, fb.escTop]).toEqual([null, '写了半句', null])
+    key('Escape')
     window.removeEventListener('keydown', bubbled)
     expect(bubbled).not.toHaveBeenCalled()
     expect(fb.panel).toBeNull()
-    expect(ann.tool).toBe('feedback')
   })
 
   it('Esc 逐层退:叠着两层时先退提示、再退等拖,第三下才关面板(不存);草稿一直在', async () => {
@@ -973,6 +976,28 @@ describe('FeedbackPanel · 按键', () => {
     document.body.appendChild(outside)
     expect(key('Enter', {}, outside)).toBe(true)
     expect(fb.panel).not.toBeNull()
+  })
+
+  it('焦点在自己管按键的那几块里(样本的 note、对话框、展开着的 pattern 下拉)的按钮上:Enter、Esc 归它们,面板不截;收着的 pattern 下拉上照旧归面板', async () => {
+    const { fb } = await setup()
+    fb.open(RANGE)
+    await mountPanel()
+    fb.setLineText(0, '写了半句')
+    for (const html of ['<div data-own-keys><button></button></div>', '<div role="dialog"><button></button></div>',
+                        '<div class="pattern-picker" data-own-keys="true"><button></button></div>']) {
+      const box = document.createElement('div')
+      box.innerHTML = html
+      document.body.appendChild(box)
+      const b = box.querySelector('button')!
+      expect([key('Enter', {}, b), key('Escape', {}, b), noteOf(fb)], html).toEqual([true, true, '写了半句'])
+      box.remove()
+    }
+    const shut = document.createElement('div')
+    shut.innerHTML = '<div class="pattern-picker"><button></button></div>'
+    document.body.appendChild(shut)
+    expect([key('Escape', {}, shut.querySelector('button')!), fb.panel]).toEqual([false, null])
+    shut.remove()
+    expect(fake.batches).toEqual([])
   })
 })
 
@@ -1094,7 +1119,10 @@ describe('FeedbackPanel · 点面板外就关', () => {
     press(document.body, 'mouseup', 160, 100)
     await tick()
     expect(noteOf(fb)).toBe('写了半句')
-    tap(document.body, 200, 200)                            // 再点一下才关
+    tap(document.body, 200, 200)                            // 点一下:写了没存的字,也不关
+    expect(noteOf(fb)).toBe('写了半句')
+    fb.setLineText(0, '')
+    tap(document.body, 200, 200)                            // 又什么都没有了:照旧点一下就关
     expect(fb.panel).toBeNull()
   })
 
