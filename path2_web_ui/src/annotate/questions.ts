@@ -26,6 +26,8 @@
  *   判法,后端 questions.answers);答过的题随时能翻看、改答案(savedAnswers 读出现在答的是什么;改是原地改那条记录,
  *   换成另一种记录时同一批删旧写新)。会话在对话里替他记下的作答也一样翻得到,在页面上改了就是页面上的作答(取晚的)。
  * 排法(D3,待验证):按 rank(1 最要紧)、摆题时刻、题号;前 FIRST_SCREEN 道摆开,其余折起。
+ * 题文件里逐天题一天一道;页面把同一条反馈没答的几天并成一行、一次答完(他 2026-12-23 定,questionRows),存下的仍是一天一条
+ * 回答记录,题数按行数。
  * 他没标过的买点(unannotated)的题、逐天题不显示推荐;其余题带了 recommendation 的,推荐的那个答法排在第一个(选择题
  * 都带);起草题推荐 approve、排第一。
  */
@@ -372,6 +374,46 @@ export function openQuestions(questions: readonly Question[], state: AnnState | 
                                && !(isDay(q) && said.has(dayKey(q.pattern, q.feedback, q.date)))).sort((a, b) =>
     a.rank - b.rank || (a.created < b.created ? -1 : a.created > b.created ? 1 : 0)
     || idSeq(a.id) - idSeq(b.id) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+}
+
+/** 清单上的一行:一道题;逐天题是同一条反馈的几天并成一行,days 是那几天(按日期排),question 是其中最新摆的那道(题面照
+ *  它)。别的题 days 为 null。 */
+export interface RowOf { key: string; question: Question; days: DayQuestion[] | null }
+/** 一道题归在哪一行:逐天题按 pattern 加反馈,别的题就是它自己(questionKey)。 */
+export const rowKey = (q: Question): string => questionKey(q.pattern, isDay(q) ? `day ${q.feedback}` : q.id)
+
+/** 几道题排成清单上的几行,先后照给的题(并起来的一行排在它第一道的位置)。同一天摆了两道的(两台机器各摆了一次)只留一道:
+ *  对一天只能说一次,说了另一道也就不摆了。 */
+export function questionRows(questions: readonly Question[]): RowOf[] {
+  const out = new Map<string, RowOf>()
+  for (const q of questions) {
+    const key = rowKey(q)
+    const row = out.get(key)
+    if (!row) out.set(key, { key, question: q, days: isDay(q) ? [q] : null })
+    else if (isDay(q)) {
+      if (!row.days!.some(d => d.date === q.date)) row.days!.push(q)
+      if (q.created > row.question.created) row.question = q
+    }
+  }
+  for (const r of out.values()) r.days?.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
+  return [...out.values()]
+}
+
+/** 并成一行的几天各自要存的答法:markOf 给出他逐天点的(还带 / 不带),没点的照 rest(「其余几天」那一排点的);两样都
+ *  没有的不在里面,照旧摆着。 */
+export function dayAnswers(days: readonly DayQuestion[], markOf: (q: DayQuestion) => DayReply | undefined,
+                           rest: QuestionChoice | null): Map<string, DayReply | 'drop' | 'later'> {
+  const all = rest === 'upheld' || rest === 'cleared' || rest === 'drop' || rest === 'later' ? rest : null
+  return new Map(days.flatMap((q) => {
+    const v = markOf(q) ?? all
+    return v ? [[q.id, v] as const] : []
+  }))
+}
+/** 几天的答法数成一句:「upheld 9 cleared 3」,一天的只写答法。 */
+export function countText(values: Iterable<DayReply | 'drop' | 'later'>): string {
+  const all = [...values]
+  const n = (['upheld', 'cleared', 'drop', 'later'] as const).map(v => [v, all.filter(x => x === v).length] as const).filter(x => x[1])
+  return all.length === 1 ? all[0] : n.map(([v, k]) => `${v} ${k}`).join(' ')
 }
 
 /** 该不该买的答法按钮的先后:yes、no(带了 about 再加 other);带了推荐(且不是没标过的买点)时推荐的那个排第一。 */

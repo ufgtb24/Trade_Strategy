@@ -3,7 +3,7 @@
  * 一条);undo 退回改之前;附的话要 save 才存;第一次答的照旧关上那一格、undo 又摆回来;对话里答的在页面上改成页面记录;
  * 没存成的退回存着的答案;写进定义的起草题不让改;改答案不换位置;「不是」的反馈在侧栏里写过的,改成别的要 save 才存;
  * 逐天题的答案是在反馈面板上改判的,只能在还算 / 不算之间改。引的标注改过的:他改了反馈、存好就重取一次题,当场标得出;
- * 只存别的(答题、画框)不重取;要他判的全过时的题收走、不算还摆着,正开着的等他收起再收,改回来就回来。后端换成内存里的假实现(同 stores.feedback-deny-add.spec.ts)。
+ * 只存别的(答题、画框)不重取;同一条反馈的几天逐天题并成一行,一次存几条、一起撤;要他判的全过时的题收走、不算还摆着,正开着的等他收起再收,改回来就回来。后端换成内存里的假实现(同 stores.feedback-deny-add.spec.ts)。
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { setActivePinia, createPinia } from 'pinia'
@@ -179,6 +179,111 @@ describe('答过的题', () => {
     qs.choose('upheld')
     await ann.flushed()
     expect(replies()).toEqual([{ ...verdict, question: 'q-pc-8', value: 'upheld' }])
+  })
+})
+
+describe('同一条反馈的几天逐天题并成一行', () => {
+  const day = (n: number, date: string, extra = {}) => ({
+    schema: 1, id: `q-pc-${n}`, pattern: P, type: 'day', created: '2026-12-14T10:00:00Z', machine: 'pc', rank: 5, symbol: 'AAA', date,
+    feedback: 'f-pc-9', marked: ['2025-03-18', '2025-03-25'], lines: [{ body: '量不够' }], ...extra })
+  const DAYS = [day(11, '2025-05-08'), day(12, '2025-05-09'), day(13, '2025-05-12'), day(14, '2025-05-13')]
+  const said = () => replies().map((r: any) => [r.question, r.value, r.feedback, r.date, r.note ?? null])
+
+  it('逐天点两天、其余几天一起定:一批四条;undo 一起撤,四天又摆成一行', async () => {
+    const { ann, qs } = await setup({ questions: [choice(1), ...DAYS] })
+    expect([qs.rows.length, qs.shown.length]).toEqual([2, 5])
+    const [a, b] = qs.rows[1].days!
+    void qs.select(qs.rows[1].question)
+    expect([qs.days.length, qs.isCurrent(b), qs.problems, qs.unsaved]).toEqual([4, true, ['choice'], false])
+    qs.markDay(a, 'cleared')
+    qs.markDay(b, 'upheld')
+    qs.markDay(b, 'upheld')                                 // 再点一次取消
+    expect([[...qs.answers], qs.problems, qs.unsaved]).toEqual([[['q-pc-11', 'cleared']], [], true])
+    qs.choose('cleared')
+    qs.choose('cleared')                                   // rest 那一排再点一次也取消
+    expect(qs.answers.size).toBe(1)
+    qs.choose('upheld')
+    qs.setNote('看着像')
+    expect(qs.save()).toBe(true)
+    await ann.flushed()
+    expect(fake.batches).toHaveLength(1)
+    expect(said()).toEqual([['q-pc-11', 'cleared', 'f-pc-9', '2025-05-08', '看着像'], ['q-pc-12', 'upheld', 'f-pc-9', '2025-05-09', '看着像'],
+                            ['q-pc-13', 'upheld', 'f-pc-9', '2025-05-12', '看着像'], ['q-pc-14', 'upheld', 'f-pc-9', '2025-05-13', '看着像']])
+    expect([qs.current, qs.rows.length, qs.answered.length, qs.lastAnswer!.said]).toEqual([null, 1, 4, 'upheld 3 cleared 1'])
+    qs.undo()
+    await ann.flushed()
+    expect([replies(), qs.rows.length, qs.rows[1].days!.length]).toEqual([[], 2, 4])
+  })
+
+  it('没点到的几天不存、照旧摆着;答过的一天在 answered 里单独改,撤回第一次的回答时回到并成的那一行', async () => {
+    const { ann, qs } = await setup({ questions: DAYS })
+    void qs.select(qs.rows[0].question)
+    qs.markDay(qs.days[2], 'cleared')
+    expect(qs.save()).toBe(true)
+    await ann.flushed()
+    expect(said()).toEqual([['q-pc-13', 'cleared', 'f-pc-9', '2025-05-12', null]])
+    expect(qs.rows.map(r => r.days!.map(d => d.id))).toEqual([['q-pc-11', 'q-pc-12', 'q-pc-14']])
+    void qs.openAnswered(qs.answered[0].question)
+    expect([qs.days.length, qs.saved?.choice, qs.isCurrent(qs.rows[0].question)]).toEqual([0, 'cleared', false])
+    qs.undo()
+    await ann.flushed()
+    expect([replies(), qs.days.length, qs.isCurrent(qs.rows[0].question)]).toEqual([[], 4, true])
+  })
+})
+
+describe('逐天题并成一行:点过的不丢、不串', () => {
+  const day = (n: number, date: string) => ({
+    schema: 1, id: `q-pc-${n}`, pattern: P, type: 'day', created: '2026-12-14T10:00:00Z', machine: 'pc', rank: 5, symbol: 'AAA', date,
+    feedback: 'f-pc-9', marked: ['2025-03-18', '2025-03-25'], lines: [{ body: '量不够' }] })
+  const DAYS = [day(11, '2025-05-08'), day(12, '2025-05-09'), day(13, '2025-05-12')]
+  const gone = (n: number) => ({ pattern: P, question: `q-pc-${n}`, gone: true, items: [] })
+  const ids = (xs: { id: string }[]) => xs.map(q => q.id)
+
+  it('同一条反馈,收走的几天和新摆的几天各是一行:点哪行开哪行,重取题也不并到一起', async () => {
+    fake.outdated = [gone(11)]
+    const { qs } = await setup({ questions: DAYS })
+    fake.outdated = [gone(11)]
+    await qs.refresh()
+    expect([ids(qs.rows[0].days!), ids(qs.withdrawnRows[0].days!)]).toEqual([['q-pc-12', 'q-pc-13'], ['q-pc-11']])
+    void qs.select(qs.withdrawnRows[0].question)
+    expect([ids(qs.days), qs.isCurrent(qs.rows[0].question), qs.withdrawnOpen]).toEqual([['q-pc-11'], false, true])
+    void qs.select(qs.rows[0].question)
+    await qs.refresh()
+    expect([ids(qs.days), qs.isCurrent(qs.withdrawnRows[0].question)]).toEqual([['q-pc-12', 'q-pc-13'], false])
+    fake.outdated = [gone(11), gone(12), gone(13)]                  // 开着的时候整行过时:等他收起
+    await qs.refresh()
+    expect([ids(qs.days), qs.rows.length]).toEqual([['q-pc-12', 'q-pc-13'], 1])
+    void qs.select(qs.rows[0].question)
+    expect([qs.current, qs.rows.length, ids(qs.withdrawnRows[0].days!)]).toEqual([null, 0, ['q-pc-11', 'q-pc-12', 'q-pc-13']])
+  })
+
+  it('收起、换到别的题,逐天点的还在、算没存的;没存成时点的和附的话都还在', async () => {
+    const { ann, qs } = await setup({ questions: [choice(1), ...DAYS] })
+    void qs.select(qs.rows[1].question)
+    qs.markDay(qs.days[0], 'cleared')
+    await qs.select(qs.rows[0].question)
+    expect([qs.current!.id, qs.unsaved]).toEqual(['q-pc-1', true])
+    void qs.select(qs.rows[1].question)
+    expect([...qs.answers]).toEqual([['q-pc-11', 'cleared']])
+    qs.setNote('看着像')
+    fake.refuse = true
+    expect(qs.save()).toBe(true)
+    await ann.flushed()
+    expect([replies(), qs.rows[1].days!.length]).toEqual([[], 3])
+    void qs.select(qs.rows[1].question)
+    expect([[...qs.answers], qs.draft.note]).toEqual([[['q-pc-11', 'cleared']], '看着像'])
+  })
+
+  it('一起答的几天,开着其中哪一天点撤回都回到并成的那一行;答过的那几行里没有单独的撤回', async () => {
+    const { ann, qs } = await setup({ questions: DAYS })
+    void qs.select(qs.rows[0].question)
+    qs.choose('upheld')
+    qs.save()
+    await ann.flushed()
+    void qs.openAnswered(qs.all.find(q => q.id === 'q-pc-12')!)
+    qs.undo()
+    await ann.flushed()
+    expect([ids(qs.days), replies()]).toEqual([['q-pc-11', 'q-pc-12', 'q-pc-13'], []])
   })
 })
 

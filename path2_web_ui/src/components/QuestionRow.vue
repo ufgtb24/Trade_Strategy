@@ -4,10 +4,12 @@
     <div class="head" :title="tipText(headTip(q))" @click="onHead(q)">
       <QuestionId :id="q.id" data-testid="question-id" />
       <button v-if="chart && isCurrent(q)" type="button" class="back" data-testid="question-chart" :title="tipText(BACK_TIP)"
-              @click.stop="backTo(q)">{{ chart.symbol }} <span class="num">{{ chart.date }}</span></button>
+              @click.stop="backTo(q)">{{ chart.symbol }} <span v-if="many" class="key">days {{ days.length }}</span><span v-else class="num">{{ chart.date }}</span></button>
       <template v-else-if="chart">
         <span class="chip">{{ chart.symbol }}</span>
-        <span class="num">{{ chart.date }}</span>
+        <span v-if="many" class="key" data-testid="question-days-count" :title="tipText(DAYS_TIP)">days {{ days.length }}</span>
+        <span v-if="many && marked" class="key" data-testid="question-head-left" :title="tipText(HEAD_LEFT_TIP)">left {{ days.length - marked }}</span>
+        <span v-if="!many" class="num">{{ chart.date }}</span>
       </template>
       <PatternNames :patterns="[q.pattern]" />
       <span v-if="!(isLaid(q) && isCurrent(q))" class="key" data-testid="question-type" :title="tipText(TYPE_TIP[q.type])">{{ q.type }}</span>
@@ -108,7 +110,7 @@
       </template>
 
       <template v-else-if="isDay(q)">
-        <ChartRefText v-if="q.text" class="ann-biz say" data-testid="question-text" :text="q.text" :pattern="q.pattern" :context="wordsOf(q)" />
+        <ChartRefText v-if="q.text && !many" class="ann-biz say" data-testid="question-text" :text="q.text" :pattern="q.pattern" :context="wordsOf(q)" />
         <div class="kv">
           <span class="key" :title="tipText(FEEDBACK_TIP)">feedback</span>
           <span class="num" data-testid="day-marked" :title="tipText(MARKED_TIP)">{{ spanOf(q.marked[0], q.marked[1]) }}</span>
@@ -119,18 +121,24 @@
           <span v-if="ln.stretch" class="key" data-testid="day-line-stretch" :title="tipText(STRETCH_TIP)">stretch
             <span class="num">{{ stretchOf(ln.stretch) }}</span></span>
         </div>
-        <div v-for="w in q.features ?? []" :key="w.id" class="kv" data-testid="day-feature">
-          <span class="chip" :title="tipText(FEATURE_TIP)">{{ w.name }}</span>
-          <ChartRefText class="ann-biz say" data-testid="day-feature-definition" :text="w.definition || '—'" :pattern="q.pattern" />
-        </div>
         <div v-if="items.length" class="items" data-testid="question-items">
           <QuestionItem v-for="x in items" :key="`${x.role}/${x.ref}/${x.symbol}/${x.start}`" :item="x" :pattern="q.pattern" :answered="!!saved" :all-outdated="allOutdated" />
         </div>
+        <div v-if="many" class="days" data-testid="question-days">
+          <div v-for="(d, i) in days" :key="d.id" class="row" data-testid="question-day" :data-question="d.id" :data-date="d.date">
+            <span class="no" :data-say="qs.answers.get(d.id) ?? 'null'" :title="tipText(NO_TIP)">{{ i + 1 }}</span>
+            <button type="button" class="back num" data-testid="question-day-date" :title="tipText(DAY_TIP)" @click="lineTo(d)">{{ d.date }}</button>
+            <button v-for="v in DAY_CHOICES" :key="v" type="button" :class="['ann-btn', { on: qs.answers.get(d.id) === v }]"
+                    :data-testid="`question-day-${v}`" :title="tipText(CHOICE_TIP[v])" @click="qs.markDay(d, v)">{{ v }}</button>
+            <ChartRefText v-if="d.text" class="ann-biz say" data-testid="question-text" :text="d.text" :pattern="d.pattern" :context="wordsOf(d)" />
+          </div>
+        </div>
         <div class="row">
+          <span v-if="many" class="key" :title="tipText(REST_TIP)">rest</span>
           <button v-for="c in DAY_CHOICES" :key="c" type="button" :class="['ann-btn', { on: qs.draft.choice === c }]"
                   :data-testid="`question-choice-${c}`" :disabled="blocked(c)" :title="tipText(choiceTip(c))"
                   @click="qs.choose(c)">{{ c }}</button>
-          <span class="gap" />
+          <span v-if="!many" class="gap" />
           <button v-for="c in LATER_CHOICES" :key="c" type="button" :class="['ann-btn', { on: qs.draft.choice === c }]"
                   :data-testid="`question-choice-${c}`" :disabled="blocked(c)" :title="tipText(choiceTip(c))"
                   @click="qs.choose(c)">{{ c }}</button>
@@ -187,6 +195,8 @@
         <span v-else-if="!qs.revised" class="key" data-testid="question-saved" :title="tipText(SAVED_TIP)">saved</span>
         <button v-else type="button" class="ann-btn" data-testid="question-save" :disabled="qs.problems.length > 0"
                 :title="tipText(saved ? RESAVE_TIP : SAVE_TIP)" @click="qs.save()">save</button>
+        <span v-if="many && qs.answers.size && qs.answers.size < days.length" class="key" data-testid="question-days-left"
+              :title="tipText(LEFT_TIP)">left {{ days.length - qs.answers.size }}</span>
         <span v-if="qs.loses" class="key need" data-testid="question-need-save" :title="tipText(LOSES_TIP)">need save</span>
         <span v-for="p in qs.problems" :key="p" class="key need" :data-testid="`question-need-${p}`"
               :title="tipText(PROBLEM_TIP[p])">{{ p === 'not_bought' || p === 'no_family' ? p : `need ${p}` }}</span>
@@ -198,11 +208,15 @@
         <span v-else class="key">{{ changed.was.choice }}{{ changed.was.scope ? ` ${changed.was.scope}` : '' }}</span>
         <button type="button" class="ann-btn" data-testid="question-undo" :title="tipText(UNDO_TIP)" @click="qs.undo()">undo</button>
       </div>
+      <div v-for="w in isDay(q) ? q.features ?? [] : []" :key="w.id" class="kv" data-testid="day-feature">
+        <span class="chip" :title="tipText(FEATURE_TIP)">{{ w.name }}</span>
+        <ChartRefText class="ann-biz say" data-testid="day-feature-definition" :text="w.definition || '—'" :pattern="q.pattern" />
+      </div>
       <div v-if="qs.landProblem" class="row">
         <span class="key need" data-testid="question-land-problem" :title="tipText(landTip(qs.landProblem))">compare_unavailable</span>
       </div>
     </div>
-    <RemarkItem v-for="r in saved ? [] : rs.onQuestion(q)" :key="`${r.pattern}/${r.id}`" :remark="r" />
+    <RemarkItem v-for="r in saved ? [] : (days.length ? days : [q]).flatMap(rs.onQuestion)" :key="`${r.pattern}/${r.id}`" :remark="r" />
   </div>
 </template>
 
@@ -224,9 +238,11 @@
  *   · 起草题:关于哪件事、每一处改哪个定义(pattern / feature 加名字,要新建的特征是 new_feature)、定义里不动的字(kept)
  *     和每条改动按先后排(annotate/questions.ts 的 draftRows):旧句(old)、新句(new,左边一道黑线,会话加的字加底线)、出处
  *     原话(source);approve(推荐、排第一,标 rec)/ reject、drop / later;不看图;
- *   · 逐天题:他标的那几天(feedback)、他的原话一行一个(行首挂的阶段 nodes、现象时段 stretch)、引到的特征与定义原文;
+ *   · 逐天题:他标的那几天(feedback)、他的原话一行一个(行首挂的阶段 nodes、现象时段 stretch),引到的特征与定义原文在最底下
+ *     (长,不把答法挤下去);
  *     upheld(这天还带着这个毛病)/ cleared(不带),不标推荐(读不出的日子问的是他自己看图的判断)、drop / later;
- *     不看当前 app 买不买;
+ *     不看当前 app 买不买。同一条反馈的几天并成一行(days):一天一排,编号同图上的(render/askedDays.ts),点日期竖线挪过去、图窗
+ *     不动,点 upheld / cleared 定这一天;rest 那一排给没点的几天一起定;存时没定的几天照旧摆着(left);
  *   都有一句可附的话(写到特征的名字就算引用它,refs 列出认到的特征);save 存,缺什么在旁边标出;
  * - 选中的那个答法深底白字(用户 2026-12-20 定,是「文字一律黑」的例外)。答过的题点开就是存着的答案,点别的答法当场存,
  *   下面一行写改之前答的(was)、可 undo;没有没存的改动时标 saved;改附的话要点 save,会丢掉他在侧栏里写的话的改法也要(标 need save);在对话里答的,原话列在 said;起草题
@@ -240,13 +256,14 @@ import { computed, toRef } from 'vue'
 import { counted, mentions } from '../annotate/mentions'
 import {
   DAY_CHOICES, DRAFT_CHOICES, addedSegs, choiceOrder, draftRows, filledText, isChoice, isDay, isDraft, isJudged, isLaid, itemText, itemsOf, kindText, landingOf, optionOrder,
-  optionText, shownRecommendation, type AnswerProblem, type DayLine, type DraftPart, type Question,
+  optionText, shownRecommendation, type AnswerProblem, type DayLine, type DayQuestion, type DraftPart, type Question,
   type QuestionChoice, type SavedAnswer,
 } from '../annotate/questions'
 import { useAnnotationStore } from '../stores/annotation'
 import { useQuestionsStore } from '../stores/questions'
 import { useRemarksStore } from '../stores/remarks'
 import { useDirectLinkStore } from '../stores/directLinks'
+import { dayIndexOnOrAfter } from '../stores/landing'
 import { useViewStore } from '../stores/view'
 import ChartRefText from './ChartRefText.vue'
 import { landTip } from './landTip'
@@ -257,9 +274,11 @@ import QuestionItem from './QuestionItem.vue'
 import RemarkItem from './RemarkItem.vue'
 import { bi, biJoin, tipText, type Bi } from '../i18n/tipText'
 
-/** saved:答过的题现在的作答;还摆着的题不给。 */
-const props = withDefaults(defineProps<{ question: Question; saved?: SavedAnswer | null }>(), { saved: null })
+/** saved:答过的题现在的作答;还摆着的题不给。days:这一行是逐天题时要他答的几天(答过的、别的题不给)。 */
+const props = withDefaults(defineProps<{ question: Question; days?: DayQuestion[] | null; saved?: SavedAnswer | null }>(), { days: null, saved: null })
 const q = toRef(props, 'question')
+const days = computed(() => props.days ?? [])
+const many = computed(() => days.value.length > 1)
 const qs = useQuestionsStore()
 const ann = useAnnotationStore()
 const rs = useRemarksStore()
@@ -305,6 +324,15 @@ const NODES_TIP = bi('nodes: the node this line hangs on; the problem is looked 
                      'nodes：这一行挂的 node；只在这一段里找这个毛病')
 const STRETCH_TIP = bi('stretch: the 现象时段 you marked on this line; only an example, it does not limit which days can have the problem',
                        'stretch：这一行你标的现象时段；只是举的例子，不限定哪些日子可能带这个毛病')
+const DAYS_TIP = bi('days: how many days of this feedback are asked about; answer them here on one chart', 'days：这条 feedback 要问几天；在一张图上一起答')
+const NO_TIP = bi('the number of this day on the 主图; white = not answered yet, black = upheld, crossed out = cleared (or drop, later)',
+                  '这天在主图上的编号；白底是还没答，黑底是 upheld，划掉的是 cleared（或 drop、later）')
+const DAY_TIP = bi('click to move the current-day line to this day', '点一下，当前日竖线挪到这天')
+const REST_TIP = bi('rest: one answer for all the days above you have not answered one by one; click it again to take it off',
+                    'rest：上面没有逐天点的那几天，一起用这个答法；再点一次取消')
+const REST_NONE_TIP = bi('every day above has its own answer', '上面每一天都点过了')
+const LEFT_TIP = bi('left: days with no answer yet; save keeps them here', 'left：还没答的天数；save 之后它们照旧摆在这里')
+const HEAD_LEFT_TIP = bi('left: the other days are answered but not saved yet; open it and click save', 'left：还没答的天数；其余的点过了、还没存，点开按 save')
 const FEATURE_TIP = bi('a 特征 your words refer to; its 定义 as it was when this question was put here',
                        '你原话引用到的特征；后面是摆题时它的定义原文')
 /** 两头的日期写成一段(同一天只写一个)。 */
@@ -408,15 +436,19 @@ const PROBLEM_TIP: Record<AnswerProblem, Bi> = {
 }
 
 const isCurrent = qs.isCurrent
+/** 逐天点过、还没存的几天。 */
+const marked = computed(() => days.value.filter(d => !!qs.markOf(d)).length)
+/** 几天都逐天点过了,rest 那一排没有可定的。 */
+const noRest = computed(() => many.value && marked.value === days.value.length)
 /** yes / no / other 能不能点:当前 app 在题问的那天买(图已落定)。 */
 const bought = computed(() => !!qs.ranges?.point)
 const isBuyChoice = (c: QuestionChoice): boolean => c === 'yes' || c === 'no' || c === 'other'
 /** 这个答法现在点不了:已经写进定义的都点不了;yes / no / other 要 app 在那天买;在对话里答的逐天题没有 drop / later。 */
 const blocked = (c: Exclude<QuestionChoice, 'option'>): boolean =>
-  qs.written || (isBuyChoice(c) ? !bought.value : qs.dayElsewhere && (c === 'drop' || c === 'later'))
+  qs.written || noRest.value || (isBuyChoice(c) ? !bought.value : qs.dayElsewhere && (c === 'drop' || c === 'later'))
 function choiceTip(c: Exclude<QuestionChoice, 'option'>): Bi {
-  if (!blocked(c)) return CHOICE_TIP[c]
-  return biJoin([CHOICE_TIP[c], ' · ', qs.written ? WRITTEN_TIP : isBuyChoice(c) ? NOT_BOUGHT_TIP : DAY_ELSEWHERE_TIP])
+  if (!blocked(c)) return many.value ? biJoin([CHOICE_TIP[c], ' · ', REST_TIP]) : CHOICE_TIP[c]
+  return biJoin([CHOICE_TIP[c], ' · ', qs.written ? WRITTEN_TIP : noRest.value ? REST_NONE_TIP : isBuyChoice(c) ? NOT_BOUGHT_TIP : DAY_ELSEWHERE_TIP])
 }
 /** 附的话在这里改不了:已经写进定义的,和在 feedback 页里一行一行写过的。 */
 const noteLocked = computed(() => qs.written || props.saved?.ownNote === false)
@@ -424,23 +456,29 @@ const noteTip = computed(() => (qs.written ? WRITTEN_TIP : noteLocked.value ? NO
 /** 一个作答点的选项的原文;不是选择题的选项为 null。 */
 const saidOption = (a: SavedAnswer): string | null => (isChoice(q.value) ? optionText(q.value, a.option) : null)
 const optionSaid = computed(() => (props.saved ? saidOption(props.saved) : null))
-/** 刚才答的、改的就是这一道:那次之前的作答摆在这里,旁边是 undo。 */
+/** 刚才答的、改的就是这一道(几天一起答的不算:撤回是一起撤,在清单顶上):那次之前的作答摆在这里,旁边是 undo。 */
 const changed = computed(() => {
   const x = qs.lastAnswer
-  return x && x.question.pattern === q.value.pattern && x.question.id === q.value.id ? x : null
+  return x && x.ids.length === 1 && x.question.pattern === q.value.pattern && x.question.id === q.value.id ? x : null
 })
 /** 一道题的字连起来:题面里省了年份的日期照它补(annotate/chartRefs.ts)。 */
 const wordsOf = (q: Question): string => [...['topic', 'app', 'text', 'about'].map(k => (q as unknown as Record<string, unknown>)[k] ?? ''),
                                           ...('items' in q ? q.items ?? [] : []).map(itemText),
                                           ...('words' in q ? q.words ?? [] : []).map(x => x.quote ?? x.text ?? '')].join('\n')
 /** 点开落到的那张图(不带图的为 null)。 */
-const chart = computed(() => landingOf(q.value, seen.value))
+const chart = computed(() => landingOf(days.value[0] ?? q.value, seen.value))
 /** 回到开着的那道题自己的图(点题面里的股票日期会换图):题不收起,已填的不变。 */
 async function backTo(q: Question): Promise<void> {
   const c = chart.value
   if (!c) return
   const problem = await useDirectLinkStore().openCompare({ kind: 'compare', symbol: c.symbol, date: c.date, pattern: q.pattern })
   if (isCurrent(q)) qs.landProblem = problem
+}
+/** 当前日竖线挪到这一天:图就在这只股票上时图窗不动。 */
+function lineTo(d: DayQuestion): void {
+  if (view.comparing && view.symbol === d.symbol && view.barDates.length) view.setCurrentDay(dayIndexOnOrAfter(view.barDates, d.date))
+  else void useDirectLinkStore().openCompare({ kind: 'compare', symbol: d.symbol, date: d.date, pattern: d.pattern })
+    .then((p) => { if (isCurrent(d)) qs.landProblem = p })
 }
 /** 题开着,图却停在别的股票上(落不成的不算)。 */
 const away = (q: Question): boolean => isCurrent(q) && !qs.landProblem && !!chart.value && view.symbol !== chart.value.symbol
@@ -506,6 +544,11 @@ const refs = computed<string[]>(() => {
 /* 逐天题的一行原话:他的字(浅灰底)后面跟行首挂的阶段与现象时段(等宽) */
 .line { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
 .done .head .clip { max-width: 11em; }   /* 答过的题行头多一截他答的:各露短些,左栏不因展开它们宽出太多 */
+/* 并成一行的几天:一天一排;编号的底色同图上的(render/askedDays.ts) */
+.days { display: flex; flex-direction: column; gap: 2px; }
+.no { min-width: 18px; padding: 0 2px; border: 1px solid #333; border-radius: 2px; background: #fff; text-align: center; font-family: var(--mono); font-size: 11px; }
+.no:not([data-say='null']) { background: #ccc; text-decoration: line-through; }
+.no[data-say='upheld'] { background: #333; color: #fff; text-decoration: none; }
 /* 选中的答法、行头里他答的:深底白字(色值同 .ann-tag);点不了时(如 app 这一版不在那天买)也照样看得出选的是哪个 */
 .picked { padding: 0 4px; border-radius: 3px; background: #333; color: #fff; }
 .card .ann-btn.on { border-color: #333; background: #333; color: #fff; box-shadow: none; }

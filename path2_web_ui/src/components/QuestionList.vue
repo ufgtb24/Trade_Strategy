@@ -6,11 +6,11 @@
       <QuestionId :id="qs.lastAnswer.question.id" data-testid="question-last-id" />
       <template v-if="lastChart">
         <span class="chip">{{ lastChart.symbol }}</span>
-        <span class="num">{{ lastChart.date }}</span>
+        <span v-if="qs.lastAnswer.ids.length === 1" class="num">{{ lastChart.date }}</span>
       </template>
       <span v-else class="key">{{ qs.lastAnswer.question.type }}</span>
       <span v-if="lastOption !== null" class="picked clip">{{ lastOption }}</span>
-      <span v-else class="key picked">{{ qs.lastAnswer.choice }}</span>
+      <span v-else class="key picked" data-testid="question-last-said">{{ qs.lastAnswer.said ?? qs.lastAnswer.choice }}</span>
       <button type="button" class="ann-btn" data-testid="question-undo" :title="tipText(UNDO_TIP)" @click.stop="qs.undo()">undo</button>
       <button type="button" class="ann-btn" :title="tipText(OK_TIP)" @click.stop="qs.ackLast()">ok</button>
     </div>
@@ -20,18 +20,18 @@
     <span v-else-if="!qs.shown.length" class="status empty" data-testid="questions-status"
           :title="tipText(EMPTY_TIP)">empty</span>
 
-    <QuestionRow v-for="q in qs.visible" :key="`${q.pattern}/${q.id}`" :question="q" />
+    <QuestionRow v-for="r in qs.visible" :key="r.key" :question="r.question" :days="r.days" />
 
     <button v-if="qs.folded" type="button" class="more" data-testid="questions-more" :title="tipText(MORE_TIP)"
             @click="qs.unfolded = true">more {{ qs.folded }}</button>
     <span v-if="qs.fileProblems.length" class="status" data-testid="questions-unreadable"
           :title="tipText(biJoin([UNREADABLE_TIP, biJoin(qs.fileProblems, '\n')]))">unreadable {{ qs.fileProblems.length }}</span>
 
-    <template v-if="qs.withdrawn.length">
+    <template v-if="qs.withdrawnRows.length">
       <button type="button" class="more" data-testid="withdrawn-toggle" :data-open="String(qs.withdrawnOpen)"
-              :title="tipText(WITHDRAWN_TIP)" @click="qs.toggleWithdrawn()">{{ qs.withdrawnOpen ? '▾' : '▸' }} outdated {{ qs.withdrawn.length }}</button>
+              :title="tipText(WITHDRAWN_TIP)" @click="qs.toggleWithdrawn()">{{ qs.withdrawnOpen ? '▾' : '▸' }} outdated {{ qs.withdrawnRows.length }}</button>
       <div v-if="qs.withdrawnOpen" data-testid="withdrawn-list">
-        <QuestionRow v-for="q in qs.withdrawn" :key="`${q.pattern}/${q.id}`" :question="q" />
+        <QuestionRow v-for="r in qs.withdrawnRows" :key="r.key" :question="r.question" :days="r.days" />
       </div>
     </template>
 
@@ -66,7 +66,7 @@
 /**
  * 左栏 questions 页:答题那一块(状态在 stores/questions.ts,纯函数在 annotate/questions.ts;一道题的行头与答题的那一格见
  * components/QuestionRow.vue)。
- * - 还摆着的题一行一道,按要紧排,前几道摆开、其余折在 more 后面(D3);
+ * - 还摆着的题一行一道(逐天题一条反馈一行),按要紧排,前几道摆开、其余折在 more 后面(D3);
  * - 刚答完那道在顶上一行 answered … undo 可撤回,点这一行就在下面答过的题里打开它;
  * - 要他判的几条他后来全改了的题收在 outdated N 后面(缺省收起):不用答,下一轮定格时会话那边正式结束它;
  * - 答过的题收在 answered N 后面(缺省收起,各轮的都在,后答的在前):点开看他答的,点别的答法就改;
@@ -89,8 +89,8 @@ const answeredEl = ref<HTMLElement | null>(null)
 
 const LAST_TIP = bi('the question you just answered; click to open it, see your answer and change it',
                     '刚答的那道题；点开能看、能改你的回答')
-const UNDO_TIP = bi('undo: take this answer back; a question answered for the first time shows here again, a changed one goes back to the answer before',
-                    'undo：撤回这个回答；第一次答的，题重新摆回来；改过答案的，回到改之前那个')
+const UNDO_TIP = bi('undo: take this answer back (all the days answered together); a question answered for the first time shows here again, a changed one goes back to the answer before',
+                    'undo：撤回这个回答（一起答的几天一起撤）；第一次答的，题重新摆回来；改过答案的，回到改之前那个')
 const OK_TIP = bi('ok: hide this line', 'ok：收起这一行')
 const STATUS_TIP: Record<QuestionsStatus, Bi | null> = {
   idle: bi('fetching the questions', '正在取题'),

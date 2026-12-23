@@ -1047,6 +1047,18 @@ export const useAnnotationStore = defineStore('annotation', () => {
     return id
   }
 
+  /** 几道题一起答:一批里写几条回答记录(值由 makes 各自照编号拼好),返回各条编号;没读到标注、没有机器名时为 null。 */
+  function saveReplies(makes: readonly ((id: string) => Record<string, unknown>)[]): string[] | null {
+    if (!machine.value || !state.value || !makes.length) return null
+    const seqs = takeSeqs(makes.length)
+    const put = makes.map((make, i) => {
+      const id = newId('r', machine.value!, seqs[i])
+      return { kind: 'reply' as const, id, value: make(id) }
+    })
+    swapAnswers([], put)
+    return put.map(x => x.id)
+  }
+
   /** 一批里把作答 drop 换成 put:put 里的照值写下(编号已在的原地改、删过的写回来),drop 里其余还在的删掉。 */
   function swapAnswers(drop: readonly AnswerRef[], put: readonly (AnswerRef & { value: Record<string, unknown> })[]): void {
     commit((r) => {
@@ -1467,7 +1479,7 @@ export const useAnnotationStore = defineStore('annotation', () => {
     applyMerge, unmerge, selectBox,
     placeSample, toggleMember, setJudgment, saveSampleNote, saveCuts, setSamplePattern, moveSamples, savePatternDefinition,
     deleteSample, setCurrentPattern, saveFeedback, deleteFeedback, setBlindExits, feedbackOf, feedbackOfPattern,
-    saveAnswer, swapAnswers, deleteAnswer,
+    saveAnswer, saveReplies, swapAnswers, deleteAnswer,
     lastDeletion, undoDeletion, deleteFeature, lastToText, atomToText, undoToText, lastMerge, undoMerge, toCurrentName, selectSample, openSample, clearSelection, ackConflicts, setDays,
     editDefinition, writeDefinition, toggleDefinitionExit, reopenAutoMatch, sameName, ackSameName,
   }

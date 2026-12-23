@@ -73,7 +73,7 @@ export const useProgressStore = defineStore('progress', () => {
   /** 当前 pattern 还没答的题数(questions N;不靠 /progress,取失败时照样有)。 */
   const open = computed(() => {
     const p = ann.currentPattern
-    return p === null ? 0 : qs.shown.filter(q => q.pattern === p).length
+    return p === null ? 0 : qs.rows.filter(r => r.question.pattern === p).length
   })
 
   /** 导航(pattern 下拉之后的部分);还没取到、取失败为 null。 */

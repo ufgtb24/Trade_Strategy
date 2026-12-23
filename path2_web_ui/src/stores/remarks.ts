@@ -55,7 +55,7 @@ export const useRemarksStore = defineStore('remarks', () => {
   const shown = computed(() =>
     remarkOrder(all.value.filter(r => r.kind !== 'deferred' || deferredShown(r, qs.all, ann.state))))
   /** 贴在一览里看得到的那几道题旁的:画在那道题下面。 */
-  const byRow = computed(() => remarksOnQuestions(shown.value, qs.visible))
+  const byRow = computed(() => remarksOnQuestions(shown.value, qs.visible.flatMap(r => r.days ?? [r.question])))
   /** 不画在题下面的其余各条(题答过了的、贴在反馈 / 样本 / 图旁的、题折起来了的)。 */
   const rest = computed(() => {
     const under = new Set([...byRow.value.values()].flat())
