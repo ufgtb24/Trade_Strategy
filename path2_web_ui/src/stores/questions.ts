@@ -52,7 +52,7 @@ export type QuestionsStatus = 'idle' | 'loading' | 'ready' | 'load_failed'
 /** 刚答(或刚改)的那一道:写下的那条记录(ids;逐天题一次答几天的是几条,said 是各答了几天,keys 是答了的几道);option 是选择题点的选项键(其余为
  *  null);was 是答之前的作答(没答过为 null),before 是那时页面上的记录(没有为空),撤回时写回它们。 */
 export interface LastAnswer {
-  kind: 'feedback' | 'reply'; ids: string[]; keys: string[]; note: string; said: string | null; question: Question; choice: QuestionChoice; option: OptionKey | null
+  kind: 'feedback' | 'reply'; ids: string[]; keys: string[]; note: PlainDraft; said: string | null; question: Question; choice: QuestionChoice; option: OptionKey | null
   was: SavedAnswer | null; before: AnswerRecord[]
 }
 /** 一道答过的题与它现在的作答。 */
@@ -87,7 +87,8 @@ export const useQuestionsStore = defineStore('questions', () => {
     note.value = { lines: fromNote(text), cur: 0 }
     noteOpens.value++
   }
-  watch(() => draft.value.note, (t) => { if (t !== draftText(note.value.lines)) openNote(t) }, { flush: 'sync' })
+  // 只差首尾空白的不算换了(他刚另起了一行空的,重取题时不该没了)
+  watch(() => draft.value.note, (t) => { if (t.trim() !== draftText(note.value.lines).trim()) openNote(t) }, { flush: 'sync' })
   function putNote(d: PlainDraft): void {
     note.value = d
     draft.value = { ...draft.value, note: draftText(d.lines) }
@@ -179,13 +180,15 @@ export const useQuestionsStore = defineStore('questions', () => {
     && (saved.value.via === 'chat' || saved.value.records[0]?.value.question === null))
   /** 开着的那道,这一改会丢掉他在侧栏里写的话:要点 save 才存。 */
   const loses = computed(() => !!saved.value && losesWords(draft.value, saved.value))
-  /** 开着的那道,点的、写的和存着的不一样(没答过的题恒为真)。 */
-  const revised = computed(() => !saved.value || isRevised(draft.value, saved.value))
+  /** 开着的那道,点的、写的和存着的不一样,或附的话里标了要新建的特征(没答过的题恒为真)。 */
+  const revised = computed(() => !saved.value || isRevised(draft.value, saved.value) || toMake.value.length > 0)
   /** 有没有点了、写了还没存的(刷新页面会丢,stores/unsaved.ts):开着的那道没答过的看点没点、写没写;逐天点的,收起了的也算。 */
   const unsaved = computed(() => (!!current.value && (saved.value ? revised.value : draft.value.choice !== null || !!draft.value.note.trim()))
     || unanswered.value.some(q => keyOf(q) in marks.value))
+  /** 标了的字里还没有特征叫它的(存的时候要建)。 */
+  const toMake = computed(() => marked.value.filter(n => !ann.state?.features.some(f => f.name === n)))
   /** 附的话里标了字、还没存:合并特征这类要等它存(stores/openDrafts.ts);改名时标着的字跟着换。 */
-  const noteOpen = computed(() => !!current.value && marked.value.length > 0)
+  const noteOpen = computed(() => !!current.value && marked.value.length > 0 && revised.value)
   ann.registerDraftHost({
     draft: () => (noteOpen.value ? { kind: 'feedback', record: null, lines: note.value.lines, fresh: note.value.fresh } : null),
     unsaved: () => noteOpen.value,
@@ -217,9 +220,9 @@ export const useQuestionsStore = defineStore('questions', () => {
     currentKey.value = key
     draft.value = saved.value ? draftOf(saved.value) : blank()
     if (days.value.length === 1) draft.value.choice = markOf(days.value[0]) ?? null      // 只剩一天的不列逐天那几排,点过的写进答法
-    // 一起答的几天没存成(如另一台机器先答了其中一天)又摆了回来:附的话还在
-    if (lastAnswer.value && days.value.length && isCurrent(lastAnswer.value.question)) draft.value.note = lastAnswer.value.note
     openNote(draft.value.note)
+    // 一起答的几天没存成(如另一台机器先答了其中一天)又摆了回来:附的话还在
+    if (lastAnswer.value && days.value.length && isCurrent(lastAnswer.value.question)) putNote(lastAnswer.value.note)
     landProblem.value = null
     const chart = landingOf(days.value[0] ?? q, outdatedOf(q))
     if (!chart) return
@@ -277,7 +280,6 @@ export const useQuestionsStore = defineStore('questions', () => {
   /** 选择题点一个选项。 */
   function chooseOption(k: OptionKey): void { pick({ choice: 'option', option: k, scope: null }) }
   function setScope(s: QuestionScope): void { pick({ scope: s }) }
-  function setNote(note: string): void { draft.value = { ...draft.value, note } }
 
   /** 存开着的那道题的作答:条件满足才存;没答过的存了关上那一格,答过的照开着。返回存没存。 */
   function save(): boolean {
@@ -300,9 +302,10 @@ export const useQuestionsStore = defineStore('questions', () => {
         ? revisedFeedback(had, q, d, was, ranges.value, origin) : askedFeedback(q, d, ranges.value!, { id, ...origin! })), before, marked.value)
     }
     if (!id) return false
-    lastAnswer.value = { kind: isReplyChoice(d.choice) ? 'reply' : 'feedback', ids: [id], keys: [keyOf(q)], note: d.note, said: null, question: q, choice: d.choice!,
+    lastAnswer.value = { kind: isReplyChoice(d.choice) ? 'reply' : 'feedback', ids: [id], keys: [keyOf(q)], note: note.value, said: null, question: q, choice: d.choice!,
                          option: d.option, was, before }
-    if (!was) close()
+    if (was) openNote(draft.value.note)      // 存下的只有字:标记不留着,免得再点别的答法时又建一遍
+    else close()
     return true
   }
   /** 存逐天题的这几天,一天一条、同一批;附的一句每条都带。没点到的几天照旧摆着。 */
@@ -311,7 +314,7 @@ export const useQuestionsStore = defineStore('questions', () => {
     const ids = ann.saveReplies(asked.map(q => id => ({ ...replyOf(q, { ...draft.value, choice: say.get(q.id)! }, id) })), marked.value)
     if (!ids) return false
     const q = asked.find(x => x.id === current.value?.id) ?? asked[0]      // 题号同行头上写的那个
-    lastAnswer.value = { kind: 'reply', ids, keys: asked.map(keyOf), note: draft.value.note, said: countText(say.values()), question: q,
+    lastAnswer.value = { kind: 'reply', ids, keys: asked.map(keyOf), note: note.value, said: countText(say.values()), question: q,
                          choice: say.get(q.id)!, option: null, was: null, before: [] }
     close()
     return true
@@ -337,6 +340,6 @@ export const useQuestionsStore = defineStore('questions', () => {
     all, fileProblems, status, isCurrent, unfolded, shown, visible, folded, current, draft, landProblem, lastAnswer, ranges, problems,
     answered, answeredOpen, saved, revised, unsaved, written, dayElsewhere, loses, outdatedOf,
     withdrawn, withdrawnRows, withdrawnOpen, toggleWithdrawn, rows, days, markOf, answers,
-    refresh, select, openAnswered, toggleAnswered, choose, markDay, chooseOption, setScope, setNote, note, noteOps, noteOpens, noteHints, noteOpen, save, undo, ackLast,
+    refresh, select, openAnswered, toggleAnswered, choose, markDay, chooseOption, setScope, note, noteOps, noteOpens, noteHints, noteOpen, save, undo, ackLast,
   }
 })

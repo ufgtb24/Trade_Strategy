@@ -187,9 +187,12 @@
         <span v-if="qs.draft.note" class="ann-biz say">{{ qs.draft.note }}</span>
         <span v-else class="ann-nil">null</span>
       </div>
-      <div v-else class="note" :title="tipText(noteTip)" @keydown="onNoteKey">
-        <LinesEditor :lines="qs.note.lines" :cur="qs.note.cur" :ops="qs.noteOps" tid="question" placeholder="note" :history-key="qs.noteOpens"
-                     :hints="qs.noteHints" :fresh="qs.note.fresh" :define="ann.writeDefinition" text-only />
+      <div v-else :class="isLaid(q) ? 'laid ruled' : 'kv'">
+        <span class="key" :title="tipText(noteTip)">note</span>
+        <div class="note" @keydown="onNoteKey">
+          <LinesEditor :lines="qs.note.lines" :cur="qs.note.cur" :ops="qs.noteOps" tid="question" :history-key="qs.noteOpens"
+                       :hints="qs.noteHints" :fresh="qs.note.fresh" :define="ann.writeDefinition" text-only />
+        </div>
       </div>
 
       <div class="row">
@@ -542,7 +545,7 @@ function onNoteKey(e: KeyboardEvent): void {
 .added { text-decoration: underline; text-decoration-style: double; text-underline-offset: 3px; }
 /* 行头里的业务字只露一截,整句在答题那一格里 */
 .clip { max-width: 16em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.note { min-width: 18em; max-width: 36em; }
+.note { flex: 1; width: 100%; min-width: 18em; max-width: 36em; }
 /* 逐天题的一行原话:他的字(浅灰底)后面跟行首挂的阶段与现象时段(等宽) */
 .line { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
 .done .head .clip { max-width: 11em; }   /* 答过的题行头多一截他答的:各露短些,左栏不因展开它们宽出太多 */

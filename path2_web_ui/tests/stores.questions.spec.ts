@@ -95,7 +95,7 @@ describe('答过的题', () => {
   it('附的话改了要 save 才存;drop / later 也是点了就存', async () => {
     const { ann, qs } = await setup({ replies: [answer(1, 'a')] })
     await qs.openAnswered(qs.all[0])
-    qs.setNote('补一句')
+    qs.noteOps.setText(0, '补一句', [], [])
     expect([qs.revised, fake.batches.length]).toEqual([true, 0])
     expect(qs.save()).toBe(true)
     await ann.flushed()
@@ -209,6 +209,21 @@ describe('附的话写在原话编辑器里', () => {
     expect(qs.note.lines.map(l => l.text)).toEqual(['高点出货那几天', '不该买'])
   })
 
+  it('答过的题只标字也存得了(建特征),存好不再算没存;另起一行空的,重取题时还在', async () => {
+    const { ann, qs } = await setup({ replies: [answer(1, 'a', { note: '高点出货那几天' })] })
+    await qs.openAnswered(qs.all[0])
+    expect([qs.revised, qs.noteOpen]).toEqual([false, false])
+    qs.noteOps.setText(0, '高点出货那几天', [{ s: 0, e: 4 }], [])
+    expect([qs.revised, qs.noteOpen, qs.unsaved]).toEqual([true, true, true])
+    expect(qs.save()).toBe(true)
+    await ann.flushed()
+    expect(fake.read.state.features.map((f: any) => f.name)).toEqual(['高点出货'])
+    expect([qs.revised, qs.noteOpen, qs.note.lines[0].atoms ?? null]).toEqual([false, false, null])
+    qs.noteOps.split(0, 7)
+    await ann.load()
+    expect(qs.note.lines).toHaveLength(2)
+  })
+
   it('标着的字的特征改了名:没存的附话跟着换', async () => {
     const { ann, qs } = await setup()
     ann.writeDefinition('高点出货', null, '冲高之后放量下跌')
@@ -242,7 +257,7 @@ describe('同一条反馈的几天逐天题并成一行', () => {
     qs.choose('cleared')                                   // rest 那一排再点一次也取消
     expect(qs.answers.size).toBe(1)
     qs.choose('upheld')
-    qs.setNote('看着像')
+    qs.noteOps.setText(0, '看着像', [], [])
     expect(qs.save()).toBe(true)
     await ann.flushed()
     expect(fake.batches).toHaveLength(1)
@@ -304,13 +319,14 @@ describe('逐天题并成一行:点过的不丢、不串', () => {
     expect([qs.current!.id, qs.unsaved]).toEqual(['q-pc-1', true])
     void qs.select(qs.rows[1].question)
     expect([...qs.answers]).toEqual([['q-pc-11', 'cleared']])
-    qs.setNote('看着像')
+    qs.noteOps.setText(0, '看着像', [{ s: 2, e: 3 }], [])
     fake.refuse = true
     expect(qs.save()).toBe(true)
     await ann.flushed()
     expect([replies(), qs.rows[1].days!.length]).toEqual([[], 3])
     void qs.select(qs.rows[1].question)
     expect([[...qs.answers], qs.draft.note]).toEqual([[['q-pc-11', 'cleared']], '看着像'])
+    expect(qs.note.lines[0].atoms).toEqual([{ s: 2, e: 3 }])
   })
 
   it('一起答的几天,开着其中哪一天点撤回都回到并成的那一行;答过的那几行里没有单独的撤回', async () => {
@@ -358,7 +374,7 @@ describe('引的标注改过', () => {
     const { ann, qs } = await withFeedback()
     await qs.select(qs.shown[0])
     qs.chooseOption('b')
-    qs.setNote('写了一半')
+    qs.noteOps.setText(0, '写了一半', [], [])
     fake.outdated = [mark(1, true), mark(2, true)]
     ann.deleteFeedback('f-pc-1')
     await ann.flushed()
