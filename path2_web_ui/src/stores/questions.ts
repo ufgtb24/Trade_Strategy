@@ -327,7 +327,7 @@ export const useQuestionsStore = defineStore('questions', () => {
   function putBackIfLost(): void {
     const mine = lastAnswer.value!, key = currentKey.value, d = draft.value, n = note.value, h = held.value
     const wrote = marked.value.length > 0 || d.note.trim() !== (mine.was ? draftOf(mine.was).note.trim() : '')
-    ann.ifLost(() => {
+    ann.ifLost(`question:${key}`, () => true, () => {
       if (lastAnswer.value === mine) lastAnswer.value = null
       if (mine.was && !wrote) return
       if (currentKey.value === key && (mine.was ? revised.value : dirty.value)) return            // 又接着改了的不动
@@ -335,7 +335,7 @@ export const useQuestionsStore = defineStore('questions', () => {
       if (!other) currentKey.value = key
       if (other || !currentRow.value) {
         if (!other) currentKey.value = null
-        if (wrote) ann.keepWords('question', d.note)
+        if (wrote) ann.keepWords('question', mine.question.id, d.note)
         return
       }
       held.value = h

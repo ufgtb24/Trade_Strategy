@@ -9,8 +9,8 @@ import { bi, biJoin, type Bi } from '../i18n/tipText'
 import type { ChipKind } from './noticeLayout'
 
 export const SAVE_REJECTED_TIP = bi('save rejected: this change was not saved. Each reason names the box or sample it is about '
-  + '(hover a reason for the full message); stays until ok',
-                           'save rejected：这次改动没有保存。每条原因写出说的是哪个框、哪个 sample（悬停看原话）；点 ok 才收起')
+  + '(hover a reason for the full message); words that could not be put back where you wrote them are listed too; stays until ok',
+                           'save rejected：这次改动没有保存。每条原因写出说的是哪个框、哪个 sample（悬停看原话）；写的字放不回原处的也列在这里；点 ok 才收起')
 export const CONFLICT_TIP = bi('both machines changed the same object before syncing; the later change is in effect',
   '两台机器在同步前改了同一个对象；后改的那次生效')
 export const SAME_NAME_TIP = bi('same_name: in these places words you marked by hand (主动引用) have the same name as a 特征 you '

@@ -85,7 +85,7 @@ async function appDone(page: Page) {
   await expect.poll(() => fbOf(page, 'loading')).toBe(false)
 }
 
-test.use({ viewport: { width: 2560, height: 1440 } })
+test.use({ viewport: { width: 2560, height: 1440 }, permissions: ['clipboard-read', 'clipboard-write'] })
 
 test.describe('刷新前:有没存的才问(new_step + 手写 mapping,CRNC)', () => {
   test.setTimeout(120_000)
@@ -244,7 +244,7 @@ test.describe('刷新前:有没存的才问(new_step + 手写 mapping,CRNC)', ()
     await page.route(batch, r => r.abort())
     await edit('台阶太陡，后面没有企稳')
     await panel.getByTestId('feedback-save').click()
-    await expect(page.getByTestId('notice-save-reason')).toBeVisible()
+    await expect(page.getByTestId('notice-save-reason')).toHaveText('unreachable')
     await expect(panel).toHaveAttribute('data-editing', F)
     await expect(note).toHaveValue('台阶太陡，后面没有企稳')
     await expect(panel.getByTestId('feedback-blocked')).toHaveText('not saved')
@@ -266,8 +266,14 @@ test.describe('刷新前:有没存的才问(new_step + 手写 mapping,CRNC)', ()
     await page.getByTestId('mode-annotate').click()
     await expect.poll(() => view(page, 'mode')).toBe('annotate')
     refuse()
+    await expect(page.getByTestId('notice-save-words')).toContainText(`${SYMBOL} ${DAY}`)
     await expect(page.getByTestId('notice-save-words')).toContainText('这种别买')
     await expect(panel).toHaveCount(0)
+    await page.getByTestId('notice-save-text').click({ clickCount: 3, position: { x: 20, y: 8 } })
+    expect(await page.evaluate(() => getSelection()!.toString())).toContain('台阶太陡')            // 选得中
+    await page.getByTestId('notice-save-copy').click()
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('台阶太陡，后面没有企稳。\n这种别买')
+    await page.evaluate(() => getSelection()!.removeAllRanges())
     await shot('not-saved-words.png')
     await page.getByTestId('notice-save-ok').click()
     await expect(page.getByTestId('notice-save-words')).toHaveCount(0)

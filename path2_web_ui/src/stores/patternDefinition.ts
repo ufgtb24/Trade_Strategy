@@ -72,8 +72,8 @@ export const usePatternDefinitionStore = defineStore('patternDefinition', () => 
     ann.savePatternDefinition(d.pattern, content.value, d.fresh ?? [])
     open(d.pattern)
     // 等存下的定义退回去、下面按它重开完了再放
-    ann.ifLost(() => void nextTick(() => {
-      if (draft.value?.pattern !== d.pattern) ann.keepWords('definition', draftText(d.lines))
+    ann.ifLost(`pattern:${d.pattern}`, () => !!patternOf(d.pattern), () => void nextTick(() => {
+      if (draft.value?.pattern !== d.pattern) ann.keepWords('definition', d.pattern, draftText(d.lines))
       else if (!edited.value) { draft.value = d; opens.value++ }        // 又接着改了的不动
     }))
     return true

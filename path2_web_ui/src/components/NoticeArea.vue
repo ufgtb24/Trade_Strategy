@@ -102,7 +102,7 @@ const SAVE_KEY = keyOf('save')
 
 const chips = computed(() => noticeChips({
   scanBlock: scanView.value,
-  saveReasons: ann.saveError ? ann.saveError.length : null,
+  saveReasons: ann.saveError?.length ?? (ann.lostWords.length || null),
   pageOutdated: prog.pageOutdated,
   annotations: ann.status === 'unavailable' || ann.status === 'load_failed' ? ann.status : null,
   fingerprintMismatch: !!ann.fingerprint && !ann.fingerprint.consistent,
@@ -172,11 +172,12 @@ watch(merged, (m) => {
 })
 
 /** 来了一份新的被拒原因:自己展开(在标注块时;按着鼠标键时等松手) */
-watch([() => ann.saveError, scanView], ([err, scan]) => {
+const rejected = () => ann.saveError ?? (ann.lostWords.length ? ann.lostWords : null)
+watch([rejected, scanView], ([err, scan]) => {
   if (!err || scan || autoOpened.has(err)) return
   autoOpened.add(err)
   whenPointerReleased(() => {
-    if (ann.saveError !== err || scanView.value) return
+    if (rejected() !== err || scanView.value) return
     pop.open(merged.value ? MERGED_KEY : SAVE_KEY)
     autoShown.value = true
   })

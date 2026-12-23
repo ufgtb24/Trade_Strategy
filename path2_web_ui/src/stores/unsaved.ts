@@ -7,6 +7,7 @@
  * - question:开着的那道题点了答法、写了话还没存(stores/questions.ts 的 unsaved);
  * - input:字只在组件自己的输入框里、确认或离开那一格才存的:特征的定义、框的 note、框的起名与加属性、特征改名、
  *   新 pattern 的名字。各组件用 useUnsavedInput 登记一句「此刻有没有打了还没存的字」;
+ * - lost:没存成、又放不回原处的字,还列在页头的通知里(stores/annotation.ts 的 lostWords);
  * - saving:动作已经做了、后端还没回话(通常几十毫秒)。
  * 别的动作(画框、放样本、判断、⊂、盲看标记里逐处退出等)点一下当场就存,只可能落在 saving 里。
  */
@@ -19,7 +20,7 @@ import { usePatternDefinitionStore } from './patternDefinition'
 import { useQuestionsStore } from './questions'
 import { useSampleNoteStore } from './sampleNote'
 
-export type Unsaved = OpenDraft | 'input' | 'saving'
+export type Unsaved = OpenDraft | 'input' | 'lost' | 'saving'
 
 const inputs = new Set<() => boolean>()
 /** 组件里自己留着字的输入框:挂着的时候登记 typed(此刻有没有打了还没存的字),拆掉时撤下。 */
@@ -37,6 +38,7 @@ export function unsavedNow(): Unsaved[] {
   if (usePatternDefinitionStore().dirty) out.push('definition')
   if (useQuestionsStore().unsaved) out.push('question')
   if ([...inputs].some(typed => typed())) out.push('input')
+  if (useAnnotationStore().lostWords.length) out.push('lost')
   if (useAnnotationStore().saving) out.push('saving')
   return out
 }

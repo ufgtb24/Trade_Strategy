@@ -38,7 +38,7 @@ import type { AnnCut } from '../annotate/model'
 import { createEscLayers, type EscLayer } from '../annotate/escLayers'
 import { useAtomPeekStore } from './atomPeek'
 import type { HeadOps, LinesOps } from '../components/LinesEditor.vue'
-import { useAnnotationStore, type CutWrite } from './annotation'
+import { placeOf, useAnnotationStore, type CutWrite } from './annotation'
 import { useFeedbackStore } from './feedback'
 import { mayClosePanel, useLeaveDraftStore } from './leaveDraft'
 import { useLineDraft, type LineDraftCore } from './lineDraft'
@@ -77,6 +77,11 @@ export const useBandCutStore = defineStore('bandCut', () => {
     return draft.value ? escLayers.hold(layer, exit) : () => {}
   }
 
+  /** 是哪一处的切法:股票、node 与 app 切的那几天(没存成、留在通知里时写)。 */
+  const atOf = (d: BandCutDraft): string => {
+    const b = d.lines[0].nodes[0]
+    return placeOf(`${d.symbol} ${b.node}`, b.seen[0][0], b.seen.at(-1)![1])
+  }
   /** 那句话:唯一一行的字(去首尾空白)。 */
   const noteOf = (d: BandCutDraft): string => (d.lines[0]?.text ?? '').trim()
 
@@ -208,9 +213,9 @@ export const useBandCutStore = defineStore('bandCut', () => {
     const run = view.linkedRun, pattern = ann.currentPattern
     close()
     if (w.length) {
-      ann.ifLost(() => {
+      ann.ifLost(`cut:${d.symbol}:${d.instanceId}`, () => true, () => {
         const here = view.comparing && view.symbol === d.symbol && view.linkedRun === run && ann.currentPattern === pattern
-        if (!here || leaving.dirty('feedback') || leaving.dirty('cut')) { ann.keepWords('cut', noteOf(d)); return }
+        if (!here || leaving.dirty('feedback') || leaving.dirty('cut')) { ann.keepWords('cut', atOf(d), noteOf(d)); return }
         fb.close()
         draft.value = d
         opens.value++

@@ -66,7 +66,8 @@
  *   换股票、换模式、打开另一条之前先问一句(stores/leaveDraft.ts)。平移、缩放、副图滚动、
  *   主图上按住 Shift 复制都不关(面板组件与 components/KlineChart.vue);
  * - 存了没存成(stores/annotation.ts 的 ifLost):面板连同写的、拨的放回来,failed 为真(面板写 not saved),草稿一改就不算了;
- *   这时已经走到别处、又写着别的,字留在页头的通知里;
+ *   这时已经走到别处、或又写着别的,字留在页头的通知里。面板对着的那条已经不在了的(在别处删了,或新建它的那次没存成),再存就当
+ *   新建;
  * - Esc 逐层退(annotate/escLayers.ts):面板上临时叠着的层(提示列表、等你在图上拖一段;亮着的画图工具也算一层)
  *   由叠上它的那一处 holdEsc(layer, exit) 登记(提示列表由原话编辑器登记)、自己收起时调返回的函数撤下;escape() 是面板上按一下 Esc:
  *   退掉最上面那一层,一层都没有才 close()。escTop 是此刻 Esc 会退的那一层(显示栏的 Esc 悬停用)。
@@ -104,7 +105,7 @@ import { createEscLayers, type EscLayer } from '../annotate/escLayers'
 import { useAtomPeekStore } from './atomPeek'
 import type { AnnFeedback, FeedbackReference } from '../annotate/model'
 import type { CutCheck, HitDict } from '../types'
-import { useAnnotationStore } from './annotation'
+import { placeOf, useAnnotationStore } from './annotation'
 import { coveredIds, saidOn } from '../annotate/saidSamples'
 import { useLineDraft } from './lineDraft'
 import { mayClosePanel, useLeaveDraftStore } from './leaveDraft'
@@ -460,6 +461,7 @@ export const useFeedbackStore = defineStore('feedback', () => {
    * 切法记录和反馈在同一批里写(cutWrites)。
    */
   function save(choice: IssueChoice | null = null): boolean {
+    if (panel.value?.editingId && !editingRecord(panel.value)) panel.value = asNew(panel.value)
     const p = panel.value
     if (!p || !ann.state) return false
     const draft = draftOf(p)
@@ -485,17 +487,27 @@ export const useFeedbackStore = defineStore('feedback', () => {
     }
     const id = ann.saveFeedback({ ...draft, id: p.editingId }, others, lineDraft.cutWrites(p), shared?.writes ?? [], p.fresh ?? [])
     if (!id) { notSaved.value = p; return false }
-    const from = openedFrom, run = view.linkedRun, pattern = ann.currentPattern
+    const from = openedFrom, sel = openedSel, run = view.linkedRun, pattern = ann.currentPattern
     panel.value = null
-    ann.ifLost(() => {
+    const there = () => !!ann.state && !!findFeedback(ann.state, id)
+    ann.ifLost(`feedback:${id}`, there, () => {
       const here = view.comparing && view.symbol === p.symbol && view.linkedRun === run && ann.currentPattern === pattern
-      if (!here || leaving.dirty('feedback') || leaving.dirty('cut')) { ann.keepWords('feedback', draftText(p.lines)); return }
-      panel.value = p
+      if (!here || leaving.dirty('feedback') || leaving.dirty('cut')) { ann.keepWords('feedback', placeOf(p.symbol, p.start, p.end), draftText(p.lines)); return }
+      // 后端其实写进去了、只是回话丢了的:再存是改它,不另建一条
+      const q = there() ? { ...asNew(p), editingId: id } : asNew(p)
+      panel.value = q
       opens.value++
       openedFrom = from
-      notSaved.value = p
+      openedSel = sel
+      notSaved.value = q
     })
     return true
+  }
+
+  /** 去掉对着的那条的编号:存的时候新建。 */
+  function asNew(p: FeedbackPanel): FeedbackPanel {
+    const { editingId: _id, ...rest } = p
+    return rest
   }
 
   /** 删一条反馈(面板里的 delete、侧栏行上的 delete、图上按 Delete 都走这里):面板正开着它就关掉(有没存的先问一声:撤回

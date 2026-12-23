@@ -41,7 +41,7 @@ import { withChange } from '../annotate/draftRename'
 import type { HintSource } from '../annotate/hints'
 import { createEscLayers, type EscLayer } from '../annotate/escLayers'
 import { useAtomPeekStore } from './atomPeek'
-import { useAnnotationStore } from './annotation'
+import { placeOf, useAnnotationStore } from './annotation'
 import { useAppLinkStore } from './appLink'
 import { useFeedbackStore } from './feedback'
 import { useLeaveDraftStore } from './leaveDraft'
@@ -144,12 +144,13 @@ export const useSampleNoteStore = defineStore('sampleNote', () => {
     if (!ann.saveSampleNote(d.sampleId, content.value, lineDraft.cutWrites(d), d.fresh ?? [])) return false
     open(d.sampleId)
     const reopened = draft.value
-    ann.ifLost(() => {
-      if (draft.value?.sampleId !== d.sampleId) ann.keepWords('note', draftText(d.lines))
-      else if (draft.value.lines === reopened?.lines && draft.value.cuts === reopened.cuts) {     // 又接着改了的不动
+    ann.ifLost(`note:${d.sampleId}`, () => !!sampleOf(d), () => {
+      const now = draft.value
+      if (now?.sampleId !== d.sampleId) ann.keepWords('note', placeOf(d.symbol, d.date), draftText(d.lines))
+      else if (now.lines === reopened?.lines && now.cuts === reopened.cuts) {
         draft.value = d
         opens.value++
-      }
+      } else if (!now.cuts.length) draft.value = { ...now, cuts: d.cuts }      // 又接着写了的不动,那次拨的补回来
     })
     return true
   }
