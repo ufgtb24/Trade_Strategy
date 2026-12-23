@@ -1457,6 +1457,17 @@ export const useAnnotationStore = defineStore('annotation', () => {
     })
   }
 
+  /** features 页新建一个特征(components/FeatureNew.vue):name 去掉首尾空白,definition 空着就不带。返回编号;名字空着、已有特征
+   *  叫它、没读到标注时什么都不做,返回 null(保存时才发现别处先建了同名的,不另建)。 */
+  function createFeature(name: string, definition = ''): string | null {
+    const n = trimName(name), t = definition.trim()
+    if (!n || !machine.value || !state.value || featureByName(state.value, n)) return null
+    const id = newId('w', machine.value, takeSeqs(1)[0])
+    commit(r => (featureByName(r.state, n) ? []
+      : [{ kind: 'feature', id, base: null, value: featureValue({ id, name: n, ...(t ? { definition: t } : {}) }) }]))
+    return id
+  }
+
   /**
    * 特征定义的只读显示上点了一段(规格 `.scratch/feature-unification/spec.md` 第 4 节末、D35):自动匹配上的字退出这一处,
    * 退出的恢复。只换这个特征的 definition_exits(定义的字一个不动,别的字段照旧),清单空了就拿掉这个键;没有定义的
@@ -1487,6 +1498,6 @@ export const useAnnotationStore = defineStore('annotation', () => {
     deleteSample, setCurrentPattern, saveFeedback, deleteFeedback, setBlindExits, feedbackOf, feedbackOfPattern,
     saveAnswer, saveReplies, swapAnswers, deleteAnswer,
     lastDeletion, undoDeletion, deleteFeature, lastToText, atomToText, undoToText, lastMerge, undoMerge, toCurrentName, selectSample, openSample, clearSelection, ackConflicts, setDays,
-    editDefinition, writeDefinition, toggleDefinitionExit, reopenAutoMatch, sameName, ackSameName,
+    editDefinition, writeDefinition, createFeature, toggleDefinitionExit, reopenAutoMatch, sameName, ackSameName,
   }
 })
