@@ -29,19 +29,19 @@
  * 撤销改名同样。
  * 存(save):Enter 或点 save;条件满足才存,样本与行首拨出的切法记录同一批写(stores/annotation.ts 的 saveSampleNote),
  * 存了按存下的重开一份草稿(切法草稿换成存下的那几份)。dirty 为真表示有没存的改动(内容和存下的不一样,或有切法
- * 记录要写)。
+ * 记录要写)。没存成时(stores/annotation.ts 的 ifLost)写的、拨的都放回来;这时已经换了样本的,字留在页头的通知里。
  * Esc 逐层退(annotate/escLayers.ts):先收起提示列表、再关对照窗(开着时;stores/atomPeek.ts)、再退出「等你在图上
  * 拖一段」,都退完了 escape 返回 false,由界面丢掉没存的改动(discard)。
  */
 import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
 import { findSample, sameSampleNote } from '../annotate/model'
-import { fromNote, fromStored, optionalNoteContent, saveable } from '../annotate/draftLines'
+import { draftText, fromNote, fromStored, optionalNoteContent, saveable } from '../annotate/draftLines'
 import { withChange } from '../annotate/draftRename'
 import type { HintSource } from '../annotate/hints'
 import { createEscLayers, type EscLayer } from '../annotate/escLayers'
 import { useAtomPeekStore } from './atomPeek'
-import { useAnnotationStore } from './annotation'
+import { placeOf, useAnnotationStore } from './annotation'
 import { useAppLinkStore } from './appLink'
 import { useFeedbackStore } from './feedback'
 import { useLeaveDraftStore } from './leaveDraft'
@@ -143,6 +143,15 @@ export const useSampleNoteStore = defineStore('sampleNote', () => {
     if (!dirty.value) return true
     if (!ann.saveSampleNote(d.sampleId, content.value, lineDraft.cutWrites(d), d.fresh ?? [])) return false
     open(d.sampleId)
+    const reopened = draft.value
+    ann.ifLost(`note:${d.sampleId}`, () => !!sampleOf(d), () => {
+      const now = draft.value
+      if (now?.sampleId !== d.sampleId) ann.keepWords('note', placeOf(d.symbol, d.date), draftText(d.lines))
+      else if (now.lines === reopened?.lines && now.cuts === reopened.cuts) {
+        draft.value = d
+        opens.value++
+      } else if (!now.cuts.length) draft.value = { ...now, cuts: d.cuts }      // 又接着写了的不动,那次拨的补回来
+    })
     return true
   }
   /** 丢掉没存的改动:按存下的重开。 */

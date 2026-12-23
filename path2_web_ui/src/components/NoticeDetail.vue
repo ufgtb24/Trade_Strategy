@@ -18,9 +18,18 @@
           <span class="key">sample</span><span class="key">{{ sampleOf(r) }}</span>
         </template>
       </div>
+      <div v-for="(w, i) in ann.lostWords" :key="`w${i}`" class="dline" data-testid="notice-save-words"
+           :title="tipText(w.text ? LOST_TIP : LOST_DATES_TIP)">
+        <span class="val">not saved</span><span class="key">{{ w.field }}</span>
+        <span :class="w.field === 'definition' ? 'biz' : 'key'">{{ w.at }}</span>
+        <template v-if="w.text">
+          <button type="button" class="ok" data-testid="notice-save-copy" :title="tipText(COPY_TIP)" @click="copyText(w.text)">copy</button>
+          <span class="biz words" data-testid="notice-save-text" @mousedown.stop>{{ w.text }}</span>
+        </template>
+      </div>
       <div class="dline foot">
-        <button type="button" class="ok" data-testid="notice-save-ok" :title="tipText(SAVE_OK_TIP)"
-                @click="ann.saveError = null">ok</button>
+        <button type="button" class="ok" data-testid="notice-save-ok" :title="tipText(ann.lostWords.length ? SAVE_DISCARD_TIP : SAVE_OK_TIP)"
+                @click="ann.ackSaveError()">{{ ann.lostWords.length ? 'discard' : 'ok' }}</button>
       </div>
     </template>
 
@@ -103,7 +112,8 @@
  * 通知区下拉里一种通知的明细(小块与下拉的开关、合并见 NoticeArea.vue,分类见 noticeLayout.ts):
  * - save rejected:这次保存没通过后端的校验(比如另一台机器同步来的修改让这个框成了某个样本的成员框,改起止就越过
  *   了那个样本日)。每条原因写出 code 和它说的是哪个框、哪个样本(按重读后的状态),悬停看后端的原话;这次改动没有
- *   保存,点 ok 才收起(之后的保存不清掉它;再被拒就整份换成新的原因)。
+ *   保存,点 ok 才收起(之后的保存不清掉它;再被拒就整份换成新的原因)。写的字没存成、又放不回原处的(人已经走开)接在原因下面,
+ *   写在哪一格、哪一处的 + copy + 原文(按下不拦,拖得选得中;stores/annotation.ts 的 lostWords);这时收起的按钮写 discard:一点,这些字就没了。
  * - page outdated(页面载入以后前端文件又换过新的,刷新就有)、annotations(标注读不到:标注目录不在 / 读失败)、data_fingerprint mismatched(标注是对着另一份训练段副本做的,
  *   或本机副本没有指纹;只报出来,图照常显示):一直成立的状态,只在合成的 notices N 下拉里占一行,悬停写原因。
  * - conflict:两台机器同步前改了同一个对象,后改的那次生效。每条冲突只提示一次,点 ok 后不再出现。
@@ -125,6 +135,7 @@ import { findBox, findFeedback, findSample, type AnnConflict } from '../annotate
 import { sampleLetters, sampleTag } from '../annotate/samples'
 import type { SaveProblem } from '../stores/annotation'
 import { bi, rawTip, tipText } from '../i18n/tipText'
+import { copyText } from './copyText'
 import { hasDropdown, type ChipKind, type NoticeChip } from './noticeLayout'
 import NoticeChipText from './NoticeChipText.vue'
 import { PAGE_TIP, useNoticeTips } from './noticeTips'
@@ -144,6 +155,12 @@ const prog = useProgressStore()
 const { urlTip, fingerprintTip, chipTip } = useNoticeTips()
 
 const SAVE_OK_TIP = bi('hide; the change stays unsaved', '收起；这次改动仍没有保存')
+const SAVE_DISCARD_TIP = bi('discard: hide this and drop the words listed above', 'discard：收起，上面列着的字就不要了')
+const LOST_TIP = bi('you wrote this and it was not saved: copy it, open that place again, paste it and save; '
+  + 'dates you set there have to be set again',
+  '这是你写的，没存成：复制走，回到那一处打开，贴上再存；拨过的日期要重拨')
+const LOST_DATES_TIP = bi('the dates you set there were not saved: open that place again and set them', '你在那里拨的日期没存成：回到那一处打开，再拨一次')
+const COPY_TIP = bi('copy these words', '复制这几句')
 const CONFLICT_OK_TIP = bi('seen; do not show these again', '看过了；不再显示这些')
 const LATER_TIP = bi('the change in effect', '生效的那次修改')
 const EARLIER_TIP = bi('the change it did not see', '它没看到的那次修改')
@@ -198,6 +215,8 @@ function feedbackLabel(c: AnnConflict): string | null {
 .key, .val, .ok { font-family: var(--mono); font-size: 12px; color: var(--ink); }
 .key.strong { font-weight: 700; }
 .biz { font-size: 13px; color: var(--ink); background: var(--chip-bg); padding: 0 4px; border-radius: 3px; }
+/* 原文照原样:换行留着;太长就在里面滚 */
+.words { flex-basis: 100%; white-space: pre-wrap; user-select: text; max-height: 160px; overflow-y: auto; }
 .say { font-family: var(--mono); font-size: 12px; color: var(--ink); }
 .ok { padding: 0 6px; border: 1px solid var(--ink); border-radius: 3px; background: #fff; cursor: pointer; }
 </style>

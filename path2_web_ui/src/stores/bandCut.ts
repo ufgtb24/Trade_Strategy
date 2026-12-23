@@ -27,17 +27,18 @@
  * 已有那几份里原来就是预填那句话的重写 note(两份各写一句不同的话时,没显示出来的那句不动)。只写切法记录,不碰反馈、样本(stores/annotation.ts 的 saveCuts)。存了关面板。
  * 关:Esc 逐层退(先退出等你在主图上拖一段,再关面板;escTop 是此刻 Esc 会退的那一层,显示栏的悬停用)、点面板外
  * (等你拖一段时按在主图上不算)、换股票、换模式、app 重跑、开了反馈面板、按键把选中挪离这个事件时关。有没存的时点面板外、
- * 按键挪开都不关,换股票、换模式、开反馈面板之前先问一句(stores/leaveDraft.ts)。
+ * 按键挪开都不关,换股票、换模式、开反馈面板之前先问一句(stores/leaveDraft.ts)。存了没存成时放回来,规则同反馈面板
+ * (failed;stores/feedback.ts)。
  */
 import { defineStore } from 'pinia'
-import { computed, ref, watch } from 'vue'
+import { computed, ref, shallowRef, watch } from 'vue'
 import { buyNodeOf, candidateShapes, eventAt, eventPlace, headBlock, hitShapes, type HeadPlace } from '../annotate/lineHeads'
 import { isEmptyCut, type CutDraft } from '../annotate/headCuts'
 import type { AnnCut } from '../annotate/model'
 import { createEscLayers, type EscLayer } from '../annotate/escLayers'
 import { useAtomPeekStore } from './atomPeek'
 import type { HeadOps, LinesOps } from '../components/LinesEditor.vue'
-import { useAnnotationStore, type CutWrite } from './annotation'
+import { placeOf, useAnnotationStore, type CutWrite } from './annotation'
 import { useFeedbackStore } from './feedback'
 import { mayClosePanel, useLeaveDraftStore } from './leaveDraft'
 import { useLineDraft, type LineDraftCore } from './lineDraft'
@@ -76,6 +77,11 @@ export const useBandCutStore = defineStore('bandCut', () => {
     return draft.value ? escLayers.hold(layer, exit) : () => {}
   }
 
+  /** 是哪一处的切法:股票、node 与 app 切的那几天(没存成、留在通知里时写)。 */
+  const atOf = (d: BandCutDraft): string => {
+    const b = d.lines[0].nodes[0]
+    return placeOf(`${d.symbol} ${b.node}`, b.seen[0][0], b.seen.at(-1)![1])
+  }
   /** 那句话:唯一一行的字(去首尾空白)。 */
   const noteOf = (d: BandCutDraft): string => (d.lines[0]?.text ?? '').trim()
 
@@ -190,17 +196,36 @@ export const useBandCutStore = defineStore('bandCut', () => {
   /** 刷新页面会丢的(stores/unsaved.ts):没存的改动,或写了那句话、切法还没拨(还存不了,字也会丢) */
   const unsaved = computed(() => dirty.value || (!!draft.value && noteOf(draft.value) !== draft.value.notePrefilled))
 
+  /** 上一次没存成的那份草稿;failed:之后没改过 */
+  const notSaved = shallowRef<BandCutDraft | null>(null)
+  const failed = computed(() => {
+    const a = notSaved.value, b = draft.value
+    return !!a && !!b && a.lines === b.lines && a.cuts === b.cuts
+  })
+  const leaving = useLeaveDraftStore()
+
   /** 存:条件满足才存,存了关面板;没有改动时什么都不写、照样关。返回存没存。 */
   function save(): boolean {
     const d = draft.value
     if (!d || problems.value.length) return false
     const w = writes(d)
-    if (w.length && !ann.saveCuts(d.symbol, w)) return false
+    if (w.length && !ann.saveCuts(d.symbol, w)) { notSaved.value = d; return false }
+    const run = view.linkedRun, pattern = ann.currentPattern
     close()
+    if (w.length) {
+      ann.ifLost(`cut:${d.symbol}:${d.instanceId}`, () => true, () => {
+        const here = view.comparing && view.symbol === d.symbol && view.linkedRun === run && ann.currentPattern === pattern
+        if (!here || leaving.dirty('feedback') || leaving.dirty('cut')) { ann.keepWords('cut', atOf(d), noteOf(d)); return }
+        fb.close()
+        draft.value = d
+        opens.value++
+        notSaved.value = d
+      })
+    }
     return true
   }
 
-  useLeaveDraftStore().hold('cut', { dirty: () => unsaved.value, drop: close })
+  leaving.hold('cut', { dirty: () => unsaved.value, drop: close })
 
   /** 交给原话编辑器的改动:只有一行、只写字(不另起行、不并行、不标原子;带换行的换成空格)。 */
   const lineOps: LinesOps = {
@@ -230,7 +255,7 @@ export const useBandCutStore = defineStore('bandCut', () => {
   }
 
   return {
-    draft, opens, target, problems, dirty, unsaved, selMoved, open, openSelected, close, escape, save, holdEsc, escTop,
+    draft, opens, target, problems, dirty, unsaved, failed, selMoved, open, openSelected, close, escape, save, holdEsc, escTop,
     heads: lineDraft.heads, clash: lineDraft.clash, bars: lineDraft.bars, heldCuts: lineDraft.heldCuts,
     dialToHead: lineDraft.dialToHead, awaiting: lineDraft.awaiting, takeSpan: lineDraft.takeSpan, lineOps, headOps,
   }

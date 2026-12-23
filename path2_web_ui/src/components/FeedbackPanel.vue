@@ -237,7 +237,7 @@ import { feedbackStatusTip, tagHint, type IssueChoice } from '../annotate/feedba
 import { bi, biJoin, rawTip, tipText, type Bi } from '../i18n/tipText'
 import { isDrag } from '../annotate/boxGeometry'
 import {
-  cannotSaveYet, clampToViewport, isOnScrollbar, keepsKeyInPanel, NOTE_MAX_H, OWN_KEYS, panelKeyAction, placePanel, typesText,
+  cannotSaveYet, clampToViewport, isOnScrollbar, keepsKeyInPanel, NOTE_MAX_H, NOT_SAVED_TIP, OWN_KEYS, panelKeyAction, placePanel, typesText,
   type PanelAnchor, type Pt, type Size,
 } from './feedbackPanel'
 import LinesEditor from './LinesEditor.vue'
@@ -385,7 +385,7 @@ const REASON_HINT: Record<Reason, Bi> = {
   'no app_ver': bi('the app run did not report its version, so this feedback cannot be saved',
     '这次跑 app 没报出它的版本，所以这条 feedback 存不了'),
   'no pattern': bi('pick a current pattern first', '先选一个当前 pattern'),
-  'not saved': bi('not saved; reload the page and try again', '没存上；刷新页面再试'),
+  'not saved': NOT_SAVED_TIP,
 }
 
 const p = computed(() => fb.panel)
@@ -464,7 +464,6 @@ function nodeTitle(n: string): Bi {
 
 // 试过保存之后才标缺什么;每打开一次清掉
 const tried = ref(false)
-const failed = ref(false)
 const shownProblems = computed<PanelProblem[]>(() => (tried.value ? fb.problems : []))
 /** need 一行里各项的悬停:cut 另写出是哪几个 node */
 function problemHint(q: PanelProblem): Bi {
@@ -480,7 +479,7 @@ const reason = computed<Reason | null>(() => {
   if (!run || run.symbol !== cur.symbol) return appLink.runStatus === 'load_failed' ? 'app failed' : 'app running'
   if (!run.scan?.app_ver) return 'no app_ver'
   if (ann.currentPattern === null) return 'no pattern'
-  return failed.value && !fb.problems.length ? 'not saved' : null
+  return fb.failed && !fb.problems.length ? 'not saved' : null
 })
 /**
  * save(与 all / only this)此刻点不了的原因,点得了为 null。只看面板上此刻就看得见的:没有没存的改动,和点了一定存不进去的两样
@@ -528,11 +527,10 @@ function cancel() {
   fb.close()
 }
 
-/** 保存;choice 是点 all / only this 时给的。只差没选 all / only this 时不算「没存成」(need 一行已经说了)。 */
+/** 保存;choice 是点 all / only this 时给的。 */
 function trySave(choice: IssueChoice | null = null) {
   tried.value = true
-  const waiting = !choice && !fb.problems.length && fb.panelNeedsChoice
-  failed.value = !fb.save(choice) && !waiting
+  fb.save(choice)
 }
 
 
@@ -652,7 +650,6 @@ function onInsideKey(e: KeyboardEvent) {
 // 关旧开新(组件不卸载)时同步重挂外部点击的监听、清掉保存提示、回到默认位置
 watch(() => fb.opens, () => {
   tried.value = false
-  failed.value = false
   arm()
   endDrag()
   dragged.value = null
@@ -660,8 +657,6 @@ watch(() => fb.opens, () => {
 }, { flush: 'sync' })
 // 竖带、显示栏挪了(按键走动带出的平移、改尺寸):没拖过的面板跟着回到默认位置
 watch(() => props.anchor, () => place(), { deep: true })
-// 草稿改过了:上一次「试过保存没存成」的兜底提示(not saved)不再作数,等下一次保存再说
-watch(() => [p.value?.lines, p.value?.legacy, p.value?.link, p.value?.cuts], () => { failed.value = false })
 // node 按钮、issues 的条数变了,行数、行首、原话变了(换行长高),面板变高:重新定位
 watch(() => [fb.panelNodes.length, p.value?.lines, fb.panelIssues.length, fb.panelNeedsChoice,
              fb.panelUnplaced.length, fb.panelLeaves],

@@ -14,7 +14,8 @@
  * - rangeBandPx:贯穿主副图的竖带(拖选中的那条、选中的反馈那条)的左右(像素):整根 K 线对齐,裁到图区内;
  * - selectedBandPx:选中的反馈那条竖带,另给出哪一侧被图区裁掉(那一侧不画边线);
  * - NOTE_MAX_H / noteHeight:原话每一行的文本区随内容长高,到上限为止(再多就在框里滚动;LinesEditor 用);
- * - cannotSaveYet:save 一类按钮灰着时的悬停「还存不了：」+ 原因(反馈、样本 note、cut 三个面板共用)。
+ * - cannotSaveYet:save 一类按钮灰着时的悬停「还存不了：」+ 原因(反馈、样本 note、cut 三个面板共用);
+ * - NOT_SAVED_TIP:存了没存成时 not saved 的悬停(反馈、cut 两个面板共用)。
  */
 import { bi, biJoin, type Bi } from '../i18n/tipText'
 
@@ -22,6 +23,11 @@ import { bi, biJoin, type Bi } from '../i18n/tipText'
 export function cannotSaveYet(why: Bi): Bi {
   return biJoin([bi('cannot save yet: ', '还存不了：'), why])
 }
+
+/** not saved 的悬停:不叫他刷新,一刷新写的就没了 */
+export const NOT_SAVED_TIP = bi('not saved. What you wrote and set here is still here: save again to retry; do not reload the page, '
+  + 'that drops it. The reason is under save rejected at the top',
+  '没存成。你在这里写的、拨的都还在：再点一次 save 就是再试；别刷新页面，一刷新就没了。原因在页头的 save rejected 里')
 
 /** 判定要用到的按键字段(KeyboardEvent 的子集,单测好造)。 */
 export interface KeyLike {
