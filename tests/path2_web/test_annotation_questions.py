@@ -82,7 +82,7 @@ def _choice(type_="reading", **extra) -> dict:
 def test_place_each_choice_type(tmp_path, type_):
     """每种来源的选择题都摆得出、读得回,字段相同;不带图的只有题面,带图的多 symbol、date。"""
     bare = placed(tmp_path, "new_step", _choice(type_), machine="pc", now=_at(10))
-    assert bare == {"schema": 1, "id": "q-pc-1", "pattern": "new_step", "type": type_,
+    assert bare == {"schema": 3, "id": "q-pc-1", "pattern": "new_step", "type": type_,
                     "created": "2026-12-14T10:00:00Z", "machine": "pc", "rank": 1, "text": "前高按哪段看？",
                     "topic": "你 11-17 说的「上方有前高」", "options": ["按阶跃冲高时看", "按之前的下跌横盘里看"],
                     "recommendation": "a"}
@@ -330,7 +330,7 @@ def test_cli_choice_questions(tmp_path, capsys):
               "--option", "按阶跃冲高时看", "--option", "按之前的下跌横盘里看"]
     assert cli_place(cli.main, ["place", "new_step", "--type", "reading", *choice, "--recommendation", "a", *base[:2]], rounds, tmp_path) == 0
     assert cli_place(cli.main, ["place", "new_step", "--type", "chat", *choice, "--text", "{asked} 的前高按哪段看？", "--recommendation", "b", "--items",
-                     "[{chart: AAPL 2024-03-08}]", "--rank", "2", *base], rounds, tmp_path) == 0
+                     "[{chart: AAPL 2024-03-08}]", "--app", "{asked} 在买", "--rank", "2", *base], rounds, tmp_path) == 0
     out = capsys.readouterr().out
     assert f"摆好了：q-{me}-1  读法  不带图  rank 1  关于「你 11-17 说的「上方有前高」」  「前高按哪段看？」  " \
            "a「按阶跃冲高时看」（推荐）  b「按之前的下跌横盘里看」" in out

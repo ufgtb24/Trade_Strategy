@@ -52,7 +52,20 @@ def _q(text="CBUS 2023-01-20～03-15 你写「波动率一直很大没有真的�
 
 def _split(rows, h) -> dict:
     """照标注那一刻(h)分好条的一道题。"""
-    return {"type": "escalation", "pattern": P, "created": PUT, "topic": "还在买", "text": "{asked} 差在哪？", "items": R.build(rows, P, h)}
+    items, words = R.build(rows, P, h)
+    return {"type": "escalation", "pattern": P, "created": PUT, "topic": "还在买", "text": "{asked} 差在哪？", "app": "在买",
+            "items": items, **({"words": words} if words else {})}
+
+
+def _placed_before(rounds, **extra) -> dict:
+    """题面分格之前摆的一道题(格式版本 1,题干是一整段字)。"""
+    q = {"schema": 1, "id": "q-pc-1", "pattern": P, "type": "escalation", "created": PUT, "machine": "pc", "rank": 1, "topic": "t",
+         "text": "CBUS 你写「波动率一直很大没有真的稳定」。差在哪？", "options": ["甲", "乙"], "recommendation": "a",
+         "symbol": "CBUS", "date": "2023-01-20", **extra}
+    folder = Q.question_dir(rounds, P)
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / f"2026-12-15-{q['id']}.json").write_text(json.dumps(q, ensure_ascii=False), encoding="utf-8")
+    return q
 
 
 def _ids(q, h) -> list:
@@ -166,6 +179,20 @@ def test_gone_only_when_everything_asked_is_outdated():
     assert (left, gone) == ([q, plain], [day])
 
 
+def test_a_contradiction_is_gone_when_either_side_is():
+    """他两处说法对不上:一边全过时就收(已经不打架了),一边还剩一条、或那边有他在对话里说的(没有标注可比)就照摆。"""
+    was = {"f-pc-1": [(BEFORE, _fb())], "f-pc-2": [(BEFORE, _fb("别的话", symbol="AAA"))], "f-pc-3": [(BEFORE, _fb("反话", symbol="BBB"))]}
+    now = lambda *refs: _h({k: v + ([(AFTER, None)] if k in refs else []) for k, v in was.items()})   # noqa: E731
+    rows = [{"ref": "f-pc-1"}, {"ref": "f-pc-2"}, {"ref": "f-pc-3", "role": "against"}]
+    gone = lambda more, *refs: R.look(_split([*rows, *more], _h(was)), now(*refs))["gone"]   # noqa: E731
+    assert [gone([], *x) for x in (("f-pc-1",), ("f-pc-3",), ("f-pc-1", "f-pc-2"))] == [False, True, True]
+    said = {"source": "对话 2026-11-22「不算派发」"}
+    assert gone([{**said, "role": "against"}], "f-pc-3") is False
+    assert gone([said], "f-pc-1", "f-pc-2") is False
+    fact = [{"text": "会话写的一句"}, {"text": "另一句", "role": "against"}]                # 会话写的事实不让题留着
+    assert [gone(fact, *x) for x in (("f-pc-1", "f-pc-2"), ("f-pc-3",))] == [True, True]
+
+
 def test_until_the_moment_he_answered():
     h = _h({"f-pc-1": [(BEFORE, _fb()), (AFTER, _fb("平台超涨"))]})
     assert _old(_q(), h, "2026-12-20T15:00:00Z") == [False]
@@ -176,12 +203,27 @@ def test_until_the_moment_he_answered():
 
 def test_build_copies_from_the_annotations():
     h = _h({"f-pc-1": [(BEFORE, _fb())], "s-pc-1": [(BEFORE, _smp(note="这天该买"))]})
-    a, b, c, d = R.build([{"ref": "f-pc-1", "quote": "没有真的稳定", "text": "还买 17 天"}, {"ref": "s-pc-1", "role": "compare"},
-                          {"chart": "KULR 2022-11-25"}, {"chart": "KULR 2022-11-25～2022-11-28"}], P, h)
+    (a, b, c, d), words = R.build([{"ref": "f-pc-1", "quote": "没有真的稳定", "text": "还买 17 天"}, {"ref": "s-pc-1", "role": "compare"},
+                                   {"chart": "KULR 2022-11-25"}, {"chart": "KULR 2022-11-25～2022-11-28"},
+                                   {"source": "对话 2026-11-22「不算派发」", "role": "against"}, {"text": "定义里列成不算"}], P, h)
     assert (a["symbol"], a["start"], a["end"], a["quote"], a["text"], a["role"]) == (
         "CBUS", "2023-01-20", "2023-03-15", "没有真的稳定", "还买 17 天", "asked")
     assert (b["start"], b["quote"], b["was"]["judgment"], b["role"]) == ("2024-04-01", "这天该买", "pos", "compare")
     assert c == {"role": "asked", "symbol": "KULR", "start": "2022-11-25", "end": "2022-11-25"} and d["end"] == "2022-11-28"
+    assert words == [{"role": "against", "quote": "不算派发", "source": "对话 2026-11-22「不算派发」", "said": "2026-11-22"},
+                     {"role": "asked", "text": "定义里列成不算"}]
+
+
+def test_the_day_he_wrote_it():
+    """他写下这句的日子取最早带着这截原话的那版:后来改了日子、加了别的话不算重写;没有原话的取第一版。"""
+    day = lambda ts: dt.datetime.strptime(ts[:15], "%Y%m%dT%H%M%S").replace(tzinfo=dt.timezone.utc).astimezone().date().isoformat()   # noqa: E731
+    first, later = "20261116T150000.000Z", "20261121T150000.000Z"
+    h = _h({"f-pc-1": [(first, _fb("别的话")), (later, _fb("已经派发")), (BEFORE, _fb("已经派发。另一句", start="2023-01-21"))],
+            "s-pc-1": [(first, _smp())]})
+    (a, b), _ = R.build([{"ref": "f-pc-1", "quote": "已经派发"}, {"ref": "s-pc-1"}], P, h)
+    assert (a["said"], b["said"]) == (day(later), day(first))
+    renamed = _h({"f-pc-1": [(first, _fb("新平台很稳定")), (BEFORE, _fb("新平台很企稳"))]}, renames=[(BEFORE, "稳定", "企稳")])
+    assert R.build([{"ref": "f-pc-1"}], P, renamed)[0][0]["said"] == day(first)            # 改名时页面换的字不算重写
 
 
 @pytest.mark.parametrize("rows, why", [
@@ -191,32 +233,58 @@ def test_build_copies_from_the_annotations():
     ([{"chart": "KULR"}], "chart 写成"),
     ([{"ref": "f-pc-1", "chart": "KULR 2022-11-25"}], "之一"),
     ([{"ref": "f-pc-1", "role": "main"}], "role"),
-    ([{"ref": "f-pc-1", "role": "compare"}], "至少一条是要他判的"),
+    ([{"source": "f-pc-1「没有真的稳定」"}], "标注里的话用 ref 引"),
+    ([{"source": "对话 2026-11-22「找不到的话」"}], "逐字找不到"),
+    ([{"source": "对话 2026-11-22「不算派发」", "text": "一句"}], "只写 text"),
+    ([{"role": "against"}], "只写 text"),
     ([], "非空列表"),
 ])
 def test_build_refuses(rows, why):
     h = _h({"f-pc-1": [(BEFORE, _fb())], "f-pc-2": [(BEFORE, {**_fb(), "pattern": "other"})]})
     with pytest.raises(Q.Refused, match=why):
-        R.build(rows, P, h)
+        R.build(rows, P, h, lambda raw: ["逐字找不到"] if "找不到" in raw else [])
 
 
 def test_question_file_with_items(tmp_path):
-    """带 items 的题格式版本是 2(没更新的那台会说先更新);不带的仍是 1;形状不对的摆不下去。"""
-    base = {"type": "reading", "topic": "t", "text": "{asked} 差在哪？", "options": ["甲", "乙"], "recommendation": "a"}
-    items = R.build([{"ref": "f-pc-1"}], P, _h({"f-pc-1": [(BEFORE, _fb())]}))
-    q = placed(tmp_path, P, {**base, "items": items}, machine="pc")
-    assert (q["schema"], Q.read(tmp_path, P).questions) == (2, [q])
-    assert placed(tmp_path, P, {**base, "text": "差在哪？"}, machine="pc")["schema"] == 1
+    """选择题的格式版本是 3(没更新的那台会说先更新);早先摆的 1 照样读得出;形状不对的摆不下去。"""
+    items, _ = R.build([{"ref": "f-pc-1"}], P, _h({"f-pc-1": [(BEFORE, _fb())]}))
+    base = {"type": "reading", "topic": "t", "text": "{asked} 差在哪？", "app": "{asked} 在买", "options": ["甲", "乙"], "recommendation": "a",
+            "items": items}
+    word = {"role": "against", "quote": "不算", "source": "对话 2026-11-22「不算」", "said": "2026-11-22"}
+    q = placed(tmp_path, P, {**base, "words": [word, {"role": "against", "text": "一句"}]}, machine="pc")
+    old = _placed_before(tmp_path, id="q-pc-9", rank=2)
+    assert (q["schema"], Q.read(tmp_path, P).questions) == (3, [q, old])
+    assert "没有 ['app']" in Q.problems({**old, "app": "在买"})[0]
     for bad in ([], [{**items[0], "role": "x"}], [{k: v for k, v in items[0].items() if k != "was"}],
-                [{**items[0], "end": "2022-01-01"}], [{**items[0], "role": "compare"}]):
+                [{**items[0], "end": "2022-01-01"}], [{**items[0], "said": "昨天"}]):
         assert Q.check(P, {**base, "items": bad})
+    for bad in ([], [{**word, "said": "昨天"}], [{**word, "text": "又一句"}], [{"role": "against", "quote": "没出处"}], [{"role": "x", "text": "甲"}]):
+        assert "words 应为" in Q.check(P, {**base, "words": bad})[0]
+
+
+@pytest.mark.parametrize("extra, why", [
+    ({"app": None}, "没写 app"),
+    ({"text": "{asked} 你标了不该买。差在哪？"}, "只写最后那一句问话"),
+    ({"text": "{asked} 差在哪"}, "只写最后那一句问话"),
+    ({"text": "差在哪？"}, "问话里要写 {asked}"),
+    ({"app": "{compare} 也买"}, "不写这几条没有的花括号"),
+    ({"items": [], "words": [{"role": "against", "text": "一句"}]}, "至少一条是要他判的"),
+    ({"topic": "{asked} 还在买"}, "topic、选项和几条事实里不写"),
+    ({"words": [{"role": "against", "text": "一句"}, {"role": "compare", "text": "一句"}]}, "另一边只有一种"),
+])
+def test_what_the_layout_asks_for(extra, why):
+    items, _ = R.build([{"ref": "f-pc-1"}], P, _h({"f-pc-1": [(BEFORE, _fb())]}))
+    q = {"type": "reading", "topic": "t", "text": "{asked} 差在哪？", "app": "在买", "options": ["甲", "乙"], "recommendation": "a",
+         "items": items, **extra}
+    assert any(why in x for x in Q.check(P, {k: v for k, v in q.items() if v}))
 
 
 def test_the_question_names_its_stocks():
-    """题干里的 {asked}、{compare} 换成股票名:过时的不列,全过时的照列,同一只股票有几条的带日子。"""
+    """问话和 app 里的 {asked}、{compare} 换成股票名:过时的不列,全过时的照列,同一只股票有几条的带日子。"""
     h = _h({"f-pc-1": [(BEFORE, _fb())], "f-pc-2": [(BEFORE, _fb("别的话", symbol="AAA"))], "s-pc-1": [(BEFORE, _smp())]})
     q = {**_split([{"ref": "f-pc-1"}, {"ref": "f-pc-2"}, {"ref": "s-pc-1", "role": "compare"}], h), "text": "{asked} 和 {compare} 差在哪？"}
     assert R.filled(q) == "CBUS、AAA 和 KULR 差在哪？"
+    assert R.filled({**q, "app": "{compare} 也买"}, key="app") == "KULR 也买"
     look = lambda *gone: R.look(q, _h({k: v + ([(AFTER, None)] if k in gone else []) for k, v in h["records"].items()}))["items"]   # noqa: E731
     assert R.filled(q, look("f-pc-1")) == "AAA 和 KULR 差在哪？"
     assert R.filled(q, look("f-pc-1", "f-pc-2")) == "CBUS、AAA 和 KULR 差在哪？"
@@ -323,7 +391,8 @@ def desk(tmp_path, capsys):
 
         def place(self, *extra, text=None):
             items = extra[extra.index("--items") + 1] if "--items" in extra else ""
-            text = text or ("{asked} 不该买，{compare} 该买，差在哪？" if "compare" in items else "{asked} 差在哪？" if items else "差在哪？")
+            text = text or ("{asked} 比 {compare} 差在哪？" if "compare" in items else "{asked} 差在哪？" if items else "差在哪？")
+            extra = (*extra, *(("--app", "都在买") if items and "--app" not in extra else ()))
             code = cli_place(cli.main, ["place", P, "--type", "escalation", "--topic", "你标的「稳定」还在买", "--text", text,
                                         "--option", "差在幅度", "--option", "差在天数", "--recommendation", "a", *extra, *base],
                              rounds, tmp_path)
@@ -352,12 +421,12 @@ def test_cli_answer_applies_only_to_what_still_stands(desk):
     assert code == 0 and "要他判的：CBUS 2023-01-20～2023-03-15 f-pc-1、CYPH 2025-10-14 f-pc-2" in out and "话不一样" in out
     q, = desk.questions()
     assert (q["schema"], q["symbol"], q["date"], [x["quote"] for x in q["items"] if "quote" in x]) == (
-        2, "CBUS", "2023-01-20", ["波动率一直很大没有真的稳定", "下跌还没稳定"])
+        3, "CBUS", "2023-01-20", ["波动率一直很大没有真的稳定", "下跌还没稳定"])
     assert "过时" not in desk.run("open", P)[1]
     desk.edit("f-pc-1", _fb("平台超涨", start="2023-02-01"), 1)
     out = desk.run("open", P)[1]
     assert "过时，他改过：f-pc-1 CBUS 2023-01-20～2023-03-15「波动率一直很大没有真的稳定」 → 2023-02-01～2023-03-15「平台超涨」" in out
-    assert f"{q['id']} 过时的那几条页面上已划掉" in out and "没分条的旧题" not in out
+    assert f"{q['id']} 过时的那几条页面上已划掉" in out and "没分格的旧题" not in out
     desk.answer(q["id"], 2)
     out = desk.run("answers", P)[1]
     assert "用在：CYPH 2025-10-14 f-pc-2" in out and "不用在：f-pc-1 CBUS" in out
@@ -376,7 +445,7 @@ def test_cli_withdrawn_question_is_not_waiting(desk):
     desk.edit("f-pc-1", None, 1)
     desk.edit("s-pc-3", None, 2)
     out = desk.run("open", P)[1]
-    assert "还没答的题 0 道" in out and "另有 1 道要他判的几条他后来全改过" in out and "重摆一道" in out
+    assert "还没答的题 0 道" in out and "另有 1 道问的事他后来改没了" in out and "重摆一道" in out
     assert q["id"] in out and "f-pc-1 CBUS 2023-01-20～2023-03-15「波动率一直很大没有真的稳定」 → （删掉或挪走了）" in out
     assert json.loads(desk.run("open", P, "--json")[1]) == []
     desk.answer(q["id"], 3)
@@ -386,9 +455,12 @@ def test_cli_withdrawn_question_is_not_waiting(desk):
 
 @pytest.mark.parametrize("extra, text, why", [
     (("--symbol", "CBUS", "--date", "2023-01-20"), "差在哪？", "要分条"),
-    (("--items", THREE), "两边差在哪？", "题干里要写 {asked}、{compare} 代股票名"),
-    (("--items", "[{ref: f-pc-1}]"), "{asked} 和 {compare} 差在哪？", "题干里要写 {asked} 代股票名"),
-    (("--items", THREE), "CBUS 2023-01-20 那处差在哪？", "题干里写着「CBUS 2023-01-20」"),
+    (("--items", THREE), "两边差在哪？", "问话里要写 {asked}、{compare} 代股票名"),
+    (("--items", "[{ref: f-pc-1}]"), "{asked} 和 {compare} 差在哪？", "问话里要写 {asked} 代股票名"),
+    (("--items", THREE), "CBUS 2023-01-20 那处差在哪？", "写着「CBUS 2023-01-20」"),
+    (("--items", "[{ref: f-pc-1}]", "--app", "CBUS 2023-01-20 在买"), "{asked} 差在哪？", "写着「CBUS 2023-01-20」"),
+    (("--items", "[{ref: f-pc-1}, {source: 对话 2026-11-22「这句他没说过」, role: against}]"), "{asked} 作不作数？", "第 2 条"),
+    (("--items", "[{ref: f-pc-1}]", "--app", "见 f-pc-2"), "{asked} 差在哪？", "内部词"),
     (("--items", "[{ref: f-pc-9}]"), "差在哪？", "没有这条反馈或样本"),
     (("--items", "没有这个文件.yaml"), "差在哪？", "读不出"),
     (("--items", "[{ref: f-pc-1, text: 见 f-pc-2}]"), "差在哪？", "内部词"),
@@ -399,20 +471,19 @@ def test_cli_refuses_a_question_not_split(desk, extra, text, why):
 
 
 def test_cli_reminds_of_words_that_break_when_one_is_outdated(desk):
-    out = desk.place("--items", "[{ref: f-pc-1}, {ref: f-pc-2}]", text="{asked} 这两条差在哪？CYPH 那天呢？")[1]
+    out = desk.place("--items", "[{ref: f-pc-1}, {ref: f-pc-2}]", text="{asked} 这两条和 CYPH 那天差在哪？")[1]
     assert "写着「这两条」" in out and "直接写了 CYPH" in out
     out = desk.place(text="按哪种算？")[1]
-    assert "没分条：" in out                                    # 不带图的照样摆得上,只提醒
+    assert "没引他的标注：" in out                                    # 不带图的照样摆得上,只提醒
 
 
 def test_cli_old_question_is_to_be_replaced(desk, tmp_path):
-    """早先摆的没分条的旧题:不收走,open 末尾说开轮时照新样子重摆。"""
-    q = placed(tmp_path / "rounds", P, {"type": "escalation", "topic": "t", "text": "CBUS 你写「波动率一直很大没有真的稳定」。差在哪？",
-                                        "options": ["甲", "乙"], "recommendation": "a", "symbol": "CBUS", "date": "2023-01-20"}, machine="pc")
+    """早先摆的没分格的旧题:不收走,open 末尾说开轮时照新样子重摆。"""
+    q = _placed_before(tmp_path / "rounds")
     desk.edit("f-pc-1", None, 1)
     out = desk.run("open", P)[1]
     assert "还没答的题 1 道" in out and "过时，他改过：f-pc-1" in out
-    assert f"没分条的旧题 1 道（{q['id']}）" in out and f"replaced {P} <旧题号>" in out
+    assert f"题面没分格的旧题 1 道（{q['id']}）" in out and f"replaced {P} <旧题号>" in out
 
 
 def test_cli_a_held_question_he_changed_meanwhile_is_not_placed(desk, tmp_path):
@@ -421,7 +492,7 @@ def test_cli_a_held_question_he_changed_meanwhile_is_not_placed(desk, tmp_path):
     from tests.path2_web.factcheck_helpers import vouch
     hold = tmp_path / "h.json"
     argv = ["place", P, "--type", "escalation", "--topic", "t", "--text", "{asked} 差在哪？", "--option", "甲", "--option", "乙",
-            "--recommendation", "a", "--items", "[{ref: f-pc-1}]", "--hold", str(hold)]
+            "--recommendation", "a", "--app", "在买", "--items", "[{ref: f-pc-1}]", "--hold", str(hold)]
     place = lambda: desk.run("place", P, "--from", str(hold), "--factcheck", str(   # noqa: E731
         vouch(tmp_path / "rounds", P, FC.read_hold(hold).content)[0]))
     assert desk.run(*argv)[0] == 0
@@ -429,6 +500,36 @@ def test_cli_a_held_question_he_changed_meanwhile_is_not_placed(desk, tmp_path):
     code, out = place()
     assert code == 1 and "写稿以后他改过 f-pc-1 CBUS" in out and desk.questions() == []
     assert desk.run(*argv)[0] == 0 and place()[0] == 0
+
+
+def test_cli_words_already_kept_in_a_definition_need_no_other_proof(desk):
+    """他在对话里说的一句,特征定义里已经挂着这条出处的:照抄就行(写下定义时核过),说的日子取出处上的。"""
+    src = "对话 2026-11-22「CBUS 那天不算派发」"
+    store.append_batch(desk.cfg, [{"kind": "feature", "id": "w-pc-1", "base": None, "value": {
+        "id": "w-pc-1", "name": "派发", "definition": f"高位卖出。\n  出处：{src}"}}])
+    code, out = desk.place("--items", f"[{{ref: f-pc-1}}, {{source: {src}, role: against}}]", text="{asked} 这句还作不作数？")
+    assert code == 0 and "对不上的 2026-11-22「CBUS 那天不算派发」" in out and "app「都在买」" in out
+    q, = desk.questions()
+    assert q["words"] == [{"role": "against", "quote": "CBUS 那天不算派发", "source": src, "said": "2026-11-22"}]
+
+
+def test_cli_help_shows_items_that_can_be_placed(desk, capsys):
+    """place --help 末尾的写法例子照抄就摆得上(换成这里有的标注)。"""
+    with pytest.raises(SystemExit):
+        _cli().main(["place", "--help"])
+    out = capsys.readouterr().out
+    assert "三种样子" in out and "{ref: s-pc-7, role: compare}" in out and "必须写 {asked}" in out
+    rows = "[{ref: f-pc-1, quote: 没有真的稳定}, {ref: f-pc-2, role: against}, {text: 定义把这天列成「不算」的例图, role: against}]"
+    assert desk.place("--items", rows, text="{asked} 还作不作数？")[0] == 0
+
+
+def test_cli_a_question_without_his_stock_is_not_pinned_to_the_example(desk):
+    """要他判的只是一句话、拿来比的才有股票:题不贴到例子那张图上。"""
+    src = "对话 2026-11-22「刚止跌的不算稳」"
+    store.append_batch(desk.cfg, [{"kind": "feature", "id": "w-pc-1", "base": None, "value": {
+        "id": "w-pc-1", "name": "稳定", "definition": f"站住了。\n  出处：{src}"}}])
+    assert desk.place("--items", f"[{{source: {src}}}, {{ref: s-pc-3, role: compare}}]", text="{compare} 照这句算不算稳？")[0] == 0
+    assert "symbol" not in desk.questions()[0]
 
 
 def test_cli_dropped_answer_is_used_nowhere(desk):
@@ -443,8 +544,7 @@ def test_cli_old_question_about_a_deleted_feedback_can_be_closed(desk, tmp_path,
     """没分条的旧题引的反馈他删了:原话找不到、写不成 superseded,用 outdated 结束;还没全改过的不写。"""
     from tests.path2_web.test_annotation_move_out import _script
     end = _script("question_end")
-    q = placed(tmp_path / "rounds", P, {"type": "escalation", "topic": "t", "text": "CBUS 你写「波动率一直很大没有真的稳定」。差在哪？",
-                                        "options": ["甲", "乙"], "recommendation": "a", "symbol": "CBUS", "date": "2023-01-20"}, machine="pc")
+    q = _placed_before(tmp_path / "rounds")
     argv = ["outdated", P, q["id"], "--rounds-dir", str(tmp_path / "rounds"), "--annotation-dir", desk.cfg["annotation_dir"]]
     assert end.main(argv) == 1 and "没改过,还在问" in capsys.readouterr().out
     desk.edit("f-pc-1", None, 1)

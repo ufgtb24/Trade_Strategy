@@ -500,12 +500,12 @@ def chart_of(d: Mapping, f: Facts) -> Optional[tuple[str, str]]:
 
 def place_of(d: Mapping, f: Facts) -> tuple[set, set, set]:
     """那一处:(股票, 他的记录编号, {(股票, 日期)})。贴在反馈上:那条反馈的股票与它本身;其余:贴着的那张图那只股票、
-    那一天,图上他标的反馈(那天落在反馈的起止里)与样本(样本日就是那天);题分了条的另加要他判的每一条;贴在题上的另加题自己写着问的那条反馈(题带
+    那一天,图上他标的反馈(那天落在反馈的起止里)与样本(样本日就是那天);题分了条的另加他的回答管得到的每一条;贴在题上的另加题自己写着问的那条反馈(题带
     feedback 字段时,如问某天还带不带某条反馈的毛病的逐天题)、答「不是」时带出的那条反馈。"""
     if "feedback" in d:
         return {f.feedback[d["feedback"]]["symbol"]}, {d["feedback"]}, set()
-    from path2_web.annotation.questions import ASKED
-    items = [x for x in f.questions[d["question"]].get("items") or () if x["role"] == ASKED] if "question" in d else []
+    from path2_web.annotation.questions import JUDGED
+    items = [x for x in f.questions[d["question"]].get("items") or () if x["role"] in JUDGED] if "question" in d else []
     chart = chart_of(d, f)
     if chart is None:
         return set(), set(), set()

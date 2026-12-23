@@ -47,7 +47,7 @@ async function putFixture(b: Backend) {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ops: fb }) })
   expect(r.status, await r.clone().text()).toBe(200)
   execFileSync('uv', ['run', 'python', join(REPO, 'path2_web_ui/e2e/factchecked.py'), 'questions.py', 'place', 'W底', '--type', 'chat',
-    '--topic', '你说的「上方有前高」', '--text', '前高按哪一段看？下跌途中的横盘里留下的那个高点，离现在的价格很近',
+    '--topic', '你说的「上方有前高」', '--text', '前高按哪一段看，下跌途中的横盘里留下的那个高点离现在的价格很近，还算不算上方有前高？',
     '--option', '按阶跃冲高时看：这几天不再买，等它回到新平台的下沿再说', '--option', '按之前的下跌横盘里看：照旧买',
     '--recommendation', 'a', '--rank', '1', '--rounds-dir', join(b.root, 'rounds')], { cwd: REPO, encoding: 'utf8' })
 }
@@ -64,6 +64,19 @@ const layout = (page: Page) => page.evaluate(() => {
   return { left: size('[data-testid="left-clip"]'), right: size('.chart-area > .sidebar'), top: size('.top-bar'),
            header: size('.chart-col > :first-child'), chart: size('.main-chart') }
 })
+/** 等左栏的清单取完(机器忙时要几秒,栏宽跟着清单变)、隔半秒量两次一样再量。 */
+async function settledLayout(page: Page) {
+  await page.waitForLoadState('networkidle')
+  let was = await layout(page)
+  await expect.poll(async () => {
+    await page.waitForTimeout(500)
+    const now = await layout(page)
+    const same = JSON.stringify(now) === JSON.stringify(was)
+    was = now
+    return same
+  }).toBe(true)
+  return was
+}
 /** 鼠标停在元素的上部正中,按着 Ctrl 滚 |n| 格(正数放大);返回滚轮事件有没有被页面拦下(没拦下的归浏览器整页缩放)。 */
 async function ctrlWheel(page: Page, sel: string, n: number) {
   const b = (await page.locator(sel).first().boundingBox())!
@@ -107,7 +120,7 @@ test.describe('左右栏里的字单独放大', () => {
     await openSymbol(page, 'AAPL')
     await page.getByTestId('finder-tab-charts').click()
     const symH = () => page.getByTestId('finder-page-charts').locator('.chip').first().evaluate(e => e.getBoundingClientRect().height)
-    const before = await layout(page), h0 = await symH()
+    const before = await settledLayout(page), h0 = await symH()
 
     // 一格一格放大,每一格布局都不动
     for (let i = 0; i < 4; i++) {
@@ -190,7 +203,7 @@ test.describe('左右栏里的字单独放大', () => {
     await page.goto('/')
     await openSymbol(page, 'AAPL')
     await page.getByTestId('annotation-tab-features').click()
-    const before = await layout(page)
+    const before = await settledLayout(page)
     const prevented = await ctrlWheel(page, SIDE, 5)
     expect(prevented.length).toBeGreaterThan(0)
     expect(prevented.every(Boolean)).toBe(true)
@@ -271,7 +284,7 @@ test.describe('左右栏里的字单独放大', () => {
     const rows = page.getByTestId('scan-side').locator('td.sym[data-symbol]')
     await expect(rows.first()).toBeVisible({ timeout: 30_000 })
     await rows.first().click()
-    const before = await layout(page)
+    const before = await settledLayout(page)
     await ctrlWheel(page, LEFT, 5)
     expect(await layout(page)).toEqual(before)
     const gap = await page.getByTestId('scan-side').evaluate(el =>

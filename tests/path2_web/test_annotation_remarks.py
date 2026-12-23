@@ -52,7 +52,7 @@ def _facts(**over) -> RA.Facts:
     """AAPL 一道贴着 2024-03-08 的读法题,他点了 a;他在 AAPL 03-04～03-12 有一条反馈 f-pc-1,在 MSFT 有 f-pc-2;
     账本里 f-pc-1 第 1 行的读法就是 a 的原文,一条条件只出自 f-pc-1,一条还出自 f-pc-2,一条读定义句。"""
     q = {"id": "q-pc-1", "pattern": P, "type": "reading", "symbol": "AAPL", "date": "2024-03-08",
-         "options": [OPT_A, OPT_B], "recommendation": "a", "topic": "t", "text": "t"}
+         "options": [OPT_A, OPT_B], "recommendation": "a", "topic": "t", "text": "t？"}
     base = dict(
         pattern=P,
         feedback={"f-pc-1": _fb("f-pc-1"), "f-pc-2": _fb("f-pc-2", symbol="MSFT", start="2023-05-01",
@@ -120,7 +120,7 @@ def test_ledger_reading_differing_from_the_option_is_written_when_recorded():
 def test_question_without_chart_skips_only_when_it_touches_nothing():
     """不带图的选择题:那一处没有股票、没有他的记录;复述选项、什么都没碰才省,碰到任何记录就写。"""
     q = {"id": "q-pc-1", "pattern": P, "type": "cap", "options": [OPT_A, OPT_B], "recommendation": "a",
-         "topic": "t", "text": "t"}
+         "topic": "t", "text": "t？"}
     f = _facts(questions={"q-pc-1": q})
     assert RA.decide(_draft(readings=None, conditions=None), f).outcome == RA.SKIP
     assert RA.decide(_draft(), f).outcome == RA.WRITE
@@ -303,7 +303,7 @@ def test_wrong_marks_are_not_question_answers_and_feed_the_revoke_list(tmp_path)
     adir.mkdir()
     cfg = {"annotation_dir": str(adir), "machine": "pc"}
     rounds = tmp_path / "rounds"
-    q = placed(rounds, P, {"type": "reading", "topic": "t", "text": "t", "options": [OPT_A, OPT_B],
+    q = placed(rounds, P, {"type": "reading", "topic": "t", "text": "t？", "options": [OPT_A, OPT_B],
                             "recommendation": "a"}, machine="pc", now=_at(9))
     store.append_batch(cfg, [_reply("r-pc-1", q["id"], "choice", option="b")], now=_at(10))
     f = _facts(questions={q["id"]: q}, answers={q["id"]: _answer(option="b", option_text=OPT_B)})
@@ -346,7 +346,7 @@ def test_facts_reads_his_marks_ledger_and_answers(tmp_path):
     adir.mkdir()
     cfg = {"annotation_dir": str(adir), "machine": "pc"}
     rounds = tmp_path / "rounds"
-    q = placed(rounds, P, {"type": "reading", "topic": "t", "text": "t", "options": [OPT_A, OPT_B],
+    q = placed(rounds, P, {"type": "reading", "topic": "t", "text": "t？", "options": [OPT_A, OPT_B],
                             "recommendation": "a", "symbol": "AAPL", "date": "2024-03-08"}, machine="pc", now=_at(9))
     ref = {"node": "step", "spans": [["2024-02-26", "2024-02-27"]]}
     fb = {"id": "f-pc-1", "symbol": "AAPL", "pattern": P, "app_id": P, "app_ver": "v1", "start": "2024-03-04",
@@ -397,7 +397,7 @@ def test_cli_check_write_list_revoke(tmp_path, capsys):
     mapping.write_text("pattern: new_step\nsession:\n  format: 2\n  by_session:\n    conditions:\n"
                        "      plateau.high: {from: [f-pc-1], why: 照他的话, at: '2026-12-14T09:00:00Z'}\n",
                        encoding="utf-8")
-    q = placed(rounds, P, {"type": "reading", "topic": "t", "text": "t", "options": [OPT_A, OPT_B],
+    q = placed(rounds, P, {"type": "reading", "topic": "t", "text": "t？", "options": [OPT_A, OPT_B],
                             "recommendation": "a", "symbol": "AAPL", "date": "2024-03-08"}, machine="pc", now=_at(9))
     ref = {"node": "step", "spans": [["2024-02-26", "2024-02-27"]]}
     fb = {"id": "f-pc-1", "symbol": "AAPL", "pattern": P, "app_id": P, "app_ver": "v1", "start": "2024-03-04",

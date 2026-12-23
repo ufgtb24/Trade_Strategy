@@ -45,7 +45,7 @@ const MAPPING = [
 ].join('\n')
 const TYPES = ['reading', 'supersession', 'granularity', 'placement', 'cap', 'collision', 'orphan', 'escalation',
                'deferral', 'chat']
-const FIRST = { topic: '你 11-17 说的「上方有前高」', text: '{asked} 的前高按哪段看？和 {compare} 那次比。',
+const FIRST = { topic: '你 11-17 说的「上方有前高」', text: '{asked} 的前高和 {compare} 那次比，按哪段看？',
                 options: ['按阶跃冲高时看：这几天不再买', '按之前的下跌横盘里看：照旧买', '两段都看'], rec: 'b' }
 const NOTE = '横盘里那段在派发'
 
@@ -107,7 +107,7 @@ test.describe('选择题(new_step + 手写 mapping)', () => {
     const placed = (out: string) => /摆好了：(q-\S+)/.exec(out)![1]
     ids = TYPES.map((type, i) => {
       const opts = optionsOf(i).flatMap(o => ['--option', o])
-      const chart = i === 0 ? ['--items', `[{chart: ${SYMBOL} ${DAY}}, {chart: AAPL 2024-05-10, role: compare}]`] : []
+      const chart = i === 0 ? ['--items', `[{chart: ${SYMBOL} ${DAY}}, {chart: AAPL 2024-05-10, role: compare}]`, '--app', '{asked}、{compare} 都买'] : []
       const topic = i === 0 ? FIRST.topic : `关于 ${type} 的那件事`
       const text = i === 0 ? FIRST.text : `${type} 该怎样？`
       return placed(checked('place', PATTERN, '--type', type, '--topic', topic, '--text', text, ...opts,
@@ -152,7 +152,7 @@ test.describe('选择题(new_step + 手写 mapping)', () => {
 
     // ── 第一道(贴着图):落到 compare、当前日竖线停在那天;点不是推荐的 a、附一句带特征名的话 → save ──
     await expect(card(page).getByTestId('question-topic')).toHaveText(FIRST.topic)
-    await expect(card(page).getByTestId('question-text')).toHaveText(`${SYMBOL} 的前高按哪段看？和 AAPL 那次比。`)
+    await expect(card(page).getByTestId('question-text')).toHaveText(`${SYMBOL} 的前高和 AAPL 那次比，按哪段看？`)
     await expect.poll(() => view(page, 'mode'), { timeout: 60_000 }).toBe('compare')
     await expect.poll(() => view(page, 'symbol')).toBe(SYMBOL)
     await expect.poll(() => page.evaluate(() => {
@@ -169,7 +169,7 @@ test.describe('选择题(new_step + 手写 mapping)', () => {
       const v = (window as any).__e2e.view
       return [v.mode, v.symbol, v.currentDay === null ? null : v.barDates[v.currentDay]]
     })
-    for (const back of [rows(page).nth(0).getByTestId('question-type'), rows(page).nth(0).getByTestId('question-chart')]) {
+    for (const back of [rows(page).nth(0).locator('.head'), rows(page).nth(0).getByTestId('question-chart')]) {
       await card(page).locator('[data-role="compare"]').getByTestId('chart-ref').click()
       await expect.poll(at, { timeout: 60_000 }).toEqual(['compare', 'AAPL', '2024-05-10'])
       await expect(card(page).getByTestId('question-note')).toHaveValue(NOTE)

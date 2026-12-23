@@ -189,11 +189,13 @@ def test_questions_todos_and_skill_attach():
                "user": {"todos": [{"id": "t-1", "what": "下一轮改", "quote": "先放着", "when": "next",
                                    "at": "2026-12-14T09:00:00Z", "feedback": ["f-pc-6"]}]}}
     qs = [{"id": "q-pc-1", "type": "buy", "symbol": "AAPL", "date": "2024-03-08", "about": "量不够"},
-          {"id": "q-pc-2", "type": "reading", "topic": "大涨转下跌怎么读", "text": "按哪段", "options": ["一", "二"]}]
+          {"id": "q-pc-2", "type": "reading", "topic": "大涨转下跌怎么读", "text": "按哪段", "options": ["一", "二"]},
+          {"id": "q-pc-3", "type": "reading", "topic": "这句还算不算", "text": "怎么办？", "options": ["一", "二"],
+           "words": [{"role": "asked", "quote": "这里大涨转下跌", "source": "对话 2026-12-01「这里大涨转下跌」", "said": "2026-12-01"}]}]
     state = _state(_fb("f-pc-5", "机构已经派发获利"), _fb("f-pc-6", "放量不够", start="2024-04-01"))
     items = {e.ref: e for e in A.entries(state, "new_step", session=session, questions=qs)}
     assert items["q-pc-1"].fids == ("w-pc-3",)
-    assert items["q-pc-2"].fids == ("w-pc-4",)
+    assert items["q-pc-2"].fids == items["q-pc-3"].fids == ("w-pc-4",)      # 题里引的原话点名的也算
     assert items["t-1"].fids == ("w-pc-1",)
     assert items["条件 plateau.no_dump"].fids == ("w-pc-3",)
     assert items["条件 plateau.big"].fids == ("w-pc-4",)

@@ -1,5 +1,5 @@
 <template>
-  <div :class="['q', { current: isCurrent(q), done: !!saved }]" :data-testid="saved ? 'answered-row' : 'question-row'" :data-question="q.id"
+  <div :lang="isLaid(q) ? 'zh-CN' : undefined" :class="['q', { current: isCurrent(q), done: !!saved }]" :data-testid="saved ? 'answered-row' : 'question-row'" :data-question="q.id"
        :data-symbol="chart?.symbol" :data-date="chart?.date">
     <div class="head" :title="tipText(headTip(q))" @click="onHead(q)">
       <QuestionId :id="q.id" data-testid="question-id" />
@@ -10,7 +10,7 @@
         <span class="num">{{ chart.date }}</span>
       </template>
       <PatternNames :patterns="[q.pattern]" />
-      <span class="key" data-testid="question-type" :title="tipText(TYPE_TIP[q.type])">{{ q.type }}</span>
+      <span v-if="!(isLaid(q) && isCurrent(q))" class="key" data-testid="question-type" :title="tipText(TYPE_TIP[q.type])">{{ q.type }}</span>
       <span v-if="outdatedMark" class="key need" data-testid="question-outdated" :title="tipText(allOutdated ? OUTDATED_ALL_TIP : OUTDATED_TIP)">{{ outdatedMark }}</span>
       <span v-if="'topic' in q && !isCurrent(q)" class="ann-biz clip" data-testid="question-head-topic">{{ q.topic }}</span>
       <span v-if="saved && !isCurrent(q)" :class="['picked', 'clip', { key: !optionSaid }]" data-testid="question-head-answer"
@@ -19,12 +19,24 @@
 
     <div v-if="isCurrent(q)" class="card" data-testid="question-card">
       <template v-if="isChoice(q)">
-        <div class="kv">
+        <div v-if="isLaid(q)" class="laid">
+          <span class="key" :title="tipText(KIND_TIP)">kind</span>
+          <span class="key" data-testid="question-kind">{{ kindText(q) }}</span>
+        </div>
+        <div :class="isLaid(q) ? 'laid' : 'kv'">
           <span class="key" :title="tipText(TOPIC_TIP)">topic</span>
           <ChartRefText class="ann-biz say" data-testid="question-topic" :text="q.topic" :pattern="q.pattern" :context="wordsOf(q)" :stale="stale" />
         </div>
-        <ChartRefText class="ann-biz say" data-testid="question-text" :text="questionText(q, items)" :pattern="q.pattern" :context="wordsOf(q)" :stale="stale" />
-        <div v-if="items.length" class="items" data-testid="question-items">
+        <QuestionFacts v-if="isLaid(q)" :question="q" :items="items" :context="wordsOf(q)" :stale="stale" :answered="!!saved" :all-outdated="allOutdated" />
+        <div v-if="isLaid(q) && q.app" class="laid ruled">
+          <span class="key" :title="tipText(APP_TIP)">app</span>
+          <ChartRefText class="ann-biz say" data-testid="question-app" :text="filledText(q.app, items)" :pattern="q.pattern" :context="wordsOf(q)" />
+        </div>
+        <div :class="isLaid(q) ? 'laid ruled' : 'kv'">
+          <span v-if="isLaid(q)" class="key" :title="tipText(ASK_TIP)">ask</span>
+          <ChartRefText class="ann-biz say" data-testid="question-text" :text="filledText(q.text, items)" :pattern="q.pattern" :context="wordsOf(q)" :stale="isLaid(q) ? [] : stale" />
+        </div>
+        <div v-if="!isLaid(q) && items.length" class="items" data-testid="question-items">
           <QuestionItem v-for="x in items" :key="`${x.role}/${x.ref}/${x.symbol}/${x.start}`" :item="x" :pattern="q.pattern" :answered="!!saved" :all-outdated="allOutdated" />
         </div>
         <div class="opts">
@@ -199,14 +211,15 @@
  * 左栏 questions 页里的一道题(components/QuestionList.vue 用它画还摆着的题和答过的题;状态在 stores/questions.ts,纯函数在
  * annotate/questions.ts)。
  * - 行头:题号(点一下复制,components/QuestionId.vue)、股票、题问的那天(不带图的没有这两样)、pattern、题型,选择题再跟一句
- *   关于哪件事(题开着时这句只在答题那一格里显示整句,行头不重复);答过的题另跟他答的(选项原文或答法);
- * - 题引的每只股票、每条标注一条一条列(components/QuestionItem.vue),排在题干后面;题干里写着哪几只;早先摆的题没分条,股票和原话在
- *   题干里。他后来改过、删过引的标注的:那一条划掉(没分条的只列过时的那几条,题干里指到它们的日期也划掉),行头标 outdated
+ *   关于哪件事(题开着时这句、分了格的连题型,只在答题那一格里写,行头不重复);答过的题另跟他答的(选项原文或答法);
+ * - 选择题的题面分格(用户 2026-12-22 定),自上而下:哪类题(kind,照题面自动写)、关于哪件事(topic)、几条事实(components/
+ *   QuestionFacts.vue:他说的、标的,两边之间隔一行 VS)、app 现在怎样(app)、最后那一句问话(ask)、选项;早先摆的是一整段题干。
+ *   他后来改过、删过引的标注的:那一条划掉(没分条的只列过时的那几条,题干里指到它们的日期也划掉),行头标 outdated
  *   (问到不止一条的带过时几条;答过的题不标);贴着的图过时了、还有别的有效的,点开落到第一条有效的;
  * - 点行头:贴着图的落到那张图(compare、当前日竖线停在那天),行下面摆开答题的那一格。
  *   · 该不该买:题干、题问的毛病(about)、答法(yes / no,带了 about 再加 other;推荐的排第一、标 rec,没标过的买点
  *     不标)、drop / later;no、other 再点 point(这一天)/ family(这一族),缺省都不点;
- *   · 选择题:关于哪件事(topic)、题干、两三个选项(会话写的白话,推荐的排第一、标 rec)、drop / later;不看图,
+ *   · 选择题:分格的题面、两三个选项(会话写的白话,推荐的排第一、标 rec)、drop / later;不看图,
  *     落不了图也答得了;
  *   · 起草题:关于哪件事、每一处改哪个定义(pattern / feature 加名字,要新建的特征是 new_feature)、定义里不动的字(kept)
  *     和每条改动按先后排(annotate/questions.ts 的 draftRows):旧句(old)、新句(new,左边一道黑线,会话加的字加底线)、出处
@@ -226,8 +239,8 @@
 import { computed, toRef } from 'vue'
 import { counted, mentions } from '../annotate/mentions'
 import {
-  DAY_CHOICES, DRAFT_CHOICES, addedSegs, choiceOrder, draftRows, isChoice, isDay, isDraft, itemText, itemsOf, landingOf, optionOrder,
-  optionText, questionText, shownRecommendation, type AnswerProblem, type DayLine, type DraftPart, type Question,
+  DAY_CHOICES, DRAFT_CHOICES, addedSegs, choiceOrder, draftRows, filledText, isChoice, isDay, isDraft, isJudged, isLaid, itemText, itemsOf, kindText, landingOf, optionOrder,
+  optionText, shownRecommendation, type AnswerProblem, type DayLine, type DraftPart, type Question,
   type QuestionChoice, type SavedAnswer,
 } from '../annotate/questions'
 import { useAnnotationStore } from '../stores/annotation'
@@ -238,6 +251,7 @@ import { useViewStore } from '../stores/view'
 import ChartRefText from './ChartRefText.vue'
 import { landTip } from './landTip'
 import PatternNames from './PatternNames.vue'
+import QuestionFacts from './QuestionFacts.vue'
 import QuestionId from './QuestionId.vue'
 import QuestionItem from './QuestionItem.vue'
 import RemarkItem from './RemarkItem.vue'
@@ -301,19 +315,22 @@ const OUTDATED_TIP = bi('outdated: after this question was put here you changed 
                         + 'out below, and your answer is used only for the rest. 1/2: it asks about 2, 1 of them is outdated',
                         'outdated：这道题摆出来以后，你改过它问的 feedback 或 sample；改过的在下面划掉了，你的回答只用在其余的上。1/2：问到 2 条，'
                         + '1 条过时')
-const OUTDATED_ALL_TIP = bi('outdated: after this question was put here you changed every feedback or sample it asks about. You do not have to '
-                            + 'answer; if you do, annotation-round uses your answer unless it disagrees with what you say now',
-                            'outdated：这道题摆出来以后，它问的 feedback 或 sample 你全改过了。可以不答；答了的话，回答照用，和你改后的对不上时'
-                            + '以改后的为准')
+const OUTDATED_ALL_TIP = bi('outdated: after this question was put here you changed every feedback or sample it asks about (or all of one side of '
+                            + 'VS). You do not have to answer; if you do, annotation-round uses your answer unless it disagrees with what you say now',
+                            'outdated：这道题摆出来以后，它问的 feedback 或 sample 你全改过了（或 VS 的一边全改过了）。可以不答；答了的话，回答照用，'
+                            + '和你改后的对不上时以改后的为准')
+const KIND_TIP = bi('kind: what sort of question this is', 'kind：这是哪类题')
+const APP_TIP = bi('app: what the app did here when this question was put here', 'app：摆这道题时，app 在这几处怎样')
+const ASK_TIP = bi('ask: what you are asked to decide', 'ask：要你定的事')
 /** 题引的标注里他后来改过的(没有为 null),与卡片上摆的几条。 */
 const seen = computed(() => qs.outdatedOf(q.value))
 const items = computed(() => itemsOf(q.value, seen.value))
-/** 要他判的几条全过时了。 */
-const allOutdated = computed(() => !!seen.value && seen.value.items.every(x => x.role !== 'asked' || x.outdated))
+/** 问的事不在了:分了格的由后端判(gone),别的题看问到的几条是不是全过时了。 */
+const allOutdated = computed(() => !!seen.value && (isLaid(q.value) ? seen.value.gone : seen.value.items.every(x => x.outdated)))
 const stale = computed(() => seen.value?.items.filter(x => x.outdated) ?? [])
-/** 行头标的过时:要他判的里过时几条,不止一条时写「1/2」;没有、答过的题为 null。 */
+/** 行头标的过时:他的回答管得到的几条里过时几条,不止一条时写「1/2」;没有、答过的题为 null。 */
 const outdatedMark = computed(() => {
-  const asked = seen.value?.items.filter(x => x.role === 'asked') ?? []
+  const asked = seen.value?.items.filter(isJudged) ?? []
   const old = asked.filter(x => x.outdated).length
   return props.saved || !old ? null : asked.length > 1 ? `outdated ${old}/${asked.length}` : 'outdated'
 })
@@ -413,8 +430,9 @@ const changed = computed(() => {
   return x && x.question.pattern === q.value.pattern && x.question.id === q.value.id ? x : null
 })
 /** 一道题的字连起来:题面里省了年份的日期照它补(annotate/chartRefs.ts)。 */
-const wordsOf = (q: Question): string => [...['topic', 'text', 'about'].map(k => (q as unknown as Record<string, unknown>)[k] ?? ''),
-                                          ...('items' in q ? q.items ?? [] : []).map(itemText)].join('\n')
+const wordsOf = (q: Question): string => [...['topic', 'app', 'text', 'about'].map(k => (q as unknown as Record<string, unknown>)[k] ?? ''),
+                                          ...('items' in q ? q.items ?? [] : []).map(itemText),
+                                          ...('words' in q ? q.words ?? [] : []).map(x => x.quote ?? x.text ?? '')].join('\n')
 /** 点开落到的那张图(不带图的为 null)。 */
 const chart = computed(() => landingOf(q.value, seen.value))
 /** 回到开着的那道题自己的图(点题面里的股票日期会换图):题不收起,已填的不变。 */
@@ -453,6 +471,10 @@ const refs = computed<string[]>(() => {
 .card { display: flex; flex-direction: column; gap: 4px; padding: 4px 8px 8px; }
 .row { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
 .kv { display: flex; align-items: baseline; gap: 6px; }
+/* 选择题的一格:左一列标签,同 QuestionFacts.vue 的列宽 */
+.laid { display: grid; grid-template-columns: 78px minmax(0, 1fr); gap: 6px; align-items: baseline; justify-items: start; }
+.laid .say { max-width: 30em; }   /* 左边多一列标签,字窄些 */
+.ruled { padding-top: 5px; border-top: 1px solid var(--line); }
 .gap { width: 10px; }
 /* 开着的题行头的股票、日期:和题面里能点的股票日期一个样子(白底带边) */
 .back { padding: 0 4px; border: 1px solid var(--line-strong); border-radius: 3px; background: #fff; font: inherit; color: var(--ink); cursor: pointer; }

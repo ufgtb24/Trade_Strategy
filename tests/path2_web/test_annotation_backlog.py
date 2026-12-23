@@ -195,9 +195,10 @@ def test_changing_the_place_of_an_unanswered_question_is_stopped(env, qtype):
 def _items_q(env, *rows, **extra) -> dict:
     """一道分了条的题(照现在的标注备齐)的字段。"""
     from path2_web.annotation import question_refs as QR
-    items = QR.build(list(rows), P, store.record_history(env.cfg))
+    items, words = QR.build(list(rows), P, store.record_history(env.cfg))
     text = "{asked} 和 {compare} 差在哪?" if any(x["role"] == "compare" for x in items) else "{asked} 差在哪?"
-    return _reading_q(items=items, symbol=items[0]["symbol"], date=items[0]["start"], text=text, **extra)
+    return _reading_q(items=items, symbol=items[0]["symbol"], date=items[0]["start"], text=text, app="{asked} 在买",
+                      **({"words": words} if words else {}), **extra)
 
 
 def _edit(env, oid: str, *, now=None, **changes) -> None:
@@ -259,6 +260,21 @@ def test_a_question_whose_items_all_changed_is_closed_at_freeze(env):
     _cond("f-pc-2", where="bo.w2")
     out = _check(env, R)
     assert _has(out.problems, b["id"], "f-pc-2", "这一轮不改") and out.numbers["unanswered"] == 0
+
+
+def test_both_sides_of_a_contradiction_are_what_the_question_is_about(env):
+    """他两处说法对不上的题:两边的反馈都算有去处、都不许这一轮改;一边他全改掉了,定格时结束,记的是题问到的两边。"""
+    _setup(env)
+    _save(env, _fb("f-pc-1", "AAA", DAY, note="已经派发"), _fb("f-pc-2", "AAA", D[21], note="还不算派发"))
+    q = _place(env, now=dt.datetime.now(UTC), **_items_q(env, {"ref": "f-pc-1"}, {"ref": "f-pc-2", "role": "against"}))
+    R, _msg = _freeze(env, "2026-12-14-1")
+    assert not _has(_check(env, R).problems, "orphan")
+    _cond("f-pc-2")
+    assert _has(_check(env, R).problems, q["id"], "f-pc-2", "这一轮不改")
+    _done(R)
+    _edit(env, "f-pc-2", note="平台超涨")
+    R2, _msg = _freeze(env, "2026-12-14-2")
+    assert [(x["id"], e["kind"], e["refs"]) for x, e in Q.read(_rounds(env), P).ended] == [(q["id"], "outdated", ["f-pc-1", "f-pc-2"])]
 
 
 def test_collision_question_may_quote_the_sample_as_an_example(env):
