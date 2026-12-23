@@ -417,7 +417,7 @@ def test_cli_said_ask_only_keeps_it_until_he_answers(tmp_path, repo, capsys, mon
 
 
 def test_cli_said_in_the_window_itself_and_stopping_it(tmp_path, repo, capsys, monkeypatch):
-    """在维修窗口里记的直接归它、不开窗;撤掉、放下的那件在活着的窗口手上时,打印叫它停手的话(窗口自己撤的不用);
+    """在维修窗口里记的直接归它、不开窗;撤掉、放下的那件在活着的窗口手上时,打印叫它停手的话(窗口自己撤的,提醒它退掉提交);
     拆成票、调度窗口正在做的,请他去那边停。"""
     cli, rounds = _cli(), tb.rounds_dir_of(repo)
     base = ["--rounds-dir", str(rounds), "--repo", str(repo)]
@@ -432,7 +432,11 @@ def test_cli_said_in_the_window_itself_and_stopping_it(tmp_path, repo, capsys, m
     assert cli.main(["said", *base, "--round", "r", "--step", "s", "--quote", "顺手也改了"]) == 0
     out = capsys.readouterr().out
     assert "归这个窗口了" in out and tb.get(rounds, out.split("记下：")[1].split()[0])["window"]["session"] == "s-fix"
-    assert cli.main(["update", *base, first["id"], "--aside"]) == 0 and "停手" not in capsys.readouterr().out
+    assert cli.main(["update", *base, first["id"], "--aside", "--note", "单独谈", "--context", "三种改法"]) == 0
+    out = capsys.readouterr().out
+    assert "它在你手上：停手。已经提交的，每个提交逐个 `git revert`" in out and "SendMessage" not in out
+    e = tb.get(rounds, first["id"])
+    assert e["context"].endswith("三种改法") and fix_window.aside_why(e) == "单独谈"          # 写在一条命令里,查到的也存下了
     monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "s-1")
     for more in (["--aside"], ["--status", "unfounded", "--note", "说错了"]):
         assert cli.main(["update", *base, second["id"], *more]) == 0

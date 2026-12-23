@@ -61,7 +61,8 @@ _TOOL_PATHS = ("path2_web_ui/src", "path2_web", _ROUND)
 _ABOUT_TOOL = re.compile(r"❓|要不要记|要记吗|要修吗|要加吗|工具的毛病|我就(修|改|一起改|删)")
 ASK = "这是工具的毛病。**要修吗？** 你回了我才修；大约 10 分钟能给你看图，你点了头再换上。"       # 10 分钟待验证
 _RECORDED = re.compile("📝|" + re.escape("你回了我才修"))          # 已经记进清单的那几行(noted_line、ASK)
-_AGENT_NAME = re.compile(rb'"type": ?"agent-name", ?"agentName": ?("(?:[^"\\]|\\.)*")')
+# 他(或弹窗时)起的名字,和自动起的标题;两样都有时窗口上显示前一种
+_NAMES = [re.compile(rb'"type": ?"%s", ?"%s": ?("(?:[^"\\]|\\.)*")' % k) for k in ((b"agent-name", b"agentName"), (b"ai-title", b"aiTitle"))]
 NAME_TAIL = 4 << 20                       # 找名字先读对话记录末尾多少字节
 _TICKET_FIELD = re.compile(r"^(Status|Progress):\s*(\S+)", re.M)     # 票开头的两行(docs/agents/implementation-tickets.md)
 
@@ -71,19 +72,24 @@ _TICKET_FIELD = re.compile(r"^(Status|Progress):\s*(\S+)", re.M)     # 票开头
 def registered(main: Optional[Path], running: Optional[dict] = None) -> frozenset[str]:
     """登记过的维修窗口(对话编号),新毛病只交给它们;没有这份名单时一个都没有。running(agents 的结果)给了,他同意当的那种只认登记时的
     那个进程(模块说明)。"""
+    return frozenset(s for s, v in _known(main).items() if running is None or "pid" not in v
+                     or any(r.get("pid") == v["pid"] for r in running.get(s, ())))
+
+
+def _known(main: Optional[Path]) -> dict[str, dict]:
+    """登记名单;没有、读不出、不是这个样子的当空的(下次登记就重写):坏了的话,一条也交不出去比多弹一个窗口更糟。"""
     try:
         known = json.loads((main / ".git" / WINDOWS).read_text(encoding="utf-8")) if main else {}
     except (OSError, ValueError):
-        return frozenset()
-    return frozenset(s for s, v in known.items() if running is None or "pid" not in v
-                     or any(r.get("pid") == v["pid"] for r in running.get(s, ())))
+        return {}
+    return {s: v for s, v in known.items() if isinstance(v, dict)} if isinstance(known, dict) else {}
 
 
 def register(main: Path, session: str, why: str, pid: Optional[int] = None) -> None:
     """登记一个维修窗口;pid 是他同意当的那个对话现在的进程号,弹出来的不给。先登记再弹:弹出来的几秒内就会跑 here。"""
     f = main / ".git" / WINDOWS
     f.parent.mkdir(exist_ok=True)
-    known = json.loads(f.read_text(encoding="utf-8")) if f.exists() else {}
+    known = _known(main)
     known[session] = {"why": why, "at": tb._iso(dt.datetime.now(dt.timezone.utc)), **({"pid": pid} if pid else {})}
     new = f.with_suffix(".tmp")
     new.write_text(json.dumps(known, ensure_ascii=False, indent=1), encoding="utf-8")
@@ -115,14 +121,15 @@ def name_of(session: Optional[str], running: Optional[dict] = None) -> str:
 
 
 def _last_name(transcript: Optional[Path]) -> Optional[str]:
-    """对话记录里最后一条 agent-name。它隔一阵就重写一次,先只读末尾一段:记录能有几十 MB,页头每次刷新都要问。"""
+    """对话记录里最后一次写的名字(_NAMES)。隔一阵就重写一次,先只读末尾一段:记录能有几十 MB,页头每次刷新都要问。"""
     if not transcript:
         return None
     with transcript.open("rb") as f:
         size = f.seek(0, 2)
         for start in dict.fromkeys((max(0, size - NAME_TAIL), 0)):
             f.seek(start)
-            if found := _AGENT_NAME.findall(f.read()):
+            text = f.read()
+            if found := next((x for kind in _NAMES if (x := kind.findall(text))), None):
                 return json.loads(found[-1])
     return None
 
@@ -167,6 +174,10 @@ class Board:
         """这一件归的那个对话叫什么(name_of);在别的机器上的查不到,是 NAME。"""
         w = e.get("window") or {}
         return name_of(w["session"], self.live) if w.get("machine") == self.machine else NAME
+
+    def in_talk(self, e: dict) -> bool:
+        """在一个没登记的对话手上、那边停着(没标在等他看、等他定):他不回那边,就没有人动它。"""
+        return self.state(e) == WAITING and owner(e) not in self.windows and not waits(e)
 
     def boxed(self, session: str) -> bool:
         """这个对话正弹着选择框:发过去的话要等他点完才读得到。"""
@@ -349,7 +360,7 @@ def _state_words(b: Board, e: dict) -> str:
                 tb.OK: "（他点过头了，审过、测试过了、又没有开着的轮就换上）"}[w]
     if s == WAITING and b.boxed(owner(e)):
         return f"（「{b.where(e)}」窗口正弹着一个框等他，他点完才接着做这件）"
-    if s == WAITING and owner(e) not in b.windows:
+    if b.in_talk(e):
         return f"（在「{b.where(e)}」对话里，等他回话）"
     if s in (WORKING, WAITING):
         return "（正在改）"
@@ -462,7 +473,9 @@ def _aside_lines(b: Board) -> list[str]:
 def standing_line(b: Board) -> Optional[str]:
     """开轮那条消息里报的一句现状;都修好了为 None。"""
     doing = [e for e in b.left if e["source"] == tb.SAID and "aside" not in e and e not in b.halted]
-    parts = [("在改", [e for e in doing if waits(e) not in (tb.LOOK, tb.ANSWER)]),
+    idle = {b.where(e): e for e in doing if b.in_talk(e)}
+    parts = [("在改", [e for e in doing if waits(e) not in (tb.LOOK, tb.ANSWER) and not b.in_talk(e)]),
+             *((f"停在「{name}」对话里，等你回话", [e for e in doing if b.in_talk(e) and b.where(e) == name]) for name in idle),
              ("等你看图", [e for e in doing if waits(e) == tb.LOOK]), ("等你定", [e for e in doing if waits(e) == tb.ANSWER])]
     n = sum(len(es) for _, es in parts) + len(unanswered(b)) + len(b.halted)
     if not n:

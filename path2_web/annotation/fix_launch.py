@@ -41,6 +41,7 @@ WAIT = 10.0                   # 弹窗之后等对话登记多少秒(正常不�
 STILL, PATIENCE = 2.0, 20.0   # 弹窗之前等他的手停下几秒、最多等几秒(待验证)
 TITLE = "标注工具"                             # 桌面提醒的标题;在哪个窗口写在正文里
 BIN_ENV = "ANNOTATION_FIX_BIN"                # 设了就只用这个目录里的 ghostty、notify-send:测试的总闸(tests/conftest.py)
+MINE = "归这个窗口了"
 HERE = "uv run python .claude/skills/annotation-fix/scripts/window.py here"
 
 
@@ -68,7 +69,7 @@ def deliver(rounds: Path, main: Path, machine: str, ids: Iterable[str] = (), *, 
 def _deliver(rounds: Path, main: Path, machine: str, ids: Iterable[str], read_through: bool, dry_run: bool) -> Sent:
     if Path(rounds).resolve() != tb.rounds_dir_of(main).resolve():
         return Sent(["（试跑：不交给维修窗口）"] if ids else [])
-    with _one_at_a_time():
+    with one_at_a_time():
         running = F.agents()
         if running is None:
             return Sent(manual="没查到维修窗口开没开着，怕弹出第二个。你接着标，我过会儿再交一次。")
@@ -100,7 +101,7 @@ def dispatch(rounds: Path, main: Path, machine: str, ids: list[str], folder: str
     """大件拆好的票交给调度窗口(模块说明):ids 从此看 folder 里的票,没有活着的调度窗口就弹一个。"""
     if Path(rounds).resolve() != tb.rounds_dir_of(main).resolve():
         return Sent(["（试跑：不弹调度窗口）"])
-    with _one_at_a_time():
+    with one_at_a_time():
         tb.put(rounds, ids, tickets={"dir": folder, "machine": machine}, window=None, aside=None)
         doing = F.dispatching(main, F.agents())
         if doing is None:
@@ -144,7 +145,7 @@ def _hand_over(b: F.Board, alive: str, todo: list[dict], main: Path, rounds: Pat
         return Sent([f"维修窗口开着（{alive}）：不弹窗，转给它"])
     own(rounds, todo, alive, b.machine)
     if alive == os.environ.get("CLAUDE_CODE_SESSION_ID"):
-        return Sent(["归这个窗口了"])
+        return Sent([MINE], to=F.name_of(alive, b.live))
     parts = []
     if F.stale_rules(F.transcript_of(alive), lambda: main, "annotation-fix"):
         parts.append("你手上的说明旧了：先重读 .claude/skills/annotation-fix/SKILL.md，往后照它做。")
@@ -176,8 +177,8 @@ def _open(b: F.Board, todo: list[dict], main: Path, rounds: Path, read_through: 
 # ---------------------------------------------------------------- 弹窗
 
 @contextmanager
-def _one_at_a_time():
-    """查有没有开着的、弹、记下归谁,一次只许一个(模块说明)。"""
+def one_at_a_time():
+    """查有没有开着的、弹、登记、记下归谁,一次只许一个(模块说明)。"""
     with open(Path(tempfile.gettempdir()) / f"annotation-fix-{os.getuid()}.lock", "w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         yield

@@ -1078,6 +1078,57 @@ def test_one_can_be_taken_away_to_talk_about(window, repo, home, monkeypatch, ca
     assert a["id"] in {e["id"] for e in _board(repo).loose}
 
 
+def test_the_one_taken_away_is_not_merged_here(window, repo, home, monkeypatch, capsys):
+    """拿去单独谈的那件,这边分支上还留着它的提交:给他看、记点头、合都不行,退掉才行。"""
+    a, b, _ = window.three
+    talk = "55555555-aaaa-bbbb-cccc-000000000005"
+    _fix(repo, window.copy, "fix-1", a)
+    (of_a,) = tb.live_fix_commits(repo, ["fix-1", "^work"])
+    _fix(repo, window.copy, "fix-1", b, path="path2_web_ui/src/b.ts")
+    _alive(home, (ME, "idle"), (talk, "idle", "谈那一件"))
+    tb.put_aside(tb.rounds_dir_of(repo), a["id"], "单独谈")
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", talk)
+    assert window.main(["here", a["id"]]) == 0
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", ME)
+    _ran(home, window.copy)
+    capsys.readouterr()
+    for x in ("show", "ok", "merge"):
+        assert window.main([x, "fix-1"]) == 1 and "归别的对话的，提交却在这个分支上：拨不到 1-31（「谈那一件」）" in capsys.readouterr().out, x
+    _git(window.copy, "revert", "--no-edit", of_a)
+    _ran(home, window.copy)
+    assert [window.main([x, "fix-1", *(["--reviewed", "没有"] if x == "merge" else [])]) for x in ("show", "ok", "merge")] == [0, 0, 0]
+    assert _now(repo, a)["status"] == tb.RECORDED and _now(repo, b)["status"] == tb.FIXED
+
+
+def test_here_in_an_ordinary_talk_says_what_is_true(window, repo, home, monkeypatch, capsys):
+    """没登记的对话:认到了才说在这里改;没认到的说清在谁手上、怎么拿过来;手上有件时再跑,不当成他在问用法。开轮那句、open 都说得出它停在哪。"""
+    a, talk = window.three[0], "55555555-aaaa-bbbb-cccc-000000000005"
+    _alive(home, (ME, "busy", "修改修改工具"), (talk, "busy", "随便聊聊"))
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", talk)
+    capsys.readouterr()
+    assert window.main(["here", a["id"]]) == 0
+    out = capsys.readouterr().out
+    assert "没认到，不要改：拨不到 1-31（「修改修改工具」）" in out and "这件在这里改" not in out and "问用法" not in out
+    mine = _said(repo, "这里在改的")
+    assert window.main(["here", mine["id"]]) == 0 and "告诉他：「这件在这里改" in capsys.readouterr().out
+    assert window.main(["here"]) == 0
+    out = capsys.readouterr().out
+    assert "只做他在这里点名的" in out and "问用法" not in out and "这件在这里改" not in out
+    _alive(home, (ME, "busy", "修改修改工具"), (talk, "idle", "随便聊聊"))
+    assert "停在「随便聊聊」对话里，等你回话：「这里在改的」。" in F.standing_line(_board(repo))
+    assert window.main(["open", mine["id"]]) == 0 and "还在「随便聊聊」对话手上" in capsys.readouterr().out and _owner_of(repo, mine) == talk
+
+
+@pytest.mark.parametrize("text", ["{", "[1]", '{"x": 1}'])
+def test_a_broken_list_of_windows_does_not_block(cli, repo, home, text):
+    """登记名单坏了:当空的,交得出去,顺手重写。"""
+    f = repo / ".git" / F.WINDOWS
+    f.parent.mkdir()
+    f.write_text(text, encoding="utf-8")
+    e = _said(repo, "一处")
+    assert cli.main(["open", e["id"]]) == 0 and F.registered(repo) == {_owner_of(repo, e)}
+
+
 @pytest.mark.parametrize("taken_out", [False, True])
 def test_an_ordinary_talk_keeps_its_one(window, repo, home, monkeypatch, capsys, taken_out):
     """普通对话(或拿去单独谈的那个)手上有一件,停下来等他回话。标注对话这时又记一件:新的交给维修窗口,那一件不动;关了才算断,
@@ -1115,10 +1166,19 @@ def test_he_agrees_to_make_it_the_window(window, repo, home, monkeypatch, capsys
     capsys.readouterr()
     assert window.main(["here"]) == 0 and _owner_of(repo, e) is None
     out = capsys.readouterr().out
-    assert "他在问用法的，只答。要修的，请他去「改过名的」窗口说。" in out and "从现在起是维修窗口" not in out
+    assert "他在问用法的，只答；他想从头看一遍" in out and "请他去「改过名的」窗口说" in out and "从现在起是维修窗口" not in out
     assert window.main(["here", "--agreed", "就在这里收吧"]) == 1 and talk not in F.registered(repo)
     assert "已经有一个维修窗口开着（「改过名的」）" in capsys.readouterr().out
     _alive(home, (talk, "busy", "随便聊聊"))
+    marking = "66666666-aaaa-bbbb-cccc-000000000006"                                          # 标注对话只记毛病,当不了;没查到自己的也不登记
+    _transcript(home, marking, _skill("a", None, "正文", name="annotation-round"))
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", marking)
+    assert window.main(["here", "--agreed", "就在这里收吧"]) == 1 and "只记毛病、不改工具" in capsys.readouterr().out
+    _transcript(home, "没开着的")
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "没开着的")
+    assert window.main(["here", "--agreed", "就在这里收吧"]) == 1 and F.registered(repo) == {ME}
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", talk)
+    capsys.readouterr()
     assert window.main(["here", "--agreed", "就在这里收吧"]) == 0 and _owner_of(repo, e) == talk
     assert "**这个对话（「随便聊聊」）从现在起是维修窗口**" in capsys.readouterr().out
     assert talk in F.registered(repo) and talk in _board(repo).windows
@@ -1152,6 +1212,10 @@ def test_he_is_told_the_real_name_and_that_a_box_is_open(cli, repo, home, monkey
     _transcript(home, OLD, {"type": "agent-name", "agentName": "旧名", "sessionId": OLD}, {"type": "agent-name", "agentName": "带\"引号的", "sessionId": OLD},
                 {"type": "x", "pad": "长" * 100})
     assert F.name_of(OLD, {}) == '带"引号的' and F.name_of("没有记录的", {}) == F.NAME
+    auto = {"type": "ai-title", "aiTitle": "自动起的标题"}                                     # 没改过名的,窗口上显示自动起的标题
+    _transcript(home, "auto", auto)
+    _transcript(home, "both", {"type": "agent-name", "agentName": "他起的"}, auto)
+    assert F.name_of("auto", {}) == "自动起的标题" and F.name_of("both", {}) == "他起的"
     monkeypatch.setattr(F, "NAME_TAIL", 50)                                                   # 末尾那一段里没有,再从头找
     assert F.name_of(OLD, {}) == '带"引号的'
 

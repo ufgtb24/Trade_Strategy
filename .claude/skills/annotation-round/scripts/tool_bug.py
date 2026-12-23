@@ -89,6 +89,9 @@ def run(a, tb, rounds: Path, repo, machine: str) -> int:
         return _said(a, tb, rounds, repo, machine)
     if a.cmd == "update":
         if a.aside:
+            if a.status or a.held_done or a.summary or a.category or a.context:          # 同一条命令里给的别的也存
+                tb.update(rounds, a.id, machine=machine, status=a.status, note=a.note if a.status else None, summary=a.summary,
+                          category=a.category, held_done="弄好了" if a.held_done else None, context=a.context)
             e = tb.put_aside(rounds, a.id, a.note)
             print(f"先不修了：{e['id']}。他应了再交：{_open_cmd()} {e['id']}")
             return _stop(e, "他说先不修", tb, rounds, repo, machine)
@@ -118,7 +121,7 @@ def _said(a, tb, rounds: Path, repo, machine: str) -> int:
     from path2_web.annotation import fix_launch as L
     from path2_web.annotation import fix_window as F
     me = os.environ.get("CLAUDE_CODE_SESSION_ID")
-    window = me in F.registered(repo())
+    window = me in F.registered(repo()) and me in F.registered(repo(), F.agents())           # 登记过的才去查它是不是关了又开的
     mine = window or bool(me) and not F.is_marking(me)
     e = tb.record_said(rounds, rnd=a.round, step=a.step, quotes=a.quote, machine=machine, cost=a.cost, category=a.category,
                        summary=a.summary, context=a.context, held=a.held, aside=a.ask, session=a.session or me)
@@ -144,6 +147,8 @@ def _stop(e: dict, why: str, tb, rounds: Path, repo, machine: str) -> int:
     session = F.owner(e)
     if session in b.live and session != os.environ.get("CLAUDE_CODE_SESSION_ID"):
         print("\n".join(L.message(b, session, f"这件停手：{e['id']} {F.what(e)}（{why}）。已经提交的，每个提交逐个 `git revert`；别的照常改。")))
+    elif session and session == os.environ.get("CLAUDE_CODE_SESSION_ID"):
+        print("它在你手上：停手。已经提交的，每个提交逐个 `git revert`，不然那一批合不进")
     if "tickets" in e and e["tickets"]["dir"] in (F.dispatching(repo()) or ""):
         print(f"它拆成票，「{F.BIG}」窗口还在做。告诉他：请到那边说「暂停」，不然它会接着做")
     return 0
@@ -158,7 +163,7 @@ def _list(a, tb, rounds: Path, repo, machine: str) -> int:
         from path2_web.annotation import fix_window as F
         session = os.environ.get("CLAUDE_CODE_SESSION_ID")
         b = F.look(rounds, repo, machine)
-        for line in F.list_lines(b, in_window=session in F.registered(repo())):
+        for line in F.list_lines(b, in_window=session in b.windows):
             print(line)
         if F.stale_rules(F.transcript_of(session), repo):
             print("你手上的 annotation-round 是旧的：先用 Skill 工具重新调一次，再答他")

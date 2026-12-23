@@ -213,6 +213,12 @@ def _open(a, main: Path, rounds: Path, machine: str) -> int:
     if big:
         print(f"拆成票的大件不归维修窗口，没交：{''.join(map(F.named, big))}。停着的，他说接着做就跑 {F.DISPATCH} {' '.join(e['id'] for e in big)}")
     small = [i for i in a.id if i not in {e["id"] for e in big}]
+    held = {i: (F.what(e), b.where(e)) for b in [F.look(rounds, lambda: main, machine)] for i in small if b.in_talk(e := tb.get(rounds, i))}
+    for i, (what, name) in held.items():
+        print(f"没交，还在「{name}」对话手上，那边停着等他回话：{what}。请他去那边回；他要改由维修窗口做，先跑 {F.BUG} update {i} --aside，再跑这条")
+    small = [i for i in small if i not in held]
+    if held and not small:
+        return 0
     sent = L.deliver(rounds, main, machine, small, read_through=not a.id, dry_run=a.dry_run)
     if sent.manual:
         print(f"没交过去。把这句告诉他：{sent.manual}")
@@ -220,7 +226,7 @@ def _open(a, main: Path, rounds: Path, machine: str) -> int:
     if not sent.lines and not small:
         return 0
     print("\n".join(sent.lines or ["不用交：这几条已经修好，或者已经在改了"]))
-    if sent.lines and not a.dry_run:
+    if sent.lines and not a.dry_run and sent.lines[0] != L.MINE:
         print(f"是他刚应了的，跟他说一句：{'新开了' if sent.new else '交给'}「{sent.to}」窗口{'，交给它' if sent.new else ''}了，"
               + ("它正弹着一个框等你，点完马上开始" if sent.boxed else "改好了弹桌面提醒叫你看" if a.id else "找到的会在那边列给你挑"))
     return 0
@@ -240,7 +246,12 @@ def _here(a, main: Path, rounds: Path, machine: str) -> int:
         if open_window:
             raise tb.Refused([f"已经有一个维修窗口开着（「{F.name_of(open_window, running)}」），只留一个：请他去那边说，或先关掉它。他只想在这里改某一件的，"
                               "不用登记，带编号跑 here"])
-        F.register(main, me, a.agreed, next((r.get("pid") for r in running.get(me, ())), None))
+        if F.is_marking(me):
+            raise tb.Refused(["这个对话在走标注流程，只记毛病、不改工具，当不了维修窗口：请他另开一个对话说"])
+        if not (pid := next((r.get("pid") for r in running.get(me, ())), None)):
+            raise tb.Refused(["在开着的对话里没查到这一个，登记了也认不出它关没关。再跑一次"])
+        with L.one_at_a_time():
+            F.register(main, me, a.agreed, pid)
         b = F.look(rounds, lambda: main, machine, running)
         print(f"登记了。回话的第一句就写：**这个对话（「{F.name_of(me, running)}」）从现在起是维修窗口**：你标注时说的工具毛病会转到这里；关掉它就不再收。")
     window = me in b.windows
@@ -253,16 +264,19 @@ def _here(a, main: Path, rounds: Path, machine: str) -> int:
         print(f"拆成票在做的，不认领：{'；'.join(F.what(e) for e in big)}")
     L.own(rounds, [e for e in named if (F.owner(e) not in others or "aside" in e) and e not in big] + [e for e in b.free() if window and e["id"] not in a.id], me, machine)
     if taken := [e for e in named if F.owner(e) in others and "aside" not in e and e not in big]:
-        print(f"在别的对话手上，没认领：{'；'.join(f'{F.what(e)}（「{b.where(e)}」）' for e in taken)}")
-    if not window:
-        print("这个对话没登记成维修窗口，只做他在这里点名的，别的不收。" + (
-            "告诉他：「这件在这里改；你标注时说的别的毛病不会转到这里」" if named else
-            "他在问用法的，只答。" + (f"要修的，请他去「{F.name_of(open_window, running)}」窗口说。" if open_window else "")
-            + f"他明确说要这个对话收工具毛病的，才跑 {SELF} here --agreed \"<他的原话>\""))
+        print(f"在别的对话手上，没认到，不要改：{'；'.join(f'{F.what(e)}（「{b.where(e)}」）' for e in taken)}。请他去那边说；他要拿到这里来做，"
+              f"先跑 {F.BUG} update <编号> --aside --note \"单独谈\"，照它打印的叫那边停手，再带编号跑这条")
     if a.redo:
         _mark(rounds, a.id)
     b = F.look(rounds, lambda: main, machine, running)
     mine = [e for e in b.left if F.owner(e) == me and "aside" not in e]
+    if not window and mine:
+        print("这个对话没登记成维修窗口，只做他在这里点名的，别的不收。" + (
+            "告诉他：「这件在这里改；你标注时说的别的毛病不会转到这里」" if {e["id"] for e in mine} & {e["id"] for e in named} else ""))
+    elif not window and not named:
+        print("这个对话没登记成维修窗口，手上也没有要修的。他在问用法的，只答；他想从头看一遍、找没说出口的不顺的，照说明第 5 节；说到一处要修的，"
+              + (f"请他去「{F.name_of(open_window, running)}」窗口说，或者就在这里做这一件" if open_window else "在这里做这一件")
+              + f"（先 `{F.BUG} said` 记下）；他明确说以后工具毛病都收在这个对话的，才跑 {SELF} here --agreed \"<他的原话>\"")
     where = _where(main)
     copies = {br: d for br, d in _copies(main).items() if d.name.startswith(f"fix-{me[:8]}")}
     print(f"归这个窗口的 {len(mine)} 条（`{F.BUG} show <编号>` 看原话和当时的情况）：")
@@ -299,10 +313,12 @@ def _mark(rounds: Path, ids, **new) -> None:
 
 
 def _dropped(entries: list[dict]) -> list[str]:
-    """他不要的、说先不修的、拆成票在做的,提交却在分支上:每种一句。"""
+    """他不要的、说先不修的、拆成票在做的、归别的对话的,提交却在分支上:每种一句。"""
     no = [F.what(e) for e in entries if e["status"] in (tb.UNFOUNDED, tb.DECLINED)]
     later = [e for e in entries if "aside" in e and e["status"] == tb.RECORDED]
     big = [f"{F.what(e)}（{e['tickets']['dir']}）" for e in entries if "tickets" in e and e not in later]
+    me = os.environ.get("CLAUDE_CODE_SESSION_ID")
+    away = [f"{F.what(e)}（「{F.name_of(F.owner(e))}」）" for e in entries if me and e not in later and F.owner(e) not in (None, me) and e["status"] == tb.RECORDED]
     out = []
     if no:
         out.append(f"他不要的，提交却还在分支上：{'；'.join(no)}。它的每个提交都要逐个 `git revert`")
@@ -311,6 +327,9 @@ def _dropped(entries: list[dict]) -> list[str]:
                    f"他应了跑 {SELF} here {' '.join(e['id'] for e in later)}，再给他看")
     if big:
         out.append(f"拆成票在做的，这个分支的提交却写着它的编号：{'；'.join(big)}。票的事不在这里改，去掉提交说明里的那一行")
+    if away:
+        out.append(f"归别的对话的，提交却在这个分支上：{'；'.join(away)}。他拿去单独谈了的，它的每个提交都逐个 `git revert`；那个对话已经关了、"
+                   f"改由这里做的，先带编号跑 {SELF} here")
     return out
 
 
@@ -350,8 +369,8 @@ def _show(a, main: Path, rounds: Path, machine: str) -> int:
         print(f"第 {'、'.join(str(ids.index(i) + 1) for i in later)} 处还改了出题的规矩，要等这一轮的新版 app 交给你以后才换；"
               "别的测试过了就换。")
     print("测试大约还要 <几> 分钟。中间可能再补旁边的小处：样子和用法不变，就不再叫你，换上时列给你。")
-    print(f"（不写给他）发出去之前先在后台开跑：派一个没参与的代理审（说明第 4 节第 2 条），和两遍测试（`python3 {SUITE}/run_suite.py run`、"
-          f"`python3 {SUITE}/select_tests.py --manifest {F.PAGE_TESTS} --run`）。不等它们回来再给他看")
+    print(f"（不写给他）先在后台开跑：派一个没参与的代理审（说明第 4 节第 2 条），和两遍测试（`python3 {SUITE}/run_suite.py run`、"
+          f"`python3 {SUITE}/select_tests.py --manifest {F.PAGE_TESTS} --run`）。都派出去就把上面这条发给他，不用等它们的结果")
     return 0
 
 
@@ -383,7 +402,7 @@ def _ok(a, main: Path, rounds: Path, machine: str) -> int:
                     f"{SELF} ok {branch}；没说到，先问他")
     if unseen := [F.what(e) for e in entries if F.waits(e) not in (tb.LOOK, tb.OK)]:
         left.append(f"还没给他看过、或他看过又重改的：{'；'.join(unseen)}。他说的「好」不包括它，改好了跑 {SELF} show {a.branch}")
-    print("还合不了：\n- " + "\n- ".join(left) if left else f"测试跑过了就 {SELF} merge {a.branch}")
+    print("还合不了：\n- " + "\n- ".join(left) if left else f"审查了结、测试跑过了就 {SELF} merge {a.branch} --reviewed \"<审查指出几处、各怎么了结>\"")
     return 1 if left else 0
 
 
