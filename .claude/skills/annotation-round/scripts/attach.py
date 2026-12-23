@@ -82,9 +82,24 @@ def _mapping_file(a):
     return mapping_path(found[1]) if found is not None else None
 
 
+def _nth(a, lines: list):
+    """--line 说的那一行。"""
+    if not 1 <= a.line <= len(lines):
+        raise ValueError(f"{a.record} 没有第 {a.line} 行(共 {len(lines)} 行)")
+    return lines[a.line - 1]
+
+
+def _renamed(text: str, features: list, by_name: dict) -> list:
+    """附话里写着的旧名 [(旧名, 现在的名字)]:答题时标的字存下来只剩字,特征后来改了名,认引用认不到它(没标的字只认
+    现在的名字)。只告知,挂不挂由会话判;旧名现在指向不止一个的不列。"""
+    now = {f["id"]: (f.get("name") or "").strip() for f in features}
+    return [(old, now[fids[0]]) for old, fids in by_name.items()
+            if len(fids) == 1 and fids[0] in now and old in text and old not in now.values()]
+
+
 def _sentence(a, state: dict) -> tuple:
     """(给 named 的 body, 记录种类, 退出的各处, 给人看的原话)。--record 的从标注里取:反馈、样本带主动引用与退出,
-    --line 只取那一行;回答记录的附话是纯文字。"""
+    --line 只取那一行;回答记录的附话是纯文字(他标的记号不存,只存字)。"""
     from path2_web.annotation import store
     if a.text is not None:
         return a.text, None, (), a.text
@@ -98,13 +113,14 @@ def _sentence(a, state: dict) -> tuple:
                     return m["body"], kind, m["exits"], m["text"]
                 lines = v["lines"] if "lines" in v else [{"body": [s] if s else []}
                                                           for s in (v.get("note") or "").split("\n")]
-                if not 1 <= a.line <= len(lines):
-                    raise ValueError(f"{a.record} 没有第 {a.line} 行(共 {len(lines)} 行)")
-                m = store.body_marks(lines[a.line - 1]["body"])
+                m = store.body_marks(_nth(a, lines)["body"])
                 return m["body"], kind, m["exits"], m["text"]
     for r in state.get("replies") or ():
         if r["id"] == a.record:
-            return r.get("note") or "", None, (), r.get("note") or ""
+            text = r.get("note") or ""
+            if a.line is not None:
+                text = _nth(a, text.split("\n"))
+            return text, None, (), text
     raise ValueError(f"标注里没有记录 {a.record}(反馈、样本或回答记录的编号)")
 
 
@@ -210,6 +226,9 @@ def run(a, cfg: dict | None = None) -> str:
             gloss = d.gloss.text if d.gloss else "；".join(x.strip() for x in (f.get("definition") or "").split("\n")
                                                           if x.strip())
             out.append(f"- {f.get('name')}：{' '.join(gloss.split()) or '（没有定义）'}")
+    if a.record and a.record.startswith("r-"):
+        out += [f"- 附话里的「{old}」是「{new}」以前的名字：说的是它就带 --feature 重跑"
+                for old, new in _renamed(shown, features, hist["by_name"])]
     for n in found:
         _feature_block(out, f"「{n.name}」下当下有效的句子", n.fids, items, a.pattern)
     for key in a.feature:
