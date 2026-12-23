@@ -426,7 +426,7 @@ def test_opening_reports_the_rest_in_one_line(ask, rounds):
     assert ask.handed == ["题干先说「这两条」"] and "没有人在改的毛病，接着交给维修窗口：\n弹出了窗口\n" in out
     assert "记下：" in out and re.search(
         r"开轮那条消息里带一句：工具还有 4 件没好，不耽误开轮。在改：1）「题干先说『这两条』」；2）「在另一台改的」（在 upc 上）。"
-        r"等你定：「要他定的」。攒着 1 件没修：「旧题不会提醒你」；要修就说「修」。\n", out)
+        r"等你定：「要他定的」。攒着 1 件没修：「旧题不会提醒你」；要修就说「修」，不回就接着攒着。\n", out)
     S.clear_opened(rounds / P)
     out = ask()
     assert "工具还有 3 件没好" in out and "旧题不会提醒你" not in out
@@ -527,11 +527,11 @@ def test_opening_does_not_ask_about_what_he_put_aside_himself(ask, rounds, repo)
     tb.put_aside(rounds, e["id"], "在走 wayfinder")
     tb.put_aside(rounds, later["id"])
     b = F.look(rounds, lambda: repo, "pc", {})
-    line = "先放着：1）「要先定方向的」（在走 wayfinder）；2）「不急的」；要接着弄就说一声。"
-    assert F.handback_line(b).startswith(f"工具那边还有没好的。{line}要不要我")
+    line = "攒着 1 件没修：「不急的」；要修就说「修」，不回就接着攒着。先放着：「要先定方向的」（在走 wayfinder）；要接着弄就说一声。"
+    assert F.handback_line(b).startswith(f"标注工具：{line}另外，要不要我")
     assert "（先放着：在走 wayfinder）" in "\n".join(F.list_lines(b, in_window=False))
     out = ask()
-    assert f"工具还有 2 件没好，不耽误开轮。{line}\n" in out and "要修就说一声" not in out
+    assert f"工具还有 2 件没好，不耽误开轮。{line}\n" in out
     S.clear_opened(rounds / P)
     assert "先放着" not in ask()
     tb.put(rounds, [e["id"]], held="CBUS 要拨到 01-31", raised=None)

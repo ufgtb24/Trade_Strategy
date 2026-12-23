@@ -228,8 +228,8 @@ def _open(a, main: Path, rounds: Path, machine: str) -> int:
         return 0
     print("\n".join(sent.lines or ["不用交：这几条已经修好，或者已经在改了"]))
     if sent.lines and not a.dry_run and sent.lines[0] != L.MINE:
-        print(f"是他刚应了的，跟他说一句：{f'{len(small)} 件一起，' if len(small) > 1 else ''}{'新开了' if sent.new else '交给'}「{sent.to}」窗口{'，交给它' if sent.new else ''}了，"
-              + ("它正弹着一个框等你，点完马上开始" if sent.boxed else "改好了弹桌面提醒叫你看" if a.id else "找到的会在那边列给你挑"))
+        print(f"是他刚应了的，跟他说一句：{f'{sent.count} 件一起，' if sent.count > 1 else ''}{'新开了' if sent.new else '交给'}「{sent.to}」窗口{'，交给它' if sent.new else ''}了，"
+              + ("它正弹着一个框等你，点完马上开始" if sent.boxed else f"改好了{F.LATER}" if a.id else "找到的会在那边列给你挑"))
     return 0
 
 

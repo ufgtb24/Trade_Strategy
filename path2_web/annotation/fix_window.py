@@ -46,6 +46,7 @@ from path2_web.annotation.round_step import open_now
 
 NAME = "修标注工具"                       # 弹维修窗口时给它起的名字;他会改名,给他看的话里写 name_of 查到的,查不到才用它
 WINDOWS = "annotation-fix/windows.json"   # 登记过的维修窗口,在主目录的 .git 里:各副本共用、不进提交、不同步
+LATER = "弹桌面提醒，请你去那边看图，看过才换上"        # 交过去以后会怎样,给他看的
 BIG = "做大件"                           # 调度窗口的名字
 _ROUND = ".claude/skills/annotation-round"
 _WINDOW = "uv run python .claude/skills/annotation-fix/scripts/window.py"
@@ -305,15 +306,16 @@ def named(e: dict) -> str:
 
 
 def piled(b: Board) -> list[dict]:
-    """他攒着的(模块说明):记下时没说要修、还没交给谁;写了缘由的(他说不急、去单独谈了)不算。"""
-    return [e for e in b.left if e["source"] == tb.SAID and "aside" in e and not (aside_why(e) or "window" in e or "tickets" in e)]
+    """他攒着的(模块说明):没说要修,或说了修又改口先攒着;写了缘由的(去单独谈了、等别的)、拆过票的不算。"""
+    return [e for e in b.left if e["source"] == tb.SAID and "aside" in e and not (aside_why(e) or "tickets" in e)]
 
 
 def choice_lines(e: dict, pile: list[dict]) -> str:
     """记下之后问他的三选一(模块说明);pile 是早先攒着的几件。"""
-    together = f"（连同攒着的 {len(pile)} 件，当成一个任务）" if pile else ""
-    return (f"📝 **记下了，还没修**：{what(e)}\n1. **现在修**{together}\n2. **先攒着**，和有关联的一起修（不回就是攒着）\n"
-            "3. **撤销**，不用记")
+    more = "、".join(f"「{tb.clip(what(x), 20)}」" for x in pile[:3]) + (" 等" if len(pile) > 3 else "")
+    together = f"。攒着的 {len(pile)} 件（{more}）也一起；只修这件，回「只修这件」" if pile else ""
+    return (f"📝 **记下了，还没修**：{what(e)}\n1. **现在修**：交给维修窗口去改，你接着标{together}\n"
+            "2. **先攒着**：先不动，等你说「一起修」才修（不回就是攒着）\n3. **撤销**：不记了")
 
 
 def noted_line(e: dict, manual: Optional[str] = None, *, to: str = NAME, new: bool = False, boxed: bool = False) -> str:
@@ -325,7 +327,7 @@ def noted_line(e: dict, manual: Optional[str] = None, *, to: str = NAME, new: bo
         if boxed:
             return f"📝 **记下了，已经交给「{to}」窗口，但它正弹着一个框等你**：{text}去那边点完，它马上开始这件。记错了说一声。"
         given = f"新开了「{to}」窗口，已经交给它" if new else f"已经交给「{to}」窗口"
-        return f"📝 **记下了，{given}**：{text}你接着标，改好了弹桌面提醒叫你看。记错了说一声。"
+        return f"📝 **记下了，{given}**：{text}你接着标，改好了{LATER}。记错了说一声。"
     return f"📝 **记下了，但窗口没弹出来**：{text}{manual}"
 
 
@@ -480,7 +482,8 @@ def _aside_lines(b: Board, *, all_piled: bool = False) -> list[str]:
     new, pile = unanswered(b), piled(b)
     put = [named(e) + (f"（{why}）" if (why := aside_why(e)) else "") for e in new if e not in pile]
     pile = [e for e in pile if all_piled or e in new]
-    return ([f"攒着 {len(pile)} 件没修：{_listed([named(e) for e in pile])}；要修就说「{'一起修' if len(pile) > 1 else '修'}」。"] if pile else []) + (
+    say = "要修就说「一起修」，只修其中几件就说哪几件" if len(pile) > 1 else "要修就说「修」"
+    return ([f"攒着 {len(pile)} 件没修：{_listed([named(e) for e in pile])}；{say}，不回就接着攒着。"] if pile else []) + (
         [f"先放着：{_listed(put)}；要接着弄就说一声。"] if put else [])
 
 
@@ -501,7 +504,8 @@ def standing_line(b: Board) -> Optional[str]:
 def handback_line(b: Board) -> str:
     """交还那几句里工具的事:攒着的每次都提、别的先不修的提一次、停着的大件提一句,再问要不要从头看一遍。"""
     lines = [*_aside_lines(b, all_piled=True), *halted_lines(b)]
-    return "".join(["工具那边还有没好的。" if lines else "", *lines]) + "要不要我把这一轮的对话从头看一遍，找出工具让你不顺、你却没提的地方？列给你挑，你点头才改。"
+    return "".join(["标注工具：", *lines, "另外，"] if lines else []) + (
+        "要不要我把这一轮的对话从头看一遍，找出工具让你不顺、你却没提的地方？要就回「看一遍」，我列给你挑，你点头才改。")
 
 
 def before_opening(b: Board, pattern: str, *, repo: Callable[[], Path], transcript: Optional[Path],

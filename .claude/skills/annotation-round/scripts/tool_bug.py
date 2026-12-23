@@ -9,15 +9,15 @@
     uv run python $P list  [--open | --status S …] [--place 那一处]
     uv run python $P show  <编号> [--branch B]
 
-- said:annotation-round 记他说的,照字面、不核原话。先存成攒着的,打印 📝 开头的三选一(现在修、先攒着、撤销),原样贴在给他的
-  回话末尾:修不修由他定,他不回就是攒着(2026-12-23 他定的)。--fix:他已经说了要修——存好就自己交给维修窗口
+- said:annotation-round 记他说的,照字面、不核原话。先存成攒着的,打印 📝 开头的三选一(现在修、先攒着、撤销),原样贴进给他的
+  回话:修不修由他定,他不回就是攒着(2026-12-23 他定的)。--fix:他已经说了要修——存好就自己交给维修窗口
   (path2_web/annotation/fix_launch.py:弹一个、重开、或转给开着的那个,最多花 30 秒),打印一行 📝;窗口没弹成的,那行照实写,带一条
   他能粘贴的命令。看见 📝,就是真的存进去了。没带 --summary 的,📝 那行写他的原话。--context 写他当时在看什么,给修的人当线索,不打印给他。--held 写他因为这处毛病放下、要回来做
   的事,写明他要的是什么,开轮前会先提这件;--session 缺省是跑命令的这段对话,补记别的对话里的事时另给。在维修窗口里记的直接归
   它,不问。挪出这一轮的那一处不在这里记:用 move_out.py(同时贴页面上的旁注、认第二次,path2_web/annotation/move_out.py)。
 - 来源 counted(积压数连着涨、待办过期)由定格时的脚本自己记,不经这条命令;list、show 照常列出它。
 - update:改状态(recorded / fixed / declined / unfounded;unfounded 要带 --note 写为什么)、给他看的一句话(--summary)。--held-done:他放下的那件弄好了,以后不再提。
-  --aside:他说这件先不修,他的话或缘由(如「在走 wayfinder」)写进 --note:写了,开轮、交还就说「先放着」,不说在等他回。撤掉、放下的那件正在维修窗口手上时,打印叫它停手的话。
+  --aside:他说了修又改口先攒着,就回到攒着的里;要等什么的(如「在走 wayfinder」)写进 --note:写了就是「先放着」,不和攒着的一起提、一起交。撤掉、放下的那件正在维修窗口手上时,打印叫它停手的话。
 - list:默认列全部;--status 可给几次。单给 --open 是另一种列法,他说到标注工具时先跑它:还没修的(没修完、这台的代码里也没有
   修它的提交;他说的排前面)各到哪了、刚修好的,各一段,另报这段对话手上的 annotation-round 是不是旧的。读不出的
   文件在末尾逐个报出。
@@ -32,6 +32,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import subprocess
 import sys
 from pathlib import Path
 
@@ -54,6 +55,7 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("--summary", help="记的是哪件事,一句话(写进给他看的那一行)")
     p.add_argument("--context", help="当时的情况:他在看什么、答案写没写、写在哪(给修的人当线索)")
     p.add_argument("--fix", action="store_true", help="他已经说了要修:不问,直接交给维修窗口")
+    p.add_argument("--ask", action="store_true", help=argparse.SUPPRESS)          # 以前的写法,就是现在的缺省;手上是旧规则的对话还会带
     p.add_argument("--held", help="他因为这处毛病放下、要回来做的事,写明他要的是什么")
     p.add_argument("--session", help="在哪个对话里说的(对话编号;缺省是跑命令的这段对话)")
     p = sub.add_parser("update", parents=[common], help="改状态、一句话、类")
@@ -131,14 +133,20 @@ def _said(a, tb, rounds: Path, repo, machine: str) -> int:
         L.own(rounds, [e], me, machine)
         print("归这个窗口了" if window else f"归这个对话了，在这里改。不在这里改的，交给维修窗口：先 {undo} --aside，再 {F.OPEN} {e['id']}")
     elif not a.fix:
-        pile = [x for x in F.piled(F.look(rounds, repo, machine)) if x["id"] != e["id"]]
-        print(f"原样贴在回话末尾（只问这一次；他不回、选 2，就是攒着，什么都不用跑）：\n{F.choice_lines(e, pile)}\n"
-              f"他选 1、说修：{F.OPEN} {' '.join(x['id'] for x in [*pile, e])}" + ("（他只要其中几件的，只写那几件）" if pile else ""))
+        if "held" not in e:                                   # 开轮时不再提一遍;放下了事的,开轮前另问
+            tb.put(rounds, [e["id"]], raised=e["created"])
+        try:
+            pile = [x for x in F.piled(F.look(rounds, repo, machine)) if x["id"] != e["id"]]
+        except (OSError, RuntimeError, ValueError, subprocess.SubprocessError):          # 已经存下了,别报成没记
+            pile = []
+        print("原样贴在「现在要你做的」那一段前面（只问这一次；一次记了几件的，只贴最后这份。他不回、选 2、说不急，就是攒着，什么都不用跑）：\n"
+              f"{F.choice_lines(e, pile)}\n他选 1、说修：{F.OPEN} {' '.join(x['id'] for x in [*pile, e])}"
+              + ("（他只要其中几件的，只写那几件）" if pile else ""))
     else:
         sent = L.deliver(rounds, repo(), machine, [e["id"]])
         print("\n".join(["这一行原样贴进给他的回话，单独成行：", F.noted_line(e, sent.manual, to=sent.to, new=sent.new, boxed=sent.boxed), *sent.lines]))
-    print(f"他{'说记错了' if mine or a.fix else '选 3、说记错了'}：{undo} --status unfounded --note \"<他的话>\""
-          + (f"；说先不修：{undo} --aside --note \"<他的话>\"" if mine or a.fix else ""))
+    print(f"他{'说记错了' if mine or a.fix else '选 3、说记错了（记了几件、没说哪件的，问一句）'}：{undo} --status unfounded --note \"<他的话>\""
+          f"；说了修又改口先攒着：{undo} --aside（他说了要等什么的，加 --note \"<等什么>\"）")
     return 0
 
 

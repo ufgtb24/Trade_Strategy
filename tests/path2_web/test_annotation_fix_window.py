@@ -304,6 +304,18 @@ def test_open_does_not_pop_a_window_without_the_proxy(cli, repo, home, capsys):
     assert "代理没开" in capsys.readouterr().out and not (home / "ghostty.args").exists() and _owner_of(repo, e) is None
 
 
+def test_saving_up_ends_when_he_says_fix_even_if_no_window_came_up(cli, repo, home, capsys):
+    """攒着的他说了修、窗口却没弹成:从此算断了的,下次会接着交,不再当成攒着的又去问他。--dry-run 不动它。"""
+    e = _said(repo, "攒着的")
+    tb.put_aside(tb.rounds_dir_of(repo), e["id"])
+    assert cli.main(["open", e["id"], "--dry-run"]) == 0 and [x["id"] for x in F.piled(_board(repo))] == [e["id"]]
+    (home / "agents.json").write_text("出错了", encoding="utf-8")
+    assert cli.main(["open", e["id"]]) == 1
+    (home / "agents.json").write_text("[]", encoding="utf-8")
+    b = _board(repo)
+    assert F.piled(b) == [] and [x["id"] for x in b.loose] == [e["id"]]
+
+
 @pytest.mark.parametrize("answer", ["出错了", '{"error": "合法的 JSON,不是列表"}'])
 def test_nothing_is_done_when_it_cannot_tell_what_is_open(cli, repo, home, monkeypatch, capsys, answer):
     """查活着的对话没查成:当成没开,open 会把开着的那个再开一遍、here 会抢走它手上的,所以都不做。只读的打印照常。"""
@@ -985,7 +997,7 @@ def test_merge_takes_the_lock_the_tickets_use(window, repo, home, monkeypatch, c
 
 def test_noted_line_says_whether_it_really_got_there():
     e = {"summary": "这个序号\n是谁写的？", "quotes": []}
-    assert F.noted_line(e) == ("📝 **记下了，已经交给「修标注工具」窗口**：这个序号 是谁写的？你接着标，改好了弹桌面提醒叫你看。"
+    assert F.noted_line(e) == ("📝 **记下了，已经交给「修标注工具」窗口**：这个序号 是谁写的？你接着标，改好了弹桌面提醒，请你去那边看图，看过才换上。"
                                "记错了说一声。")
     assert F.noted_line({"summary": "一处。", "quotes": []}, "请你粘贴") == "📝 **记下了，但窗口没弹出来**：一处。请你粘贴"
 

@@ -1,4 +1,4 @@
-"""把他说到的毛病交给维修窗口(deliver):记下就交、断了的接上,都走这里;大件拆成的票交给调度窗口(dispatch)。哪条归哪个窗口、
+"""把他说到的毛病交给维修窗口(deliver):他说了修的交过去、断了的接上,都走这里;大件拆成的票交给调度窗口(dispatch)。哪条归哪个窗口、
 窗口活没活、什么算断了、什么是大件,认法在 fix_window.py;命令行是 .claude/skills/annotation-fix/scripts/window.py 的 open 与 dispatch。
 
 - 维修窗口开着:这几条归它,给出要发给它的话(脚本发不了,会话用 SendMessage 发)。没送到也不丢:清单里已经归它,它改下一件之前
@@ -48,12 +48,13 @@ HERE = "uv run python .claude/skills/annotation-fix/scripts/window.py here"
 @dataclass
 class Sent:
     """交得怎样:lines 是会话照着做、照着说的几行;manual 是没交成时要他做的一句(给他看的话),交成了为 None。to、new、boxed 是交给了哪个
-    窗口、是不是刚弹出来的、是不是正弹着选择框(fix_window.noted_line)。"""
+    窗口、是不是刚弹出来的、是不是正弹着选择框(fix_window.noted_line);count 是点名的里交过去几件。"""
     lines: list[str] = field(default_factory=list)
     manual: Optional[str] = None
     to: str = F.NAME
     new: bool = False
     boxed: bool = False
+    count: int = 0
 
 
 def deliver(rounds: Path, main: Path, machine: str, ids: Iterable[str] = (), *, read_through: bool = False,
@@ -70,6 +71,9 @@ def _deliver(rounds: Path, main: Path, machine: str, ids: Iterable[str], read_th
     if Path(rounds).resolve() != tb.rounds_dir_of(main).resolve():
         return Sent(["（试跑：不交给维修窗口）"] if ids else [])
     with one_at_a_time():
+        said = {e["id"] for e in tb.read(rounds).entries if e["id"] in set(ids) and "aside" in e and "tickets" not in e}
+        if not dry_run:                                       # 他说了修,先记下来:这次没弹成的,之后算断了的,会接着交
+            tb.put(rounds, said, aside=None)
         running = F.agents()
         if running is None:
             return Sent(manual="没查到维修窗口开没开着，怕弹出第二个。你接着标，我过会儿再交一次。")
@@ -78,14 +82,15 @@ def _deliver(rounds: Path, main: Path, machine: str, ids: Iterable[str], read_th
             if "tickets" in e and e["status"] == tb.RECORDED and b.done(e):
                 tb.update(rounds, e["id"], machine=machine, status=tb.FIXED)
         named = [e for e in b.left if e["id"] in set(ids)]
-        todo = [e for e in named if "aside" in e or b.state(e) in (None, F.CLOSED, F.STOPPED)]
+        todo = [e for e in named if e["id"] in said or b.state(e) in (None, F.CLOSED, F.STOPPED)]
         todo += [e for e in b.loose if e not in todo]
         if not todo and not read_through:
             return Sent()
         alive = next((s for s in [*_windows(b, b.entries), *b.live] if s in b.live and s in b.windows), None)
-        if alive:
-            return _hand_over(b, alive, todo, main, rounds, read_through, dry_run)
-        return _open(b, todo, main, rounds, read_through, dry_run)
+        sent = (_hand_over(b, alive, todo, main, rounds, read_through, dry_run) if alive else
+                _open(b, todo, main, rounds, read_through, dry_run))
+        sent.count = sum(e in named for e in todo)
+        return sent
 
 
 def hand_over_loose(rounds: Path, main: Path, machine: str) -> None:

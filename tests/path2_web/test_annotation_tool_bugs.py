@@ -371,7 +371,7 @@ def test_cli_said_hands_it_over_and_prints_the_line_for_him(tmp_path, repo, caps
     out = capsys.readouterr().out
     assert handed == [[("题号想点一下就复制。", repo)]]                       # 交的时候已经存好了
     assert next(x for x in out.splitlines() if x.startswith("📝")) == (
-        "📝 **记下了，已经交给「修标注工具」窗口**：题号想点一下就复制。你接着标，改好了弹桌面提醒叫你看。记错了说一声。")
+        "📝 **记下了，已经交给「修标注工具」窗口**：题号想点一下就复制。你接着标，改好了弹桌面提醒，请你去那边看图，看过才换上。记错了说一声。")
     assert "\n用 SendMessage 发给 X\n" in out and "修」" not in out.replace("「修标注工具」", "") and "「不算」" not in out
     bug = out.split("记下：")[1].split()[0]
     e = tb.get(rounds, bug)
@@ -382,7 +382,7 @@ def test_cli_said_hands_it_over_and_prints_the_line_for_him(tmp_path, repo, caps
     capsys.readouterr()
     assert cli.main(["update", *base, bug, "--held-done"]) == 0
     assert "弄好了:CBUS 拨到 01-31" in capsys.readouterr().out and "held" not in tb.get(rounds, bug)
-    assert f"update {bug} --aside --note \"<他的话>\"\n" in out and cli.main(["update", *base, bug, "--aside"]) == 0
+    assert f"update {bug} --aside（他说了要等什么的，加 --note" in out and cli.main(["update", *base, bug, "--aside"]) == 0
     assert "aside" in tb.get(rounds, bug) and f"window.py open {bug}\n" in capsys.readouterr().out
     assert f"update {bug} --status unfounded --note" in out
     assert cli.main(["update", *base, bug, "--status", "unfounded", "--note", "记错了"]) == 0
@@ -409,19 +409,25 @@ def test_cli_said_asks_him_first_and_keeps_it_until_he_says_fix(tmp_path, repo, 
         out = capsys.readouterr().out
         return out, out.split("记下：")[1].split()[0]
     out, a = say("拨不到 1-31")
-    assert ("\n📝 **记下了，还没修**：拨不到 1-31\n1. **现在修**\n2. **先攒着**，和有关联的一起修（不回就是攒着）\n"
-            f"3. **撤销**，不用记\n他选 1、说修：{fix_window.OPEN} {a}\n") in out
-    assert f"他选 3、说记错了：uv run python {cli.SELF} update {a} --status unfounded --note" in out
+    assert ("\n📝 **记下了，还没修**：拨不到 1-31\n1. **现在修**：交给维修窗口去改，你接着标\n"
+            "2. **先攒着**：先不动，等你说「一起修」才修（不回就是攒着）\n"
+            f"3. **撤销**：不记了\n他选 1、说修：{fix_window.OPEN} {a}\n") in out
+    assert f"他选 3、说记错了（记了几件、没说哪件的，问一句）：uv run python {cli.SELF} update {a} --status unfounded --note" in out
     out, b = say("拨日期没有 undo")
-    assert "\n1. **现在修**（连同攒着的 1 件，当成一个任务）\n" in out and f"{fix_window.OPEN} {a} {b}（他只要其中几件的，只写那几件）\n" in out
+    assert "\n1. **现在修**：交给维修窗口去改，你接着标。攒着的 1 件（「拨不到 1-31」）也一起；只修这件，回「只修这件」\n" in out and f"{fix_window.OPEN} {a} {b}（他只要其中几件的，只写那几件）\n" in out
     assert all(e["aside"] for e in tb.read(rounds).entries)
 
     def told() -> str:
         return fix_window.handback_line(fix_window.look(rounds, lambda: repo, "pc", {}))
-    line = "攒着 2 件没修：1）「拨不到 1-31」；2）「拨日期没有 undo」；要修就说「一起修」。"
+    line = "攒着 2 件没修：1）「拨不到 1-31」；2）「拨日期没有 undo」；要修就说「一起修」，只修其中几件就说哪几件，不回就接着攒着。"
     assert line in told()
-    tb.put(rounds, [a, b], raised="2026-12-23T00:00:00.000Z")
-    assert line in told()                                                                            # 提过的,下次交还照样提
+    assert all(e["raised"] for e in tb.read(rounds).entries) and line in told()          # 记下时问过,就是提过了;交还照样提
+    assert cli.main(["update", *base, a, "--status", "recorded"]) == 0
+    tb.put(rounds, [a], aside=None, window={"session": "w", "machine": "pc", "at": tb._iso(tb._now(None))})
+    assert "攒着 1 件没修：「拨日期没有 undo」；要修就说「修」，不回就接着攒着。" in told()
+    monkeypatch.setattr(fix_window, "agents", lambda: {})
+    assert cli.main(["update", *base, a, "--aside"]) == 0                                 # 说了修又改口先攒着:回到攒着的里
+    assert line in told()
     assert cli.main(["list", *base, "--open"]) == 0
     listed = capsys.readouterr().out
     assert f"\n攒着的，他说修、一起修：{fix_window.OPEN} {a} {b}（" in listed and "拨不到 1-31（攒着，他说修才修）" in listed
@@ -429,7 +435,11 @@ def test_cli_said_asks_him_first_and_keeps_it_until_he_says_fix(tmp_path, repo, 
     assert cli.main(["update", *base, a, "--status", "unfounded", "--note", "说错了"]) == 0
     assert "攒着" not in told()
     capsys.readouterr()
-    assert "连同" not in say("另一处")[0]
+    assert "也一起" not in say("另一处")[0]
+    monkeypatch.setattr(fix_window, "look", lambda *a, **kw: (_ for _ in ()).throw(RuntimeError("查不成")))
+    out, c = say("又一处")                                                                 # 已经存下了,查不出攒着几件也不报成没记
+    assert "没记" not in out and "**记下了，还没修**：又一处" in out and tb.get(rounds, c)
+    assert cli.main(["said", *base, "--round", "r", "--step", "s", "--quote", "旧规则", "--ask"]) == 0      # 以前的写法照收
 
 
 def test_cli_said_in_the_window_itself_and_stopping_it(tmp_path, repo, capsys, monkeypatch):
