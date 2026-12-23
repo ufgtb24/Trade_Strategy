@@ -179,14 +179,14 @@ describe('features 页', () => {
 })
 
 describe('features 页顶上新建一个', () => {
-  it('填名字按 Enter 就建,光标落进它自己那一块的定义;连定义一起写的带上;名字空着、已有同名的点不了(悬停两版说原因)', async () => {
+  it('填名字按 Enter 就建,光标落进它自己那一块的定义;名字空着、已有同名的点不了(悬停两版说原因)', async () => {
     await loaded()
     const w = mount(FeaturesPanel, { attachTo: document.body })
     ws.push(w)
     await settle()
     const input = () => w.get('[data-testid="feature-new-name"]')
     const create = () => w.get('[data-testid="feature-new-create"]')
-    expect([create().attributes('disabled') !== undefined, w.find('[data-testid="feature-new-definition"]').exists()]).toEqual([true, false])
+    expect(create().attributes('disabled')).toBeDefined()
     await input().setValue(' 高点出货 ')
     await input().trigger('keydown', { key: 'Enter' })
     await settle()
@@ -194,12 +194,6 @@ describe('features 页顶上新建一个', () => {
     expect((input().element as HTMLInputElement).value).toBe('')
     const def = w.get('[data-testid="feature-高点出货"]').get('[data-testid="definition-input"]')
     expect(document.activeElement).toBe(def.element)
-
-    await input().setValue('缩量回踩')
-    await w.get('[data-testid="feature-new-definition"]').setValue('回踩时量比前几天小')
-    await create().trigger('click')
-    await settle()
-    expect(useAnnotationStore().state!.features.find(f => f.name === '缩量回踩')).toMatchObject({ definition: '回踩时量比前几天小' })
 
     const n = names().length
     await input().setValue(X)

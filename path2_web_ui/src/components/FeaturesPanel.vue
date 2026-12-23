@@ -64,7 +64,7 @@
  *   和侧栏 feedback 页特征组组头的 `rename` 同一个):先报会换几处原话里的主动引用、另有几处没标的旧名改后不再算,
  *   确认后同一批改特征记录的名字(框和属性跟着显示新名)和原话里主动引用它的字,可撤;和别的特征重名不改,报 name_taken;
  *   再点 `rename` 收起;作答面板开着时也能改(开着的草稿跟着换),`rename` 带 data-feedback-keep,点它面板不关;
- * - 最上面一行新建(./FeatureNew.vue):填名字就建,可当场写定义;建好后它那一块展开、滚进来,定义还空着的光标放进定义那一格;
+ * - 最上面一行新建(./FeatureNew.vue):填名字就建;建好后它那一块展开、滚进来,光标放进定义那一格;
  * - 列出全部特征,含只有名字的(原话里主动引用了、保存时补建出来的,规格 `.scratch/feature-unification/spec.md` 第 5 节);
  * - merge 选一个目标,在下面开合并的预览(components/MergePreview.vue,同改名时打了已有名字开的那一块:两边各几个框、
  *   属性、主动引用),点 merge 才并(框、属性改指目标,原话里主动引用它的字换成目标的名字,它连同定义拿掉;
@@ -135,8 +135,8 @@ const SEGMENTS: { key: FeatureSegment; label: string; tip: Bi }[] = [
       + 'mapping of an app', 'words：没在框上，但还用着的特征：原话里亲手标过（主动引用）、写了定义，或写进了某个 app 的 mapping') },
   { key: 'empty', label: 'empty',
     tip: bi('empty: 特征 with no box, attribute, 定义 or 主动引用, and in no mapping; only these can be deleted. Words equal to '
-      + 'the name that are not marked (自动匹配) do not keep a 特征 here',
-            'empty：没有框、属性、定义、主动引用，也没写进 mapping 的特征；只有它们能删。没标、和名字一样的字（自动匹配）'
+      + 'the name that are not marked (自动匹配, as in the note of a question) do not keep a 特征 here',
+            'empty：没有框、属性、定义、主动引用，也没写进 mapping 的特征；只有它们能删。没标、和名字一样的字（自动匹配，如答题的 note 里写到的）'
       + '不算用着') },
 ]
 const DELETE_TIP = bi('delete: remove this 特征 (nothing uses it); undo is in the page header. Words equal to its name '
@@ -179,7 +179,7 @@ const isCollapsed = (fid: string) => collapse.isCollapsed('features', '', fid)
 const allCollapsed = computed(() => features.value.every(f => isCollapsed(f.id)))
 
 const root = ref<HTMLElement | null>(null)
-/** 刚建好的那一块:展开、滚进来;定义还空着的,光标放进定义那一格。 */
+/** 刚建好的那一块:展开、滚进来,光标放进定义那一格。 */
 async function reveal(fid: string): Promise<void> {
   if (isCollapsed(fid)) collapse.toggle('features', '', fid)
   await nextTick()

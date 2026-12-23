@@ -1457,14 +1457,14 @@ export const useAnnotationStore = defineStore('annotation', () => {
     })
   }
 
-  /** features 页新建一个特征(components/FeatureNew.vue):name 去掉首尾空白,definition 空着就不带。返回编号;名字空着、已有特征
+  /** features 页新建一个特征(components/FeatureNew.vue):name 去掉首尾空白,只有名字。返回编号;名字空着、已有特征
    *  叫它、没读到标注时什么都不做,返回 null(保存时才发现别处先建了同名的,不另建)。 */
-  function createFeature(name: string, definition = ''): string | null {
-    const n = trimName(name), t = definition.trim()
+  function createFeature(name: string): string | null {
+    const n = trimName(name)
     if (!n || !machine.value || !state.value || featureByName(state.value, n)) return null
     const id = newId('w', machine.value, takeSeqs(1)[0])
     commit(r => (featureByName(r.state, n) ? []
-      : [{ kind: 'feature', id, base: null, value: featureValue({ id, name: n, ...(t ? { definition: t } : {}) }) }]))
+      : [{ kind: 'feature', id, base: null, value: featureValue({ id, name: n }) }]))
     return id
   }
 
