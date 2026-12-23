@@ -19,18 +19,17 @@
  */
 import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
-import { draftText, mergeUp, setText, splitLine, type DraftLine } from '../annotate/draftLines'
+import { draftText, type DraftLine } from '../annotate/draftLines'
 import { definitionDraft, definitionToSave, sameDefinition, type DefinitionLine } from '../annotate/patternDefinition'
 import { withChange } from '../annotate/draftRename'
 import { patternValue, type AnnPattern } from '../annotate/model'
 import type { HintSource } from '../annotate/hints'
-import type { AtomSpan, ExitSpan } from '../annotate/atomText'
-import type { LinesOps } from '../components/LinesEditor.vue'
 import { useAnnotationStore } from './annotation'
 import { useHintPoolStore } from './hintPool'
+import { plainLineOps, type PlainDraft } from './plainLines'
 
 /** 定义的草稿:对着哪个 pattern、各行、当前行、打开时各行的样子、亲手标旧名时选了另起新特征的名字。 */
-export interface DefinitionDraft { pattern: string; lines: DraftLine[]; cur: number; since: string; fresh?: string[] }
+export interface DefinitionDraft extends PlainDraft { pattern: string; since: string }
 
 /** 各行的字与原子、退出(比改过没有用;行首这里没有)。 */
 const snap = (lines: readonly DraftLine[]) => JSON.stringify(lines.map(l => [l.text, l.atoms ?? [], l.exits ?? []]))
@@ -110,40 +109,7 @@ export const usePatternDefinitionStore = defineStore('patternDefinition', () => 
     apply: (c) => { if (draft.value) draft.value = withChange(draft.value, c) },
   })
 
-  // ── 交给编辑器的改动(同 stores/lineDraft.ts 的那几样,没有行首) ──
-
-  function setLines(lines: DraftLine[], cur: number): void {
-    if (draft.value) draft.value = { ...draft.value, lines, cur: Math.min(Math.max(cur, 0), lines.length - 1) }
-  }
-  const lineOps: LinesOps = {
-    focus(i) {
-      const d = draft.value
-      if (d && i >= 0 && i < d.lines.length && d.cur !== i) draft.value = { ...d, cur: i }
-    },
-    setText(i: number, text: string, atoms: readonly AtomSpan[] = [], exits: readonly ExitSpan[] = []) {
-      const d = draft.value
-      if (!d) return -1
-      const lines = setText(d.lines, i, text, atoms, exits)
-      setLines(lines, i + lines.length - d.lines.length)
-      return draft.value!.cur
-    },
-    split(i, at) {
-      const d = draft.value
-      if (d && d.lines[i]) setLines(splitLine(d.lines, i, at), i + 1)
-    },
-    mergeUp(i) {
-      const d = draft.value
-      const r = d ? mergeUp(d.lines, i) : null
-      if (!r) return null
-      setLines(r.lines, i - 1)
-      return r.caret
-    },
-    restore(lines, cur) { setLines(lines, cur) },
-    fresh(name) {
-      const d = draft.value
-      if (d && !(d.fresh ?? []).includes(name)) draft.value = { ...d, fresh: [...(d.fresh ?? []), name] }
-    },
-  }
+  const lineOps = plainLineOps(() => draft.value, (d) => { draft.value = d })
 
   /** 交给原话编辑器的提示来源:候选、当前 pattern 与它的 mapping 写了的特征;记录种类是 pattern 定义(认引用照它;
    *  特征不分反馈、样本哪边用过,见 annotate/hints.ts「写在哪一边」)。 */

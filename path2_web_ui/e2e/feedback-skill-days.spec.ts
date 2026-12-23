@@ -23,6 +23,8 @@ import { HERE, MACHINE, REPO, routeTo, settled, startBackend, stopBackend, type 
  * 另一例:skill 判了 S 的其余几天、最后一天读不出,摆成一道逐天题(临时轮次目录,questions.place 照 days.py 摆的形状):
  * 答题那一块里的卡片带他标的那天、原话连同 nodes 与 stretch、特征定义,不标 rec;点 upheld 存成带题号、反馈编号与
  * 日期的回答记录,题不再摆着,那天成了他说的 upheld。截图 day-question-card.png。
+ * 又一例:同一条反馈有几天读不出 → 清单上一行、题数 1、主图上给这几天编号;点日期只挪竖线、图窗不动;一天点 cleared、
+ * rest 点 upheld,一次 save 存成一天一条;undo 一起撤。截图 day-questions-together.png(整页)。
  *
  * 环境变量 PATH2_E2E_SHOTS 给了目录时,截图另复制一份到那里(给人过目)。
  */
@@ -265,5 +267,51 @@ test.describe('skill 判的逐天(new_step + 手写 mapping,CRNC)', () => {
     expect(replies.filter(r => r.question === qid).map(r => [r.value, r.feedback, r.date])).toEqual([['upheld', S, last]])
     await expect.poll(async () => (await statusItems(backend!))[S]?.days?.upheld ?? null, { timeout: 30_000 }).toEqual([last])
     expect((await statusItems(backend!))[S].days.unjudged).toEqual([])
+  })
+
+  test('同一条反馈的几天并成一行:图上编号,逐天点一天、其余一起定,一次存完、一起撤', async ({ page }, testInfo) => {
+    const { open, marked } = plan
+    writeMapping(backend!, open, [])
+    const ids = open.map(date => place({ type: 'day', symbol: SYMBOL, date, feedback: C, marked: [marked, marked], rank: 5,
+                                         lines: [{ body: '回踩太深' }] }))
+    await routeTo(page, backend!)
+    await page.goto('/')
+    await page.getByTestId('finder-tab-questions').click()
+    const rows = page.getByTestId('question-row')
+    await expect(rows).toHaveCount(1)
+    await expect(page.getByTestId('questions-count')).toHaveText('1')
+    await expect(rows.getByTestId('question-days-count')).toHaveText(`days ${open.length}`)
+    await rows.locator('.head').click()
+    const chart = () => page.evaluate(() => {
+      const e = (window as any).__e2e
+      const opt = e.chartMain().getOption()
+      return { day: e.view.barDates[e.view.currentDay], zoom: [opt.dataZoom?.[0]?.startValue, opt.dataZoom?.[0]?.endValue],
+               asked: opt.series?.find((s: any) => s.name === 'asked-days')?.data.map((d: number[]) => e.view.barDates[d[0]]) }
+    })
+    await expect.poll(async () => (await chart()).day, { timeout: 60_000 }).toBe(open[0])
+    await expect.poll(async () => (await chart()).asked).toEqual([...open, marked])
+    const { zoom } = await chart()
+    const days = page.getByTestId('question-day')
+    await days.nth(1).getByTestId('question-day-date').click()
+    await expect.poll(chart).toMatchObject({ day: open[1], zoom })
+
+    await days.nth(1).getByTestId('question-day-cleared').click()
+    await expect(page.getByTestId('question-days-left')).toHaveText(`left ${open.length - 1}`)
+    await page.getByTestId('question-choice-upheld').click()
+    await expect(page.getByTestId('question-days-left')).toHaveCount(0)
+    await shot(page, testInfo, 'day-questions-together.png', page.locator('body'))
+    await page.getByTestId('question-save').click()
+    await settled(page)
+    expect(await page.evaluate(() => (window as any).__e2e.ann().saveError)).toBeNull()
+    await expect(rows).toHaveCount(0)
+    const said = async () => (((await (await fetch(`${backend!.base}/annotations`)).json()).state.replies ?? []) as any[])
+      .filter(r => ids.includes(r.question)).map(r => [r.question, r.value, r.feedback, r.date])
+      .sort((x, y) => (x[3] < y[3] ? -1 : 1))
+    expect(await said()).toEqual(open.map((d, i) => [ids[i], i === 1 ? 'cleared' : 'upheld', C, d]))
+    await expect(page.getByTestId('question-last-said')).toHaveText(open.length === 2 ? 'upheld 1 cleared 1' : `upheld ${open.length - 1} cleared 1`)
+    await page.getByTestId('question-undo').click()
+    await settled(page)
+    expect(await said()).toEqual([])
+    await expect(rows).toHaveCount(1)
   })
 })

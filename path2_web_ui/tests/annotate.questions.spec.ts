@@ -10,7 +10,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   CHOICE_TYPES, answerProblems, answeredKeys, askedFeedback, buyRanges, chartOf, chatAnsweredKeys, choiceOrder,
-  dayVerdictReply, draftOf, isChoice, isDay, isRevised, isWritten, openQuestions, optionOrder, optionText, questionKey, replyOf,
+  countText, dayAnswers, dayVerdictReply, draftOf, isChoice, isDay, isRevised, isWritten, openQuestions, optionOrder, optionText, questionKey, questionRows, replyOf,
   revisedFeedback, revisionProblems, savedAnswers, shownRecommendation,
   type AnswerDraft, type BuyQuestion, type ChatAnswer, type ChoiceQuestion, type DayQuestion, type DraftQuestion,
 } from '../src/annotate/questions'
@@ -177,6 +177,20 @@ describe('逐天题与他对某一天说的(票 11)', () => {
     symbol: 'AAA', date: '2025-05-08', feedback: 'f-pc-92', marked: ['2025-03-18', '2025-03-25'],
     lines: [{ body: '相对成交量不够大', nodes: ['step'] }], ...extra,
   })
+  it('同一条反馈没答的几天并成一行:排在第一道的位置、按日期排、题面照最新摆的那道;别的反馈、别的题各自一行', () => {
+    const rows = questionRows([day('q-pc-3', { date: '2025-05-09' }), day('q-pc-4', { feedback: 'f-pc-9' }),
+                               day('q-pc-1', { date: '2025-05-08', created: '2026-12-18T10:00:00Z' }), day('q-pc-2', { pattern: 'other' })])
+    expect(rows.map(r => [r.question.id, r.days!.map(d => d.id)])).toEqual([
+      ['q-pc-1', ['q-pc-1', 'q-pc-3']], ['q-pc-4', ['q-pc-4']], ['q-pc-2', ['q-pc-2']]])
+    const [a, b] = rows[0].days!
+    const said = (d: DayQuestion) => (d.id === 'q-pc-1' ? 'cleared' as const : undefined)
+    expect([...dayAnswers([a, b], said, null)]).toEqual([['q-pc-1', 'cleared']])
+    expect([...dayAnswers([a, b], said, 'upheld').values()]).toEqual(['cleared', 'upheld'])
+    // 两台机器各摆了同一天:只留一道
+    expect(questionRows([day('q-pc-1'), day('q-upc-1'), day('q-pc-2', { date: '2025-05-09' })])[0].days!.map(d => d.id)).toEqual(['q-pc-1', 'q-pc-2'])
+    expect([countText(['cleared', 'upheld', 'upheld']), countText(['later'])]).toEqual(['upheld 2 cleared 1', 'later'])
+  })
+
   it('逐天题不看图、点 upheld / cleared 就存得了,存成带反馈编号与日期的回答记录', () => {
     const d: AnswerDraft = { choice: 'upheld', option: null, scope: null, note: ' 还是不够 ' }
     expect(answerProblems(d, null)).toEqual([])

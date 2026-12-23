@@ -19,6 +19,7 @@ import { routeTo, startBackend, stopBackend, type Backend } from './annotateHelp
  *    deleted-feature-notice.png);undo 后原样回来(同一编号、同一个值),还在 empty 段。
  * 4. 对持续阴跌 all to text 后它落进 empty 段、能删;删了再在 S1 里标同样的字并保存:建的是一条新特征(新编号),自动匹配
  *    开着(没标的同样的字画线);这时 deleted … undo 点不了(名字已被新的那条用了)。
+ * 5. 顶上新建一个:填名字按 Enter 就建(只有名字),它那一块滚进来、光标落在定义那一格,写下离开就存(截图 features-new.png)。
  *
  * 环境变量 PATH2_E2E_SHOTS 给了目录时,截图另复制一份到那里(给人过目)。
  */
@@ -257,5 +258,24 @@ test.describe('特征页收拾(CRNC,annotate)', () => {
     const undo = page.getByTestId('notice-undo-btn')
     await expect(undo).toBeDisabled()
     await expect(undo).toHaveAttribute('title', /^undo: off — another 特征 now has this name/)
+  })
+
+  test('顶上新建:填名字按 Enter 就建,那一块滚进来、光标在定义那一格,写下就存', async ({ page }, testInfo) => {
+    await open(page)
+    await page.getByTestId('annotation-tab-features').click()
+    await page.getByTestId('feature-new-name').fill('高点出货')
+    await shot(page, testInfo, 'features-panel', 'features-new.png')
+    await page.getByTestId('feature-new-name').press('Enter')
+    await saved(page)
+    const made = featureNamed((await stored()).state, '高点出货')
+    expect(made.map((f: any) => Object.keys(f))).toEqual([['id', 'name']])
+    const def = featureBlock(page, '高点出货').getByTestId('definition-input')
+    await expect(def).toBeFocused()
+    await expect(def).toBeInViewport()
+    await page.keyboard.type('冲高之后放量下跌')
+    await def.blur()
+    await saved(page)
+    expect(featureNamed((await stored()).state, '高点出货')[0]).toMatchObject({ id: made[0].id, definition: '冲高之后放量下跌' })
+    await expect(featureBlock(page, '高点出货')).toHaveAttribute('data-segment', 'words')
   })
 })

@@ -1037,23 +1037,41 @@ export const useAnnotationStore = defineStore('annotation', () => {
    * (kind feedback,source 为 asked)或回答记录(kind reply)。值由调用方照编号拼好(make 给出存进操作的值,反馈带
    * symbol);返回编号,没读到标注、没有机器名时为 null。一道题只留一个作答由后端把关(question_answered):另一台机器先答了
    * 的,这一批被拒,原因进 saveError、重读标注。
+   * marked 是附的话里亲手标成特征的字:还没有特征叫它的,同一批先建一个只有名字的(附的话只存字,标记不存,之后照名字认)。
    * 改答案时 old 是这道题现有的记录:同一种的第一条原地改(编号不变),其余的同一批删掉;没有同一种的才新取编号。
    */
   function saveAnswer(kind: 'feedback' | 'reply', make: (id: string) => Record<string, unknown>,
-                      old: readonly AnswerRef[] = []): string | null {
+                      old: readonly AnswerRef[] = [], marked: readonly string[] = []): string | null {
     if (!machine.value || !state.value) return null
-    const id = old.find(x => x.kind === kind)?.id ?? newId(kind === 'feedback' ? 'f' : 'r', machine.value, takeSeqs(1)[0])
-    swapAnswers(old, [{ kind, id, value: make(id) }])
+    const [seq, ...rest] = takeSeqs(1 + marked.length)
+    const id = old.find(x => x.kind === kind)?.id ?? newId(kind === 'feedback' ? 'f' : 'r', machine.value, seq)
+    swapAnswers(old, [{ kind, id, value: make(id) }], namesWithIds(marked, rest))
     return id
   }
+  const namesWithIds = (names: readonly string[], seqs: readonly number[]) =>
+    names.map((name, k) => ({ name, id: newId('w', machine.value!, seqs[k]) }))
 
-  /** 一批里把作答 drop 换成 put:put 里的照值写下(编号已在的原地改、删过的写回来),drop 里其余还在的删掉。 */
-  function swapAnswers(drop: readonly AnswerRef[], put: readonly (AnswerRef & { value: Record<string, unknown> })[]): void {
+  /** 几道题一起答:一批里写几条回答记录(值由 makes 各自照编号拼好;marked 同 saveAnswer),返回各条编号;没读到标注、没有机器名时为 null。 */
+  function saveReplies(makes: readonly ((id: string) => Record<string, unknown>)[], marked: readonly string[] = []): string[] | null {
+    if (!machine.value || !state.value || !makes.length) return null
+    const seqs = takeSeqs(makes.length + marked.length)
+    const put = makes.map((make, i) => {
+      const id = newId('r', machine.value!, seqs[i])
+      return { kind: 'reply' as const, id, value: make(id) }
+    })
+    swapAnswers([], put, namesWithIds(marked, seqs.slice(makes.length)))
+    return put.map(x => x.id)
+  }
+
+  /** 一批里把作答 drop 换成 put:put 里的照值写下(编号已在的原地改、删过的写回来),drop 里其余还在的删掉。made 是同一批先建的
+   *  特征(已有特征叫这个名字的不建)。 */
+  function swapAnswers(drop: readonly AnswerRef[], put: readonly (AnswerRef & { value: Record<string, unknown> })[],
+                       made: readonly { name: string; id: string }[] = []): void {
     commit((r) => {
       const there = (x: AnswerRef) => (x.kind === 'feedback' ? !!findFeedback(r.state, x.id)
         : (r.state.replies ?? []).some(y => y.id === x.id))
       const gone = drop.filter(x => !put.some(p => p.kind === x.kind && p.id === x.id) && there(x))
-      return [...gone.map(x => ({ kind: x.kind, id: x.id, base: baseOf(r, x.kind, x.id), value: null })),
+      return [...freshOps(r, made), ...gone.map(x => ({ kind: x.kind, id: x.id, base: baseOf(r, x.kind, x.id), value: null })),
               ...put.map(x => ({ kind: x.kind, id: x.id, base: baseOf(r, x.kind, x.id), value: x.value }))]
     })
   }
@@ -1439,6 +1457,17 @@ export const useAnnotationStore = defineStore('annotation', () => {
     })
   }
 
+  /** features 页新建一个特征(components/FeatureNew.vue):name 去掉首尾空白,只有名字。返回编号;名字空着、已有特征
+   *  叫它、没读到标注时什么都不做,返回 null(保存时才发现别处先建了同名的,不另建)。 */
+  function createFeature(name: string): string | null {
+    const n = trimName(name)
+    if (!n || !machine.value || !state.value || featureByName(state.value, n)) return null
+    const id = newId('w', machine.value, takeSeqs(1)[0])
+    commit(r => (featureByName(r.state, n) ? []
+      : [{ kind: 'feature', id, base: null, value: featureValue({ id, name: n }) }]))
+    return id
+  }
+
   /**
    * 特征定义的只读显示上点了一段(规格 `.scratch/feature-unification/spec.md` 第 4 节末、D35):自动匹配上的字退出这一处,
    * 退出的恢复。只换这个特征的 definition_exits(定义的字一个不动,别的字段照旧),清单空了就拿掉这个键;没有定义的
@@ -1467,8 +1496,8 @@ export const useAnnotationStore = defineStore('annotation', () => {
     applyMerge, unmerge, selectBox,
     placeSample, toggleMember, setJudgment, saveSampleNote, saveCuts, setSamplePattern, moveSamples, savePatternDefinition,
     deleteSample, setCurrentPattern, saveFeedback, deleteFeedback, setBlindExits, feedbackOf, feedbackOfPattern,
-    saveAnswer, swapAnswers, deleteAnswer,
+    saveAnswer, saveReplies, swapAnswers, deleteAnswer,
     lastDeletion, undoDeletion, deleteFeature, lastToText, atomToText, undoToText, lastMerge, undoMerge, toCurrentName, selectSample, openSample, clearSelection, ackConflicts, setDays,
-    editDefinition, writeDefinition, toggleDefinitionExit, reopenAutoMatch, sameName, ackSameName,
+    editDefinition, writeDefinition, createFeature, toggleDefinitionExit, reopenAutoMatch, sameName, ackSameName,
   }
 })
