@@ -397,6 +397,7 @@ describe('作答面板', () => {
     expect(fb.problems).toEqual(['reference'])
     expect(fb.save()).toBe(false)
     view.setSelSources({ referenceNode: () => 'step' })
+    fb.close()
     // 改已有的:存下的原样带着(不按当前版重算);没有的不补
     expect(fb.open({ id: 'f-pc-1' })).toBe(true)
     expect(fb.panel?.reference).toEqual(stored)
@@ -670,6 +671,7 @@ describe('作答面板', () => {
     // 这一处没有它的事件:见到的段为空,ref 取这一处存下的第一段基准 event 起止(补认靠它对回这一块)
     expect(fb.panel?.lines[0].nodes).toEqual([{ node: 'gone', seen: [], ver: 'v1', ref: fb.panel!.reference!.spans[0] }])
     expect(fb.panelNodes).toEqual([...ALL, 'gone'])
+    fb.close()
     fb.open({ symbol: 'AAA', start: '2025-01-02', end: '2025-01-07', target: 'range' })
     expect(fb.panelNodes).toEqual(ALL)
     fb.open({ id: 'f-pc-1' })                                                // 旧形状:原来点出的 node 也算

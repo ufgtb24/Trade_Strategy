@@ -68,7 +68,8 @@ const DRAG_TIP = bi('drag to move the panel', '拖动挪开面板')
 const SYMBOL_TIP = bi('symbol', '股票代码')
 const NEED_TIP = bi('missing before it can be saved', '存之前还缺这一项')
 const NOT_SAVED_TIP = bi('not saved; reload the page and try again', '没存上；刷新页面再试')
-const UNSAVED_TIP = bi('the 切法 here differs from what is saved', '这里的切法和存下的不一样')
+const UNSAVED_TIP = bi('the 切法 here differs from what is saved: clicking outside keeps the panel open; Esc or cancel drops it',
+  '这里的切法和存下的不一样：点面板外面不会关；按 Esc 或点 cancel 就不要了')
 const CANCEL_TIP = bi('cancel: close and drop what is not saved here (Esc closes too)',
   'cancel：关掉面板，这里没存的改动都不要（按 Esc 也能关）')
 const SAVE_TIP = bi('save (Enter); Esc closes without saving', '保存（Enter）；Esc 不保存直接关')
@@ -160,12 +161,12 @@ function onDocDown(e: MouseEvent) {
   press = { x: e.clientX, y: e.clientY, opens: bc.opens, keep,
             focus: a instanceof HTMLElement && root.value?.contains(a) ? a : null }
 }
-/** 松手:没拖开就是点了面板外,关;拖开了不关,焦点还回面板。期间又开了一次就不管 */
+/** 松手:没拖开就是点了面板外,没有没存的才关;拖开了不关,焦点还回面板。期间又开了一次就不管 */
 function onDocUp(e: MouseEvent) {
   const pr = press
   press = null
   if (!pr || bc.opens !== pr.opens) return
-  if (!pr.keep && !isDrag(pr.x, pr.y, e.clientX, e.clientY)) { bc.close(); return }
+  if (!pr.keep && !isDrag(pr.x, pr.y, e.clientX, e.clientY)) { if (!bc.unsaved) bc.close(); return }
   const a = document.activeElement
   const away = !a || !(root.value?.contains(a) ?? false)
   if (pr.focus?.isConnected && away && !typesText(a as HTMLElement | null)) pr.focus.focus({ preventScroll: true })

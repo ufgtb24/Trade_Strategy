@@ -17,6 +17,7 @@ import { useAnnotationStore } from '../stores/annotation'
 import type { ChartSample } from '../annotate/grouping'
 import { triOf } from '../annotate/samples'
 import { computed } from 'vue'
+import { mayLeave } from '../stores/leaveDraft'
 import { bi, tipText } from '../i18n/tipText'
 
 const props = defineProps<{ x: ChartSample }>()
@@ -25,7 +26,7 @@ const ann = useAnnotationStore()
 const cardTip = computed(() => bi(`${props.x.sample.judgment}; click to open in 主图`, `${props.x.sample.judgment}；点一下在主图里打开`))
 
 function open() {
-  void ann.openSample(props.x.sample.id, { keepTab: true })
+  if (mayLeave({ symbol: props.x.chart.symbol })) void ann.openSample(props.x.sample.id, { keepTab: true })
 }
 </script>
 

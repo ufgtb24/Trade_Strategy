@@ -4,7 +4,7 @@
   <div class="flow-nav" data-testid="flow-nav">
     <div class="grp" data-testid="pattern-group">
       <PatternPicker :value="ann.currentPattern" tid="top-pattern" :tip="pickerTip" clip
-                     @pick="ann.setCurrentPattern($event)" />
+                     @pick="pickPattern" />
     </div>
     <template v-if="prog.nav">
       <!-- 打开流程面板的部分:pattern 下拉之后、连同末尾 ▾ 的一整段;点它的任何地方(questions N 除外)开关面板 -->
@@ -86,6 +86,7 @@ import { notedTip, roundLabel, roundLabelTip, waitingTip } from '../annotate/pro
 import { bi, biJoin, tipText, type Bi } from '../i18n/tipText'
 import FlowPanel from './FlowPanel.vue'
 import PatternPicker from './PatternPicker.vue'
+import { mayLeave } from '../stores/leaveDraft'
 import { keepPress } from './pressKeep'
 
 const PATTERN_TIP = bi('the current pattern; it decides three things: new samples go to it, the round and steps next to it '
@@ -102,6 +103,8 @@ const CARET_TIP = bi('click anywhere from look to here to open a panel below: ea
 const KEY = 'flow'
 
 const ann = useAnnotationStore()
+/** 换当前 pattern;开着的面板里有没存的字先问一声(stores/leaveDraft.ts) */
+function pickPattern(name: string | null) { if (name === ann.currentPattern || mayLeave()) ann.setCurrentPattern(name) }
 const finder = useFinderStore()
 const prog = useProgressStore()
 const pop = usePopoverStore()

@@ -17,13 +17,13 @@
     <div v-if="!scanView" class="grp" data-testid="mode-group">
       <span class="key" :title="tipText(MODE_KEY_TIP)">mode</span>
       <button type="button" :class="['entry', { on: mode === 'annotate' }]" data-testid="mode-annotate"
-              :title="tipText(modeTip(ANNOTATE_TIP))" @click="appLink.setMode('annotate')">annotate</button>
+              :title="tipText(modeTip(ANNOTATE_TIP))" @click="toMode('annotate')">annotate</button>
       <button type="button" :class="['entry', { on: mode === 'compare' }]"
               data-testid="mode-compare" :disabled="!appLink.available" :title="tipText(modeTip(modeTitle('compare')))"
-              @click="appLink.setMode('compare')">compare</button>
+              @click="toMode('compare')">compare</button>
       <button type="button" :class="['entry', { on: mode === 'app' }]"
               data-testid="mode-app" :disabled="!appLink.available" :title="tipText(modeTip(modeTitle('app')))"
-              @click="appLink.setMode('app')">app</button>
+              @click="toMode('app')">app</button>
     </div>
     <div class="grp" data-testid="tool-group">
       <span class="key" :title="tipText(TOOL_KEY_TIP)">tool</span>
@@ -81,11 +81,12 @@
  */
 import { computed, ref } from 'vue'
 import { storeToRefs } from 'pinia'
-import { useViewStore } from '../stores/view'
+import { useViewStore, type ViewMode } from '../stores/view'
 import { useAnnotationStore } from '../stores/annotation'
 import { useAppLinkStore, type RunStatus } from '../stores/appLink'
 import { useBrushStore } from '../stores/brush'
 import { bi, biJoin, tipText, type Bi } from '../i18n/tipText'
+import { mayLeave } from '../stores/leaveDraft'
 import DisplaySettings from './DisplaySettings.vue'
 import { chartHeaderFit, useElementWidth } from './headerFit'
 
@@ -115,6 +116,8 @@ const view = useViewStore()
 const { symbol, annotating, mode, linkedView, scanView } = storeToRefs(view)
 const ann = useAnnotationStore()
 const appLink = useAppLinkStore()
+/** 换一种看法;开着的面板里有没存的字先问一声(stores/leaveDraft.ts),点现在这一种不问 */
+function toMode(m: ViewMode) { if (m === mode.value || mayLeave()) appLink.setMode(m) }
 const brush = useBrushStore()
 
 const props = defineProps<{

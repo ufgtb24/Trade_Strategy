@@ -201,7 +201,8 @@
  *   面板根上就不再往页面的全局快捷键传(Delete 不删框和反馈、PageUp / PageDown 不换股、Shift+F / Shift+B 不点亮
  *   工具、←/→ 不走动……),只放修饰键本身;空格在不打字的地方(按钮)不做浏览器默认的「点一下」。在原话里
  *   Delete 照样删字、空格照样打空格(./feedbackPanel.ts 的 keepsKeyInPanel、typesText);
- * - 点面板外就关(不存),拖动不关:面板外按下鼠标、在按下处 DRAG_PX 以内松开(同图表判点击的口径,
+ * - 有没存的改动时点面板外不关,要关按 Esc 或点 cancel;会换走面板的动作先问一句(stores/leaveDraft.ts)。没有没存的改动时
+ *   点面板外就关,拖动不关:面板外按下鼠标、在按下处 DRAG_PX 以内松开(同图表判点击的口径,
  *   annotate/boxGeometry.ts)才关,松开那一刻关,图上的手势在按下时看到的还是面板开着、竖带画着面板的范围
  *   (点图上别的东西也是关:点只选中,不开新的)。拖开再松(平移图窗、拖副图滚动条、拖选文字……)不关:
  *   写到一半去看图,草稿留着;按下时焦点在面板里、拖完焦点落到了不打字的地方(图上按下会让出输入框的焦点),
@@ -275,7 +276,8 @@ const PLACES_TIP = bi('places sharing this issue', '共享这条 issue 的处数
 const NEED_TIP = bi('missing before it can be saved', '存之前还缺这一项')
 const CHOICE_TIP = bi('this issue is shared and you changed it: pick all or only this',
   '这条 issue 是共享的，你改了它：在 all 和 only this 里选一个')
-const UNSAVED_TIP = bi('what is here is not saved yet', '这里的内容还没存')
+const UNSAVED_TIP = bi('what is here is not saved yet: clicking outside keeps the panel open; Esc or cancel drops it',
+  '这里的内容还没存：点面板外面不会关；按 Esc 或点 cancel 就不要了')
 const NOTHING_NEW_TIP = bi('no changes to save; Esc closes', '没有要存的改动；Esc 关面板')
 const CANCEL_TIP = bi('cancel: close and drop what is not saved here (Esc closes too). What was saved on the spot stays: a finished 定义, '
   + 'a renamed 特征, upheld / cleared', 'cancel：关掉面板，这里没存的改动都不要（按 Esc 也能关）。当场就存下的照留：写完的定义、特征改名、upheld / cleared')
@@ -589,12 +591,13 @@ function onDocDown(e: MouseEvent) {
   press = { x: e.clientX, y: e.clientY, opens: fb.opens, keep,
             focus: a instanceof HTMLElement && root.value?.contains(a) ? a : null }
 }
-/** 松手:没拖开(按下处 DRAG_PX 以内)就是点了面板外,关;拖开了不关,焦点还回面板。期间又开了别的面板就不管。 */
+/** 松手:没拖开(按下处 DRAG_PX 以内)就是点了面板外,没有没存的改动才关(有就留着,焦点归他点的地方);拖开了不关,焦点还回
+ *  面板。期间又开了别的面板就不管。 */
 function onDocUp(e: MouseEvent) {
   const pr = press
   press = null
   if (!pr || fb.opens !== pr.opens) return
-  if (!pr.keep && !isDrag(pr.x, pr.y, e.clientX, e.clientY)) { fb.close(); return }
+  if (!pr.keep && !isDrag(pr.x, pr.y, e.clientX, e.clientY)) { if (!fb.dirty) fb.close(); return }
   const a = document.activeElement
   const away = !a || !(root.value?.contains(a) ?? false)
   if (pr.focus?.isConnected && away && !typesText(a as HTMLElement | null)) pr.focus.focus({ preventScroll: true })

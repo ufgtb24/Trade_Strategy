@@ -378,7 +378,7 @@ describe('KlineChart · 对选中的那一个打开反馈面板', () => {
     expect(fb.opens).toBe(n)
   })
 
-  it('显示栏的 feedback 按钮:点了打开,再点关掉(不存)', async () => {
+  it('显示栏的 feedback 按钮:点了打开,再点关掉;有没存的字先问一声,他确认了才关(不存)', async () => {
     const { ann, view, fb } = await setup()
     view.clickBuyDay('hits@0', 8)
     await settle()
@@ -386,7 +386,12 @@ describe('KlineChart · 对选中的那一个打开反馈面板', () => {
     expect(fb.panel).toMatchObject({ start: DATES[8], end: DATES[8], target: 'point' })
     fb.setLineText(0, '草稿')
     await settle()
+    const ask = vi.spyOn(window, 'confirm').mockReturnValue(false)
     await btn().trigger('click')
+    expect([ask.mock.calls.length, fb.panel?.lines[0].text]).toEqual([1, '草稿'])
+    ask.mockReturnValue(true)
+    await btn().trigger('click')
+    ask.mockRestore()
     expect(fb.panel).toBeNull()
     await ann.flushed()
     expect(ann.state!.charts[0].feedback).toHaveLength(2)      // 没存(还是预置的那两条)

@@ -45,6 +45,7 @@ import { useAnnotationStore } from './annotation'
 import { useHintPoolStore } from './hintPool'
 import { plainLineOps, type PlainDraft } from './plainLines'
 import { useDirectLinkStore, type LinkProblem } from './directLinks'
+import { mayLeave } from './leaveDraft'
 import { useViewStore } from './view'
 
 export type QuestionsStatus = 'idle' | 'loading' | 'ready' | 'load_failed'
@@ -213,6 +214,8 @@ export const useQuestionsStore = defineStore('questions', () => {
   async function select(q: Question): Promise<void> {
     const key = openKey(q)
     const shut = isCurrent(q)
+    const to = shut ? null : landingOf(q, outdatedOf(q))
+    if (to && !mayLeave({ symbol: to.symbol, pattern: q.pattern })) return           // 开题会换图:他不换就不开
     held.value = new Set()
     if (shut) { currentKey.value = null; return }
     fromWithdrawn.value = withdrawn.value.includes(q)

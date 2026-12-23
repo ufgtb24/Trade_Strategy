@@ -62,7 +62,8 @@
  * - resize(id, start, end):改一条已有反馈的起止(点亮 feedback 工具、拖选中那条竖带的左右边;手势在
  *   components/annotateGestures.ts),note、node、所属的 issue 不变,不经面板直接存;说明见函数;
  * - close():关掉不存。换股票、换模式、app 重跑时自动关;点面板外(点一下,拖动不算)由界面调 close();
- *   按键挪了选中、当前那个出了面板对着的那一块时也关(见下面对 view.moveSeq 的 watch)。平移、缩放、副图滚动、
+ *   按键挪了选中、当前那个出了面板对着的那一块时也关(见下面对 view.moveSeq 的 watch)。有没存的改动时后两样都不关,
+ *   换股票、换模式、打开另一条之前先问一句(stores/leaveDraft.ts)。平移、缩放、副图滚动、
  *   主图上按住 Shift 复制都不关(面板组件与 components/KlineChart.vue);
  * - Esc 逐层退(annotate/escLayers.ts):面板上临时叠着的层(提示列表、等你在图上拖一段)
  *   由叠上它的那一处 holdEsc(layer, exit) 登记(提示列表由原话编辑器登记)、自己收起时调返回的函数撤下;escape() 是面板上按一下 Esc:
@@ -104,6 +105,7 @@ import type { CutCheck, HitDict } from '../types'
 import { useAnnotationStore } from './annotation'
 import { coveredIds, saidOn } from '../annotate/saidSamples'
 import { useLineDraft } from './lineDraft'
+import { mayLeave } from './leaveDraft'
 import { useViewStore } from './view'
 import { biJoin, type Bi } from '../i18n/tipText'
 
@@ -329,10 +331,11 @@ export const useFeedbackStore = defineStore('feedback', () => {
    */
   function open(what: FeedbackRange | { id: string }): boolean {
     if (!view.comparing || !ann.state) return false
-    openedFrom = null
     if ('id' in what) return openRecord(what.id)
     const same = findSameRange(chartOf(ann.state, what.symbol), ann.currentPattern, what.start, what.end)
     if (same) return openRecord(same.id)
+    if (!mayLeave()) return false
+    openedFrom = null
     const base: FeedbackPanel = { symbol: what.symbol, start: what.start, end: what.end, target: what.target,
                                   lines: [blankLine()], cur: 0, legacy: [], cuts: [] }
     if (what.target === 'family' && what.family_start) base.family_start = what.family_start
@@ -348,9 +351,11 @@ export const useFeedbackStore = defineStore('feedback', () => {
    *  记录上以前存下的 answer、dag 不进面板(保存后那条就不再带它们);整族反馈存下的
    *  family_start,和三种反馈存下的 reference 原样带着(不按当前版 app 重算,没存过的不补)。 */
   function openRecord(id: string): boolean {
-    openedFrom = null
     const hit = ann.state ? findFeedback(ann.state, id) : null
     if (!hit || !isOwnFeedback(hit.feedback) || hit.feedback.pattern !== ann.currentPattern) return false
+    if (dirty.value && panel.value?.editingId === id) return true          // 正写着的就是这一条:接着写
+    if (!mayLeave()) return false
+    openedFrom = null
     panel.value = panelOf(hit.chart.symbol, hit.feedback)
     opens.value++
     return true
@@ -644,7 +649,7 @@ export const useFeedbackStore = defineStore('feedback', () => {
       ? now.feedback !== openedFrom.feedback || now.family !== openedFrom.family
       : (!!p.editingId && now.feedback !== null && now.feedback !== p.editingId)
         || (p.target === 'family' && !!p.family_start && famStart !== null && famStart !== p.family_start)
-    if (!covered || left) panel.value = null
+    if ((!covered || left) && !dirty.value) panel.value = null
   })
   watch(() => view.linkedRun, () => { panel.value = null })
 

@@ -4,7 +4,7 @@
 // 已有记录多 delete、日期范围的悬停写怎么改起止,pos sample inside、app 还在跑时写 app running;
 // 按键(Enter 保存、Shift+Enter 不截、Esc 逐层退、输入法组字不截、焦点在按钮上 Enter 也是保存;焦点在面板里时
 // 按键不往页面的全局快捷键传、空格在按钮上不「点」);
-// 点面板外就关:点一下才关、拖开不关(拖完焦点还回面板),滚动条与带 data-feedback-keep 的控件上按不算
+// 点面板外就关(有没存的字不关):点一下才关、拖开不关(拖完焦点还回面板),滚动条与带 data-feedback-keep 的控件上按不算
 // (每次打开后隔一轮才挂上;显示栏的 feedback 按钮除外)、不抢焦点;
 // 位置(默认靠在竖带旁、底边贴住显示栏上沿;按住页头拖动、整块留在视口里;重新打开回默认位置;没拖过时跟着 anchor 走)。
 // 后端换成内存里的假实现(同 stores.feedback.spec.ts)。
@@ -1094,7 +1094,10 @@ describe('FeedbackPanel · 点面板外就关', () => {
     press(document.body, 'mouseup', 160, 100)
     await tick()
     expect(noteOf(fb)).toBe('写了半句')
-    tap(document.body, 200, 200)                            // 再点一下才关
+    tap(document.body, 200, 200)                            // 点一下:写了没存的字,也不关
+    expect(noteOf(fb)).toBe('写了半句')
+    fb.setLineText(0, '')
+    tap(document.body, 200, 200)                            // 又什么都没有了:照旧点一下就关
     expect(fb.panel).toBeNull()
   })
 

@@ -7,7 +7,7 @@
               :aria-pressed="!scanView" :title="tipText(ANNOTATION_TAB_TIP)"
               @click="appLink.enterAnnotationBlock()">annotation</button>
       <button type="button" :class="['btab', { on: scanView }]" data-testid="mode-scan"
-              :aria-pressed="scanView" :title="tipText(scanTitle)" @click="view.enterScan()">scan</button>
+              :aria-pressed="scanView" :title="tipText(scanTitle)" @click="toScan">scan</button>
     </nav>
     <!-- 标注块:pattern 下拉加流程导航(FlowNav.vue) -->
     <FlowNav v-if="!scanView" />
@@ -70,6 +70,7 @@ import { useProgressStore } from '../stores/progress'
 import FlowNav from './FlowNav.vue'
 import ParamsChip from './ParamsChip.vue'
 import NoticeArea from './NoticeArea.vue'
+import { mayLeave } from '../stores/leaveDraft'
 import { pageHeaderRows, useElementWidth } from './headerFit'
 import { bi, setTipLang, tipLang, tipText, type Bi } from '../i18n/tipText'
 /** tip 一组的悬停(它自己也随语言切换) */
@@ -85,6 +86,8 @@ const barEl = ref<HTMLElement | null>(null)
 const barWidth = useElementWidth(barEl)
 const rows = computed(() => pageHeaderRows(barWidth.value))
 const appLink = useAppLinkStore()
+/** 切到扫描块;开着的面板里有没存的字先问一声(stores/leaveDraft.ts) */
+function toScan() { if (mayLeave()) view.enterScan() }
 // 流程导航与通知区 other 一块读的进度:页头一挂上就取(在扫描块打开页面也取,切回标注块就有)
 const prog = useProgressStore()
 const { paramsDrawer } = storeToRefs(usePanelsStore())

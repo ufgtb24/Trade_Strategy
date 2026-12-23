@@ -38,6 +38,7 @@ import { useAtomPeekStore } from './atomPeek'
 import type { HeadOps, LinesOps } from '../components/LinesEditor.vue'
 import { useAnnotationStore, type CutWrite } from './annotation'
 import { useFeedbackStore } from './feedback'
+import { mayLeave } from './leaveDraft'
 import { useLineDraft, type LineDraftCore } from './lineDraft'
 import { useViewStore } from './view'
 
@@ -119,6 +120,8 @@ export const useBandCutStore = defineStore('bandCut', () => {
     const place = eventPlace(shapes, cands, ev)
     const block = headBlock(shapes, place, ev.node, null, ver, 0, { candidates: cands })
     if (!block.seen.length) return false
+    if (unsaved.value && draft.value?.instanceId === instanceId) return true        // 正写着的就是这一个:接着写
+    if (!mayLeave()) return false
     fb.close()
     draft.value = { symbol: sym, lines: [{ text: '', nodes: [block] }], cur: 0, cuts: [], place, instanceId, notePrefilled: '' }
     // 这一块对着的已有那几份(lineDraft 的认法;拨的那份先,它没写过话时取补认的)的那句话预填进来
@@ -140,10 +143,10 @@ export const useBandCutStore = defineStore('bandCut', () => {
   // 换股票、换模式、app 重跑:关(块里的日期是那一次现算结果的);开了反馈面板:关(同时只开一个)
   watch([() => view.symbol, () => view.mode, () => view.linkedRun], () => close())
   watch(() => fb.opens, () => close())
-  // 按键挪了选中(← / →、↑ / ↓),选中的已不是这个事件:关(同作答面板走出它对着的那一块就收起)
+  // 按键挪了选中(← / →、↑ / ↓),选中的已不是这个事件:关(同作答面板走出它对着的那一块就收起;有没存的字就留着)
   watch(() => view.moveSeq, () => {
     const d = draft.value, last = view.selLast
-    if (d && !(last?.kind === 'event' && last.instanceId === d.instanceId)) close()
+    if (d && !unsaved.value && !(last?.kind === 'event' && last.instanceId === d.instanceId)) close()
   })
 
   /** 这一块对着的切法(拨过、认可、否认的那种)与补认:各是草稿里的,或已有的那份。 */

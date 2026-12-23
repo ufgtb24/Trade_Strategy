@@ -50,6 +50,7 @@ import { storeToRefs } from 'pinia'
 import { getRandom, getSymbols } from '../api'
 import { useViewStore } from '../stores/view'
 import { useFinderStore } from '../stores/finder'
+import { mayLeave } from '../stores/leaveDraft'
 import { resolveSymbolInput } from '../annotate/symbolInput'
 import { bi, tipText, type Bi } from '../i18n/tipText'
 
@@ -94,11 +95,13 @@ function onEnter() {
   if (r.kind === 'empty') return
   clearStatus()
   if (r.kind === 'not_found') { status.value = 'not_found'; return }
+  if (!mayLeave({ symbol: r.symbol })) return
   draft.value = r.symbol
   view.openSymbol(r.symbol)
 }
 
 async function onRandom() {
+  if (!mayLeave()) return
   clearStatus()
   randomStatus.value = 'loading'
   try {

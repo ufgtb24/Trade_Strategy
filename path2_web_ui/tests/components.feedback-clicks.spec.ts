@@ -2,6 +2,8 @@
 // 对它打开(stores/feedback.ts 的 openSelected,Enter 与显示栏 feedback 按钮走的就是它)得到什么范围;
 // 焦点照旧怎么走,面板开着时按键挪了选中之后的去留。后端换成内存里的假实现(同 stores.feedback.spec.ts)。
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { join, relative } from 'node:path'
 import { nextTick } from 'vue'
 import { setActivePinia, createPinia } from 'pinia'
 import { mount } from '@vue/test-utils'
@@ -31,6 +33,8 @@ import { useViewStore } from '../src/stores/view'
 import { useFeedbackStore } from '../src/stores/feedback'
 import { useAppLinkStore } from '../src/stores/appLink'
 import { useCompareStore } from '../src/stores/compare'
+import { mayLeave } from '../src/stores/leaveDraft'
+import { SRC, walk } from './tipCoverage'
 import { feedbackMarkOf, handleAppClick, handleAppDblClick } from '../src/components/KlineChart'
 import { computeEventData } from '../src/render/chart'
 import { FEEDBACK_SERIES } from '../src/render/feedbackStrip'
@@ -282,12 +286,16 @@ describe('双击 = 点一下选中、再按 Enter:对双击的那一个打开面
     expect(fb.panel).toBeNull()
   })
 
-  it('面板开着时双击另一个 ▼:关旧开新(不存),面板换成那一天的', async () => {
+  it('面板开着时双击另一个 ▼:有没存的字先问一声,不换就接着写,换就关旧开新(不存),面板换成那一天的', async () => {
     const { view, fb } = await setup()
     compareDblClick(click('brackets', buyRec(5)), view, fb)
     fb.setLineText(0, 'draft')
-    const n = fb.opens
+    const n = fb.opens, ask = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    compareDblClick(click('brackets', buyRec(4)), view, fb)
+    expect([ask.mock.calls.length, fb.opens, fb.panel?.start, fb.panel?.lines[0].text]).toEqual([1, n, DATES[5], 'draft'])
+    ask.mockReturnValue(true)
     expect(compareDblClick(click('brackets', buyRec(4)), view, fb)).toBe(true)
+    ask.mockRestore()
     expect(fb.opens).toBe(n + 1)
     expect(fb.panel).toEqual({ symbol: 'AAA', start: DATES[4], end: DATES[4], target: 'point', lines: [{ text: '', nodes: [] }], cur: 0, legacy: [], cuts: [] })
   })
@@ -297,6 +305,42 @@ describe('双击 = 点一下选中、再按 Enter:对双击的那一个打开面
     expect(handleAppDblClick(click('brackets', buyRec(5)), { comparing: false, compareReady: true, reselect: () => {},
                                                             openSelected: () => (called = true) })).toBe(false)
     expect(called).toBe(false)
+  })
+})
+
+describe('要换走面板的动作先问一声(stores/leaveDraft.ts)', () => {
+  it('没写字不问;写了问一声,不要就什么都不动,要就关掉面板;面板留得住的(同一只股票、同一个 pattern)不问', async () => {
+    const { view, fb } = await setup()
+    const ask = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    compareClick(click('brackets', buyRec(5)), view, fb)
+    fb.openSelected()
+    expect([mayLeave(), !!fb.panel]).toEqual([true, true])                       // 没写字:不问,关不关由后面的动作定
+    fb.setLineText(0, '写了半句')
+    expect([mayLeave({ symbol: 'AAA' }), mayLeave({ symbol: 'AAA', pattern: 'p' }), ask.mock.calls.length]).toEqual([true, true, 0])
+    expect([mayLeave({ symbol: 'BBB' }), mayLeave({ symbol: 'AAA', pattern: '别的' }), mayLeave()]).toEqual([false, false, false])
+    expect([ask.mock.calls.length, fb.panel?.lines[0].text]).toEqual([3, '写了半句'])
+    ask.mockReturnValue(true)
+    expect([mayLeave({ symbol: 'BBB' }), fb.panel, mayLeave({ symbol: 'BBB' }), ask.mock.calls.length]).toEqual([true, null, true, 4])
+    ask.mockRestore()
+  })
+
+  it('正写着的那条再打开一次:接着写,不问、不重开', async () => {
+    const { view, fb } = await setup(annRead({ charts: [{ symbol: 'AAA', boxes: [], samples: [], feedback: [
+      { id: 'f-a', pattern: 'p', app_id: 'app1', app_ver: 'v0', start: DATES[5], end: DATES[6], target: 'range', source: 'picked', note: 'x' } as any] }] }))
+    fb.open({ id: 'f-a' })
+    fb.setLineText(0, '改了一半')
+    const n = fb.opens
+    expect([fb.open({ id: 'f-a' }), fb.opens, fb.panel?.lines[0].text]).toEqual([true, n, '改了一半'])
+    expect(view.comparing).toBe(true)
+  })
+
+  it('组件里直接换图、换看法、换 pattern、进扫描块的,都先问过', () => {
+    const LEAVES = /\b(openFromFinder|openSymbol|selectSymbol|enterScan|openSample|setCurrentPattern|landing\.land|appLink\.setMode)\(/
+    const bare = walk(join(SRC, 'components')).filter(f => f.endsWith('.vue')).filter((f) => {
+      const code = readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\/|<!--[\s\S]*?-->|^\s*\/\/.*$/gm, '')
+      return LEAVES.test(code) && !code.includes('mayLeave(')
+    })
+    expect(bare.map(f => relative(SRC, f)), '开着的反馈面板会被换走:先问 stores/leaveDraft.ts 的 mayLeave').toEqual([])
   })
 })
 
@@ -313,6 +357,16 @@ describe('按键挪了选中之后面板的去留:面板对着的那一块还包
     await nextTick()
     expect(view.currentDay).toBe(6)
     expect(fb.panel).toBeNull()
+  })
+
+  it('写了没存的字:走出那一天面板也留着', async () => {
+    const { view, fb } = await setup()
+    compareClick(click('brackets', buyRec(5)), view, fb)
+    fb.openSelected()
+    fb.setLineText(0, '写了半句')
+    view.stepPos(1)
+    await nextTick()
+    expect([view.currentDay, fb.panel?.start, fb.panel?.lines[0].text]).toEqual([6, DATES[5], '写了半句'])
   })
 
   it('family 面板对着这一族:在这一族的买点日之间走,面板一直留着', async () => {

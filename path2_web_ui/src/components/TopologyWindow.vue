@@ -112,13 +112,13 @@ function onResize(e: PointerEvent) {
 
 function close() { panels.showTopology = false }
 
-// 双击节点拉诊断:作答面板、cut 面板照点面板外关掉(不存),同拓扑面板在图上方时
+// 双击节点拉诊断:作答面板、cut 面板照点面板外关掉(有没存的字就留着),同拓扑面板在图上方时
 const fb = useFeedbackStore()
 const cut = useBandCutStore()
 function onDblClick(e: MouseEvent) {
   if (!(e.target instanceof Element) || !e.target.closest('[data-node-id]')) return
-  fb.close()
-  cut.close()
+  if (!fb.dirty) fb.close()
+  if (!cut.unsaved) cut.close()
 }
 </script>
 

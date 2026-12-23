@@ -150,6 +150,7 @@ import {
   cutBarEnds, cutBarsSeries, cutBarY, cutEndHit, cutEndIndex, placeCutBars, type CutEndGrab, type PlacedCutBar,
 } from '../render/cutBars'
 import type { BandGeom } from '../render/subGeometry'
+import { mayLeave } from '../stores/leaveDraft'
 import { keepPress } from './pressKeep'
 import { bandZoomSlot } from './bandZoomSlot'
 import CutPanel from './CutPanel.vue'
@@ -480,10 +481,13 @@ const walkFeedback = computed<WalkFeedbackState | undefined>(() => {
 function openSelectedFeedback(): boolean {
   return compareReady.value && (fb.openSelected() || bandCut.openSelected())
 }
-/** 显示栏的 feedback 按钮:面板开着就关(不存),没开就对选中的那一个打开 */
+/** 显示栏的 feedback 按钮:面板开着就关(有没存的字先问一声),没开就对选中的那一个打开 */
 function toggleFeedbackPanel() {
-  if (fb.panel) fb.close()
-  else if (bandCut.draft) bandCut.close()
+  if (fb.panel || bandCut.draft) {
+    if (!mayLeave()) return
+    fb.close()
+    bandCut.close()
+  }
   else openSelectedFeedback()
 }
 const walkBarRef = ref<InstanceType<typeof WalkStatusBar> | null>(null)

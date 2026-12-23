@@ -25,6 +25,7 @@ import { resolveSymbolInput } from '../annotate/symbolInput'
 import { useAnnotationStore } from './annotation'
 import { useAppLinkStore } from './appLink'
 import { useLandingStore } from './landing'
+import { mayLeave } from './leaveDraft'
 import { useViewStore } from './view'
 import { bi, type Bi } from '../i18n/tipText'
 
@@ -61,6 +62,7 @@ export const useDirectLinkStore = defineStore('directLinks', () => {
 
   /** 落在 compare 的链接:能落就落在 compare(返回 null),否则打开图落在 annotate 并返回原因(见模块说明)。 */
   async function openCompare(link: CompareLink): Promise<LinkProblem | null> {
+    if (!mayLeave(link)) return null                                         // 他不换:什么都不动
     const view = useViewStore()
     const win = chartLinkWindow(link.date)
     const r = resolveSymbolInput(link.symbol, await symbolSet())
@@ -104,6 +106,7 @@ export const useDirectLinkStore = defineStore('directLinks', () => {
     const link = parseLink(hash)
     if (!link) return
     history.replaceState(null, '', location.pathname + location.search)
+    if (!mayLeave(link.kind === 'compare' ? link : undefined)) return
     problem.value = null
     problem.value = await open(link)
     // 落在 compare 的链接跟成时已经在 compare;其余跟成时打开图已经落在 annotate;没跟成也落在这里
