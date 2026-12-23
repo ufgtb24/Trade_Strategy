@@ -967,7 +967,7 @@ def build_router(*, registry, config_path, get_config, set_config,
 
         顶层另给修工具的两个数(毛病记录各 pattern 共用一份):fixes {fixing, waiting},fixing 是记下、还没修好的条数,waiting 是
         其中在维修窗口里等他看图、等他定一处的,两个数不重叠;fix_items {fixing: [...], waiting: [...]} 是各是哪几条,一条
-        {source, text, quote, cost},waiting 的另带 waits(look / answer),fixing 里先不修的另带 aside: true、停着的大件另带 paused: true(形状见 fix_window.page_items);fixes_problems 是读不出的
+        {source, text, quote, cost},waiting 的另带 waits(look / answer)和 window(在哪个窗口等他,它现在的名字),fixing 里先不修的另带 aside: true、停着的大件另带 paused: true(形状见 fix_window.page_items);fixes_problems 是读不出的
         毛病记录「文件名：原因」(不计数),fixes_problems_bi 是同一条的悬停两版(写法同 /questions 的 problems_bi)。见 _tool_fix_counts。
         page_changed 是前端源文件最新的修改时刻(_page_changed)。"""
         cfg = get_config()

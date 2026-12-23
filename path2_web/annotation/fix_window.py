@@ -1,10 +1,11 @@
 """交给维修窗口的毛病现在各到哪一步、给会话看的话怎么说:现查现算,只读,不拦。开窗、转交在 fix_launch.py。
 
 - 标注对话:正在走 annotation-round 的对话。它只记毛病(tool_bug.py said,记下就自己交过去),从不改工具。
-- 维修窗口:调起 /annotation-fix 的对话,由 fix_launch.py 弹出来。一台机器最多一个,他说过的一件接一件都归它。哪条归它记在
-  那一条的 window 字段(tool_bugs.py),按对话编号认:关了再重开,进程号、收信地址都变,编号不变。活没活、在不在忙,每次现查;
-  别的机器上的查不到,只报机器和时刻。手上还一条都没有的(他要从头看一遍的那种)也得认出来,不然会弹出第二个:开着的按窗口名
-  (look),正在跑命令的这一个看它调没调过 /annotation-fix(is_window)。
+- 维修窗口:收新毛病的对话,一台机器最多开一个。登记过的才算(registered):fix_launch.py 弹出来的,和他明确同意的(window.py here
+  --agreed;关掉以后就不算了,所以登记时连进程号一起记,他改天接着开那段对话也不会又收起毛病来)。打过 /annotation-fix、归过它一条毛病、
+  标题碰巧同名,都不算。
+- 哪条归哪个对话,记在那一条的 window 字段(tool_bugs.py),按对话编号认:关了再重开,进程号、收信地址都变,编号不变。归着一件的不一定是维修
+  窗口:他在普通对话里说「做」,就在那里只做那一件。活没活、在不在忙、叫什么名字(name_of),每次现查;别的机器上的查不到,只报机器和时刻。
 - 大件:一个对话做不完、拆成了实施票的(tickets 字段),归调度窗口(跑 /parallel-tickets 的对话,由 fix_launch.dispatch 弹出来),
   不归维修窗口。票在主目录的那个目录里,做到哪了现读票上写的(tickets_of);一台机器至多一个调度窗口,在做哪个目录看它自己的对话
   记录(dispatching)。他关了那个窗口多半是有意停的(省额度、回头再说),所以不算断了、不自动重开,只在开轮、交还、清单命令里提
@@ -16,7 +17,7 @@ Board(look):清单命令、开轮、交还、改工具前跑的 open、开窗的
   一张;它的提交里误写了编号也不算。
 - loose 断了的:他要修(他说的,没有 aside)、还没修好、又没有人在做——不在活着的窗口手上,或在那里停住了:窗口没在忙,这一件也没
   在等他(waits 为 look、answer),也不是在等开着的那一轮交还(waits 为 ok、那一批动到页面以外)。只看这一件自己在等什么:同一个窗口里别的
-  在等他看,碍不着这件往下做。大件不算。.claude/hooks/fix_waiting.py 只能用标准库,照抄了这几条认法:改了这里,那边一起改。
+  在等他看,碍不着这件往下做。归着它的是没登记的对话时,开着就算在它手上(停着是在等他回话),关了才算断。大件不算。.claude/hooks/fix_waiting.py 只能用标准库,照抄了这几条认法:改了这里,那边一起改。
 
 开轮前停下来问他的只有两种(before_opening):他因为工具的毛病放下的事没弄好(held),和改好了在等他看的。记开轮的命令写记号之前
 跑它,记了就算开着轮,动到页面以外的修改要等到交还才能合。放下的事问过一次(raised)不再问,工具改好以后再问一次。其余没修好的只在
@@ -42,7 +43,8 @@ from path2_web.annotation import internal_words
 from path2_web.annotation import tool_bugs as tb
 from path2_web.annotation.round_step import open_now
 
-NAME = "修标注工具"                       # 维修窗口的名字:他在窗口标题、手机的会话列表里按它找
+NAME = "修标注工具"                       # 弹维修窗口时给它起的名字;他会改名,给他看的话里写 name_of 查到的,查不到才用它
+WINDOWS = "annotation-fix/windows.json"   # 登记过的维修窗口,在主目录的 .git 里:各副本共用、不进提交、不同步
 BIG = "做大件"                           # 调度窗口的名字
 _ROUND = ".claude/skills/annotation-round"
 _WINDOW = "uv run python .claude/skills/annotation-fix/scripts/window.py"
@@ -59,7 +61,33 @@ _TOOL_PATHS = ("path2_web_ui/src", "path2_web", _ROUND)
 _ABOUT_TOOL = re.compile(r"❓|要不要记|要记吗|要修吗|要加吗|工具的毛病|我就(修|改|一起改|删)")
 ASK = "这是工具的毛病。**要修吗？** 你回了我才修；大约 10 分钟能给你看图，你点了头再换上。"       # 10 分钟待验证
 _RECORDED = re.compile("📝|" + re.escape("你回了我才修"))          # 已经记进清单的那几行(noted_line、ASK)
+_AGENT_NAME = re.compile(rb'"type": ?"agent-name", ?"agentName": ?("(?:[^"\\]|\\.)*")')
+NAME_TAIL = 4 << 20                       # 找名字先读对话记录末尾多少字节
 _TICKET_FIELD = re.compile(r"^(Status|Progress):\s*(\S+)", re.M)     # 票开头的两行(docs/agents/implementation-tickets.md)
+
+
+# ---------------------------------------------------------------- 登记
+
+def registered(main: Optional[Path], running: Optional[dict] = None) -> frozenset[str]:
+    """登记过的维修窗口(对话编号),新毛病只交给它们;没有这份名单时一个都没有。running(agents 的结果)给了,他同意当的那种只认登记时的
+    那个进程(模块说明)。"""
+    try:
+        known = json.loads((main / ".git" / WINDOWS).read_text(encoding="utf-8")) if main else {}
+    except (OSError, ValueError):
+        return frozenset()
+    return frozenset(s for s, v in known.items() if running is None or "pid" not in v
+                     or any(r.get("pid") == v["pid"] for r in running.get(s, ())))
+
+
+def register(main: Path, session: str, why: str, pid: Optional[int] = None) -> None:
+    """登记一个维修窗口;pid 是他同意当的那个对话现在的进程号,弹出来的不给。先登记再弹:弹出来的几秒内就会跑 here。"""
+    f = main / ".git" / WINDOWS
+    f.parent.mkdir(exist_ok=True)
+    known = json.loads(f.read_text(encoding="utf-8")) if f.exists() else {}
+    known[session] = {"why": why, "at": tb._iso(dt.datetime.now(dt.timezone.utc)), **({"pid": pid} if pid else {})}
+    new = f.with_suffix(".tmp")
+    new.write_text(json.dumps(known, ensure_ascii=False, indent=1), encoding="utf-8")
+    new.replace(f)
 
 
 # ---------------------------------------------------------------- 一眼看全
@@ -80,10 +108,29 @@ def agents() -> Optional[dict[str, list[dict]]]:
     return out
 
 
+def name_of(session: Optional[str], running: Optional[dict] = None) -> str:
+    """这段对话现在叫什么:开着的照 agents 里的,关了的照对话记录里最后一次写的,都没有是 NAME。他改了名,查到的就是新名字。"""
+    rows = (agents() if running is None else running) or {}
+    return next((r["name"] for r in rows.get(session, ()) if r.get("name")), None) or _last_name(transcript_of(session)) or NAME
+
+
+def _last_name(transcript: Optional[Path]) -> Optional[str]:
+    """对话记录里最后一条 agent-name。它隔一阵就重写一次,先只读末尾一段:记录能有几十 MB,页头每次刷新都要问。"""
+    if not transcript:
+        return None
+    with transcript.open("rb") as f:
+        size = f.seek(0, 2)
+        for start in dict.fromkeys((max(0, size - NAME_TAIL), 0)):
+            f.seek(start)
+            if found := _AGENT_NAME.findall(f.read()):
+                return json.loads(found[-1])
+    return None
+
+
 @dataclass
 class Board:
     """清单与维修窗口现在的样子(模块说明)。fixed 是这台的代码里修好的 {编号: 那个提交的时刻};live 是这台上活着的
-    维修窗口 {对话编号: agents 的几行};in_round 是有没有开着的轮;unreadable 是读不出的毛病记录 [(文件名, 原因)];main 是认生效看的
+    维修窗口、手上有毛病的对话 {对话编号: agents 的几行};windows 是登记过的维修窗口;in_round 是有没有开着的轮;unreadable 是读不出的毛病记录 [(文件名, 原因)];main 是认生效看的
     仓库(清单空着时没有);tickets 是大件的票 {编号: (要做的张数, 做完的张数)}。"""
     machine: str
     entries: list[dict]
@@ -94,6 +141,7 @@ class Board:
     unreadable: list[tuple[str, str]]
     main: Optional[Path] = None
     tickets: dict[str, tuple[int, int]] = field(default_factory=dict)
+    windows: frozenset[str] = frozenset()
 
     def state(self, e: dict) -> Optional[str]:
         """这一件在窗口里怎样了;没归过为 None,大件是 SPLIT。"""
@@ -110,8 +158,19 @@ class Board:
         now = {r.get("status") for r in rows}
         if "busy" in now:
             return WORKING
+        if w["session"] not in self.windows:              # 没登记的对话:开着就还在它手上,停着是在等他回话,关了才算断
+            return WAITING
         held_up = "waiting" in now or w.get("waits") in (tb.LOOK, tb.ANSWER) or self.in_round and w.get("beyond")
         return WAITING if held_up else STOPPED                                    # waiting:开着选择框
+
+    def where(self, e: dict) -> str:
+        """这一件归的那个对话叫什么(name_of);在别的机器上的查不到,是 NAME。"""
+        w = e.get("window") or {}
+        return name_of(w["session"], self.live) if w.get("machine") == self.machine else NAME
+
+    def boxed(self, session: str) -> bool:
+        """这个对话正弹着选择框:发过去的话要等他点完才读得到。"""
+        return {r.get("status") for r in self.live.get(session, ())} == {"waiting"}
 
     def done(self, e: dict) -> str:
         """几时修好的(模块说明);没修好为空。"""
@@ -154,12 +213,10 @@ def aside_why(e: dict) -> str:
     return e.get("aside", "").partition(" ")[2]
 
 
-def is_window(entries: Iterable[dict], session: Optional[str]) -> bool:
-    """session 是不是一个维修窗口:entries 里有哪条归过它,或它调过 /annotation-fix。调过 annotation-round 的是标注对话,不算。"""
-    if not session or any(owner(e) == session for e in entries):
-        return bool(session)
+def is_marking(session: Optional[str]) -> bool:
+    """session 是不是标注对话(调过 annotation-round);找不到它的记录也当是,记下的照旧往外交,不会没人管。"""
     f = transcript_of(session)
-    return _skill_text(f, "annotation-fix") is not None and _skill_text(f, "annotation-round") is None
+    return f is None or _skill_text(f, "annotation-round") is not None
 
 
 def look(rounds_dir: Path, repo: Callable[[], Path], machine: str, running: Optional[dict] = None) -> Board:
@@ -178,9 +235,10 @@ def look(rounds_dir: Path, repo: Callable[[], Path], machine: str, running: Opti
     mine = {e["window"]["session"] for e in entries if e.get("window", {}).get("machine") == machine}
     if running is None:
         running = mine and agents() or {}
-    live = {s: rows for s, rows in running.items() if s in mine or any(r.get("name") == NAME for r in rows)}
+    windows = registered(main or (repo() if running else None), running or None)      # 清单空着也要认得出开着的窗口,不然会弹第二个
+    live = {s: rows for s, rows in running.items() if s in mine or s in windows}
     return Board(machine, entries, [e for e in tb.open_entries(entries) if e["id"] not in fixed], fixed, live,
-                 bool(open_now(rounds_dir)), reading.unreadable, main, tickets)
+                 bool(open_now(rounds_dir)), reading.unreadable, main, tickets, windows)
 
 
 def tickets_of(main: Path, folder: str) -> tuple[tuple[int, int], str]:
@@ -235,12 +293,16 @@ def named(e: dict) -> str:
     return f"「{what(e).translate({ord('「'): '『', ord('」'): '』'})}」" if e["summary"] else what(e)
 
 
-def noted_line(e: dict, manual: Optional[str] = None) -> str:
-    """记下之后给他看的那一行。manual 是没交成时要他做的一句(fix_launch.deliver);None 就是交过去了。"""
+def noted_line(e: dict, manual: Optional[str] = None, *, to: str = NAME, new: bool = False, boxed: bool = False) -> str:
+    """记下之后给他看的那一行。manual 是没交成时要他做的一句(fix_launch.deliver);None 就是交过去了:to 是那个窗口的名字,new 是刚弹出来
+    的,boxed 是它正弹着选择框。"""
     text = what(e)
     text += "" if text[-1] in "？！?!" else "。"
     if manual is None:
-        return f"📝 **记下了，已经交给「{NAME}」窗口**：{text}你接着标，改好了弹桌面提醒叫你看。记错了说一声。"
+        if boxed:
+            return f"📝 **记下了，已经交给「{to}」窗口，但它正弹着一个框等你**：{text}去那边点完，它马上开始这件。记错了说一声。"
+        given = f"新开了「{to}」窗口，已经交给它" if new else f"已经交给「{to}」窗口"
+        return f"📝 **记下了，{given}**：{text}你接着标，改好了弹桌面提醒叫你看。记错了说一声。"
     return f"📝 **记下了，但窗口没弹出来**：{text}{manual}"
 
 
@@ -283,8 +345,12 @@ def _state_words(b: Board, e: dict) -> str:
         at = dt.datetime.fromisoformat(e["window"]["at"]).astimezone()
         return f"（在 {e['window']['machine']} 上{'等他回话' if w in (tb.LOOK, tb.ANSWER) else '改'}，{at:%m-%d %H:%M} 开始）"
     if w:
-        return {tb.LOOK: f"（改好了，在「{NAME}」窗口等他看图）", tb.ANSWER: f"（有一处要他定，在「{NAME}」窗口等他回）",
-                tb.OK: "（他点过头了，测试过了、又没有开着的轮就换上）"}[w]
+        return {tb.LOOK: f"（改好了，在「{b.where(e)}」窗口等他看图）", tb.ANSWER: f"（有一处要他定，在「{b.where(e)}」窗口等他回）",
+                tb.OK: "（他点过头了，审过、测试过了、又没有开着的轮就换上）"}[w]
+    if s == WAITING and b.boxed(owner(e)):
+        return f"（「{b.where(e)}」窗口正弹着一个框等他，他点完才接着做这件）"
+    if s == WAITING and owner(e) not in b.windows:
+        return f"（在「{b.where(e)}」对话里，等他回话）"
     if s in (WORKING, WAITING):
         return "（正在改）"
     return "（没有人在改）" if e in b.loose else ""
@@ -324,7 +390,7 @@ def repair_lines(b: Board) -> list[str]:
 
 def page_items(b: Board) -> dict:
     """页头的两个数各是哪几条(GET /progress 顶层的 fix_items):{fixing: [...], waiting: [...]},先后照 b.left(他说的在前),一条只在
-    一边。一条是 {source, text, quote, cost},waiting 的另带 waits(look 改好了等他看图 / answer 有一处要他定);fixing 里先不修的(问过他、
+    一边。一条是 {source, text, quote, cost},waiting 的另带 waits(look 改好了等他看图 / answer 有一处要他定)和 window(在哪个窗口等他,它现在的名字);fixing 里先不修的(问过他、
     他没应,或他说不急)另带 aside: true:没有人在改,他说要修才修;停着的大件带
     paused: true:也没有人在做,他说接着做才做。
     - text:显示的那句。还在修的是它说的事(_told);在等他的是记的哪件事那一句(summary),没写时同还在修的;
@@ -336,7 +402,7 @@ def page_items(b: Board) -> dict:
         summary = (e["summary"] or "").strip() if asks else ""
         out["waiting" if asks else "fixing"].append(
             {"source": e["source"], "text": summary or told, "quote": told if summary else None,
-             "cost": internal_words.without_records(e["cost"] or "") or None, **({"waits": waits(e)} if asks else {}),
+             "cost": internal_words.without_records(e["cost"] or "") or None, **({"waits": waits(e), "window": b.where(e)} if asks else {}),
              **({"aside": True} if "aside" in e else {"paused": True} if e in b.halted else {})})
     return out
 
@@ -351,8 +417,8 @@ def _told(e: dict) -> str:
 
 # ---------------------------------------------------------------- 开轮前问一次
 
-# 放下的事旁边,工具那处到哪了
-_TOOL_NOW = {tb.LOOK: f"工具这处改好了，在「{NAME}」窗口等你看图", tb.ANSWER: f"工具这处要你定一下，在「{NAME}」窗口等你回",
+# 放下的事旁边,工具那处到哪了;%s 是那个窗口的名字
+_TOOL_NOW = {tb.LOOK: "工具这处改好了，在「%s」窗口等你看图", tb.ANSWER: "工具这处要你定一下，在「%s」窗口等你回",
              tb.OK: "工具这处你点过头了，测试过了就换上", "done": "工具已经改好换上了，刷新页面就能弄（弄不了的话，多半是这台还没更新代码，先在这台拉一次代码）",
              "aside": "工具这处还没修，你说要修就修"}
 
@@ -451,7 +517,7 @@ def before_opening(b: Board, pattern: str, *, repo: Callable[[], Path], transcri
                   f"用绕法存好就开——存好回来说「新一轮」 → 他回来后对着标注逐条核 {'、'.join(e['id'] for e in held)}：都弄好了的，各跑一次 {BUG} "
                   f"update <编号> --held-done，再{go}；有没弄好的，{again}。没有绕法的，这一项写「直接开——照现在存的走」 → {go}")
     if look:
-        asked.append(f"「{NAME}」窗口有 {len(look)} 处改好了，等你看图：{_listed([named(e) + _on(b, e) for e in look])}。")
+        asked.append(f"{'、'.join(dict.fromkeys(f'「{b.where(e)}」' for e in look))}窗口有 {len(look)} 处改好了，等你看图：{_listed([named(e) + _on(b, e) for e in look])}。")
         if not held:
             rules = sum("beyond" in e["window"] for e in look)
             first = "先看再开（推荐）——去那边看图、回「好」，等它说换上了，再回来说「新一轮」，这一轮就用新的"
@@ -469,7 +535,7 @@ def _tool_now(b: Board, e: dict) -> str:
     key = "done" if b.done(e) else "aside" if "aside" in e else waits(e)
     if b.state(e) == SPLIT:
         return _TOOL_NOW.get(key, f"工具这处{_split_words(b, e)}")
-    return _TOOL_NOW.get(key, "工具这处还在改") + (_on(b, e) if key not in ("done", "aside") else "")
+    return _TOOL_NOW.get(key, "工具这处还在改").replace("%s", b.where(e)) + (_on(b, e) if key not in ("done", "aside") else "")
 
 
 def _untagged(repo: Path, since: str) -> list[str]:

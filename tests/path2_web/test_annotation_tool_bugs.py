@@ -377,6 +377,9 @@ def test_cli_said_hands_it_over_and_prints_the_line_for_him(tmp_path, repo, caps
     e = tb.get(rounds, bug)
     assert e["context"] == "他在看 questions 页；题号旁没写能点" and "questions 页" not in out    # 给修的人,不给他看
     assert (e["session"], e["held"]) == ("s-1", "CBUS 拨到 01-31") and "files" not in e
+    assert cli.main(["update", *base, bug, "--context", "查到：题号没绑点击"]) == 0
+    assert tb.get(rounds, bug)["context"] == "他在看 questions 页；题号旁没写能点\n\n查到：题号没绑点击"
+    capsys.readouterr()
     assert cli.main(["update", *base, bug, "--held-done"]) == 0
     assert "弄好了:CBUS 拨到 01-31" in capsys.readouterr().out and "held" not in tb.get(rounds, bug)
     assert f"update {bug} --aside --note \"<他的话>\"\n" in out and cli.main(["update", *base, bug, "--aside"]) == 0
@@ -424,6 +427,7 @@ def test_cli_said_in_the_window_itself_and_stopping_it(tmp_path, repo, capsys, m
     first, second = _said(rounds, summary="手上的"), _said(rounds, summary="另一件")
     for x in (first, second):
         tb.put(rounds, [x["id"]], window={"session": "s-fix", "machine": machine, "at": "2026-12-19T00:00:00.000Z"})
+    fix_window.register(repo, "s-fix", "测试")
     monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "s-fix")
     assert cli.main(["said", *base, "--round", "r", "--step", "s", "--quote", "顺手也改了"]) == 0
     out = capsys.readouterr().out

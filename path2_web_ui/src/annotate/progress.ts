@@ -136,7 +136,8 @@ export interface FixItem {
 }
 /** 等他做什么:look 改好了等他看图,answer 有不止一种改法等他定 */
 export type FixWaits = 'look' | 'answer'
-export interface WaitingItem extends FixItem { waits: FixWaits }
+/** window 是在哪个窗口等他(它现在的名字,他会改名);旧后端没有 */
+export interface WaitingItem extends FixItem { waits: FixWaits; window?: string }
 export interface FixItems {
   fixing: FixItem[]
   waiting: WaitingItem[]
@@ -213,15 +214,18 @@ export function notedTip(items: readonly FixItem[]): Bi {
 /** 等他的两种在页面上写的词:look 写 fixed(改好了,等他看图),answer 写 undecided(等他定)。不照写后端的 look / answer:
  *  和流程的步名 look、answer 同字,会读成去看图、去 questions 页答题。 */
 export const WAITS_WORD: Record<FixWaits, string> = { look: 'fixed', answer: 'undecided' }
-/** 两种各要他做什么(面板 tool_needs_you 节里写出来,也是那一行 fixed / undecided 的悬停)。 */
-export const WAITS_TODO: Record<FixWaits, Bi> = {
-  look: bi('fixed: changed but not in use yet, so refreshing now does not get it. Look at the screenshots in the '
-           + '「修标注工具」 window; if they are right, say "ok" there, no need to wait for the tests. It goes in by itself '
-           + 'after the tests pass; refresh then',
-           'fixed：改好了、还没换上，现在刷新也没有。到「修标注工具」窗口看截图，看着对就回「好」，不用等测试；测试过了它自己换上，'
-           + '那时再刷新'),
-  answer: bi('undecided: there is more than one way to change it and you decide. Say in the 「修标注工具」 window which one you want',
-             'undecided：有不止一种改法，等你定。到「修标注工具」窗口里说要哪种'),
+/** 这几条在哪几个窗口里等他:「名字」,几个用顿号隔开。 */
+const windowsOf = (items: readonly WaitingItem[]): string =>
+  [...new Set(items.map(x => `「${x.window ?? '修标注工具'}」`))].join('、') || '「修标注工具」'
+/** 这种要他做什么(面板 tool_needs_you 节里写出来,也是那一行 fixed / undecided 的悬停);items 是这种的几条,写明去哪个窗口。 */
+export function waitsTodo(k: FixWaits, items: readonly WaitingItem[]): Bi {
+  const at = windowsOf(items.filter(x => x.waits === k))
+  return k === 'look'
+    ? bi(`fixed: changed but not in use yet, so refreshing now does not get it. Look at the screenshots in the ${at} window; `
+         + 'if they are right, say "ok" there, no need to wait for the tests. It goes in by itself after the tests pass; refresh then',
+         `fixed：改好了、还没换上，现在刷新也没有。到${at}窗口看截图，看着对就回「好」，不用等测试；测试过了它自己换上，那时再刷新`)
+    : bi(`undecided: there is more than one way to change it and you decide. Say in the ${at} window which one you want`,
+         `undecided：有不止一种改法，等你定。到${at}窗口里说要哪种`)
 }
 /** 等他的几条里有哪几种(look 在前)。 */
 export const waitsIn = (items: readonly WaitingItem[]): FixWaits[] =>
@@ -231,9 +235,10 @@ export const waitsIn = (items: readonly WaitingItem[]): FixWaits[] =>
 export function waitingTip(n: number, items: readonly WaitingItem[]): Bi {
   const count = (k: FixWaits) => items.filter(x => x.waits === k).length
   const look = count('look'), answer = count('answer')
+  const at = windowsOf(items)
   return biJoin([
-    bi(`tool_needs_you: problems of the annotation tool waiting for you in the 「修标注工具」 window: ${n}`,
-       `tool_needs_you：标注工具有 ${n} 处在「修标注工具」窗口里等你`),
+    bi(`tool_needs_you: problems of the annotation tool waiting for you in the ${at} window: ${n}`,
+       `tool_needs_you：标注工具有 ${n} 处在${at}窗口里等你`),
     look ? bi(`\n${look} fixed, waiting for you to look at the screenshots`, `\n${look} 处改好了，等你看截图`) : null,
     answer ? bi(`\n${answer} waiting for you to say which way to change it`, `\n${answer} 处有不止一种改法，等你定`) : null,
   ])

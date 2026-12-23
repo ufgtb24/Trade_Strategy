@@ -19,7 +19,7 @@ import { useFinderStore } from '../../src/stores/finder'
 import { usePopoverStore } from '../../src/stores/popovers'
 import { setTipLang, tipText } from '../../src/i18n/tipText'
 import {
-  DONE_LABEL, HELD_TODO, OTHER_WAYS, STEP_TEXT, WAITS_TODO, changedTip, flowNumbers, notedTip, type StepText,
+  DONE_LABEL, HELD_TODO, OTHER_WAYS, STEP_TEXT, changedTip, flowNumbers, notedTip, waitingTip, waitsTodo, type StepText,
 } from '../../src/annotate/progress'
 import { openQuestions, type Question } from '../../src/annotate/questions'
 import type { AnnState } from '../../src/annotate/model'
@@ -294,7 +294,7 @@ describe('页头 · 流程面板', () => {
     expect(fixRows(w)).toEqual([['counted', '没答的题连着两轮涨']])
     expect(w.get('[data-testid="flow-waiting-head"]').text()).toBe('tool_needs_you 2')
     const todo = () => w.findAll('[data-testid="flow-waiting-todo"]').map((x: any) => x.text())
-    expect(todo()).toEqual([tipText(WAITS_TODO.look), tipText(WAITS_TODO.answer)])
+    expect(todo()).toEqual([tipText(waitsTodo('look', [])), tipText(waitsTodo('answer', []))])
     expect(w.findAll('[data-testid="flow-waiting-item"]').map((r: any) => r.findAll('td').map((c: any) => c.text())))
       .toEqual([['fixed', '以后会说该谁'], ['undecided', '单特征样本怎么拆']])
     expect(w.findAll('[data-testid="flow-waiting-item"] .word').map((x: any) => x.attributes('title')))
@@ -302,6 +302,12 @@ describe('页头 · 流程面板', () => {
     setTipLang('zh')
     await flushPromises()
     expect(todo()[1]).toBe('undecided：有不止一种改法，等你定。到「修标注工具」窗口里说要哪种')
+    // 写他现在给窗口起的名字;分在两个窗口里的,各说各的
+    const at = (waits: 'look' | 'answer', window: string) => ({ source: 'said', text: 't', quote: null, cost: null, waits, window }) as const
+    const two = [at('look', '改过名的'), at('answer', '另一个')]
+    expect(waitsTodo('look', two).zh).toContain('到「改过名的」窗口看截图')
+    expect(waitsTodo('answer', two).en).toContain('Say in the 「另一个」 window')
+    expect(waitingTip(2, two).zh).toMatch(/^tool_needs_you：标注工具有 2 处在「改过名的」、「另一个」窗口里等你/)
     setTipLang('en')
     w.unmount()
     setActivePinia(createPinia())

@@ -5,7 +5,7 @@
     uv run python $P said  --round R --step S --quote 他的原话 [--quote …] --summary 记的是哪件事 --context 当时的情况
                            [--ask] [--held 他因此放下的事] [--session 对话编号] [--cost C] [--category K]
     uv run python $P update <编号> [--status S [--note 说明]] [--summary 一句话] [--category K]
-                                  [--held-done] [--aside]
+                                  [--context 查到的] [--held-done] [--aside]
     uv run python $P list  [--open | --status S …] [--place 那一处]
     uv run python $P show  <编号> [--branch B]
 
@@ -62,6 +62,7 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("--note", help="随状态、随 --aside 写的说明")
     p.add_argument("--summary", help="给他看的一句话")
     p.add_argument("--category", help="像哪一类")
+    p.add_argument("--context", help="查到的原因、几种改法、图在哪:接到原来写的后面(他要拿去另一个对话单独谈时)")
     p.add_argument("--held-done", action="store_true", help="他放下的那件弄好了")
     p.add_argument("--aside", action="store_true", help="他说这件先不修")
     p = sub.add_parser("list", parents=[common], help="列条目")
@@ -92,7 +93,7 @@ def run(a, tb, rounds: Path, repo, machine: str) -> int:
             print(f"先不修了：{e['id']}。他应了再交：{_open_cmd()} {e['id']}")
             return _stop(e, "他说先不修", tb, rounds, repo, machine)
         e = tb.update(rounds, a.id, machine=machine, status=a.status, note=a.note, summary=a.summary,
-                      category=a.category, held_done="弄好了" if a.held_done else None)
+                      category=a.category, held_done="弄好了" if a.held_done else None, context=a.context)
         print(f"改好：{e['id']} 状态 {e['status']}")
         if a.held_done:
             print(f"{e['history'][-1]['note']}。开轮读齐输入时照这句读那一处:用绕法存下的,记录本身看不出他的本意")
@@ -117,19 +118,20 @@ def _said(a, tb, rounds: Path, repo, machine: str) -> int:
     from path2_web.annotation import fix_launch as L
     from path2_web.annotation import fix_window as F
     me = os.environ.get("CLAUDE_CODE_SESSION_ID")
-    in_window = F.is_window(tb.read(rounds).entries, me)
+    window = me in F.registered(repo())
+    mine = window or bool(me) and not F.is_marking(me)
     e = tb.record_said(rounds, rnd=a.round, step=a.step, quotes=a.quote, machine=machine, cost=a.cost, category=a.category,
                        summary=a.summary, context=a.context, held=a.held, aside=a.ask, session=a.session or me)
     undo = f"uv run python {SELF} update {e['id']}"
     print(f"记下：{e['id']}")
     if a.ask:
         print(f"答完他，末尾单独一段写（只问这一次）：\n{F.ASK}\n他应了：{F.OPEN} {e['id']}\n他说不急：{undo} --aside --note \"你说过不急\"")
-    elif in_window:
+    elif mine:
         L.own(rounds, [e], me, machine)
-        print("归这个窗口了")
+        print("归这个窗口了" if window else f"归这个对话了，在这里改。不在这里改的，交给维修窗口：先 {undo} --aside，再 {F.OPEN} {e['id']}")
     else:
         sent = L.deliver(rounds, repo(), machine, [e["id"]])
-        print("\n".join(["这一行原样贴进给他的回话，单独成行：", F.noted_line(e, sent.manual), *sent.lines]))
+        print("\n".join(["这一行原样贴进给他的回话，单独成行：", F.noted_line(e, sent.manual, to=sent.to, new=sent.new, boxed=sent.boxed), *sent.lines]))
     print(f"他说记错了：{undo} --status unfounded --note \"<他的话>\"" + ("" if a.ask else f"；说先不修：{undo} --aside --note \"<他的话>\""))
     return 0
 
@@ -156,7 +158,7 @@ def _list(a, tb, rounds: Path, repo, machine: str) -> int:
         from path2_web.annotation import fix_window as F
         session = os.environ.get("CLAUDE_CODE_SESSION_ID")
         b = F.look(rounds, repo, machine)
-        for line in F.list_lines(b, in_window=F.is_window(b.entries, session)):
+        for line in F.list_lines(b, in_window=session in F.registered(repo())):
             print(line)
         if F.stale_rules(F.transcript_of(session), repo):
             print("你手上的 annotation-round 是旧的：先用 Skill 工具重新调一次，再答他")

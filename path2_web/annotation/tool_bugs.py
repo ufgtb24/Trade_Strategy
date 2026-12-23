@@ -185,13 +185,14 @@ def record_counted(rounds_dir: Path, *, rnd: str, step: str, place: str, text: s
 
 # check: verdict
 def update(rounds_dir: Path, bug_id: str, *, machine: str, status: str | None = None, note: str | None = None,
-           summary: str | None = None, category: str | None = None, held_done: str | None = None, now: dt.datetime | None = None) -> dict:
+           summary: str | None = None, category: str | None = None, held_done: str | None = None, context: str | None = None,
+           now: dt.datetime | None = None) -> dict:
     """改一条:status 给了就改状态并在 history 追加一条(同一状态再给一次也追加);summary、
-    category 给了就换成新的;held_done 给了(「弄好了」这类几个字)时,他放下的那件了结了:去掉 held,连同它记进 history 的说明(状态不变)。
+    category 给了就换成新的;context 给了接到原来写的后面(空一行);held_done 给了(「弄好了」这类几个字)时,他放下的那件了结了:去掉 held,连同它记进 history 的说明(状态不变)。
     返回改后的条目。状态不在可取的值里、不是毛病没带说明、什么都没给、没有放下的事却说弄好了、这一条不存在或
     读不出 → Refused。"""
     reasons = []
-    if status is None and summary is None and category is None and not held_done:
+    if status is None and summary is None and category is None and not held_done and not (context or "").strip():
         reasons.append("什么都没给:要改状态、一句话或类,至少给一样")
     if status is not None and status not in STATUSES:
         reasons.append(f"状态只能是 {'、'.join(STATUSES)} 之一:{status!r}")
@@ -214,6 +215,8 @@ def update(rounds_dir: Path, bug_id: str, *, machine: str, status: str | None = 
     for key, value in (("summary", summary), ("category", category)):
         if value is not None:
             entry[key] = value
+    if (context or "").strip():
+        entry["context"] = "\n\n".join(filter(None, (entry.get("context"), context.strip())))
     _replace(path, entry)
     return entry
 
