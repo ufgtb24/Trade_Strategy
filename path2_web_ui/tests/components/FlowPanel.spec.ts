@@ -274,7 +274,7 @@ describe('页头 · 流程面板', () => {
     expect(words().slice(1)).toEqual([todo()[1], todo()[0]])
     setTipLang('zh')
     await flushPromises()
-    expect(todo()).toEqual(['not_fixing：这处没在修，你说要修才修。想修，在标注对话里说一声就去修',
+    expect(todo()).toEqual(['not_fixing：这处没在修，你说要修才修。想修，在标注对话里说一声；几处一起修，说「一起修」',
                             'paused：这件大，分成几步做，还没做完，先停着。想接着做，在标注对话里说一声'])
     expect(head()).toBe('tool_noted：记下、还没修好的标注工具毛病。not_fixing 的 1 处没在修，你说一声才修；paused 的 1 处停着，你说一声才接着做；'
                         + '其余的在修或排着，改好了会挪到 tool_needs_you，等你看。又碰到哪里不对，在标注对话里直接说就行')

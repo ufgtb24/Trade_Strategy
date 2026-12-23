@@ -1,6 +1,7 @@
 """交给维修窗口的毛病现在各到哪一步、给会话看的话怎么说:现查现算,只读,不拦。开窗、转交在 fix_launch.py。
 
-- 标注对话:正在走 annotation-round 的对话。它只记毛病(tool_bug.py said,记下就自己交过去),从不改工具。
+- 标注对话:正在走 annotation-round 的对话。它只记毛病(tool_bug.py said),从不改工具。修不修由他定(2026-12-23):他说了要修的记下就交过去;
+  没说的先攒着(piled),问他现在修、先攒着、还是撤销,不回就是攒着。攒着的他说修才一次交过去,好让有关联的几件放在一起想做法。
 - 维修窗口:收新毛病的对话,一台机器最多开一个。登记过的才算(registered):fix_launch.py 弹出来的,和他明确同意的(window.py here
   --agreed;关掉以后就不算了,所以登记时连进程号一起记,他改天接着开那段对话也不会又收起毛病来)。打过 /annotation-fix、归过它一条毛病、
   标题碰巧同名,都不算。
@@ -21,7 +22,7 @@ Board(look):清单命令、开轮、交还、改工具前跑的 open、开窗的
 
 开轮前停下来问他的只有两种(before_opening):他因为工具的毛病放下的事没弄好(held),和改好了在等他看的。记开轮的命令写记号之前
 跑它,记了就算开着轮,动到页面以外的修改要等到交还才能合。放下的事问过一次(raised)不再问,工具改好以后再问一次。其余没修好的只在
-开轮那条消息里报一句(standing_line),先不修的(aside)只报这一次。另打印两样只给会话核、不给他看的:没写编号的提交(可能就是修好
+开轮那条消息里报一句(standing_line),先不修的(aside)只报这一次;攒着的每次交还再提一次(handback_line)。另打印两样只给会话核、不给他看的:没写编号的提交(可能就是修好
 了哪条的)、这段对话里像在说工具毛病的话(可能漏记了)。
 
 手上的规矩旧没旧(stale_rules):对话开着时 skill 的正文不会自己换新。对话记录里存着它调到的整份正文,拿来和主目录现在的
@@ -59,8 +60,7 @@ RECENT_DAYS = 14                          # 「刚修好的」列多少天内的
 MAX_COMMITS, MAX_SAID = 10, 30            # 开轮前给会话核的提交、像漏记的话各最多几行(待验证)
 _TOOL_PATHS = ("path2_web_ui/src", "path2_web", _ROUND)
 _ABOUT_TOOL = re.compile(r"❓|要不要记|要记吗|要修吗|要加吗|工具的毛病|我就(修|改|一起改|删)")
-ASK = "这是工具的毛病。**要修吗？** 你回了我才修；大约 10 分钟能给你看图，你点了头再换上。"       # 10 分钟待验证
-_RECORDED = re.compile("📝|" + re.escape("你回了我才修"))          # 已经记进清单的那几行(noted_line、ASK)
+_RECORDED = re.compile("📝|" + re.escape("你回了我才修"))          # 已经记进清单的那几行(noted_line、choice_lines;后一种是以前问他的那句)
 # 他(或弹窗时)起的名字,和自动起的标题;两样都有时窗口上显示前一种
 _NAMES = [re.compile(rb'"type": ?"%s", ?"%s": ?("(?:[^"\\]|\\.)*")' % k) for k in ((b"agent-name", b"agentName"), (b"ai-title", b"aiTitle"))]
 NAME_TAIL = 4 << 20                       # 找名字先读对话记录末尾多少字节
@@ -304,6 +304,18 @@ def named(e: dict) -> str:
     return f"「{what(e).translate({ord('「'): '『', ord('」'): '』'})}」" if e["summary"] else what(e)
 
 
+def piled(b: Board) -> list[dict]:
+    """他攒着的(模块说明):记下时没说要修、还没交给谁;写了缘由的(他说不急、去单独谈了)不算。"""
+    return [e for e in b.left if e["source"] == tb.SAID and "aside" in e and not (aside_why(e) or "window" in e or "tickets" in e)]
+
+
+def choice_lines(e: dict, pile: list[dict]) -> str:
+    """记下之后问他的三选一(模块说明);pile 是早先攒着的几件。"""
+    together = f"（连同攒着的 {len(pile)} 件，当成一个任务）" if pile else ""
+    return (f"📝 **记下了，还没修**：{what(e)}\n1. **现在修**{together}\n2. **先攒着**，和有关联的一起修（不回就是攒着）\n"
+            "3. **撤销**，不用记")
+
+
 def noted_line(e: dict, manual: Optional[str] = None, *, to: str = NAME, new: bool = False, boxed: bool = False) -> str:
     """记下之后给他看的那一行。manual 是没交成时要他做的一句(fix_launch.deliver);None 就是交过去了:to 是那个窗口的名字,new 是刚弹出来
     的,boxed 是它正弹着选择框。"""
@@ -349,7 +361,7 @@ def _state_words(b: Board, e: dict) -> str:
     """这一条现在到哪了;别的来源、还没归过窗口的为空。"""
     s, w = b.state(e), waits(e)
     if "aside" in e:
-        return f"（先放着：{why}）" if (why := aside_why(e)) else "（先不修，他应了才修）"
+        return f"（先放着：{why}）" if (why := aside_why(e)) else "（攒着，他说修才修）" if e in piled(b) else "（先不修，他应了才修）"
     if s == SPLIT:
         return f"（{_split_words(b, e)}）"
     if s == ELSEWHERE:
@@ -378,8 +390,10 @@ def list_lines(b: Board, *, in_window: bool) -> list[str]:
         out.append("他说的就是其中哪条的：不另记，也不贴「📝 记下了」，告诉他这件早记着、现在到哪了")
         if b.loose:
             out.append(f"没有人在改的，现在就交过去：{OPEN} {' '.join(e['id'] for e in b.loose)}")
-        if any("aside" in e for e in b.left):
-            out.append(f"先不修的，他应了、或直接说要改：{OPEN} <编号>；他又在问的，答完再问一次要不要修")
+        if pile := piled(b):
+            out.append(f"攒着的，他说修、一起修：{OPEN} {' '.join(e['id'] for e in pile)}（他只要其中几件的，只写那几件）")
+        if any("aside" in e and e not in pile for e in b.left):
+            out.append(f"别的先不修的，他应了、或直接说要改：{OPEN} <编号>")
     out += resume_lines(b)
     since = tb._iso(dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=RECENT_DAYS))
     done = [e for e in b.entries if b.done(e) > since]
@@ -401,8 +415,8 @@ def repair_lines(b: Board) -> list[str]:
 
 def page_items(b: Board) -> dict:
     """页头的两个数各是哪几条(GET /progress 顶层的 fix_items):{fixing: [...], waiting: [...]},先后照 b.left(他说的在前),一条只在
-    一边。一条是 {source, text, quote, cost},waiting 的另带 waits(look 改好了等他看图 / answer 有一处要他定)和 window(在哪个窗口等他,它现在的名字);fixing 里先不修的(问过他、
-    他没应,或他说不急)另带 aside: true:没有人在改,他说要修才修;停着的大件带
+    一边。一条是 {source, text, quote, cost},waiting 的另带 waits(look 改好了等他看图 / answer 有一处要他定)和 window(在哪个窗口等他,它现在的名字);fixing 里先不修的(他攒着的,
+    或他说不急)另带 aside: true:没有人在改,他说要修才修;停着的大件带
     paused: true:也没有人在做,他说接着做才做。
     - text:显示的那句。还在修的是它说的事(_told);在等他的是记的哪件事那一句(summary),没写时同还在修的;
     - quote:text 是 summary 时,它说的事(悬停里给),否则 null;cost:让他多花了什么,记的时候没写为 null。
@@ -460,13 +474,13 @@ def unanswered(b: Board) -> list[dict]:
     return [e for e in b.left if "aside" in e and "raised" not in e and "held" not in e]
 
 
-def _aside_lines(b: Board) -> list[str]:
-    """先不修的里还没跟他提过的,给他看的话:问过要不要修、他没回的,和他说了先放着的(交过窗口、拆过票以后才放下的,或写着缘由)。"""
-    asked, put = [], []
-    for e in unanswered(b):
-        why = aside_why(e)
-        (put if why or "window" in e or "tickets" in e else asked).append(named(e) + (f"（{why}）" if why else ""))
-    return ([f"问过你要不要修：{_listed(asked)}；要修就说一声，不回就先不修。"] if asked else []) + (
+def _aside_lines(b: Board, *, all_piled: bool = False) -> list[str]:
+    """先不修的里还没跟他提过的,给他看的话:他攒着的(all_piled 时提过的也算),和他说了先放着的(交过窗口、拆过票以后才放下的,或写着
+    缘由)。"""
+    new, pile = unanswered(b), piled(b)
+    put = [named(e) + (f"（{why}）" if (why := aside_why(e)) else "") for e in new if e not in pile]
+    pile = [e for e in pile if all_piled or e in new]
+    return ([f"攒着 {len(pile)} 件没修：{_listed([named(e) for e in pile])}；要修就说「{'一起修' if len(pile) > 1 else '修'}」。"] if pile else []) + (
         [f"先放着：{_listed(put)}；要接着弄就说一声。"] if put else [])
 
 
@@ -485,8 +499,8 @@ def standing_line(b: Board) -> Optional[str]:
 
 
 def handback_line(b: Board) -> str:
-    """交还那几句里工具的事:先不修的提一次、停着的大件提一句,再问要不要从头看一遍。"""
-    lines = [*_aside_lines(b), *halted_lines(b)]
+    """交还那几句里工具的事:攒着的每次都提、别的先不修的提一次、停着的大件提一句,再问要不要从头看一遍。"""
+    lines = [*_aside_lines(b, all_piled=True), *halted_lines(b)]
     return "".join(["工具那边还有没好的。" if lines else "", *lines]) + "要不要我把这一轮的对话从头看一遍，找出工具让你不顺、你却没提的地方？列给你挑，你点头才改。"
 
 

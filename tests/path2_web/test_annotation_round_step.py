@@ -416,7 +416,7 @@ def test_opening_with_nothing_left_just_opens(ask, rounds):
 
 
 def test_opening_reports_the_rest_in_one_line(ask, rounds):
-    """放下的事都弄好了、没有等他看的:不停下来问。断了的先交给维修窗口;没好的在开轮那条消息里报一句,问过没回的只报这一次。"""
+    """放下的事都弄好了、没有等他看的:不停下来问。断了的先交给维修窗口;没好的在开轮那条消息里报一句,攒着的只报这一次。"""
     _noted(rounds, "题干先说「这两条」")
     _in_window(rounds, _noted(rounds, "要他定的"), waits=tb.ANSWER)
     tb.put(rounds, [_noted(rounds, "在另一台改的")["id"]], window={"session": "x", "machine": "upc", "at": "2026-12-20T15:03:00.000Z"})
@@ -426,7 +426,7 @@ def test_opening_reports_the_rest_in_one_line(ask, rounds):
     assert ask.handed == ["题干先说「这两条」"] and "没有人在改的毛病，接着交给维修窗口：\n弹出了窗口\n" in out
     assert "记下：" in out and re.search(
         r"开轮那条消息里带一句：工具还有 4 件没好，不耽误开轮。在改：1）「题干先说『这两条』」；2）「在另一台改的」（在 upc 上）。"
-        r"等你定：「要他定的」。问过你要不要修：「旧题不会提醒你」；要修就说一声，不回就先不修。\n", out)
+        r"等你定：「要他定的」。攒着 1 件没修：「旧题不会提醒你」；要修就说「修」。\n", out)
     S.clear_opened(rounds / P)
     out = ask()
     assert "工具还有 3 件没好" in out and "旧题不会提醒你" not in out
@@ -570,9 +570,10 @@ def test_opening_digs_up_what_was_never_written_down(ask, rounds, tmp_path, monk
     _hand_back(R)
     f = tmp_path / "home/.claude/projects/-x/s-mark.jsonl"
     f.parent.mkdir(parents=True)
+    _noted_like = {"summary": "我就修这一处", "quotes": []}
     said = [("assistant", "2026-12-14T09:00:00.000Z", "定格之前：回「好」我就修 A"),
             ("assistant", "2026-12-14T11:00:00.000Z", "范围从 02-01 开始。\n拨不到是工具的毛病，回「好」我就修拨日期\n"
-             "📝 **记下了，已经交给「修标注工具」窗口**：记过的，也是工具的毛病。\n" + F.ASK + "\n能加，就在 save 旁边。**要加吗？**"),
+             "📝 **记下了，已经交给「修标注工具」窗口**：记过的，也是工具的毛病。\n" + F.choice_lines(_noted_like, []) + "\n能加，就在 save 旁边。**要加吗？**"),
             ("user", "2026-12-14T11:01:00.000Z", "这也是工具的毛病？")]
     f.write_text("".join(json.dumps({"type": who, "timestamp": at, "message": {"content": [{"type": "text", "text": t}]}},
                                     ensure_ascii=False) + "\n" for who, at, t in said) + "{写了一半", encoding="utf-8")
@@ -581,7 +582,7 @@ def test_opening_digs_up_what_was_never_written_down(ask, rounds, tmp_path, monk
     out = ask()
     assert "    12-14T11:00 拨不到是工具的毛病，回「好」我就修拨日期\n" in out and "没有要问他的" in out
     assert "我就修 A" not in out and "范围从" not in out and "这也是" not in out and "记过的" not in out
-    assert "要加吗" in out and "要修吗" not in out                        # 问要不要修的,问的那一刻就记下了
+    assert "要加吗" in out and "我就修这一处" not in out                  # 三选一,问的那一刻就记下了
     assert ask("--rounds-dir", str(rounds)).startswith("记下：")           # 试跑不翻记录:页面测试就这样跑它
     S.clear_opened(rounds / P)
     assert ask("--go").startswith("记下：")

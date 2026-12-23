@@ -152,7 +152,7 @@ def _hand_over(b: F.Board, alive: str, todo: list[dict], main: Path, rounds: Pat
     if todo:
         names = "\n".join(f"- {e['id']} {F.what(e)}" for e in todo)
         parts.append(f"这几条归你修，现在没有人在改：\n{names}\n他要修，不用再问他要不要修。先跑 `{HERE}` 看每件到哪了，原话看 "
-                     f"`{F.BUG} show <编号>`。")
+                     f"`{F.BUG} show <编号>`。" + ("一次来了几件：照说明第 3 节，先全部查完原因、分好再动手。" if len(todo) > 1 else ""))
     if read_through:
         parts.append("他想让你把标注时的对话从头看一遍，找出工具让他不顺、他却没提的地方：照说明第 5 节做。")
     return Sent(message(b, alive, "\n".join(parts)), to=F.name_of(alive, b.live), boxed=b.boxed(alive))

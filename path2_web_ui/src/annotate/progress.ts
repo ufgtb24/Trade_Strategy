@@ -105,10 +105,10 @@ export const OTHER_WAYS = bi(
   'At any time: you see a problem the skill did not ask about → write feedback on the chart yourself; the app does not '
   + 'buy where you think it should → place a positive sample. They are read in when the next round starts.\n'
   + 'In the session: you disagree with a day the skill judged → say so to change it; the tool or the skill gets in your '
-  + 'way → just say what is wrong; it gets fixed, and you are called to look when it is ready.',
+  + 'way → just say what is wrong; it is noted down, and you are asked: fix now, or hold and fix several together.',
   '任何时候都能做：skill 没问到的毛病你看见了 → 自己在图上写 feedback；app 没买、你觉得该买 → 放 positive sample。'
   + '下次开轮时读进去。\n'
-  + '在会话里说：skill 判的某天你不同意 → 说一句改掉；工具或 skill 不顺手 → 直接说哪里不对，就会去修，改好了叫你看。')
+  + '在会话里说：skill 判的某天你不同意 → 说一句改掉；工具或 skill 不顺手 → 直接说哪里不对，它记下，问你现在修还是先攒着。')
 
 /** /progress 顶层 fixes:fixing 是记下、还没修好的条数(页面上写 tool_noted);waiting 是在维修窗口里等他看图、等他定的条数
  *  (页面上写 tool_needs_you;旧后端没有)。两个数不重叠。 */
@@ -129,7 +129,7 @@ export interface FixItem {
   quote?: string | null
   /** 让他多花了什么;没写为 null */
   cost: string | null
-  /** 先不修的(他说了不急,或问过他、他还没应):没在修,他说要修才修。只有 fixing 里的会带;仍算在 tool_noted 的条数里 */
+  /** 先不修的(他攒着的,或他说了不急):没在修,他说要修才修。只有 fixing 里的会带;仍算在 tool_noted 的条数里 */
   aside?: boolean
   /** 停着的大件(拆成几步做、没做完、现在没有人在做):他说接着做才做。也只有 fixing 里的会带,不和 aside 一起带 */
   paused?: boolean
@@ -161,7 +161,7 @@ export function fixItemTip(x: FixItem): Bi {
                  x.cost ? bi(`cost: ${x.cost}`, `代价：${x.cost}`) : bi('cost: not recorded', '代价：没记')])
 }
 
-/** 记下的里没有人在做、要他说了才动的两种:aside 先不修的(他说了不急,或问过他、他还没应),paused 停着的大件。 */
+/** 记下的里没有人在做、要他说了才动的两种:aside 先不修的(他攒着的,或他说了不急),paused 停着的大件。 */
 export type FixHeld = 'aside' | 'paused'
 const heldOf = (x: FixItem): FixHeld | null => (x.aside ? 'aside' : x.paused ? 'paused' : null)
 /** 这两种在行首写的词,代替来源:不标出来,会以为已经有人在做。 */
@@ -169,8 +169,8 @@ const HELD_WORD: Record<FixHeld, string> = { aside: 'not_fixing', paused: 'pause
 /** 两种各怎么让它动起来(面板 tool_noted 节里写出来,也是那一行行首的悬停)。 */
 export const HELD_TODO: Record<FixHeld, Bi> = {
   aside: bi('not_fixing: nobody is fixing this one; it gets fixed only when you say so. To have it fixed, say so in the '
-            + 'annotation session',
-            'not_fixing：这处没在修，你说要修才修。想修，在标注对话里说一声就去修'),
+            + 'annotation session; to have several fixed together, say "fix them together"',
+            'not_fixing：这处没在修，你说要修才修。想修，在标注对话里说一声；几处一起修，说「一起修」'),
   paused: bi('paused: a big one, done in several steps; not all of them are done and nobody is working on it now. To go on '
              + 'with it, say so in the annotation session',
              'paused：这件大，分成几步做，还没做完，先停着。想接着做，在标注对话里说一声'),

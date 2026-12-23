@@ -223,7 +223,15 @@ def test_open_hands_over_to_a_window_that_is_still_open(cli, repo, home, capsys)
     f.write_text("---\nname: x\n---\n\n新的\n", encoding="utf-8")
     _transcript(home, OLD, _skill("a", None, "旧的", name="annotation-fix"))
     assert cli.main(["open", _said(repo, "又一件")["id"]]) == 0
-    assert "你手上的说明旧了：先重读 .claude/skills/annotation-fix/SKILL.md" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "你手上的说明旧了：先重读 .claude/skills/annotation-fix/SKILL.md" in out
+    pile = [_said(repo, x)["id"] for x in ("攒着的一件", "攒着的另一件")]
+    for i in pile:
+        tb.put_aside(tb.rounds_dir_of(repo), i)
+    assert cli.main(["open", *pile]) == 0                              # 攒着的一次交过去:叫它先全部查完再分,告诉他是几件
+    out = capsys.readouterr().out
+    assert "一次来了几件：照说明第 3 节，先全部查完原因、分好再动手。" in out and "跟他说一句：2 件一起，交给「" in out
+    assert not any("aside" in e for e in tb.read(tb.rounds_dir_of(repo)).entries)
 
 
 def test_a_window_that_stopped_is_told_to_go_on(cli, repo, home, capsys):
@@ -1008,10 +1016,10 @@ def test_board_sorts_the_list_by_commits_and_by_window(repo, home, monkeypatch):
     text = "\n".join(F.list_lines(b, in_window=False))
     assert text.startswith("没修的 7 条\n")
     for row in ("没归过（没有人在改）", "在做（正在改）", "等他看（改好了，在「修标注工具」窗口等他看图）", "关了（没有人在改）",
-                "别处（在 upc 上改，12-20", "不急的（先不修，他应了才修）"):
+                "别处（在 upc 上改，12-20", "不急的（攒着，他说修才修）"):
         assert f"| {row}" in text, row
     assert "告诉他这件早记着、现在到哪了" in text and "刷新了还是旧的，多半是这台没更新代码" in text and "存好" not in text
-    assert f"{F.OPEN} {' '.join(x['id'] for x in b.loose)}\n" in text and "再问一次要不要修" in text
+    assert f"{F.OPEN} {' '.join(x['id'] for x in b.loose)}\n" in text and f"攒着的，他说修、一起修：{F.OPEN} {e['不急的']['id']}（" in text
     assert F.OPEN not in "\n".join(F.list_lines(b, in_window=True))
     assert f"`{tb.TRAILER_KEY}: <编号>`" in F.repair_lines(b)[-1] and len(F.repair_lines(b)) == 9
     monkeypatch.setattr(F, "RECENT_DAYS", -1)                       # 当成都是很久以前修好的:不再列
@@ -1207,7 +1215,7 @@ def test_he_is_told_the_real_name_and_that_a_box_is_open(cli, repo, home, monkey
     monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", ME)
     _transcript(home, ME, _skill("a", None, "正文", name="annotation-round"))
     capsys.readouterr()
-    assert bug.main(["said", "--round", "r", "--step", "s", "--quote", "x", "--summary", "第三处"]) == 0
+    assert bug.main(["said", "--round", "r", "--step", "s", "--quote", "x", "--summary", "第三处", "--fix"]) == 0
     assert "📝 **记下了，已经交给「修改修改工具」窗口，但它正弹着一个框等你**：第三处。去那边点完，它马上开始这件。" in capsys.readouterr().out
     text = "\n".join(F.list_lines(_board(repo), in_window=False))
     assert "（改好了，在「修改修改工具」窗口等他看图）" in text and "（「修改修改工具」窗口正弹着一个框等他，他点完才接着做这件）" in text

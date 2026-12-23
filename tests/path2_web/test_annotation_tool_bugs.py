@@ -332,7 +332,7 @@ def _cli():
 def test_cli_round_trip(tmp_path, repo, capsys):
     cli = _cli()
     base = ["--rounds-dir", str(tmp_path / "rounds"), "--repo", str(repo)]
-    assert cli.main(["said", *base, "--round", "r", "--step", "s", "--quote", "deny / add 是啥意思"]) == 0
+    assert cli.main(["said", *base, "--round", "r", "--step", "s", "--quote", "deny / add 是啥意思", "--fix"]) == 0
     out = capsys.readouterr().out
     bug = out.split("记下：")[1].split()[0]
     assert "\n📝 **记下了，已经交给「修标注工具」窗口**：「deny / add 是啥意思」。你接着标，" in out and "试跑：不交给维修窗口" in out
@@ -355,7 +355,7 @@ def test_cli_round_trip(tmp_path, repo, capsys):
 
 
 def test_cli_said_hands_it_over_and_prints_the_line_for_him(tmp_path, repo, capsys, monkeypatch):
-    """记他说的:先存、再交、最后打印 📝 那一行(写记的哪件事,不带编号);没交成的照实写、带上要他做的。照打印的命令撤了、说了
+    """他已经说了要修的(--fix):先存、再交、最后打印 📝 那一行(写记的哪件事,不带编号);没交成的照实写、带上要他做的。照打印的命令撤了、说了
     先不修,就不再算断了。"""
     cli, rounds = _cli(), tb.rounds_dir_of(repo)
     monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "s-1")
@@ -367,7 +367,7 @@ def test_cli_said_hands_it_over_and_prints_the_line_for_him(tmp_path, repo, caps
         return sent
     monkeypatch.setattr(fix_launch, "deliver", deliver)
     assert cli.main(["said", *base, "--round", "r", "--step", "s", "--quote", "为题号增加点击复制", "--summary",
-                     "题号想点一下就复制。", "--context", "他在看 questions 页；题号旁没写能点", "--held", "CBUS 拨到 01-31"]) == 0
+                     "题号想点一下就复制。", "--context", "他在看 questions 页；题号旁没写能点", "--held", "CBUS 拨到 01-31", "--fix"]) == 0
     out = capsys.readouterr().out
     assert handed == [[("题号想点一下就复制。", repo)]]                       # 交的时候已经存好了
     assert next(x for x in out.splitlines() if x.startswith("📝")) == (
@@ -388,32 +388,48 @@ def test_cli_said_hands_it_over_and_prints_the_line_for_him(tmp_path, repo, caps
     assert cli.main(["update", *base, bug, "--status", "unfounded", "--note", "记错了"]) == 0
     assert tb.open_entries([tb.get(rounds, bug)]) == []
     sent.manual = "请你另开一个终端，粘贴这一行：`…`"
-    assert cli.main(["said", *base, "--round", "r", "--step", "s", "--quote", "拨不到", "--session", "s-2"]) == 0
+    assert cli.main(["said", *base, "--round", "r", "--step", "s", "--quote", "拨不到", "--session", "s-2", "--fix"]) == 0
     out = capsys.readouterr().out
     assert "📝 **记下了，但窗口没弹出来**：「拨不到」。请你另开一个终端，粘贴这一行：`…`\n" in out
     assert tb.get(rounds, out.split("记下：")[1].split()[0])["session"] == "s-2"
     capsys.readouterr()
-    assert cli.main(["said", *base, "--round", "r", "--step", "s", "--quote", " "]) == 1        # 没存成:没有那一行
+    assert cli.main(["said", *base, "--round", "r", "--step", "s", "--quote", " ", "--fix"]) == 1        # 没存成:没有那一行
     assert "📝" not in capsys.readouterr().out and len(handed) == 2
 
 
-def test_cli_said_ask_only_keeps_it_until_he_answers(tmp_path, repo, capsys, monkeypatch):
-    """他是在问、查出来是工具的毛病:存成先不修、不交,打印要问他的那一句、他应了跑什么、他说不急跑什么。"""
+def test_cli_said_asks_him_first_and_keeps_it_until_he_says_fix(tmp_path, repo, capsys, monkeypatch):
+    """他没说要修的:存成攒着的、不交,打印三选一;攒着几件时,选「现在修」是连同它们一次交;不回就一直攒着,交还时每次都提。撤销的、
+    他说不急的不算攒着。"""
     cli, rounds = _cli(), tb.rounds_dir_of(repo)
     base = ["--rounds-dir", str(rounds), "--repo", str(repo)]
-    monkeypatch.setattr(fix_launch, "deliver", lambda *a, **kw: pytest.fail("问句不该交过去"))
-    assert cli.main(["said", *base, "--round", "r", "--step", "s", "--quote", "为什么拨不到 1-31", "--ask"]) == 0
-    out = capsys.readouterr().out
-    [e] = tb.read(rounds).entries
-    assert e["aside"] and "📝" not in out
-    assert f"\n这是工具的毛病。**要修吗？** 你回了我才修；" in out and f"他应了：{fix_window.OPEN} {e['id']}\n" in out
+    monkeypatch.setattr(fix_launch, "deliver", lambda *a, **kw: pytest.fail("他没说修,不该交过去"))
+
+    def say(what) -> tuple[str, str]:
+        assert cli.main(["said", *base, "--round", "r", "--step", "s", "--quote", what, "--summary", what]) == 0
+        out = capsys.readouterr().out
+        return out, out.split("记下：")[1].split()[0]
+    out, a = say("拨不到 1-31")
+    assert ("\n📝 **记下了，还没修**：拨不到 1-31\n1. **现在修**\n2. **先攒着**，和有关联的一起修（不回就是攒着）\n"
+            f"3. **撤销**，不用记\n他选 1、说修：{fix_window.OPEN} {a}\n") in out
+    assert f"他选 3、说记错了：uv run python {cli.SELF} update {a} --status unfounded --note" in out
+    out, b = say("拨日期没有 undo")
+    assert "\n1. **现在修**（连同攒着的 1 件，当成一个任务）\n" in out and f"{fix_window.OPEN} {a} {b}（他只要其中几件的，只写那几件）\n" in out
+    assert all(e["aside"] for e in tb.read(rounds).entries)
 
     def told() -> str:
         return fix_window.handback_line(fix_window.look(rounds, lambda: repo, "pc", {}))
-    assert "问过你要不要修：「" in told()
-    note = re.search(f'他说不急：.* update {e["id"]} --aside --note "(.+)"', out)[1]         # 他答过了:不再说成在等他回
-    assert cli.main(["update", *base, e["id"], "--aside", "--note", note]) == 0
-    assert "先放着：「" in told() and "（你说过不急）；要接着弄就说一声。" in told() and "问过你" not in told()
+    line = "攒着 2 件没修：1）「拨不到 1-31」；2）「拨日期没有 undo」；要修就说「一起修」。"
+    assert line in told()
+    tb.put(rounds, [a, b], raised="2026-12-23T00:00:00.000Z")
+    assert line in told()                                                                            # 提过的,下次交还照样提
+    assert cli.main(["list", *base, "--open"]) == 0
+    listed = capsys.readouterr().out
+    assert f"\n攒着的，他说修、一起修：{fix_window.OPEN} {a} {b}（" in listed and "拨不到 1-31（攒着，他说修才修）" in listed
+    assert cli.main(["update", *base, b, "--aside", "--note", "你说过不急"]) == 0
+    assert cli.main(["update", *base, a, "--status", "unfounded", "--note", "说错了"]) == 0
+    assert "攒着" not in told()
+    capsys.readouterr()
+    assert "连同" not in say("另一处")[0]
 
 
 def test_cli_said_in_the_window_itself_and_stopping_it(tmp_path, repo, capsys, monkeypatch):
@@ -464,7 +480,7 @@ def test_cli_writes_the_main_checkout_from_a_linked_worktree(repo, tmp_path):
 
     def run(*args):
         return subprocess.run([sys.executable, str(wt / rel), *args], cwd=wt, capture_output=True, text=True)
-    p = run("said", "--round", "r", "--step", "s", "--quote", "这里不对")
+    p = run("said", "--round", "r", "--step", "s", "--quote", "这里不对", "--fix")
     assert p.returncode == 0, p.stdout + p.stderr
     bug = p.stdout.split("记下：")[1].split()[0]
     assert _files(tb.rounds_dir_of(repo)) == [f"{bug}.bug"]

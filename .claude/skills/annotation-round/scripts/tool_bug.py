@@ -3,18 +3,18 @@
 
     P=.claude/skills/annotation-round/scripts/tool_bug.py
     uv run python $P said  --round R --step S --quote 他的原话 [--quote …] --summary 记的是哪件事 --context 当时的情况
-                           [--ask] [--held 他因此放下的事] [--session 对话编号] [--cost C] [--category K]
+                           [--fix] [--held 他因此放下的事] [--session 对话编号] [--cost C] [--category K]
     uv run python $P update <编号> [--status S [--note 说明]] [--summary 一句话] [--category K]
                                   [--context 查到的] [--held-done] [--aside]
     uv run python $P list  [--open | --status S …] [--place 那一处]
     uv run python $P show  <编号> [--branch B]
 
-- said:annotation-round 记他说的,照字面、不核原话。存好就自己交给维修窗口(path2_web/annotation/fix_launch.py:弹一个、重开、
-  或转给开着的那个,最多花 30 秒),再打印一行 📝,原样贴进给他的回话:他看见这一行,就是真的存进去了;窗口没弹成的,那行照实写,
-  带一条他能粘贴的命令。--ask:他是在问、查出来是工具的毛病——只存成先不修,打印要接在回话末尾的那一问,他应了才交。没带
-  --summary 的,📝 那行写他的原话。--context 写他当时在看什么,给修的人当线索,不打印给他。--held 写他因为这处毛病放下、要回来做
+- said:annotation-round 记他说的,照字面、不核原话。先存成攒着的,打印 📝 开头的三选一(现在修、先攒着、撤销),原样贴在给他的
+  回话末尾:修不修由他定,他不回就是攒着(2026-12-23 他定的)。--fix:他已经说了要修——存好就自己交给维修窗口
+  (path2_web/annotation/fix_launch.py:弹一个、重开、或转给开着的那个,最多花 30 秒),打印一行 📝;窗口没弹成的,那行照实写,带一条
+  他能粘贴的命令。看见 📝,就是真的存进去了。没带 --summary 的,📝 那行写他的原话。--context 写他当时在看什么,给修的人当线索,不打印给他。--held 写他因为这处毛病放下、要回来做
   的事,写明他要的是什么,开轮前会先提这件;--session 缺省是跑命令的这段对话,补记别的对话里的事时另给。在维修窗口里记的直接归
-  它。挪出这一轮的那一处不在这里记:用 move_out.py(同时贴页面上的旁注、认第二次,path2_web/annotation/move_out.py)。
+  它,不问。挪出这一轮的那一处不在这里记:用 move_out.py(同时贴页面上的旁注、认第二次,path2_web/annotation/move_out.py)。
 - 来源 counted(积压数连着涨、待办过期)由定格时的脚本自己记,不经这条命令;list、show 照常列出它。
 - update:改状态(recorded / fixed / declined / unfounded;unfounded 要带 --note 写为什么)、给他看的一句话(--summary)。--held-done:他放下的那件弄好了,以后不再提。
   --aside:他说这件先不修,他的话或缘由(如「在走 wayfinder」)写进 --note:写了,开轮、交还就说「先放着」,不说在等他回。撤掉、放下的那件正在维修窗口手上时,打印叫它停手的话。
@@ -53,7 +53,7 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("--quote", action="append", default=[], required=True, help="他的原话(可给几次)")
     p.add_argument("--summary", help="记的是哪件事,一句话(写进给他看的那一行)")
     p.add_argument("--context", help="当时的情况:他在看什么、答案写没写、写在哪(给修的人当线索)")
-    p.add_argument("--ask", action="store_true", help="他是在问:先不交,打印要问他的那一句")
+    p.add_argument("--fix", action="store_true", help="他已经说了要修:不问,直接交给维修窗口")
     p.add_argument("--held", help="他因为这处毛病放下、要回来做的事,写明他要的是什么")
     p.add_argument("--session", help="在哪个对话里说的(对话编号;缺省是跑命令的这段对话)")
     p = sub.add_parser("update", parents=[common], help="改状态、一句话、类")
@@ -124,18 +124,21 @@ def _said(a, tb, rounds: Path, repo, machine: str) -> int:
     window = me in F.registered(repo()) and me in F.registered(repo(), F.agents())           # 登记过的才去查它是不是关了又开的
     mine = window or bool(me) and not F.is_marking(me)
     e = tb.record_said(rounds, rnd=a.round, step=a.step, quotes=a.quote, machine=machine, cost=a.cost, category=a.category,
-                       summary=a.summary, context=a.context, held=a.held, aside=a.ask, session=a.session or me)
+                       summary=a.summary, context=a.context, held=a.held, aside=not (a.fix or mine), session=a.session or me)
     undo = f"uv run python {SELF} update {e['id']}"
     print(f"记下：{e['id']}")
-    if a.ask:
-        print(f"答完他，末尾单独一段写（只问这一次）：\n{F.ASK}\n他应了：{F.OPEN} {e['id']}\n他说不急：{undo} --aside --note \"你说过不急\"")
-    elif mine:
+    if mine:
         L.own(rounds, [e], me, machine)
         print("归这个窗口了" if window else f"归这个对话了，在这里改。不在这里改的，交给维修窗口：先 {undo} --aside，再 {F.OPEN} {e['id']}")
+    elif not a.fix:
+        pile = [x for x in F.piled(F.look(rounds, repo, machine)) if x["id"] != e["id"]]
+        print(f"原样贴在回话末尾（只问这一次；他不回、选 2，就是攒着，什么都不用跑）：\n{F.choice_lines(e, pile)}\n"
+              f"他选 1、说修：{F.OPEN} {' '.join(x['id'] for x in [*pile, e])}" + ("（他只要其中几件的，只写那几件）" if pile else ""))
     else:
         sent = L.deliver(rounds, repo(), machine, [e["id"]])
         print("\n".join(["这一行原样贴进给他的回话，单独成行：", F.noted_line(e, sent.manual, to=sent.to, new=sent.new, boxed=sent.boxed), *sent.lines]))
-    print(f"他说记错了：{undo} --status unfounded --note \"<他的话>\"" + ("" if a.ask else f"；说先不修：{undo} --aside --note \"<他的话>\""))
+    print(f"他{'说记错了' if mine or a.fix else '选 3、说记错了'}：{undo} --status unfounded --note \"<他的话>\""
+          + (f"；说先不修：{undo} --aside --note \"<他的话>\"" if mine or a.fix else ""))
     return 0
 
 
