@@ -335,7 +335,7 @@ def test_cli_round_trip(tmp_path, repo, capsys):
     assert cli.main(["said", *base, "--round", "r", "--step", "s", "--quote", "deny / add 是啥意思", "--fix"]) == 0
     out = capsys.readouterr().out
     bug = out.split("记下：")[1].split()[0]
-    assert "\n📝 **记下了，已经交给「修标注工具」窗口**：「deny / add 是啥意思」。你接着标，" in out and "试跑：不交给维修窗口" in out
+    assert "\n📝 **记下了，已经交给维修窗口「修标注工具」**：「deny / add 是啥意思」。你接着标，" in out and "试跑：不交给维修窗口" in out
     assert cli.main(["update", *base, bug, "--status", "fixed"]) == 0
     assert capsys.readouterr().out == f"改好：{bug} 状态 fixed\n"
     assert cli.main(["list", *base, "--open"]) == 0
@@ -371,7 +371,7 @@ def test_cli_said_hands_it_over_and_prints_the_line_for_him(tmp_path, repo, caps
     out = capsys.readouterr().out
     assert handed == [[("题号想点一下就复制。", repo)]]                       # 交的时候已经存好了
     assert next(x for x in out.splitlines() if x.startswith("📝")) == (
-        "📝 **记下了，已经交给「修标注工具」窗口**：题号想点一下就复制。你接着标，改好了弹桌面提醒，请你去那边看图，看过才换上。记错了说一声。")
+        "📝 **记下了，已经交给维修窗口「修标注工具」**：题号想点一下就复制。你接着标，改好了弹桌面提醒，请你去那边看图，你回「好」才换上。记错了说一声。")
     assert "\n用 SendMessage 发给 X\n" in out and "修」" not in out.replace("「修标注工具」", "") and "「不算」" not in out
     bug = out.split("记下：")[1].split()[0]
     e = tb.get(rounds, bug)
@@ -410,11 +410,11 @@ def test_cli_said_asks_him_first_and_keeps_it_until_he_says_fix(tmp_path, repo, 
         return out, out.split("记下：")[1].split()[0]
     out, a = say("拨不到 1-31")
     assert ("\n📝 **记下了，还没修**：拨不到 1-31\n1. **现在修**：交给维修窗口去改，你接着标\n"
-            "2. **先攒着**：先不动，等你说「一起修」才修（不回就是攒着）\n"
+            "2. **先攒着**：等你说「一起修」才修（不回就是攒着）\n"
             f"3. **撤销**：不记了\n他选 1、说修：{fix_window.OPEN} {a}\n") in out
     assert f"他选 3、说记错了（记了几件、没说哪件的，问一句）：uv run python {cli.SELF} update {a} --status unfounded --note" in out
     out, b = say("拨日期没有 undo")
-    assert "\n1. **现在修**：交给维修窗口去改，你接着标。攒着的 1 件（「拨不到 1-31」）也一起；只修这件，回「只修这件」\n" in out and f"{fix_window.OPEN} {a} {b}（他只要其中几件的，只写那几件）\n" in out
+    assert "\n1. **现在修，攒着的 1 件也一起**（「拨不到 1-31」）：交给维修窗口去改，你接着标；只修这件，回「只修这件」\n" in out and f"{fix_window.OPEN} {a} {b}（他只要其中几件的，只写那几件）\n" in out
     assert all(e["aside"] for e in tb.read(rounds).entries)
 
     def told() -> str:

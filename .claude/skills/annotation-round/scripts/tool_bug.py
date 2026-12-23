@@ -129,22 +129,23 @@ def _said(a, tb, rounds: Path, repo, machine: str) -> int:
                        summary=a.summary, context=a.context, held=a.held, aside=not (a.fix or mine), session=a.session or me)
     undo = f"uv run python {SELF} update {e['id']}"
     print(f"记下：{e['id']}")
+    try:
+        pile = [] if mine else [x for x in F.piled(F.look(rounds, repo, machine)) if x["id"] != e["id"]]
+    except (OSError, RuntimeError, ValueError, subprocess.SubprocessError):                  # 已经存下了,别报成没记
+        pile = []
     if mine:
         L.own(rounds, [e], me, machine)
         print("归这个窗口了" if window else f"归这个对话了，在这里改。不在这里改的，交给维修窗口：先 {undo} --aside，再 {F.OPEN} {e['id']}")
-    elif not a.fix:
+    elif a.fix:
+        sent = L.deliver(rounds, repo(), machine, [e["id"]])
+        print("\n".join(["这一行原样贴进给他的回话，单独成行：",
+                         F.noted_line(e, sent.manual, to=sent.to, new=sent.new, boxed=sent.boxed, pile=len(pile)), *sent.lines]))
+    else:
         if "held" not in e:                                   # 开轮时不再提一遍;放下了事的,开轮前另问
             tb.put(rounds, [e["id"]], raised=e["created"])
-        try:
-            pile = [x for x in F.piled(F.look(rounds, repo, machine)) if x["id"] != e["id"]]
-        except (OSError, RuntimeError, ValueError, subprocess.SubprocessError):          # 已经存下了,别报成没记
-            pile = []
         print("原样贴在「现在要你做的」那一段前面（只问这一次；一次记了几件的，只贴最后这份。他不回、选 2、说不急，就是攒着，什么都不用跑）：\n"
               f"{F.choice_lines(e, pile)}\n他选 1、说修：{F.OPEN} {' '.join(x['id'] for x in [*pile, e])}"
               + ("（他只要其中几件的，只写那几件）" if pile else ""))
-    else:
-        sent = L.deliver(rounds, repo(), machine, [e["id"]])
-        print("\n".join(["这一行原样贴进给他的回话，单独成行：", F.noted_line(e, sent.manual, to=sent.to, new=sent.new, boxed=sent.boxed), *sent.lines]))
     print(f"他{'说记错了' if mine or a.fix else '选 3、说记错了（记了几件、没说哪件的，问一句）'}：{undo} --status unfounded --note \"<他的话>\""
           f"；说了修又改口先攒着：{undo} --aside（他说了要等什么的，加 --note \"<等什么>\"）")
     return 0

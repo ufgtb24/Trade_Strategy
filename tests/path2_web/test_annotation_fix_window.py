@@ -230,7 +230,7 @@ def test_open_hands_over_to_a_window_that_is_still_open(cli, repo, home, capsys)
         tb.put_aside(tb.rounds_dir_of(repo), i)
     assert cli.main(["open", *pile]) == 0                              # 攒着的一次交过去:叫它先全部查完再分,告诉他是几件
     out = capsys.readouterr().out
-    assert "一次来了几件：照说明第 3 节，先全部查完原因、分好再动手。" in out and "跟他说一句：2 件一起，交给「" in out
+    assert "一次来了几件：照说明第 3 节，先全部查完原因、分好再动手。" in out and "跟他说一句：2 件一起，交给维修窗口「" in out
     assert not any("aside" in e for e in tb.read(tb.rounds_dir_of(repo)).entries)
 
 
@@ -997,7 +997,7 @@ def test_merge_takes_the_lock_the_tickets_use(window, repo, home, monkeypatch, c
 
 def test_noted_line_says_whether_it_really_got_there():
     e = {"summary": "这个序号\n是谁写的？", "quotes": []}
-    assert F.noted_line(e) == ("📝 **记下了，已经交给「修标注工具」窗口**：这个序号 是谁写的？你接着标，改好了弹桌面提醒，请你去那边看图，看过才换上。"
+    assert F.noted_line(e) == ("📝 **记下了，已经交给维修窗口「修标注工具」**：这个序号 是谁写的？你接着标，改好了弹桌面提醒，请你去那边看图，你回「好」才换上。"
                                "记错了说一声。")
     assert F.noted_line({"summary": "一处。", "quotes": []}, "请你粘贴") == "📝 **记下了，但窗口没弹出来**：一处。请你粘贴"
 
@@ -1228,11 +1228,11 @@ def test_he_is_told_the_real_name_and_that_a_box_is_open(cli, repo, home, monkey
     _transcript(home, ME, _skill("a", None, "正文", name="annotation-round"))
     capsys.readouterr()
     assert bug.main(["said", "--round", "r", "--step", "s", "--quote", "x", "--summary", "第三处", "--fix"]) == 0
-    assert "📝 **记下了，已经交给「修改修改工具」窗口，但它正弹着一个框等你**：第三处。去那边点完，它马上开始这件。" in capsys.readouterr().out
+    assert "📝 **记下了，已经交给维修窗口「修改修改工具」，但它正弹着一个框等你**：第三处。去那边点完，它马上开始这件。" in capsys.readouterr().out
     text = "\n".join(F.list_lines(_board(repo), in_window=False))
     assert "（改好了，在「修改修改工具」窗口等他看图）" in text and "（「修改修改工具」窗口正弹着一个框等他，他点完才接着做这件）" in text
     new = _said(repo, "再一处")
-    assert cli.main(["open", new["id"]]) == 0 and "交给「修改修改工具」窗口了，它正弹着一个框等你，点完马上开始" in capsys.readouterr().out
+    assert cli.main(["open", new["id"]]) == 0 and "交给维修窗口「修改修改工具」了，它正弹着一个框等你，点完马上开始" in capsys.readouterr().out
     monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", OLD)
     assert cli.main(["ask", b["id"]]) == 0
     assert "请到「修改修改工具」窗口回一句" in (home / "notified").read_text(encoding="utf-8")

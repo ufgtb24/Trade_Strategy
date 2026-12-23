@@ -832,11 +832,11 @@ def test_handback_mentions_what_he_is_saving_up_every_time(tmp_path, monkeypatch
     monkeypatch.setattr(fix_launch, "deliver", lambda *a, **kw: handed.append(a[0]) or fix_launch.Sent())
     R = tmp_path / "p" / "2026-12-19-1.json"
     R.parent.mkdir()
-    ask = "要不要我把这一轮的对话从头看一遍，找出工具让你不顺、你却没提的地方？要就回「看一遍」，我列给你挑，你点头才改。"
+    ask = "要不要我把这一轮的对话从头看一遍，找出工具让你不顺、你却没提的地方？要就回「看一遍」，我列给你挑。"
     tb.record_said(tmp_path, rnd="p/2026-12-19-1", step="第 3 步", quotes=["在改的"], machine="pc")
     assert cmd._tool_line(R, False) == ask and handed == [tmp_path]
     tb.record_said(tmp_path, rnd="p/2026-12-19-1", step="第 3 步", quotes=["为什么这题看不懂"], machine="pc", aside=True)
     for done in (False, True):                                     # 交还过一次,下次照样提
-        assert cmd._tool_line(R, False) == f"标注工具：攒着 1 件没修：「为什么这题看不懂」；要修就说「修」，不回就接着攒着。另外，{ask}"
+        assert cmd._tool_line(R, False) == f"标注工具（不急）：\n- 攒着 1 件没修：「为什么这题看不懂」；要修就说「修」，不回就接着攒着。\n- {ask}"
         assert not done or cmd._tool_line(R, True) == ""
     assert len(handed) == 3
