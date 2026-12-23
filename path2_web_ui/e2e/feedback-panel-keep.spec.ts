@@ -8,7 +8,8 @@ import { closeDisplay, openDisplay } from './displayPopover'
  * 反馈面板开着时草稿不丢(spec 6.13「作答面板」里面板不关与焦点按键的条款;实施票 07):
  * 1. 写了半句时平移(主图拖动)、缩放(滚轮、Ctrl+滚轮、副图 Shift+滚轮、副图 band 的缩放按钮)、副图滚动
  *    (拖低主副图分界线后改滚动位置、在滚动条的槽上点一下、按住滚动条拖)、主图按住 Shift 复制一天、复制一段:面板都还开着、草稿原样,
- *    复制的照旧进了剪贴板;平移完焦点还在 note 里,接着打的字接在后面。点图上别处(原地按下松开)照旧关、不存。
+ *    复制的照旧进了剪贴板;平移完焦点还在 note 里,接着打的字接在后面。点图上别处(原地按下松开)也不关;
+ *    字都删掉以后再点,照旧关、不存。
  * 2. 焦点在 note 里:Delete 只删字(选着的框、正在改的那条反馈都还在)、PageUp / PageDown 不换股、Shift+F / Shift+B 不点亮工具(打出
  *    大写字母)、空格打一个空格;焦点在面板的 node 按钮上:Delete 不删选着的框、也不删正在改的那条反馈,PageUp /
  *    PageDown 不换股,Shift+F / Shift+B 不点亮工具,空格不「点」按钮。对照:焦点离开面板后 PageDown 照旧换股。
@@ -16,7 +17,7 @@ import { closeDisplay, openDisplay } from './displayPopover'
  *    重新落位(不压竖带)、草稿原样;
  *    焦点在 note 里打出字母,在 node 按钮上什么都不做。
  * 4. 点页头的 tip 切语言不关面板、草稿原样(正是要看面板的悬停);点图头的 mode、页头的块页签 scan、左栏顶行的 symbol、
- *    random 是换上下文,面板关。
+ *    random 是换上下文:没存的字先问一声(浏览器的确认框),不要就图和面板都不动,要才换、面板关。
  * 截图(元素级)挂在测试结果里:平移后的面板与竖带(panel-after-pan.png);PATH2_E2E_SHOTS 给了目录时另复制一份。
  *
  * 后端是 e2e/annotationBackend.py 起的测试后端(标注在临时目录,用 tests/path2_web/fixtures/annotation_grouping_v1
@@ -184,7 +185,7 @@ test.describe('反馈面板开着时草稿不丢', () => {
   })
   test.afterAll(() => stopBackend(backend))
 
-  test('平移、缩放、副图滚动、Shift 复制都不关面板、草稿原样;平移完接着打字;点别处照旧关、不存', async ({ page }, testInfo) => {
+  test('平移、缩放、副图滚动、Shift 复制都不关面板、草稿原样;平移完接着打字;点别处也不关,没有没存的字才关', async ({ page }, testInfo) => {
     await enterCompare(page, backend!)
     await openNearBuy(page)
     await writeDraft(page)
@@ -310,7 +311,15 @@ test.describe('反馈面板开着时草稿不丢', () => {
     await page.waitForTimeout(200)
     expect(await fbPanel(page)).toMatchObject({ note: `${DRAFT}接着写` })
 
-    // ── 回归:点图上别处(原地按下松开)照旧关,不存 ──
+    // ── 点图上别处(原地按下松开):有没存的字,不关;字都删掉以后再点,照旧关,不存 ──
+    await page.mouse.click(await xOf(page, i), yc)
+    await page.waitForTimeout(200)
+    expect(await fbPanel(page)).toMatchObject({ note: `${DRAFT}接着写` })
+    await expect(page.getByTestId('feedback-unsaved')).toBeVisible()
+    await page.getByTestId('feedback-note').click()
+    await page.keyboard.press('Control+A')
+    await page.keyboard.press('Delete')
+    await expect(page.getByTestId('feedback-unsaved')).toHaveCount(0)
     await page.mouse.click(await xOf(page, i), yc)
     await expect.poll(() => fbPanel(page)).toBeNull()
     await settled(page)
@@ -469,7 +478,7 @@ test.describe('反馈面板开着时草稿不丢', () => {
     expect(await fbPanel(page)).toMatchObject({ note: `${DRAFT}LR` })
   })
 
-  test('点页头 tip 不关面板、草稿原样;点图头 mode、页头块页签 scan、左栏顶行 symbol、random 关面板', async ({ page }) => {
+  test('点页头 tip 不关面板、草稿原样;点图头 mode、页头块页签 scan、左栏清单的一行、random 先问一声,不要就都不动,要才换', async ({ page }) => {
     await enterCompare(page, backend!)
     await openNearBuy(page)
     await writeDraft(page)
@@ -480,11 +489,21 @@ test.describe('反馈面板开着时草稿不丢', () => {
       await page.waitForTimeout(200)
       expect(await fbPanel(page)).toMatchObject({ note: DRAFT })
     }
-    // 图头 mode:换上下文,面板关
-    await page.getByTestId('mode-annotate').click()
+    /** 点一下、在确认框里选一样;返回框里的字(没弹为空) */
+    const answer = async (go: boolean, click: () => Promise<void>) => {
+      let said = ''
+      page.once('dialog', async (d) => { said = d.message(); await (go ? d.accept() : d.dismiss()) })
+      await click()
+      await expect.poll(() => said).toMatch(/not saved/)
+      await page.waitForTimeout(200)
+    }
+    // 图头 mode:换上下文。不要:看法、面板都不动
+    await answer(false, () => page.getByTestId('mode-annotate').click())
+    expect([await viewOf(page, 'mode'), (await fbPanel(page))?.note]).toEqual(['compare', DRAFT])
+    await answer(true, () => page.getByTestId('mode-annotate').click())
     await expect.poll(() => fbPanel(page)).toBeNull()
     await expect.poll(() => viewOf(page, 'mode')).toBe('annotate')
-    // 页头块页签 scan:同样关
+    // 页头块页签 scan:同样
     /** 回到 compare 下的 AAPL:等现算的 app 跑完,图窗缩到最后 200 根 */
     const readyCompare = async () => {
       await expect.poll(() => viewOf(page, 'mode')).toBe('compare')
@@ -501,19 +520,27 @@ test.describe('反馈面板开着时草稿不丢', () => {
     await readyCompare()
     await openNearBuy(page)
     await writeDraft(page)
-    await page.getByTestId('mode-scan').click()
+    await answer(false, () => page.getByTestId('mode-scan').click())
+    expect([await viewOf(page, 'scanView'), (await fbPanel(page))?.note]).toEqual([false, DRAFT])
+    await answer(true, () => page.getByTestId('mode-scan').click())
     await expect.poll(() => fbPanel(page)).toBeNull()
     await expect.poll(() => viewOf(page, 'scanView')).toBe(true)
-    // 左栏顶行的 symbol、random(回标注块,落回 compare、还是这只):换上下文,同样关
+    // 左栏(回标注块,落回 compare、还是这只):点进 symbol 输入框不换图,面板留着;在里面回车换图、点清单里的一行、random 才问
     await page.getByTestId('block-annotation').click()
     await readyCompare()
     await openNearBuy(page)
     await writeDraft(page)
     await page.getByTestId('symbol-input').click()
+    await page.waitForTimeout(200)
+    expect(await fbPanel(page)).toMatchObject({ note: DRAFT })
+    await page.getByTestId('finder-tab-charts').click()
+    const other = page.locator(`[data-testid="charts-row"]:not([data-symbol="${SYMBOL}"])`).first()
+    await answer(false, () => other.click())
+    expect([await viewOf(page, 'symbol'), (await fbPanel(page))?.note]).toEqual([SYMBOL, DRAFT])
+    await answer(false, () => page.getByTestId('random-button').click())
+    expect([await viewOf(page, 'symbol'), (await fbPanel(page))?.note]).toEqual([SYMBOL, DRAFT])
+    await answer(true, () => other.click())
     await expect.poll(() => fbPanel(page)).toBeNull()
-    await openNearBuy(page)
-    await writeDraft(page)
-    await page.getByTestId('random-button').click()
-    await expect.poll(() => fbPanel(page)).toBeNull()
+    await expect.poll(() => viewOf(page, 'symbol')).not.toBe(SYMBOL)
   })
 })

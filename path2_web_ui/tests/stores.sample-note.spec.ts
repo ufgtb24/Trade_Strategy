@@ -42,6 +42,7 @@ import { useAnnotationStore } from '../src/stores/annotation'
 import { useViewStore } from '../src/stores/view'
 import { useFeedbackStore } from '../src/stores/feedback'
 import { useSampleNoteStore } from '../src/stores/sampleNote'
+import { mayDropNoteOf, mayLeaveNote } from '../src/stores/leaveDraft'
 import { useAppLinkStore } from '../src/stores/appLink'
 
 const DATES = ['2025-01-02', '2025-01-03', '2025-01-06', '2025-01-07', '2025-01-08', '2025-01-09', '2025-01-10']
@@ -458,6 +459,37 @@ describe('补认按形状或样本日认', () => {
       await nextTick()
       expect(sn.heads[0][0].add).toEqual({ on: true, start: '2025-01-03', end: '2025-01-03', waiting: false })
     }
+  })
+})
+
+describe('note 里有没存的:先问再换(stores/leaveDraft.ts)', () => {
+  it('选着的就是它、换 pattern 与删的样本里没有它:不问;选别的、换它的 pattern:问一声,不要字还在,要就丢掉', async () => {
+    const { ann, sn } = await setup([sample('s-pc-1', '2025-01-08', { note: '放量' }), sample('s-pc-2', '2025-01-09')])
+    const ask = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    ann.selectSample('s-pc-1')
+    await nextTick()
+    expect([mayLeaveNote(), mayDropNoteOf(['s-pc-1']), ask.mock.calls.length]).toEqual([true, true, 0])   // 没改什么
+    write(sn, '改了')
+    expect([mayLeaveNote('s-pc-1'), mayDropNoteOf(['s-pc-2']), ask.mock.calls.length]).toEqual([true, true, 0])
+    expect([mayLeaveNote('s-pc-2'), mayLeaveNote(), mayDropNoteOf(['s-pc-2', 's-pc-1']), ask.mock.calls.length]).toEqual([false, false, false, 3])
+    expect(sn.draft!.lines[0].text).toBe('改了')
+    ask.mockReturnValue(true)
+    expect([mayDropNoteOf(['s-pc-1']), sn.dirty, sn.draft!.lines[0].text]).toEqual([true, false, '放量'])
+    ask.mockRestore()
+  })
+
+  it('反馈面板和 note 同时开着:只等一处拖一段,后点的算数,拖出来的给它', async () => {
+    const { ann, fb, sn } = await setup([sample('s-pc-1', '2025-01-10')])
+    ann.selectSample('s-pc-1')
+    await nextTick()
+    fb.open({ symbol: 'AAA', start: '2025-01-08', end: '2025-01-08', target: 'point' })
+    fb.toggleStretch()
+    expect(fb.awaiting).not.toBeNull()
+    sn.toggleNode('step')
+    sn.headOps.add(0, 0)
+    expect([fb.awaiting, sn.awaiting?.kind]).toEqual([null, 'add'])
+    fb.toggleStretch()
+    expect([fb.awaiting?.kind, sn.awaiting]).toEqual(['stretch', null])
   })
 })
 

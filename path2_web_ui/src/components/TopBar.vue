@@ -7,7 +7,7 @@
               :aria-pressed="!scanView" :title="tipText(ANNOTATION_TAB_TIP)"
               @click="appLink.enterAnnotationBlock()">annotation</button>
       <button type="button" :class="['btab', { on: scanView }]" data-testid="mode-scan"
-              :aria-pressed="scanView" :title="tipText(scanTitle)" @click="view.enterScan()">scan</button>
+              :aria-pressed="scanView" :title="tipText(scanTitle)" @click="toScan">scan</button>
     </nav>
     <!-- 标注块:pattern 下拉加流程导航(FlowNav.vue) -->
     <FlowNav v-if="!scanView" />
@@ -45,7 +45,7 @@
  *   scan = 扫描文件里的结果:左栏是扫描面板,图头没有 mode、tool 只有 brush,右栏是诊断侧栏;加载扫描、从扫描列表选股
  *   也落在这里;没加载扫描时图区是 no_scan;进出时股票怎么带见 stores/view.ts 的 enterScan / leaveScan。
  *   annotation = 标注块:点它回到进扫描前的那种看法(annotate / compare / app),那种看法这时用不了就落在 annotate
- *   (stores/appLink.ts 的 enterAnnotationBlock)。点块页签算换上下文,开着的作答面板照旧关。
+ *   (stores/appLink.ts 的 enterAnnotationBlock)。点块页签算换上下文,开着的作答面板照旧关(有没存的先问)。
  * - 标注块:流程导航(FlowNav.vue)——pattern 下拉(当前 pattern,不写键名;下拉里有 unsorted · n 和 + new)、第几轮、
  *   两轮之间还是一轮走到哪一步、该谁、questions N(点它跳到左栏 questions 页)、记下的工具毛病几条。别的 pattern 有轮在走时由通知区的
  *   other 一块说。
@@ -70,6 +70,7 @@ import { useProgressStore } from '../stores/progress'
 import FlowNav from './FlowNav.vue'
 import ParamsChip from './ParamsChip.vue'
 import NoticeArea from './NoticeArea.vue'
+import { mayLeave } from '../stores/leaveDraft'
 import { pageHeaderRows, useElementWidth } from './headerFit'
 import { bi, setTipLang, tipLang, tipText, type Bi } from '../i18n/tipText'
 /** tip 一组的悬停(它自己也随语言切换) */
@@ -85,6 +86,8 @@ const barEl = ref<HTMLElement | null>(null)
 const barWidth = useElementWidth(barEl)
 const rows = computed(() => pageHeaderRows(barWidth.value))
 const appLink = useAppLinkStore()
+/** 切到扫描块;开着的面板里有没存的字先问一声(stores/leaveDraft.ts) */
+function toScan() { if (mayLeave()) view.enterScan() }
 // 流程导航与通知区 other 一块读的进度:页头一挂上就取(在扫描块打开页面也取,切回标注块就有)
 const prog = useProgressStore()
 const { paramsDrawer } = storeToRefs(usePanelsStore())

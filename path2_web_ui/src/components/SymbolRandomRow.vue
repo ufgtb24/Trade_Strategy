@@ -43,13 +43,14 @@
  *   左栏 random 页(stores/finder.ts,只在页面内存里)。
  * 状态(symbol 的 not_found,random 的 loading / load_failed / empty)有就在顶行下面多占一行写它;改输入、回车、点 random
  * 清掉旧的,所以平时只有一个,只在 random 正在取时又输错代码才两个一起写(loading 抽完才消失);换了股票全消失。
- * 这一行不带 data-feedback-keep:开着作答面板时点它算换上下文,面板照旧关。
+ * 这一行不带 data-feedback-keep:开着作答面板时点它算换上下文,面板照旧关(有没存的先问,stores/leaveDraft.ts)。
  */
 import { computed, onMounted, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { getRandom, getSymbols } from '../api'
 import { useViewStore } from '../stores/view'
 import { useFinderStore } from '../stores/finder'
+import { leavingDrops, mayLeave } from '../stores/leaveDraft'
 import { resolveSymbolInput } from '../annotate/symbolInput'
 import { bi, tipText, type Bi } from '../i18n/tipText'
 
@@ -94,17 +95,20 @@ function onEnter() {
   if (r.kind === 'empty') return
   clearStatus()
   if (r.kind === 'not_found') { status.value = 'not_found'; return }
+  if (!mayLeave({ symbol: r.symbol })) { draft.value = symbol.value ?? ''; return }
   draft.value = r.symbol
   view.openSymbol(r.symbol)
 }
 
 async function onRandom() {
+  if (!mayLeave()) return                         // 点的这一下就问:取图要几秒,那时才弹框,他可能正在打字
   clearStatus()
   randomStatus.value = 'loading'
   try {
     const w = await getRandom()
     randomStatus.value = null
     finder.addDraw(w)
+    if (leavingDrops()) return                    // 取的这会儿又写了字:不换也不问(他可能正在打字),抽到的已在 random 页里
     view.openSymbol(w.symbol, { start: w.start, end: w.end })
   } catch (e: any) {
     randomStatus.value = e?.status === 404 ? 'empty' : 'load_failed'

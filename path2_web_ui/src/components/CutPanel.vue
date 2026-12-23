@@ -17,7 +17,7 @@
       <span class="ann-sym" data-testid="cut-blocked" :title="tipText(NOT_SAVED_TIP)">not saved</span>
     </div>
     <div class="ann-hdr cut-foot">
-      <span v-if="bc.dirty" class="ann-sym" data-testid="cut-unsaved" :title="tipText(UNSAVED_TIP)">unsaved</span>
+      <span v-if="bc.unsaved" class="ann-sym" data-testid="cut-unsaved" :title="tipText(UNSAVED_TIP)">unsaved</span>
       <span class="ann-grow" />
       <button type="button" class="ann-btn" data-testid="cut-cancel" :title="tipText(CANCEL_TIP)"
               @mousedown.prevent @click="bc.close()">cancel</button>
@@ -38,18 +38,19 @@
  *   Backspace 回到没动、`deny`,和反馈行首里的块一样;这次形状上已经存着一份补认时块上还有 `add`(亮着,点掉、点日期
  *   重新在主图上拖一段;没存着补认的块不给,新补认只在正样本上补);副图这个 node 的 band 上这一块的横杠端头照样拖。
  *   下面一句话可写可不写(占位字 optional),存进这个面板存的每一份切法记录的 note;
- * - 页脚:有没存的改动时写 `unsaved`;cancel(关掉不存)、save。试过保存之后存不了时 need 一行写缺什么:`end`(这一块什么都没说:先拨、
+ * - 页脚:有没存的改动时写 `unsaved`(只写了那句话、save 还灰着时也写);cancel(关掉不存)、save。试过保存之后存不了时 need 一行写缺什么:`end`(这一块什么都没说:先拨、
  *   认可一头,或 deny)、`cut`(拨到、补认的日期和同一个 node 上另一份相交);这一块还什么都没说时 save 是灰的、
  *   点不了,悬停写原因,Enter 照旧试存(规格 `.scratch/def-nearby-gray-disabled/spec.md` D14、D17);
- * - 位置、点面板外就关(点一下才关,拖动不关;按在副图当前行横杠的端头上不算,./pressKeep.ts;等你在主图上拖一段时
+ * - 位置、点面板外就关(有没存的时不关;点一下才关,拖动不关;按在副图当前行横杠的端头上不算,./pressKeep.ts;等你在主图上拖一段时
  *   按在主图上不算,带 data-feedback-await)、Enter 存、Esc 逐层退(先退出等你拖一段,再关)、焦点在面板里时按键
  *   挡在面板里,都同反馈面板(./FeedbackPanel.vue,判法共用 ./feedbackPanel.ts)。
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useBandCutStore, type BandCutProblem } from '../stores/bandCut'
+import { useFeedbackStore } from '../stores/feedback'
 import { isDrag } from '../annotate/boxGeometry'
 import {
-  cannotSaveYet, clampToViewport, isOnScrollbar, keepsKeyInPanel, NOTE_MAX_H, panelKeyAction, placePanel, typesText,
+  cannotSaveYet, clampToViewport, isOnScrollbar, keepsKeyInPanel, NOTE_MAX_H, OWN_KEYS, panelKeyAction, placePanel, typesText,
   type PanelAnchor, type Pt, type Size,
 } from './feedbackPanel'
 import LinesEditor from './LinesEditor.vue'
@@ -62,13 +63,15 @@ const props = defineProps<{
 }>()
 
 const bc = useBandCutStore()
+const fb = useFeedbackStore()
 const d = computed(() => bc.draft)
 
 const DRAG_TIP = bi('drag to move the panel', '拖动挪开面板')
 const SYMBOL_TIP = bi('symbol', '股票代码')
 const NEED_TIP = bi('missing before it can be saved', '存之前还缺这一项')
 const NOT_SAVED_TIP = bi('not saved; reload the page and try again', '没存上；刷新页面再试')
-const UNSAVED_TIP = bi('the 切法 here differs from what is saved', '这里的切法和存下的不一样')
+const UNSAVED_TIP = bi('the 切法 here differs from what is saved: clicking outside keeps the panel open; Esc or cancel drops it',
+  '这里的切法和存下的不一样：点面板外面不会关；按 Esc 或点 cancel 就不要了')
 const CANCEL_TIP = bi('cancel: close and drop what is not saved here (Esc closes too)',
   'cancel：关掉面板，这里没存的改动都不要（按 Esc 也能关）')
 const SAVE_TIP = bi('save (Enter); Esc closes without saving', '保存（Enter）；Esc 不保存直接关')
@@ -160,12 +163,12 @@ function onDocDown(e: MouseEvent) {
   press = { x: e.clientX, y: e.clientY, opens: bc.opens, keep,
             focus: a instanceof HTMLElement && root.value?.contains(a) ? a : null }
 }
-/** 松手:没拖开就是点了面板外,关;拖开了不关,焦点还回面板。期间又开了一次就不管 */
+/** 松手:没拖开就是点了面板外,没有没存的才关;拖开了不关,焦点还回面板。期间又开了一次就不管 */
 function onDocUp(e: MouseEvent) {
   const pr = press
   press = null
   if (!pr || bc.opens !== pr.opens) return
-  if (!pr.keep && !isDrag(pr.x, pr.y, e.clientX, e.clientY)) { bc.close(); return }
+  if (!pr.keep && !isDrag(pr.x, pr.y, e.clientX, e.clientY)) { if (!bc.unsaved) bc.close(); return }
   const a = document.activeElement
   const away = !a || !(root.value?.contains(a) ?? false)
   if (pr.focus?.isConnected && away && !typesText(a as HTMLElement | null)) pr.focus.focus({ preventScroll: true })
@@ -195,8 +198,11 @@ function editable(el: HTMLElement | null): boolean {
 /** window 捕获阶段:Enter 存、Esc 退一层(没有叠着的层就关);组字中、焦点在面板外的输入框里不截 */
 function onKey(e: KeyboardEvent) {
   const t = e.target instanceof HTMLElement ? e.target : null
-  const act = panelKeyAction(e, editable(t) && !(root.value?.contains(t) ?? false))
+  const outside = !!t && !(root.value?.contains(t) ?? false)
+  const act = panelKeyAction(e, outside && (editable(t) || !!t.closest(OWN_KEYS)))
   if (!act) return
+  // 有没存的、去选中了图上另一处:Enter 是对那一处打开(同 ./FeedbackPanel.vue)
+  if (act === 'save' && (outside || !t) && bc.selMoved && (fb.selTarget || bc.target)) return
   e.preventDefault()
   e.stopPropagation()
   if (act === 'back') bc.escape()

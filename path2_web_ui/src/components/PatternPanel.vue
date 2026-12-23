@@ -70,7 +70,7 @@
           </div>
           <PatternPicker :value="null" move tid="row-move" class="move"
                          :tip="moveTip(r.samples.length)"
-                         @pick="$event !== null && ann.moveSamples(r.samples.map(x => x.sample.id), $event)" />
+                         @pick="moveRow(r.samples.map(x => x.sample.id), $event)" />
         </div>
       </div>
       <span v-if="!rows.length" class="ann-nil">empty</span>
@@ -133,6 +133,7 @@ import CountParts from './CountParts.vue'
 import FeatureBlockView from './FeatureBlockView.vue'
 import LinesEditor from './LinesEditor.vue'
 import { keepsKeyInPanel, panelKeyAction, typesText } from './feedbackPanel'
+import { mayDropNoteOf } from '../stores/leaveDraft'
 import PatternPicker from './PatternPicker.vue'
 import SampleCard from './SampleCard.vue'
 import { draftedTip, lineAuthors } from '../annotate/lineAuthors'
@@ -184,6 +185,11 @@ const rowsByJudgment = computed(() => ({
 }))
 
 const skeletonText = (r: SkeletonRow) => r.skeleton.map(f => (f === null ? 'unnamed' : ann.nameOf(f))).join(' → ')
+
+/** move:把一行样本挪到别的 pattern;选中的那个在里面、note 有没存的,先问一声 */
+function moveRow(ids: string[], to: string | null): void {
+  if (to !== null && mayDropNoteOf(ids)) ann.moveSamples(ids, to)
+}
 
 // ── definition:原话编辑器,焦点离开这一块就存 ──
 const pd = usePatternDefinitionStore()

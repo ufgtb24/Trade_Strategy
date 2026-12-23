@@ -217,7 +217,9 @@ describe('面板与草稿:打开没动不算,改了算,存了又不算', () => {
     qs.noteOps.setText(0, '先这样', [], [])
     expect(unsavedNow()).toEqual([])
     qs.noteOps.setText(0, '收起就不要了', [], [])
-    await qs.select(qs.all[0])                               // 再点一次同一行:收起
+    const ask = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    await qs.select(qs.all[0])                               // 再点一次同一行:收起(先问一声)
+    ask.mockRestore()
     expect(unsavedNow()).toEqual([])
   })
 })

@@ -197,7 +197,7 @@ test.describe('拓扑浮窗', () => {
     expect(errors).toEqual([])
   })
 
-  test('开着作答面板时拖窗头、点节点切显隐、点 ×,面板都不关、草稿原样;双击节点照旧关面板', async ({ page }, testInfo) => {
+  test('开着作答面板时拖窗头、点节点切显隐、点 ×、双击节点拉诊断,面板都不关、草稿原样', async ({ page }, testInfo) => {
     await openAnnotate(page, backend!)
     await page.evaluate(k => localStorage.removeItem(k), RECT_KEY)
     await enterLinked(page, 'compare')
@@ -235,11 +235,12 @@ test.describe('拓扑浮窗', () => {
     await page.waitForTimeout(200)
     await expect(panel).toBeVisible()
     expect(await fbNote(page)).toBe(DRAFT)
-    // 双击节点:拉诊断(展开这个 node),面板照点面板外关掉、不存
+    // 双击节点:拉诊断(展开这个 node);同点面板外,有没存的字,面板留着
     await setTopology(page, true)
     await win(page).locator(`[data-node-id="${n0}"]`).dblclick()
     await expect.poll(() => page.evaluate(n => (window as any).__e2e.view.expandedNodeIds.has(n), n0)).toBe(true)
-    await expect.poll(() => fbNote(page)).toBeNull()
+    await page.waitForTimeout(200)
+    expect(await fbNote(page)).toBe(DRAFT)
     await expect(win(page).locator(`[data-node-id="${n0}"]`)).not.toHaveClass(/\boff\b/)
   })
 })

@@ -2,7 +2,7 @@
   <!-- 撤销那一行:最近一次删除、退回 / 改名 / 换成现名、合并,同一时刻至多一种。各段一直在 DOM 里、按类名分三种:
        nm 名字、dt 名字之外的说明、kd 种类词;页头放不下时由 NoticeArea.vue 的样式照截法收起(名字先截短、再连说明收进悬停,
        最后种类词也收进悬停),undo、ok 不带这三种类名,永远露着。
-       data-feedback-keep 只挂在 to text / rename / to current 的 undo、ok 上:点它们作答面板不关;deleted、merge 的照旧关 -->
+       data-feedback-keep 只挂在 to text / rename / to current 的 undo、ok 上:点它们作答面板不关;deleted、merge 的照旧关(有没存的时不关) -->
   <div v-if="deleted" class="undo" data-testid="notice-undo" :data-kind="deleted.kind" :title="tipText(rowTip(UNDO_TIP))">
     <span class="key kd">deleted</span><span class="val kd">{{ deleted.kind }}</span>
     <span v-if="deleted.feature" class="biz nm">{{ deleted.feature }}</span>
@@ -69,7 +69,7 @@
  *   原话里换了字的处数(places n,一处 = 一条记录)。点 undo 拆回(同特征页的 unmerge,规则见 annotate/featureMerge.ts):被并的
  *   特征没有框和属性、主动引用只在盲看标记里时,特征页列不出这次合并,只有这里能撤。同一份「最近一次」;有面板开着没存、
  *   被并的那个原来的名字已被别的特征叫着时点不了,悬停写明。撤完选中的样本 note 没改动的按存下的重开。deleted、merge 的
- *   undo、ok 不带 data-feedback-keep,点它们照旧关掉开着的作答面板。
+ *   undo、ok 不带 data-feedback-keep,点它们照旧关掉开着的作答面板(有没存的时不关)。
  */
 import { computed } from 'vue'
 import { useAnnotationStore } from '../stores/annotation'

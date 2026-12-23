@@ -29,7 +29,7 @@
           <tbody>
             <tr v-for="(r, i) in rallyRows" :key="`${r.item.symbol}@${r.item.date}`"
                 :class="{ current: i === rallyCur }" data-testid="rally-row"
-                :data-symbol="r.item.symbol" :data-date="r.item.date" @click="view.openFromFinder(r.item.symbol, r.win)">
+                :data-symbol="r.item.symbol" :data-date="r.item.date" @click="go(r.item.symbol, r.win)">
               <td><span class="chip">{{ r.item.symbol }}</span></td>
               <td class="num" :title="rawTip(peakTip(r.item))">{{ r.item.date }}</td>
               <td class="num">{{ formatRise(r.item.rise) }}</td>
@@ -86,7 +86,7 @@
           </thead>
           <tbody>
             <tr v-for="(r, i) in chartRows" :key="r.symbol" :class="{ current: i === chartsCur }" data-testid="charts-row"
-                :data-symbol="r.symbol" @click="view.openFromFinder(r.symbol)">
+                :data-symbol="r.symbol" @click="go(r.symbol)">
               <td><span class="chip">{{ r.symbol }}</span></td>
               <td class="pats" data-testid="row-patterns" @mouseenter="showSamples($event, r)" @mouseleave="hideSamples">
                 <PatternNames :patterns="r.patterns" />
@@ -144,6 +144,7 @@ import PatternNames from './PatternNames.vue'
 import QuestionList from './QuestionList.vue'
 import { useQuestionsStore } from '../stores/questions'
 import { useRemarksStore } from '../stores/remarks'
+import { mayLeave } from '../stores/leaveDraft'
 import { focusBlocksKeys } from './keyGuard'
 import { fixedPx, zoomOf } from './textScale'
 import type { RallyItem, RandomWindow, ViewWindow } from '../types'
@@ -230,7 +231,9 @@ const rallyCur = computed(() => rallyRows.value.findIndex(r => isOpen(r.item.sym
 const randomCur = computed(() => randomRows.value.findIndex(r => isOpen(r.draw.symbol, r.draw)))
 const chartsCur = computed(() => chartRows.value.findIndex(r => r.symbol === view.symbol))
 
-function openRandom(d: RandomWindow) { view.openFromFinder(d.symbol, d) }
+/** 换到清单里的一张图;开着的面板里有没存的字先问一声(stores/leaveDraft.ts) */
+function go(symbol: string, win: ViewWindow | null = null) { if (mayLeave({ symbol })) view.openFromFinder(symbol, win) }
+function openRandom(d: RandomWindow) { go(d.symbol, d) }
 
 // ── 悬停列出样本 ──
 // 浮层右缘对齐这一格的右缘、挂在它下面:往左展开,留在左栏里,不盖住图
@@ -252,7 +255,7 @@ const chartsEl = ref<HTMLElement | null>(null)
 function currentPage(): { n: number; cur: number; open: (i: number) => void; el: HTMLElement | null } {
   if (finder.tab === 'rally') {
     return { n: finder.rallyStatus === 'ready' ? rallyRows.value.length : 0, cur: rallyCur.value,
-             open: i => view.openFromFinder(rallyRows.value[i].item.symbol, rallyRows.value[i].win), el: rallyEl.value }
+             open: i => go(rallyRows.value[i].item.symbol, rallyRows.value[i].win), el: rallyEl.value }
   }
   if (finder.tab === 'random') {
     return { n: randomRows.value.length, cur: randomCur.value, open: i => openRandom(randomRows.value[i].draw),
@@ -263,7 +266,7 @@ function currentPage(): { n: number; cur: number; open: (i: number) => void; el:
     const cur = rows.findIndex(r => qs.isCurrent(r.question))
     return { n: rows.length, cur, open: i => void qs.select(rows[i].question), el: null }
   }
-  return { n: chartRows.value.length, cur: chartsCur.value, open: i => view.openFromFinder(chartRows.value[i].symbol),
+  return { n: chartRows.value.length, cur: chartsCur.value, open: i => go(chartRows.value[i].symbol),
            el: chartsEl.value }
 }
 
