@@ -86,7 +86,7 @@ import { useAnnotationStore } from '../stores/annotation'
 import { useAppLinkStore, type RunStatus } from '../stores/appLink'
 import { useBrushStore } from '../stores/brush'
 import { bi, biJoin, tipText, type Bi } from '../i18n/tipText'
-import { mayLeave } from '../stores/leaveDraft'
+import { mayClosePanel } from '../stores/leaveDraft'
 import DisplaySettings from './DisplaySettings.vue'
 import { chartHeaderFit, useElementWidth } from './headerFit'
 
@@ -117,7 +117,7 @@ const { symbol, annotating, mode, linkedView, scanView } = storeToRefs(view)
 const ann = useAnnotationStore()
 const appLink = useAppLinkStore()
 /** 换一种看法;开着的面板里有没存的字先问一声(stores/leaveDraft.ts),点现在这一种不问 */
-function toMode(m: ViewMode) { if (m === mode.value || mayLeave()) appLink.setMode(m) }
+function toMode(m: ViewMode) { if (m === mode.value || mayClosePanel()) appLink.setMode(m) }
 const brush = useBrushStore()
 
 const props = defineProps<{

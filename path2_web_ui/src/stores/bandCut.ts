@@ -26,7 +26,8 @@
  * 就删掉已有的那份;补认点掉了,就删掉已有的那份补认(另一份不动)。只改了那句话(和打开时预填的不同)时,块对着的
  * 已有那几份里原来就是预填那句话的重写 note(两份各写一句不同的话时,没显示出来的那句不动)。只写切法记录,不碰反馈、样本(stores/annotation.ts 的 saveCuts)。存了关面板。
  * 关:Esc 逐层退(先退出等你在主图上拖一段,再关面板;escTop 是此刻 Esc 会退的那一层,显示栏的悬停用)、点面板外
- * (等你拖一段时按在主图上不算)、换股票、换模式、app 重跑、开了反馈面板、按键把选中挪离这个事件时关,没存的丢掉。
+ * (等你拖一段时按在主图上不算)、换股票、换模式、app 重跑、开了反馈面板、按键把选中挪离这个事件时关。有没存的时点面板外、
+ * 按键挪开都不关,换股票、换模式、开反馈面板之前先问一句(stores/leaveDraft.ts)。
  */
 import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
@@ -38,7 +39,7 @@ import { useAtomPeekStore } from './atomPeek'
 import type { HeadOps, LinesOps } from '../components/LinesEditor.vue'
 import { useAnnotationStore, type CutWrite } from './annotation'
 import { useFeedbackStore } from './feedback'
-import { mayLeave } from './leaveDraft'
+import { mayClosePanel, useLeaveDraftStore } from './leaveDraft'
 import { useLineDraft, type LineDraftCore } from './lineDraft'
 import { useViewStore } from './view'
 
@@ -66,7 +67,7 @@ export const useBandCutStore = defineStore('bandCut', () => {
   // Esc 逐层退(annotate/escLayers.ts):这里只会叠「等你在主图上拖一段」那一层,对照窗开着时排在它上面
   // (stores/atomPeek.ts);叠上、退掉时 escSeq 加一,escTop 跟着重算
   const escSeq = ref(0)
-  const escLayers = createEscLayers(() => { escSeq.value++ }, [useAtomPeekStore().escLayer])
+  const escLayers = createEscLayers(() => { escSeq.value++ }, [useAtomPeekStore().escLayer, ann.toolEscLayer])
   watch(() => draft.value === null, (gone) => { if (gone) escLayers.clear() }, { flush: 'sync' })
   watch(opens, () => escLayers.clear(), { flush: 'sync' })
   /** 此刻 Esc 会退的那一层;没有叠着的层(Esc 关面板)或面板没开为 null */
@@ -121,7 +122,7 @@ export const useBandCutStore = defineStore('bandCut', () => {
     const block = headBlock(shapes, place, ev.node, null, ver, 0, { candidates: cands })
     if (!block.seen.length) return false
     if (unsaved.value && draft.value?.instanceId === instanceId) return true        // 正写着的就是这一个:接着写
-    if (!mayLeave()) return false
+    if (!mayClosePanel()) return false
     fb.close()
     draft.value = { symbol: sym, lines: [{ text: '', nodes: [block] }], cur: 0, cuts: [], place, instanceId, notePrefilled: '' }
     // 这一块对着的已有那几份(lineDraft 的认法;拨的那份先,它没写过话时取补认的)的那句话预填进来
@@ -195,6 +196,8 @@ export const useBandCutStore = defineStore('bandCut', () => {
     close()
     return true
   }
+
+  useLeaveDraftStore().hold('cut', { dirty: () => unsaved.value, drop: close })
 
   /** 交给原话编辑器的改动:只有一行、只写字(不另起行、不并行、不标原子;带换行的换成空格)。 */
   const lineOps: LinesOps = {

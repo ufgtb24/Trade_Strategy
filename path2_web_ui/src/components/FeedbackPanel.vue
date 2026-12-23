@@ -113,7 +113,7 @@
     <!-- 连着的 issue 还有别的处、内容又改了:save 换成二选一,点哪个就按哪个存 -->
     <div v-if="fb.panelNeedsChoice" class="ann-hdr fb-foot" data-testid="feedback-share">
       <span class="ann-sym" data-testid="feedback-share-count" :title="tipText(shareTitle)">shared by {{ fb.panelPlaces }} places</span>
-      <span v-if="!saveOff" class="ann-sym" data-testid="feedback-unsaved" :title="tipText(UNSAVED_TIP)">unsaved</span>
+      <span v-if="fb.dirty" class="ann-sym" data-testid="feedback-unsaved" :title="tipText(UNSAVED_TIP)">unsaved</span>
       <span class="ann-grow" />
       <button type="button" class="ann-btn" data-testid="feedback-cancel" :title="tipText(CANCEL_TIP)"
               @mousedown.prevent @click="cancel">cancel</button>
@@ -125,7 +125,7 @@
               @mousedown.prevent @click="trySave('only_this')">only this</button>
     </div>
     <div v-else class="ann-hdr fb-foot">
-      <span v-if="!saveOff" class="ann-sym" data-testid="feedback-unsaved" :title="tipText(UNSAVED_TIP)">unsaved</span>
+      <span v-if="fb.dirty" class="ann-sym" data-testid="feedback-unsaved" :title="tipText(UNSAVED_TIP)">unsaved</span>
       <span class="ann-grow" />
       <button type="button" class="ann-btn" data-testid="feedback-cancel" :title="tipText(CANCEL_TIP)"
               @mousedown.prevent @click="cancel">cancel</button>
@@ -196,7 +196,7 @@
  *   转给编辑器的 takeEnter)与 Esc,截下后不再往下传;
  *   Shift+Enter 不截(在原话里另起一行,LinesEditor 接);输入法组字中不截(判定见 ./feedbackPanel.ts 的 panelKeyAction)。
  *   Esc 逐层退:面板上叠着提示列表、「等你在图上拖一段」时先退它们(先后固定,登记在 stores/feedback.ts 的
- *   holdEsc),都退完了才关面板(不存、不清选中、不熄工具);
+ *   holdEsc),亮着的画图工具也算一层,都退完了才关面板(不存、不清选中);
  * - 焦点在面板里(原话、按钮)时,按键只作用于面板里的东西:面板里的元素先接到(自己有按键处理的照常处理),冒泡到
  *   面板根上就不再往页面的全局快捷键传(Delete 不删框和反馈、PageUp / PageDown 不换股、Shift+F / Shift+B 不点亮
  *   工具、←/→ 不走动……),只放修饰键本身;空格在不打字的地方(按钮)不做浏览器默认的「点一下」。在原话里
@@ -219,8 +219,8 @@
  *   (否则补齐缺的东西之后它会一直挂着)。原话还没有一行有字、或面板里正写着存不进去的原因(not saved 除外)时,
  *   save(与 all / only this)是灰的、点不了,悬停写原因;Enter 照旧试存、标出缺什么(规格
  *   `.scratch/def-nearby-gray-disabled/spec.md` D14、D17);
- * - 没有没存的改动(fb.dirty 为假)时 save 也是灰的;save 点得了时旁边写 `unsaved`(还缺字时不写,免得和灰的 save 连着读成
- *   「没存、又存不了」)。重新打开一条存过的,看这里就知道存没存上;
+ * - 没有没存的改动(fb.dirty 为假)时 save 也是灰的;有就写 `unsaved`(还缺字、save 灰着时也写:这时点面板外同样不关,
+ *   要看得出为什么)。重新打开一条存过的,看这里就知道存没存上;
  * - 页脚的 cancel 一直点得了:关掉面板,这次打开后改的都不存。
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'

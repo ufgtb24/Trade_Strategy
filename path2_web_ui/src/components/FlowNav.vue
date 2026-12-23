@@ -86,7 +86,7 @@ import { notedTip, roundLabel, roundLabelTip, waitingTip } from '../annotate/pro
 import { bi, biJoin, tipText, type Bi } from '../i18n/tipText'
 import FlowPanel from './FlowPanel.vue'
 import PatternPicker from './PatternPicker.vue'
-import { mayLeave } from '../stores/leaveDraft'
+import { mayClosePanel } from '../stores/leaveDraft'
 import { keepPress } from './pressKeep'
 
 const PATTERN_TIP = bi('the current pattern; it decides three things: new samples go to it, the round and steps next to it '
@@ -104,7 +104,7 @@ const KEY = 'flow'
 
 const ann = useAnnotationStore()
 /** 换当前 pattern;开着的面板里有没存的字先问一声(stores/leaveDraft.ts) */
-function pickPattern(name: string | null) { if (name === ann.currentPattern || mayLeave()) ann.setCurrentPattern(name) }
+function pickPattern(name: string | null) { if (name === ann.currentPattern || mayClosePanel()) ann.setCurrentPattern(name) }
 const finder = useFinderStore()
 const prog = useProgressStore()
 const pop = usePopoverStore()

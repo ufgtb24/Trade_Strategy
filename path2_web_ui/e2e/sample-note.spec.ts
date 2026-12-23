@@ -24,6 +24,8 @@ import { candidateShapes, hitShapes, type HitShape } from '../src/annotate/lineH
  *    那一行只记出处 from、不带共享标识,两条源头反馈不动;改了字照样直接存;
  * 3. Esc 逐层退:另起一行打字弹出提示,Esc 先收起提示(字还在),再按 Esc 丢掉没存的改动(新起的那一行也没了)、
  *    焦点离开这一块、样本还选着;
+ *    有没存的字时:点图上空白、点亮工具再按 Esc 都不丢(样本还选着,Esc 先熄工具);random 换图、画新框先问一声,不要就都不动。
+ *    截图 sample-note-unsaved.png(整页);
  * 4. annotate 下:存下的行首照样显示、拨不动,node 按钮只有行首挂着的(没有可挂的 node);只改字照样能存,行首与切法
  *    记录不变;
  * 5. 行首的 add(票 26:补认只在正样本行首的 none 块上补):在没买到、也没有候选的那天放正样本,挂 new_plat(none
@@ -380,6 +382,58 @@ test.describe('正样本的 note 接新编辑器(new_step + 手写 mapping,CRNC)
     await expect(smp(page).getByTestId('sample-note-foot')).toHaveCount(0)
     expect(await page.evaluate(() => document.activeElement?.tagName)).toBe('BODY')
     expect(await annOf(page, 'selectedSampleId')).toBe(made.sample)                         // 样本还选着
+  })
+
+  test('note 里有没存的字:点空白、工具亮着按 Esc 都不丢;random、画新框先问一声,不要就都不动', async ({ page }, testInfo) => {
+    await openCompare(page, plan.dayB)
+    await selectSample(page, made.sample)
+    await smpNote(page, 1).click()
+    await page.keyboard.press('End')
+    await page.keyboard.press('Shift+Enter')
+    await page.keyboard.type('还没存的一句')
+    if (await hints(page).first().isVisible()) await page.keyboard.press('Escape')          // 提示开着就先收起
+    const kept = async () => {
+      await page.waitForTimeout(200)
+      expect(await annOf(page, 'selectedSampleId')).toBe(made.sample)
+      await expect(smpNote(page, 2)).toHaveValue('还没存的一句')
+      await expect(smp(page).getByTestId('sample-note-unsaved')).toBeVisible()
+    }
+    const asked: string[] = []
+    page.on('dialog', (d) => { asked.push(d.message()); void d.dismiss() })
+    // 点图上空白
+    const lo = await page.evaluate(() => (window as any).__e2e.chartMain().getOption().dataZoom[0].startValue as number)
+    const y = await klineY(page)
+    await page.mouse.click(await xOf(page, lo + 3), y)
+    await kept()
+    expect(asked).toEqual([])
+    if (process.env.PATH2_E2E_SHOTS) {
+      mkdirSync(process.env.PATH2_E2E_SHOTS, { recursive: true })
+      await page.screenshot({ path: join(process.env.PATH2_E2E_SHOTS, 'sample-note-unsaved.png'), scale: 'device' })
+    }
+    await shot(page, testInfo, 'sample-note-unsaved-panel.png')
+    // random 换图:问一声,不要就图不动
+    await page.getByTestId('random-button').click()
+    await expect.poll(() => asked.length).toBe(1)
+    expect(asked[0]).toBe('the note of the selected sample: something is not saved, going on drops it. Go on?')
+    expect(await view(page, 'symbol')).toBe(SYMBOL)
+    await kept()
+    // 画新框:松手时问,不要就不画
+    const boxes = async () => (chartOf(await annState(page))?.boxes ?? []).length
+    const n = await boxes()
+    await page.getByTestId('tool-box').click()
+    await drag(page, await xOf(page, lo + 3), y, await xOf(page, lo + 6), y)
+    await expect.poll(() => asked.length).toBe(2)
+    await kept()
+    expect(await boxes()).toBe(n)
+    // 工具亮着、焦点在 note 里:Esc 先熄工具,再按一下才丢掉
+    await page.getByTestId('tool-box').click()
+    await smpNote(page, 2).click()
+    await page.keyboard.press('Escape')
+    expect(await annOf(page, 'tool')).toBeNull()
+    await kept()
+    await page.keyboard.press('Escape')
+    await expect(smp(page).getByTestId('sample-note')).toHaveCount(2)
+    expect(asked).toHaveLength(2)
   })
 
   test('annotate 下:行首照样显示、拨不动,只有挂着的 node;只改字照样能存,行首与切法记录不变', async ({ page }) => {

@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import type { ScanProgress, ScanDone, ScanHistoryEntry } from '../types'
 import { startScan, streamScan, listScans, loadScan, deleteScan, cancelScan, renameScan, type ScanReq } from '../api'
 import { useViewStore } from './view'
+import { leavingDrops } from './leaveDraft'
 
 export const useScanStore = defineStore('scan', () => {
   const progress = ref<ScanProgress | null>(null)
@@ -58,7 +59,7 @@ export const useScanStore = defineStore('scan', () => {
         if (!done.error && !done.cancelled) {
           settleWcAfterDone({ partial: !!done.partial })   // Task 12 · 先 settle 再 open(open 会重置 workingCopy)
           void refreshHistory()
-          if (done.name) void open(done.name)
+          if (done.name && !leavingDrops()) void open(done.name)      // 有没存的字时不替他换走,结果在历史里点开
         }
       } else if (!cancelling.value) {
         progress.value = e as ScanProgress

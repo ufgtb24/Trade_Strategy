@@ -131,6 +131,7 @@ import {
 } from '../annotate/model'
 import { draftToFeedback, saveProblems, type FeedbackDraft } from '../annotate/feedback'
 import type { LineShareWrite } from '../annotate/sharedLines'
+import type { SharedEscLayer } from '../annotate/escLayers'
 import { cutsOfLines } from '../annotate/headCuts'
 import { sampleMembers } from '../annotate/membership'
 import type { Bi } from '../i18n/tipText'
@@ -535,6 +536,8 @@ export const useAnnotationStore = defineStore('annotation', () => {
   const tab = ref<SidebarTab>('selection')
   // 顶栏的工具:默认都不亮(图上拖动是平移),点亮一个只用一次,见 components/annotateGestures.ts
   const tool = ref<Tool | null>(null)
+  /** 各个面板的 Esc 逐层退里「亮着的工具」那一层(annotate/escLayers.ts) */
+  const toolEscLayer: SharedEscLayer = { layer: 'tool', held: () => tool.value !== null, exit: () => { tool.value = null } }
   const renaming = ref(false)                      // 选中框的 feature 一行处在「换特征」状态
   const nameFocus = ref(0)                         // 每加一次,侧栏把光标放进起名框
   const pendingMerge = ref<{ from: string; into: string } | null>(null)
@@ -1488,7 +1491,7 @@ export const useAnnotationStore = defineStore('annotation', () => {
   return {
     server, view, state, status, loadError, saveError, saving, machine, membership, match,
     selectedBoxId, selectedBox, selectedSampleId, selectedSample, currentSampleId, currentSample, currentPattern, openCount,
-    tab, tool, toggleTool, renaming, nameFocus, merges, pendingMerge, daysBySymbol,
+    tab, tool, toolEscLayer, toggleTool, renaming, nameFocus, merges, pendingMerge, daysBySymbol,
     newConflicts, fingerprint, featureById, nameOf, definitionOf,
     load, commit, flushed, createBox, resizeBox, deleteBox, setBoxFeature, setBoxNote, setAttr, addAttr,
     toggleBoxParent, renameFeature, renameCountsOf, renameUnrecorded, unrecordedRenameProblem, unrecordedRenameOff,

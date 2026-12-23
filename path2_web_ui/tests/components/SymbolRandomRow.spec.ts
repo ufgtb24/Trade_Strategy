@@ -15,6 +15,7 @@ import LeftPanel from '../../src/components/LeftPanel.vue'
 import { usePanelsStore } from '../../src/stores/panels'
 import { useViewStore } from '../../src/stores/view'
 import { useFinderStore } from '../../src/stores/finder'
+import { useLeaveDraftStore } from '../../src/stores/leaveDraft'
 import * as api from '../../src/api'
 
 vi.mock('../../src/api', () => ({
@@ -158,5 +159,24 @@ describe('左栏顶行 · 状态行', () => {
     usePanelsStore().leftCollapsed = true
     await flushPromises()
     expect(w.get('[data-testid="left-top-row"]').isVisible()).toBe(false)
+  })
+})
+
+describe('左栏顶行 · 有没存的字时先问(stores/leaveDraft.ts)', () => {
+  it('random:点的那一下问过、取的这会儿又写了字,换图之前再问一次;不要就图不动,抽到的仍记在 random 页', async () => {
+    const w = await mountRow()
+    const view = useViewStore(), finder = useFinderStore()
+    let dirty = false
+    useLeaveDraftStore().hold('feedback', { dirty: () => dirty, drop: () => { dirty = false } })
+    let give!: (v: any) => void
+    vi.mocked(api.getRandom).mockReturnValueOnce(new Promise((r) => { give = r }))
+    const ask = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    await w.get('[data-testid="random-button"]').trigger('click')
+    expect(ask).not.toHaveBeenCalled()
+    dirty = true
+    give({ symbol: 'MSFT', start: '2023-01-03', end: '2023-12-28' })
+    await flushPromises()
+    expect([ask.mock.calls.length, view.symbol, dirty, finder.draws.length]).toEqual([1, null, true, 1])
+    ask.mockRestore()
   })
 })

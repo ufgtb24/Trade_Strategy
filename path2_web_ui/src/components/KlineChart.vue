@@ -150,7 +150,7 @@ import {
   cutBarEnds, cutBarsSeries, cutBarY, cutEndHit, cutEndIndex, placeCutBars, type CutEndGrab, type PlacedCutBar,
 } from '../render/cutBars'
 import type { BandGeom } from '../render/subGeometry'
-import { mayLeave } from '../stores/leaveDraft'
+import { mayClosePanel, mayLeaveNote } from '../stores/leaveDraft'
 import { keepPress } from './pressKeep'
 import { bandZoomSlot } from './bandZoomSlot'
 import CutPanel from './CutPanel.vue'
@@ -422,6 +422,7 @@ function selectedFeedbackRange(): { id: string; start: string; end: string } | n
   const id = focusedFeedbackId.value
   if (fb.panel && fb.panel.editingId !== id) return null
   const f = id ? cmpFeedbackList.value.find(x => x.id === id && isOwnFeedback(x)) : null
+  if (f && fb.panel) return { id: f.id, start: fb.panel.start, end: fb.panel.end }   // 竖带画的是面板的范围(拖过边还没存的是新的)
   return f ? { id: f.id, start: f.start, end: f.end } : null
 }
 // 作答面板管的那段日期(面板开着时),或选中的那条反馈的竖带(相对 kline-wrap 的像素):反馈是这只股票、当前 pattern、
@@ -484,7 +485,7 @@ function openSelectedFeedback(): boolean {
 /** 显示栏的 feedback 按钮:面板开着就关(有没存的字先问一声),没开就对选中的那一个打开 */
 function toggleFeedbackPanel() {
   if (fb.panel || bandCut.draft) {
-    if (!mayLeave()) return
+    if (!mayClosePanel()) return
     fb.close()
     bandCut.close()
   }
@@ -1321,7 +1322,7 @@ function onKeyDown(e: KeyboardEvent) {
   if (e.key !== 'Escape') return
   if (contextMenuVisible.value) { contextMenuVisible.value = false; return }
   // 工具亮着时 Esc 只熄灭工具,选中的框、样本和当前样本都留着(画到一半退出,接着画的框照样并进当前样本)
-  // (反馈面板开着时 Esc 先归面板:FeedbackPanel 在捕获阶段截下,只关面板,走不到这里)
+  // (反馈面板、cut 面板开着时 Esc 归面板:面板在捕获阶段截下,逐层退里照样先熄工具,走不到这里)
   if (annotating.value && ann.tool) {
     annGestures.cancel()
     ann.tool = null
@@ -1342,7 +1343,11 @@ function onKeyDown(e: KeyboardEvent) {
     ;(document.activeElement as HTMLElement | null)?.blur()
     return
   }
-  if (annotating.value) { annGestures.cancel(); ann.clearSelection() }
+  if (annotating.value) {
+    annGestures.cancel()
+    if (!mayLeaveNote()) return                       // 选中的样本 note 里有没存的字
+    ann.clearSelection()
+  }
   fb.select(null)                                     // 选中的反馈(粗边与竖带)也一并取消
   view.clearFocus()
   // Esc 也熄掉 brush(主图光标态跟着切回平移)。
@@ -1436,19 +1441,22 @@ const annGestures = createAnnotateGestures({
   resizeFeedback: onFeedbackResized,
   setPreview: (b) => { preview.value = b },
   setStop: (st) => { resizeStop.value = st },
-  createBox: (start, end, feature) => { if (symbol.value) ann.createBox(symbol.value, start, end, feature) },
+  createBox: (start, end, feature) => { if (symbol.value && mayLeaveNote()) ann.createBox(symbol.value, start, end, feature) },
   resizeBox: (id, start, end) => ann.resizeBox(id, start, end),
   select: (id) => {
     // 点空白(K 线区、用户区上没点中东西):一下全清——标注的选中,连同 app 的选中、选着的反馈、选中的轨名
-    if (!id) { ann.clearSelection(); clearAllOnBlank(); return }
+    // 选中的样本 note 里有没存的字时,它还选着
+    if (!id) { if (!sampleNote.dirty) ann.clearSelection(); clearAllOnBlank(); return }
+    if (!mayLeaveNote()) return
     ann.selectBox(id)
     if (compareReady.value) cmp.focusBox(id, { reset: true })   // 再点同一个框也回到只选中它(点过 app 的格、按键进去之后)
   },
   selectSample: (id) => {
+    if (!mayLeaveNote(id ?? undefined)) return
     ann.selectSample(id)
     if (compareReady.value && id) cmp.focusSample(id, { reset: true })
   },
-  placeSample: (date) => { if (symbol.value && date) ann.placeSample(symbol.value, date) },
+  placeSample: (date) => { if (symbol.value && date && mayLeaveNote()) ann.placeSample(symbol.value, date) },
   take: (boxId) => { if (annSelSample.value) ann.toggleMember(annSelSample.value.id, boxId) },
   // compare:副图 band 上当前行横杠的端头,拖它是拨那一头
   cutEndAt,
@@ -1490,6 +1498,7 @@ const shiftCopy = createShiftCopyGesture({
 
 // 换股票、换模式时熄灭工具:亮着的工具只对眼前这张图用一次;停着的记号也作废(图换了,鼠标没动也不再算停在它上面)
 watch([symbol, mode], () => { ann.tool = null; hoverMarker = null })
+watch(() => ann.tool, (t) => { if (!t) annGestures.cancel() })      // 面板上按 Esc 熄的,拖到一半的手势一起放下
 
 
 // ── 挂钩 chart 生命周期 ─────────────────────────────────────────────

@@ -26,7 +26,7 @@ const ann = useAnnotationStore()
 const cardTip = computed(() => bi(`${props.x.sample.judgment}; click to open in 主图`, `${props.x.sample.judgment}；点一下在主图里打开`))
 
 function open() {
-  if (mayLeave({ symbol: props.x.chart.symbol })) void ann.openSample(props.x.sample.id, { keepTab: true })
+  if (mayLeave({ symbol: props.x.chart.symbol, sampleId: props.x.sample.id })) void ann.openSample(props.x.sample.id, { keepTab: true })
 }
 </script>
 

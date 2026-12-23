@@ -253,7 +253,7 @@ import { RENAME_TIP, RENAME_TWO_TIP } from './renameTips'
 import { trimName } from '../annotate/mentions'
 import { isOwnFeedback, type AnnFeedback } from '../annotate/model'
 import { VERMILION } from '../render/annotateLanes'
-import { mayLeave } from '../stores/leaveDraft'
+import { mayClosePanel, mayLeave } from '../stores/leaveDraft'
 import { bi, biJoin, rawTip, tipText, type Bi } from '../i18n/tipText'
 
 const ann = useAnnotationStore()
@@ -525,7 +525,7 @@ function jump(r: FeedbackRow): void {
 
 /** edit:同 jump 落过去,落下后请图表在那条记号旁打开面板。 */
 function edit(r: FeedbackRow): void {
-  if (!mayLeave(r)) return
+  if (!mayLeave(r) || (fb.panel?.editingId !== r.feedback.id && !mayClosePanel())) return      // 同一只股票上也要换掉开着的面板
   const f = r.feedback
   fb.select(f.id)
   landing.land(r.symbol, rangeLinkWindow(f.start, f.end), f.start, () => { fb.select(f.id); fb.requestEdit(f.id) })

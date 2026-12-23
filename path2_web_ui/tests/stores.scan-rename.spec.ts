@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { useScanStore } from '../src/stores/scan'
+import { useLeaveDraftStore } from '../src/stores/leaveDraft'
 import * as api from '../src/api'
 
 describe('scan store · rename + open(name)', () => {
@@ -30,5 +31,23 @@ describe('scan store · rename + open(name)', () => {
     const s = useScanStore()
     await s.open('myexp')
     expect(loadSpy).toHaveBeenCalledWith('myexp')
+  })
+
+  it('扫描跑完自动打开结果;有没存的字时不打开(不替他换走),只刷新历史', async () => {
+    vi.spyOn(api, 'startScan').mockResolvedValue({ scan_id: 'x' } as any)
+    const listSpy = vi.spyOn(api, 'listScans').mockResolvedValue([])
+    const loadSpy = vi.spyOn(api, 'loadScan').mockImplementation(() => new Promise(() => {}))
+    let done!: (e: any) => void
+    vi.spyOn(api, 'streamScan').mockImplementation(((_id: string, on: any) => { done = on; return { close() {} } }) as any)
+    const s = useScanStore()
+    let dirty = true
+    useLeaveDraftStore().hold('note', { dirty: () => dirty, drop: () => {} })
+    await s.run({} as any)
+    loadSpy.mockClear(); listSpy.mockClear()
+    done({ type: 'done', name: 'r1' })
+    expect([loadSpy.mock.calls.length, listSpy.mock.calls.length]).toEqual([0, 1])
+    dirty = false
+    done({ type: 'done', name: 'r1' })
+    expect(loadSpy).toHaveBeenCalledWith('r1')
   })
 })

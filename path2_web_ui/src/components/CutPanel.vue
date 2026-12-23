@@ -17,7 +17,7 @@
       <span class="ann-sym" data-testid="cut-blocked" :title="tipText(NOT_SAVED_TIP)">not saved</span>
     </div>
     <div class="ann-hdr cut-foot">
-      <span v-if="bc.dirty" class="ann-sym" data-testid="cut-unsaved" :title="tipText(UNSAVED_TIP)">unsaved</span>
+      <span v-if="bc.unsaved" class="ann-sym" data-testid="cut-unsaved" :title="tipText(UNSAVED_TIP)">unsaved</span>
       <span class="ann-grow" />
       <button type="button" class="ann-btn" data-testid="cut-cancel" :title="tipText(CANCEL_TIP)"
               @mousedown.prevent @click="bc.close()">cancel</button>
@@ -38,10 +38,10 @@
  *   Backspace 回到没动、`deny`,和反馈行首里的块一样;这次形状上已经存着一份补认时块上还有 `add`(亮着,点掉、点日期
  *   重新在主图上拖一段;没存着补认的块不给,新补认只在正样本上补);副图这个 node 的 band 上这一块的横杠端头照样拖。
  *   下面一句话可写可不写(占位字 optional),存进这个面板存的每一份切法记录的 note;
- * - 页脚:有没存的改动时写 `unsaved`;cancel(关掉不存)、save。试过保存之后存不了时 need 一行写缺什么:`end`(这一块什么都没说:先拨、
+ * - 页脚:有没存的改动时写 `unsaved`(只写了那句话、save 还灰着时也写);cancel(关掉不存)、save。试过保存之后存不了时 need 一行写缺什么:`end`(这一块什么都没说:先拨、
  *   认可一头,或 deny)、`cut`(拨到、补认的日期和同一个 node 上另一份相交);这一块还什么都没说时 save 是灰的、
  *   点不了,悬停写原因,Enter 照旧试存(规格 `.scratch/def-nearby-gray-disabled/spec.md` D14、D17);
- * - 位置、点面板外就关(点一下才关,拖动不关;按在副图当前行横杠的端头上不算,./pressKeep.ts;等你在主图上拖一段时
+ * - 位置、点面板外就关(有没存的时不关;点一下才关,拖动不关;按在副图当前行横杠的端头上不算,./pressKeep.ts;等你在主图上拖一段时
  *   按在主图上不算,带 data-feedback-await)、Enter 存、Esc 逐层退(先退出等你拖一段,再关)、焦点在面板里时按键
  *   挡在面板里,都同反馈面板(./FeedbackPanel.vue,判法共用 ./feedbackPanel.ts)。
  */

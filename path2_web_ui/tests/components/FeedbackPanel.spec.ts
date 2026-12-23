@@ -507,14 +507,14 @@ describe('FeedbackPanel · 样子', () => {
     expect(fake.batches).toEqual([])
   })
 
-  it('新建的:一个字没写时不写 unsaved,只挂了 node 也不写(还缺字、存不了);写了字才写', async () => {
+  it('新建的:什么都没动不写 unsaved;只挂了 node、还缺字存不了也写(点面板外不关,要看得出为什么);写了字照样写', async () => {
     const { fb } = await setup()
     fb.open({ symbol: 'AAA', start: '2025-01-08', end: '2025-01-09', target: 'range' })
     await mountPanel()
     expect(has('feedback-unsaved')).toBe(false)
     fb.toggleNode('step')
     await nextTick()
-    expect(has('feedback-unsaved')).toBe(false)
+    expect(has('feedback-unsaved')).toBe(true)
     await w!.get('[data-testid="feedback-note"]').setValue('太高了')
     expect(has('feedback-unsaved')).toBe(true)
   })
@@ -910,20 +910,23 @@ describe('FeedbackPanel · 按键', () => {
       .toEqual([[['整体不像'], ['plateau']]])
   })
 
-  it('Esc 第一下只关面板(没有叠着的层时):不熄工具、不往下传;组字中的 Esc 不截', async () => {
+  it('Esc:工具亮着时第一下只熄工具(写着的字留着),第二下才关面板;都不往下传;组字中的 Esc 不截', async () => {
     const { fb, ann } = await setup()
     ann.tool = 'feedback'
     fb.open(RANGE)
     await mountPanel()
+    fb.setLineText(0, '写了半句')
+    expect(fb.escTop).toBe('tool')
     expect(key('Escape', { isComposing: true })).toBe(true)
     expect(fb.panel).not.toBeNull()
     const bubbled = vi.fn()
     window.addEventListener('keydown', bubbled)
     key('Escape')
+    expect([ann.tool, fb.panel?.lines[0].text, fb.escTop]).toEqual([null, '写了半句', null])
+    key('Escape')
     window.removeEventListener('keydown', bubbled)
     expect(bubbled).not.toHaveBeenCalled()
     expect(fb.panel).toBeNull()
-    expect(ann.tool).toBe('feedback')
   })
 
   it('Esc 逐层退:叠着两层时先退提示、再退等拖,第三下才关面板(不存);草稿一直在', async () => {

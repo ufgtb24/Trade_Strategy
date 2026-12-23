@@ -21,7 +21,7 @@
  *   那条(防重复);新建一天、一段的反馈在这里现取基准 event 起止(这段日期里在买的 hit 的,referenceIn;整族的由
  *   selTarget 从这一族的 hit 取好);open({id}):打开已有的那条(预填,editingId 为它的编号)。盲看标记、不属于
  *   当前 pattern 的不打开。
- *   面板开着时再 open 就是关旧开新(switchTo 是它的别名),不存;
+ *   面板开着时再 open 就是关旧开新(switchTo 是它的别名;有没存的先问一句;要开的就是正写着的那一条、那一处时不重开,接着写);
  * - 面板没有「先选答案」这一步:一打开就能点 node、写字。草稿一行一行写(lines,行的规则见 annotate/draftLines.ts):
  *   每行是行首挂的 node 与现象时段加原话;cur 是当前行(光标在哪一行,focusLine 设;打开时是最后一行)。点 node 按钮
  *   (toggleNode)、改字、整行挑来(pickLine)、行首的日期拨两头与 deny / add、补认等你在主图上拖一段(awaiting、
@@ -60,12 +60,12 @@
  *   dirty 为真表示有没存的改动(内容和存下的那条不一样,或有切法记录要写;面板据它写 unsaved、让 save 变灰);
  *   要问 all / only_this 而 choice 没给时不存。all 把那个 issue(旧形状)或那一行(新形状)的各处在同一批里一起改;
  * - resize(id, start, end):改一条已有反馈的起止(点亮 feedback 工具、拖选中那条竖带的左右边;手势在
- *   components/annotateGestures.ts),note、node、所属的 issue 不变,不经面板直接存;说明见函数;
+ *   components/annotateGestures.ts),note、node、所属的 issue 不变,不经面板直接存(面板正开着它、有没存的时换进面板);说明见函数;
  * - close():关掉不存。换股票、换模式、app 重跑时自动关;点面板外(点一下,拖动不算)由界面调 close();
  *   按键挪了选中、当前那个出了面板对着的那一块时也关(见下面对 view.moveSeq 的 watch)。有没存的改动时后两样都不关,
  *   换股票、换模式、打开另一条之前先问一句(stores/leaveDraft.ts)。平移、缩放、副图滚动、
  *   主图上按住 Shift 复制都不关(面板组件与 components/KlineChart.vue);
- * - Esc 逐层退(annotate/escLayers.ts):面板上临时叠着的层(提示列表、等你在图上拖一段)
+ * - Esc 逐层退(annotate/escLayers.ts):面板上临时叠着的层(提示列表、等你在图上拖一段;亮着的画图工具也算一层)
  *   由叠上它的那一处 holdEsc(layer, exit) 登记(提示列表由原话编辑器登记)、自己收起时调返回的函数撤下;escape() 是面板上按一下 Esc:
  *   退掉最上面那一层,一层都没有才 close()。escTop 是此刻 Esc 会退的那一层(显示栏的 Esc 悬停用)。
  *   面板关掉、关旧开新时叠着的层全部退掉;对照窗(stores/atomPeek.ts)开着时也算一层(排在提示列表之下),
@@ -105,7 +105,7 @@ import type { CutCheck, HitDict } from '../types'
 import { useAnnotationStore } from './annotation'
 import { coveredIds, saidOn } from '../annotate/saidSamples'
 import { useLineDraft } from './lineDraft'
-import { mayLeave } from './leaveDraft'
+import { mayClosePanel, useLeaveDraftStore } from './leaveDraft'
 import { useViewStore } from './view'
 import { biJoin, type Bi } from '../i18n/tipText'
 
@@ -182,7 +182,7 @@ export const useFeedbackStore = defineStore('feedback', () => {
   const opens = ref(0)
   // ── Esc 逐层退:叠在面板上的层;面板关掉、关旧开新时全部退掉(同步:新面板上同一轮叠上的层不被误清) ──
   const escSeq = ref(0)
-  const escLayers = createEscLayers(() => { escSeq.value++ }, [useAtomPeekStore().escLayer])
+  const escLayers = createEscLayers(() => { escSeq.value++ }, [useAtomPeekStore().escLayer, ann.toolEscLayer])
   watch(() => panel.value === null, (closed) => { if (closed) escLayers.clear() }, { flush: 'sync' })
   watch(opens, () => escLayers.clear(), { flush: 'sync' })
   /** 此刻 Esc 会退的那一层;没有叠着的层为 null(这时 Esc 关面板) */
@@ -327,14 +327,17 @@ export const useFeedbackStore = defineStore('feedback', () => {
 
   /**
    * 打开面板:给范围(选中的一天 / 一族、拖选)或给已有反馈的编号。只在 compare 下;返回开没开
-   * (找不到那条、或那条是盲看标记时不开)。面板开着时关旧开新,不存。
+   * (找不到那条、那条是盲看标记、或旧的有没存的而他不要换时不开)。面板开着时关旧开新,不存。
    */
   function open(what: FeedbackRange | { id: string }): boolean {
     if (!view.comparing || !ann.state) return false
     if ('id' in what) return openRecord(what.id)
     const same = findSameRange(chartOf(ann.state, what.symbol), ann.currentPattern, what.start, what.end)
     if (same) return openRecord(same.id)
-    if (!mayLeave()) return false
+    const cur = panel.value
+    if (cur && !cur.editingId && dirty.value && cur.symbol === what.symbol && cur.start === what.start && cur.end === what.end
+        && cur.target === what.target && cur.family_start === what.family_start) return true   // 正写着的就是这一处:接着写
+    if (!mayClosePanel()) return false
     openedFrom = null
     const base: FeedbackPanel = { symbol: what.symbol, start: what.start, end: what.end, target: what.target,
                                   lines: [blankLine()], cur: 0, legacy: [], cuts: [] }
@@ -354,7 +357,7 @@ export const useFeedbackStore = defineStore('feedback', () => {
     const hit = ann.state ? findFeedback(ann.state, id) : null
     if (!hit || !isOwnFeedback(hit.feedback) || hit.feedback.pattern !== ann.currentPattern) return false
     if (dirty.value && panel.value?.editingId === id) return true          // 正写着的就是这一条:接着写
-    if (!mayLeave()) return false
+    if (!mayClosePanel()) return false
     openedFrom = null
     panel.value = panelOf(hit.chart.symbol, hit.feedback)
     opens.value++
@@ -418,6 +421,7 @@ export const useFeedbackStore = defineStore('feedback', () => {
     return contentOf(p) !== contentOf(saved) || lineDraft.cutWrites(p).length > 0
   })
 
+  useLeaveDraftStore().hold('feedback', { dirty: () => dirty.value, drop: close })
   /** 面板改的是题带出的作答(答「不是」的那条):附的话可以不写(面板上 note 的占位字随它)。 */
   const panelAsked = computed(() => !!panel.value && editingRecord(panel.value)?.source === 'asked')
 
@@ -478,10 +482,11 @@ export const useFeedbackStore = defineStore('feedback', () => {
    * 用户拖边是对着眼前这一版重新指认),app_ver 刷新为当前值(同在面板里改)。不经面板,直接存。返回:
    * - 'saved':存了;
    * - 'same':这只股票、当前 pattern 已有另一条范围完全相同的反馈,不存(防重复,同 open);
-   * - 'panel':那条是以前存下的、没写 note 的,直接存不了:打开它的面板,范围已换成新的,补上 note 再存;
+   * - 'panel':没直接存,范围换进了它的面板,在面板里存:那条是以前存下的、没写 note 的(打开它的面板补上 note),
+   *   或面板正开着这一条、有没存的(范围和写着的一起存);
    * - null:存不了(不在 compare、找不到那条、不是用户的反馈、不属于当前 pattern、这只股票还没有现算结果、
    *   新范围里取不出基准 event 起止)。
-   * 范围里有没有 app 的买点由调用方先查(要现算结果,在图表组件里)。面板正开着这一条时关掉,不存面板里的草稿。
+   * 范围里有没有 app 的买点由调用方先查(要现算结果,在图表组件里)。面板正开着这一条、没有没存的时关掉。
    */
   function resize(id: string, start: string, end: string): ResizeResult | null {
     if (!view.comparing || !ann.state) return null
@@ -498,7 +503,7 @@ export const useFeedbackStore = defineStore('feedback', () => {
     else if (f.note_exits) draft.note_exits = f.note_exits
     const problems = saveProblems(draft, false, f.source === 'asked')   // 按新建查:改了起止的必须带重取的 reference
     if (problems.includes('reference')) return null
-    if (problems.includes('note')) {
+    if (problems.includes('note') || (panel.value?.editingId === id && dirty.value)) {
       if (!openRecord(id)) return null
       const { family_start: _f, reference: _r, ...rest } = panel.value!
       panel.value = { ...rest, start, end, target: 'range', reference }
@@ -629,7 +634,7 @@ export const useFeedbackStore = defineStore('feedback', () => {
   // 换股票、换模式:关面板、作废还没接下的 edit;app 重跑(含开始重跑时清掉旧结果):关面板
   watch([() => view.symbol, () => view.mode], () => { panel.value = null; editRequest.value = null })
   // 按键挪了选中(← / →、↑ / ↓):面板对着的那一块(point 是那一天;family 是这一族;点记号打开的是那条反馈
-  // 收进来的那些 hit;拖出来的一段是那段日期)还包含当前那个就留着,出去了就关(没存的字丢掉,和 Esc、点别处一样)
+  // 收进来的那些 hit;拖出来的一段是那段日期)还包含当前那个就留着,出去了就关;有没存的时留着(同点面板外)
   watch(() => view.moveSeq, () => {
     const p = panel.value
     if (!p) return
