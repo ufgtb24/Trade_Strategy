@@ -213,7 +213,8 @@ def _open(a, main: Path, rounds: Path, machine: str) -> int:
     if big:
         print(f"拆成票的大件不归维修窗口，没交：{''.join(map(F.named, big))}。停着的，他说接着做就跑 {F.DISPATCH} {' '.join(e['id'] for e in big)}")
     small = [i for i in a.id if i not in {e["id"] for e in big}]
-    held = {i: (F.what(e), b.where(e)) for b in [F.look(rounds, lambda: main, machine)] for i in small if b.in_talk(e := tb.get(rounds, i))}
+    b = F.look(rounds, lambda: main, machine)
+    held = {e["id"]: (F.what(e), b.where(e)) for e in b.left if e["id"] in small and b.in_talk(e)}
     for i, (what, name) in held.items():
         print(f"没交，还在「{name}」对话手上，那边停着等他回话：{what}。请他去那边回；他要改由维修窗口做，先跑 {F.BUG} update {i} --aside，再跑这条")
     small = [i for i in small if i not in held]
@@ -253,7 +254,8 @@ def _here(a, main: Path, rounds: Path, machine: str) -> int:
         with L.one_at_a_time():
             F.register(main, me, a.agreed, pid)
         b = F.look(rounds, lambda: main, machine, running)
-        print(f"登记了。回话的第一句就写：**这个对话（「{F.name_of(me, running)}」）从现在起是维修窗口**：你标注时说的工具毛病会转到这里；关掉它就不再收。")
+        print(f"登记了。回话的第一句就写：**这个对话（「{F.name_of(me, running)}」）从现在起是维修窗口**：你标注时说的工具毛病会转到这里；关掉它就不再收。\n"
+              "（不写给他）没打过 /annotation-fix 的，现在读 .claude/skills/annotation-fix/SKILL.md，全文照做；它开头「只照第 2 节」那句不管登记过的对话")
     window = me in b.windows
     if window and open_window:
         names = "；".join(F.what(e) for e in b.left if F.owner(e) == open_window)
@@ -318,7 +320,8 @@ def _dropped(entries: list[dict]) -> list[str]:
     later = [e for e in entries if "aside" in e and e["status"] == tb.RECORDED]
     big = [f"{F.what(e)}（{e['tickets']['dir']}）" for e in entries if "tickets" in e and e not in later]
     me = os.environ.get("CLAUDE_CODE_SESSION_ID")
-    away = [f"{F.what(e)}（「{F.name_of(F.owner(e))}」）" for e in entries if me and e not in later and F.owner(e) not in (None, me) and e["status"] == tb.RECORDED]
+    here = config.machine_name(config.load_config())
+    away = [f"{F.what(e)}（{'「' + F.name_of(F.owner(e)) + '」' if e['window']['machine'] == here else '在 ' + e['window']['machine'] + ' 上'}）" for e in entries if me and e not in later and F.owner(e) not in (None, me) and e["status"] == tb.RECORDED]
     out = []
     if no:
         out.append(f"他不要的，提交却还在分支上：{'；'.join(no)}。它的每个提交都要逐个 `git revert`")
@@ -369,7 +372,7 @@ def _show(a, main: Path, rounds: Path, machine: str) -> int:
         print(f"第 {'、'.join(str(ids.index(i) + 1) for i in later)} 处还改了出题的规矩，要等这一轮的新版 app 交给你以后才换；"
               "别的测试过了就换。")
     print("测试大约还要 <几> 分钟。中间可能再补旁边的小处：样子和用法不变，就不再叫你，换上时列给你。")
-    print(f"（不写给他）先在后台开跑：派一个没参与的代理审（说明第 4 节第 2 条），和两遍测试（`python3 {SUITE}/run_suite.py run`、"
+    print(f"（不写给他）先在后台开跑：派一个没参与的代理审（说明第 4 节第 2 条），和两遍测试（先把工作分支并进来；`python3 {SUITE}/run_suite.py run`、"
           f"`python3 {SUITE}/select_tests.py --manifest {F.PAGE_TESTS} --run`）。都派出去就把上面这条发给他，不用等它们的结果")
     return 0
 

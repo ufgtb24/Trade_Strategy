@@ -492,6 +492,11 @@ def test_opening_says_where_the_fix_he_is_held_up_by_is(ask, rounds):
         _in_window(rounds, e, waits=waits)
         out = ask()
         assert words in out and "用绕法存好就开" in out and "处改好了，等你看图：" not in out
+    ask.live = {"s-talk": [{"status": "idle", "name": "随便聊聊"}]}                           # 停在没登记的对话里:他不回那边,没有人改
+    tb.put(rounds, [e["id"]], window={"session": "s-talk", "machine": "pc", "at": "2026-12-19T00:00:00.000Z"})
+    out = ask()
+    assert "工具这处停在「随便聊聊」对话里，等你回话。" in out and "- 先弄好再开（推荐）——先去「随便聊聊」对话回一句，改好会叫你，" in out
+    ask.live = {}
     tb.put_aside(rounds, e["id"])
     out = ask()
     assert "工具这处还没修，你说要修就修。" in out and ask.handed == []

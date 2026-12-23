@@ -1117,6 +1117,13 @@ def test_here_in_an_ordinary_talk_says_what_is_true(window, repo, home, monkeypa
     _alive(home, (ME, "busy", "修改修改工具"), (talk, "idle", "随便聊聊"))
     assert "停在「随便聊聊」对话里，等你回话：「这里在改的」。" in F.standing_line(_board(repo))
     assert window.main(["open", mine["id"]]) == 0 and "还在「随便聊聊」对话手上" in capsys.readouterr().out and _owner_of(repo, mine) == talk
+    tb.put_aside(tb.rounds_dir_of(repo), mine["id"])                                           # 照它说的先放着,就交得出去
+    assert window.main(["open", mine["id"]]) == 0 and _owner_of(repo, mine) == ME
+    done = _said(repo, "已经修好的")
+    _own(repo, done, talk, registered=False)
+    tb.update(tb.rounds_dir_of(repo), done["id"], machine="pc", status=tb.FIXED)
+    capsys.readouterr()
+    assert window.main(["open", done["id"]]) == 0 and "对话手上" not in capsys.readouterr().out
 
 
 @pytest.mark.parametrize("text", ["{", "[1]", '{"x": 1}'])
@@ -1180,7 +1187,8 @@ def test_he_agrees_to_make_it_the_window(window, repo, home, monkeypatch, capsys
     monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", talk)
     capsys.readouterr()
     assert window.main(["here", "--agreed", "就在这里收吧"]) == 0 and _owner_of(repo, e) == talk
-    assert "**这个对话（「随便聊聊」）从现在起是维修窗口**" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "**这个对话（「随便聊聊」）从现在起是维修窗口**" in out and "现在读 .claude/skills/annotation-fix/SKILL.md，全文照做" in out
     assert talk in F.registered(repo) and talk in _board(repo).windows
     _alive(home, (OLD, "busy"), (talk, "idle", "随便聊聊"))                                    # 接着开,换了进程
     assert talk not in _board(repo).windows

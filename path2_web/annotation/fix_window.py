@@ -176,8 +176,8 @@ class Board:
         return name_of(w["session"], self.live) if w.get("machine") == self.machine else NAME
 
     def in_talk(self, e: dict) -> bool:
-        """在一个没登记的对话手上、那边停着(没标在等他看、等他定):他不回那边,就没有人动它。"""
-        return self.state(e) == WAITING and owner(e) not in self.windows and not waits(e)
+        """在一个没登记的对话手上、那边停着(没标在等他看、等他定,也不是先放着的):他不回那边,就没有人动它。"""
+        return "aside" not in e and self.state(e) == WAITING and owner(e) not in self.windows and not waits(e)
 
     def boxed(self, session: str) -> bool:
         """这个对话正弹着选择框:发过去的话要等他点完才读得到。"""
@@ -525,6 +525,8 @@ def before_opening(b: Board, pattern: str, *, repo: Callable[[], Path], transcri
         aside = [e["id"] for e in todo if "aside" in e and e not in big]
         start = [f"{OPEN} {' '.join(aside)}"] * bool(aside) + [f"{DISPATCH} {e['id']}" for e in big if "aside" in e or e in b.halted]
         called = f"改好会叫你{'（拆成票的大件要等一阵）' if big else ''}，" if todo else ""
+        if talks := list(dict.fromkeys(f"「{b.where(e)}」" for e in todo if b.in_talk(e))):
+            called = f"先去{'、'.join(talks)}对话回一句，{called}"
         first = f"先弄好再开（推荐）——{called}弄完回来说「新一轮」" + (f" → 他选了就跑：{'；'.join(start)}" if start else "")
         second = (f"直接开——照现在存的走 → {go}" if not todo else
                   f"用绕法存好就开——存好回来说「新一轮」 → 他回来后对着标注逐条核 {'、'.join(e['id'] for e in held)}：都弄好了的，各跑一次 {BUG} "
@@ -545,6 +547,8 @@ def _tool_now(b: Board, e: dict) -> str:
     """他放下的事旁边那半句:工具这处到哪了。"""
     if not b.done(e) and aside_why(e):
         return f"工具这处先放着（{aside_why(e)}）"
+    if not b.done(e) and b.in_talk(e):
+        return f"工具这处停在「{b.where(e)}」对话里，等你回话。"
     key = "done" if b.done(e) else "aside" if "aside" in e else waits(e)
     if b.state(e) == SPLIT:
         return _TOOL_NOW.get(key, f"工具这处{_split_words(b, e)}")
