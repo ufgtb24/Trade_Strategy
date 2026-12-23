@@ -84,14 +84,14 @@ def _how_many(cfg: dict, R: Path) -> tuple[str, Optional[str]]:
                                                                                 reading.questions)), record_history(cfg))
     except (ValueError, OSError) as e:
         return f"页面上摆着几道数不出（{e}）：跑 questions.py open {pattern} 看", ""
-    new = sum(q.get("round") == R.stem for q in rows)
     if not rows:
         return "没有要他先答的题：不用等他，接着记 answered 往下做", None
+    n, new = Q.on_page(rows), Q.on_page([q for q in rows if q.get("round") == R.stem])
     each = f"（每道约 {MINUTES_PER_QUESTION} 分钟，待验证）"
     if task:
-        return (f"页面上还有 {len(rows)} 道没答：{Q.listed(rows)}。这一轮{ONE_THING.get(task, task)}：{WAIT_IF_ABOUT_IT}（记 "
+        return (f"页面上还有 {n} 道没答：{Q.listed(rows)}。这一轮{ONE_THING.get(task, task)}：{WAIT_IF_ABOUT_IT}（记 "
                 f"answered）。要等的，开轮那条消息只请他答那几道{each}；别的照摆，答了留到下一轮改"), "要等他答时，"
-    return (f"页面上摆着 {len(rows)} 道（这一轮新摆 {new} 道），全答完大约 {len(rows) * MINUTES_PER_QUESTION / 60:.1f} 小时"
+    return (f"页面上摆着 {n} 道（这一轮新摆 {new} 道），全答完大约 {n * MINUTES_PER_QUESTION / 60:.1f} 小时"
             f"{each}：开轮那条消息照它说"), ""
 
 

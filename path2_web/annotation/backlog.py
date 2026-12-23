@@ -726,12 +726,14 @@ def _question_problems(f: Facts) -> list[str]:
 
 # check: verdict
 def _later_problems(f: Facts, moved: set) -> list[str]:
-    """第 2 项:点了「先放着」的题进了待办(挪出去的那道不拦)。"""
+    """第 2 项:点了「先放着」的题进了待办(挪出去的那道不拦)。页面上一起答的几天逐天题记一条就够。"""
     linked = {t.get("question") for t in f.todos} | moved
+    later = {q["id"]: (Q.page_key(q), v.at, v.quote) for q in f.every_question
+             if (v := f.answer(q["id"])) is not None and v.value == "later"}
+    noted = {k for qid, k in later.items() if qid in linked}
     return [f"题 {q['id']}（{_label(q)}）他点了「先放着」,还没进待办:记一条带 --question {q['id']} 的待办"
             f"（原话是他附的那句,没附写「先放着」）"
-            for q in f.every_question if getattr(f.answer(q["id"]), "value", None) == "later"
-            and q["id"] not in linked]
+            for q in f.every_question if q["id"] in later and later[q["id"]] not in noted]
 
 
 # check: verdict
@@ -1021,7 +1023,7 @@ def _numbers(f: Facts, live: Sequence[Mapping], closed: Sequence) -> dict:
     before_todos = {t["id"]: t for t in (f.before.user.get("todos") if f.before else None) or ()}
     done = None if start_todos is None else [
         {"id": tid, "what": before_todos.get(tid, {}).get("what")} for tid in start_todos if tid not in now_todos]
-    return {"unanswered": len(shown), "waiting_feedback": waiting,
+    return {"unanswered": Q.on_page(shown), "waiting_feedback": waiting,
             "unbought_days": [{"question": qid, "symbol": s, "date": d} for qid, s, d in closed],
             "todos_done": done, "caps": session_caps(f.before, f.ledger),
             "moved_out": len(MO.places_moved(f.bugs, f.pattern, f.stem)),

@@ -59,7 +59,7 @@
   新句、被换掉的旧句、每处出处原话与标出的会话加的字都在里面;transcripts:摆题时核对话出处用的对话记录(本机路径),
   写的时候再拿它们核一遍。没有图、没有选项:页面上答「好 / 不好」(approve / reject,推荐 approve,排第一),
   可附一句话;不好的,会话照他附的话重新起草再摆一道。
-- 逐天题(day):同一次形状上新挪出来的买点日(app 这一版在买、他没标、也没逐天说过),skill 拿他标的那天比着判不出
+- 逐天题(day,一天一道;页面上同一条反馈没答的几天并成一道、一次答完,见 page_key):同一次形状上新挪出来的买点日(app 这一版在买、他没标、也没逐天说过),skill 拿他标的那天比着判不出
   这天还带不带他说的毛病时,问他(spec §3.4)。字段由 skill 的逐天材料脚本照标注备齐(path2_web/annotation/skill_days.py),
   会话只挑问哪天:symbol、date 是问的那一天(页面打开 compare、当前日竖线停在这天);feedback 是问的哪条反馈(编号);
   marked 是他标的那几天 [start, end](这条反馈摆题时的起止);lines 是这条反馈他的原话,一行一个 {body, nodes?,
@@ -127,6 +127,7 @@ D14,接口):
 - current_answers(read_result, session, pattern, questions):每道题现在的作答,页面上的与会话在对话里替他记下的(账本)
   取晚的(列没答的、读回已答的用它);answer_from_value(题, 一处的值):账本或页面上一处的值读成 Answer;
 - earlier_answers(writes, session, pattern, questions, now):改过答案的题先前答的是什么(他在页面上随时能改答案);
+- on_page(几道题):在页面上是几道(同一条反馈的几天逐天题并成一道),对他说几道时按它数;
 - unanswered(questions, answers):还没答的题;其中要他判的几条全过时的,页面上收走了(question_refs.waiting 分开);
 - find(rounds_dir, 题号):按题号找一道题;unapproved(read_result, 题):起草题还不能照着写的原因(他点了「好」为 None);draft_part:写定义脚本
   要写的那一处(起草题里改这个定义的,且他点了「好」);
@@ -771,6 +772,17 @@ def unanswered(questions: list[dict], answered: Mapping) -> list[dict]:
     return [q for q in questions if (q["pattern"], q["id"]) not in answered]
 
 
+def page_key(q: Mapping) -> tuple:
+    """一道题在页面上归在哪一行:逐天题一天一个文件,页面上同一条反馈的几天并成一道、一次答完(页面 annotate/questions.ts 的
+    questionRows);别的题就是它自己。"""
+    return (q["pattern"], DAY, q["feedback"]) if q["type"] == DAY else (q["pattern"], q["id"])
+
+
+def on_page(rows: list) -> int:
+    """这几道没答的题在页面上是几道(page_key)。对他说「几道」、估多久都按它数。"""
+    return len({page_key(q) for q in rows})
+
+
 def listed(rows: list) -> str:
     """几道题各是哪道、问的什么,写成一行(给会话认「有没有问这件事本身的」);逐天题只问某一天还带不带毛病,只报道数。"""
     out = []
@@ -780,8 +792,9 @@ def listed(rows: list) -> str:
         where = f"{q['symbol']} {q['date']} " if "symbol" in q else ""
         what = f"「{q['topic']}」" if "topic" in q else "该不该买" + (f",问「{q['about']}」" if "about" in q else "")
         out.append(f"{q['id']}（{where}{what}{'，起草题' if q['type'] == DRAFT else ''}）")
-    days = sum(q["type"] == DAY for q in rows)
-    return "、".join(out + ([f"逐天题 {days} 道"] if days else []))
+    days = [q for q in rows if q["type"] == DAY]
+    n = on_page(days)
+    return "、".join(out + ([f"逐天题 {n} 道" + (f"（共 {len(days)} 天）" if len(days) > n else "")] if days else []))
 
 
 # ---------------------------------------------------------------- 题的结束(他答了之外的几种)

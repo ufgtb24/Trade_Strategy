@@ -200,13 +200,13 @@ def _what(a) -> str:
     return f"{_VALUE[a.value]} {a.option}" + (f"「{a.option_text}」" if a.option_text is not None else "（题里没有这个选项）")
 
 
-def _show_answer(q: dict, a, was=()) -> str:
-    """一道题现在的作答;was 是改答案之前答的那几次(Q.earlier_answers)。"""
+def _show_answer(q: dict, a, was=(), again: bool = False) -> str:
+    """一道题现在的作答;was 是改答案之前答的那几次(Q.earlier_answers);again:几天逐天题一起答、只附了一句,前面已经列过。"""
     out = f"{_head(q)}  → {_what(a)}"
     if a.scope is not None:
         out += f"（{_SCOPE[a.scope]} {a.start}～{a.end}" + ("，不是题里说的毛病、是别的" if a.other else "") + "）"
     if a.note:
-        out += f"  附话「{a.note}」"
+        out += "  附话同上（几天一起答的，只有这一句）" if again else f"  附话「{a.note}」"
     out += (f"  {a.at}  对话里说的（账本）" if a.kind == "chat" else f"  {a.at} {a.machine}  记录 {a.record}")
     if a.also:
         out += f"  另有 {', '.join(a.also)}（两台机器各答了一次，取晚的）"
@@ -538,7 +538,9 @@ def main(argv=None) -> int:
         if a.json:
             print(json.dumps(rows, ensure_ascii=False, indent=1))
         else:
-            print(f"{a.pattern} 还没答的题 {len(rows)} 道" + ("：" if rows else ""))
+            n = Q.on_page(rows)
+            print(f"{a.pattern} 还没答的题 {n} 道" + ("（逐天题同一条反馈的几天页面上并成一道，题头上只写最新摆的那天的题号：对他说几道照这个数，说哪道带上股票；下面一天一行）"
+                                                 if n < len(rows) else "") + ("：" if rows else ""))
             looks = {q["id"]: R.look(q, history)["items"] for q in [*rows, *gone]}
             for q in rows:
                 print("  " + _show(q))
@@ -561,8 +563,11 @@ def main(argv=None) -> int:
                              ensure_ascii=False, indent=1))
         else:
             print(f"{a.pattern} 已答的题 {len(rows)} 道" + ("：" if rows else ""))
+            listed = set()
             for q, x in rows:
-                print("  " + _show_answer(q, x, was.get((q["pattern"], q["id"]), ())))
+                key = (Q.page_key(q), x.at, x.note)
+                print("  " + _show_answer(q, x, was.get((q["pattern"], q["id"]), ()), key in listed))
+                listed.add(key)
                 for line in _answer_use(q, x, history):
                     print(f"      {line}")
     for p in reading.problems:

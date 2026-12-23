@@ -333,8 +333,8 @@ def _question_counts(cfg, rounds_dir: Path, pattern: str, stem: str,
             revision.read_annotations(cfg), session, pattern, reading.questions)), store.record_history(cfg))
     except (OSError, ValueError) as e:
         return None, None, f"答题那一块读不出({type(e).__name__}: {e})"
-    placed = sum(q.get("round") == stem for q in reading.questions) + sum(q.get("round") == stem for q, _ in reading.ended)
-    line = f"答题那一块:这个 pattern 还摆着 {len(waiting)} 道没答;这一轮摆过 {placed} 道"
+    placed = Q.on_page([q for q in [*reading.questions, *(q for q, _ in reading.ended)] if q.get("round") == stem])
+    line = f"答题那一块:这个 pattern 还摆着 {Q.on_page(waiting)} 道没答;这一轮摆过 {placed} 道"
     if gone:
         line += f";另有 {len(gone)} 道问到的标注他全改过,页面上收走了"
     if reading.unreadable:
@@ -366,13 +366,13 @@ def _step_conclusion(R: Path, st: "round_step.Status", waiting: Optional[list], 
     if st.step == 3 and waiting == [] and (task or placed == 0):      # 这一步的两种说法同 round_step.py asked 打印的
         return (f"停在第 3 步（答题）：没有要他先答的题,不用等他:记 round_step.py answered {r} 往下做"
                 + (f";{only}" if task else "") + app_note)
+    from path2_web.annotation import questions as Q        # 推迟导入:同 _question_counts
     if st.step == 3 and waiting and task:
-        from path2_web.annotation import questions as Q        # 推迟导入:同 _question_counts
-        return (f"停在第 3 步（答题）：{only};页面上还有 {len(waiting)} 道没答:{Q.listed(waiting)}。"
+        return (f"停在第 3 步（答题）：{only};页面上还有 {Q.on_page(waiting)} 道没答:{Q.listed(waiting)}。"
                 f"{WAIT_IF_ABOUT_IT};要等他的,开轮那条消息还没发就重跑 round_step.py asked {r}、照它打印的补发;往下做之前记 "
                 f"round_step.py answered {r}" + app_note)
     if st.step == 3:
-        left = "答题那一块读不出,先弄清楚" if waiting is None else f"这个 pattern 还有 {len(waiting)} 道没答"
+        left = "答题那一块读不出,先弄清楚" if waiting is None else f"这个 pattern 还有 {Q.on_page(waiting)} 道没答"
         return (f"停在第 3 步（答题）：题已摆好,{left};开轮那条消息还没发的,重跑 round_step.py asked {r}、照它打印的"
                 "补发;发过了就没有要你做的,等他说「答完了」「先改吧」,"
                 f"再记 round_step.py answered {r}" + (f";{only}" if task else "") + app_note)
