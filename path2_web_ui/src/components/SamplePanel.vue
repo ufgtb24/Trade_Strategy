@@ -29,7 +29,7 @@
       </div>
 
       <!-- note:行首 + 原话(同反馈面板的编辑器);按键只作用于这里,不往页面的全局快捷键传 -->
-      <div v-if="sn.draft" ref="noteArea" class="sample-note" data-testid="sample-note-area" @keydown="onNoteKey">
+      <div v-if="sn.draft" ref="noteArea" class="sample-note" data-testid="sample-note-area" data-own-keys @keydown="onNoteKey">
         <span class="ann-k" :title="tipText(NODES_TIP)">nodes</span>
         <div class="ann-row" data-testid="sample-nodes">
           <button v-for="n in nodes" :key="n" type="button"
@@ -107,7 +107,7 @@
  *     焦点在这一块里时到别处拖了一下(平移、补认在主图上拖日期),焦点还回原处(同反馈面板),点一下不还;
  *   · 有没存的改动时下面一行写 unsaved 和 save;存不了时(挂了行首或标了原子却一个字都没写、拨出的切法和另一份相交)
  *     试过保存之后写 need 与缺的那一样;一个字都没写的那种 save 当场就是灰的、点不了,悬停写原因,Enter 照旧试存
- *     (规格 `.scratch/def-nearby-gray-disabled/spec.md` D14、D17)。换了选中的样本,没存的改动丢掉(同反馈面板关掉不存);
+ *     (规格 `.scratch/def-nearby-gray-disabled/spec.md` D14、D17)。有没存的时点空白、按键走开都还选着它,换选中、换 pattern、删它之前先问一声(stores/leaveDraft.ts);
  * - members:成员链(MemberChain),点成员框拿掉、点画了没收的空槽收进;
  * - others:起点不晚于样本日、不是成员框的框,点一下收进;画了没收的排最前(短虚线、◂),
  *   跨过样本日的排最后(灰、收不进,悬停写 crosses sample date);
@@ -134,7 +134,7 @@ import BoxName from './BoxName.vue'
 import MemberChain from './MemberChain.vue'
 import PatternPicker from './PatternPicker.vue'
 import SampleDiagnose from './SampleDiagnose.vue'
-import { mayLeaveNote } from '../stores/leaveDraft'
+import { mayDropNoteOf } from '../stores/leaveDraft'
 
 const JUDGMENTS = ['pos', 'neg'] as const
 const TRIAGE = bi('visible that day it should not buy → neg; not this pattern at all → move to unsorted or another pattern; '
@@ -192,13 +192,13 @@ function onDelete(): void {
   const s = sel.value
   if (!s) return
   if (onlyBoxes.value.length) asking.value = true
-  else ann.deleteSample(s.sample.id)
+  else if (mayDropNoteOf([s.sample.id])) ann.deleteSample(s.sample.id)
 }
 
 function confirmDelete(withBoxes: boolean): void {
   const s = sel.value
   asking.value = false
-  if (s) ann.deleteSample(s.sample.id, withBoxes ? onlyBoxes.value.map(b => b.id) : [])
+  if (s && mayDropNoteOf([s.sample.id])) ann.deleteSample(s.sample.id, withBoxes ? onlyBoxes.value.map(b => b.id) : [])
 }
 
 // ── note:行首 + 原话 ──
@@ -276,7 +276,7 @@ const shownProblems = computed<SampleNoteProblem[]>(() => (tried.value ? sn.prob
 watch(() => sn.opens, () => { tried.value = false })
 /** 换样本的 pattern:行首各块要按新 pattern 重取,note 里没存的字会丢,先问一声(stores/leaveDraft.ts) */
 function pickPattern(name: string | null) {
-  if (sel.value && mayLeaveNote()) ann.setSamplePattern(sel.value.sample.id, name)
+  if (sel.value && mayDropNoteOf([sel.value.sample.id])) ann.setSamplePattern(sel.value.sample.id, name)
 }
 function trySave() {
   tried.value = true

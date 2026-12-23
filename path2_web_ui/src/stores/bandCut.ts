@@ -145,10 +145,13 @@ export const useBandCutStore = defineStore('bandCut', () => {
   watch([() => view.symbol, () => view.mode, () => view.linkedRun], () => close())
   watch(() => fb.opens, () => close())
   // 按键挪了选中(← / →、↑ / ↓),选中的已不是这个事件:关(同作答面板走出它对着的那一块就收起;有没存的字就留着)
-  watch(() => view.moveSeq, () => {
+  const movedAway = (): boolean => {
     const d = draft.value, last = view.selLast
-    if (d && !unsaved.value && !(last?.kind === 'event' && last.instanceId === d.instanceId)) close()
-  })
+    return !!d && !(last?.kind === 'event' && last.instanceId === d.instanceId)
+  }
+  watch(() => view.moveSeq, () => { if (movedAway() && !unsaved.value) close() })
+  /** 有没存的、选中的已不是这个事件:这时在面板外按 Enter 是对新选中的打开(同 stores/feedback.ts 的 selMoved)。 */
+  const selMoved = computed(() => unsaved.value && movedAway())
 
   /** 这一块对着的切法(拨过、认可、否认的那种)与补认:各是草稿里的,或已有的那份。 */
   const blockCut = computed(() => lineDraft.cutAt(0, 0))
@@ -227,7 +230,7 @@ export const useBandCutStore = defineStore('bandCut', () => {
   }
 
   return {
-    draft, opens, target, problems, dirty, unsaved, open, openSelected, close, escape, save, holdEsc, escTop,
+    draft, opens, target, problems, dirty, unsaved, selMoved, open, openSelected, close, escape, save, holdEsc, escTop,
     heads: lineDraft.heads, clash: lineDraft.clash, bars: lineDraft.bars, heldCuts: lineDraft.heldCuts,
     dialToHead: lineDraft.dialToHead, awaiting: lineDraft.awaiting, takeSpan: lineDraft.takeSpan, lineOps, headOps,
   }

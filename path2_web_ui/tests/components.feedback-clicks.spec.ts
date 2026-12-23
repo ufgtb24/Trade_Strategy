@@ -335,12 +335,12 @@ describe('要换走面板的动作先问一声(stores/leaveDraft.ts)', () => {
   })
 
   it('组件里直接换图、换看法、换 pattern、进扫描块的,都先问过', () => {
-    const LEAVES = /\b(openFromFinder|openSymbol|selectSymbol|enterScan|openSample|setCurrentPattern|landing\.land|appLink\.setMode)\(/
+    const LEAVES = /\b(openFromFinder|openSymbol|selectSymbol|enterScan|openSample|setCurrentPattern|landing\.land|appLink\.setMode|moveSamples|setSamplePattern|deleteSample)\(/
     // 逐个调用点看:它自己这一行或往上 8 行里问过
     const bare = walk(join(SRC, 'components')).filter(f => f.endsWith('.vue')).flatMap((f) => {
       const lines = readFileSync(f, 'utf8')
         .replace(/\/\*[\s\S]*?\*\/|<!--[\s\S]*?-->|^\s*\/\/.*$/gm, c => c.replace(/[^\n]/g, '')).split('\n')
-      return lines.flatMap((l, i) => LEAVES.test(l) && !/\bmay(Leave|ClosePanel)\(/.test(lines.slice(Math.max(0, i - 8), i + 1).join('\n'))
+      return lines.flatMap((l, i) => LEAVES.test(l) && !/\bmay(Leave|ClosePanel|DropNoteOf)\(/.test(lines.slice(Math.max(0, i - 8), i + 1).join('\n'))
         ? [`${relative(SRC, f)}:${i + 1}`] : [])
     })
     expect(bare, '没存的会被换走:先问 stores/leaveDraft.ts').toEqual([])

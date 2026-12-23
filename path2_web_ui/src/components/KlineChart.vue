@@ -110,7 +110,7 @@ import { bi, tipText, type Bi } from '../i18n/tipText'
 import ResizableDivider from './ResizableDivider.vue'
 import CrosshairOverlay from './CrosshairOverlay.vue'
 import FeedbackPanel from './FeedbackPanel.vue'
-import { rangeBandPx, selectedBandPx, type PanelAnchor } from './feedbackPanel'
+import { OWN_KEYS, rangeBandPx, selectedBandPx, type PanelAnchor } from './feedbackPanel'
 import { useAnnotationStore } from '../stores/annotation'
 import { chartOf, computeLanes, isOwnFeedback, type AnnBox } from '../annotate/model'
 import { emptySlots } from '../annotate/membership'
@@ -410,7 +410,7 @@ function onRangeDone(start: string, end: string, at: { x: number; y: number }) {
   fb.open({ symbol: sym, start, end, target: 'range' })
 }
 /** 拖完选中那条反馈竖带的一条边(工具已熄):新范围里没有买点就不改、提示 no buy in range;
- *  否则交给 store 直接存(和另一条同范围时不存、提示;以前存下的没写 note 的,store 打开它的面板补 note) */
+ *  否则交给 store 直接存(和另一条同范围时不存、提示;以前存下的没写 note 的,store 打开它的面板补 note;面板正开着它、有没存的,范围换进面板) */
 function onFeedbackResized(id: string, start: string, end: string, at: { x: number; y: number }) {
   if (!hasBuyIn(start, end)) { showFbHint(at, 'no_buy'); return }
   if (fb.resize(id, start, end) === 'same') showFbHint(at, 'same_range')
@@ -469,8 +469,6 @@ watch(() => fb.editRequest, async (id) => {
 })
 
 // ── 反馈面板(选中的是副图 band 上的事件时是 cut 面板):对选中的那一个打开(Enter、显示栏的 feedback 按钮);默认落点 ──
-/** 焦点在这些容器里时 Enter 归它们,不开反馈面板:对话框(扫描配置、停止扫描等的 .backdrop)、pattern 选择框、右键菜单 */
-const ENTER_KEEPS = '.backdrop, [role="dialog"], dialog, .pattern-picker, .driver-menu'
 /** 显示栏 feedback 按钮的样子:不在 compare 没有按钮;反馈面板或 cut 面板开着 open;能开(app 跑完、选中的是买点日 /
  *  它上面的一次 hit / 一族 / 一条反馈,或副图 band 上一个非买点 node 的事件)on;否则 off */
 const walkFeedback = computed<WalkFeedbackState | undefined>(() => {
@@ -1290,12 +1288,14 @@ function onKeyDown(e: KeyboardEvent) {
   }
   // Enter(compare 下):选中的那一个能作答时,对它打开反馈面板(stores/feedback.ts 的 selTarget);选中的是副图 band
   // 上的一个事件时打开切法记录的 cut 面板(stores/bandCut.ts 的 target)。
-  // 面板开着时 Enter 归面板(保存),在捕获阶段就被截下,走不到这里。焦点停在别处的按钮、链接上(多半是刚用鼠标
+  // 面板开着时 Enter 归面板(保存),在捕获阶段就被截下,走不到这里;面板有没存的、又选中了图上另一处时它不截,这里对新选中的
+  // 打开(先问一声)。焦点停在别处的按钮、链接上(多半是刚用鼠标
   // 点过的:图上按下鼠标不夺焦点)也照样开面板,并截下浏览器默认的「Enter 点按钮」、放掉那个焦点;
   // 不能作答时不接,按钮照常吃 Enter。下拉框里的 Enter 归下拉框(输入框、文本区开头已整体放行);对话框、
   // pattern 选择框、右键菜单里的按钮也归它们自己(多半是用 Tab 走过去的,Enter 就是要点它)
-  if (comparing.value && isFeedbackOpenKey(e) && t?.tagName !== 'SELECT' && !t?.closest?.(ENTER_KEEPS)) {
-    if (fb.panel || bandCut.draft || !compareReady.value || (!fb.selTarget && !bandCut.target)) return
+  if (comparing.value && isFeedbackOpenKey(e) && t?.tagName !== 'SELECT' && !t?.closest?.(OWN_KEYS)) {
+    if ((fb.panel && !fb.selMoved) || (bandCut.draft && !bandCut.selMoved)) return
+    if (!compareReady.value || (!fb.selTarget && !bandCut.target)) return
     e.preventDefault()
     if (t && t !== document.body) t.blur()
     openSelectedFeedback()
@@ -1441,7 +1441,10 @@ const annGestures = createAnnotateGestures({
   resizeFeedback: onFeedbackResized,
   setPreview: (b) => { preview.value = b },
   setStop: (st) => { resizeStop.value = st },
-  createBox: (start, end, feature) => { if (symbol.value && mayLeaveNote()) ann.createBox(symbol.value, start, end, feature) },
+  createBox: (start, end, feature) => {
+    if (!mayLeaveNote()) return false                 // 他不换:不画,工具照旧亮着
+    if (symbol.value) ann.createBox(symbol.value, start, end, feature)
+  },
   resizeBox: (id, start, end) => ann.resizeBox(id, start, end),
   select: (id) => {
     // 点空白(K 线区、用户区上没点中东西):一下全清——标注的选中,连同 app 的选中、选着的反馈、选中的轨名

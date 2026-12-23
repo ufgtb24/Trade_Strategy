@@ -95,20 +95,20 @@ function onEnter() {
   if (r.kind === 'empty') return
   clearStatus()
   if (r.kind === 'not_found') { status.value = 'not_found'; return }
-  if (!mayLeave({ symbol: r.symbol })) return
+  if (!mayLeave({ symbol: r.symbol })) { draft.value = symbol.value ?? ''; return }
   draft.value = r.symbol
   view.openSymbol(r.symbol)
 }
 
 async function onRandom() {
-  if (!mayLeave()) return
+  if (!mayLeave()) return                         // 点的这一下就问:取图要几秒,那时才弹框,他可能正在打字
   clearStatus()
   randomStatus.value = 'loading'
   try {
     const w = await getRandom()
     randomStatus.value = null
     finder.addDraw(w)
-    if (!mayLeave()) return                       // 取的这会儿又写了字;不换也行,抽到的已在 random 页里
+    if (!mayLeave()) return                       // 取的这会儿又写了字;不换的话,抽到的已在 random 页里
     view.openSymbol(w.symbol, { start: w.start, end: w.end })
   } catch (e: any) {
     randomStatus.value = e?.status === 404 ? 'empty' : 'load_failed'

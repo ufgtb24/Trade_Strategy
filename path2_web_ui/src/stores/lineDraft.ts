@@ -139,6 +139,9 @@ const movesOf = (c: HeadMoves): HeadMoves => {
   return m
 }
 
+/** 反馈面板、cut 面板、样本的 note 里正等你拖一段的那一处的停法:同时只等一处(三处可以同时开着,拖出来的一段只能给一处)。 */
+let stopOther: () => void = () => {}
+
 /** 一行一行写的草稿连同行首的状态逻辑(说明见模块说明)。 */
 export function useLineDraft<D extends LineDraftCore>(host: LineDraftHost<D>) {
   const view = useViewStore()
@@ -159,6 +162,8 @@ export function useLineDraft<D extends LineDraftCore>(host: LineDraftHost<D>) {
   const isAwaited = (d: D, b: Pick<AnnLineNode, 'node' | 'ref'>): boolean => waitsOn(awaiting.value, d, b)
   function startWait(w: SpanWait): void {
     stopAwait()
+    stopOther()
+    stopOther = stopAwait
     awaiting.value = w
     releaseAwait = host.holdEsc('await_drag', () => { releaseAwait = () => {}; awaiting.value = null })
   }

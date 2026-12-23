@@ -81,7 +81,8 @@ export interface GestureDeps {
   setPreview: (b: AnnBox | null) => void
   /** 改起止停在样本日时鼠标旁的提示(页面坐标);null 收起 */
   setStop: (s: { x: number; y: number; text: string } | null) => void
-  createBox: (start: string, end: string, feature: string | null) => void
+  /** 返回 false = 没画(有没存的 note,他不要换):工具留着 */
+  createBox: (start: string, end: string, feature: string | null) => void | false
   resizeBox: (id: string, start: string, end: string) => void
   /** 副图上这一点(相对副图容器)落在哪条横杠的哪个端头上(EDGE 像素以内);没有为 null。不给 = 没有可拖的横杠 */
   cutEndAt?: (x: number, y: number) => CutEndGrab | null
@@ -416,8 +417,7 @@ export function createAnnotateGestures(deps: GestureDeps) {
       }
       if (!el) return
       const [s, e] = spanOf(g.i0, indexAt(chart, local(el, ev)[0]))
-      deps.createBox(dates[s], dates[e], g.feature)
-      deps.toolDone()
+      if (deps.createBox(dates[s], dates[e], g.feature) !== false) deps.toolDone()
       return
     }
     deps.setPreview(null)

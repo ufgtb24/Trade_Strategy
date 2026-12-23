@@ -1,5 +1,5 @@
 <template>
-  <!-- 不挂 data-feedback-keep:点 pattern 下拉、questions N 都是换上下文,开着的作答面板照旧关。打开流程面板的部分与
+  <!-- 不挂 data-feedback-keep:点 pattern 下拉、questions N 都是换上下文,开着的作答面板照旧关(有没存的先问)。打开流程面板的部分与
        面板本身不关作答面板,由 keepPress 认领(见下面的说明) -->
   <div class="flow-nav" data-testid="flow-nav">
     <div class="grp" data-testid="pattern-group">

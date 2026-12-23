@@ -24,7 +24,7 @@ import { candidateShapes, hitShapes, type HitShape } from '../src/annotate/lineH
  *    那一行只记出处 from、不带共享标识,两条源头反馈不动;改了字照样直接存;
  * 3. Esc 逐层退:另起一行打字弹出提示,Esc 先收起提示(字还在),再按 Esc 丢掉没存的改动(新起的那一行也没了)、
  *    焦点离开这一块、样本还选着;
- *    有没存的字时:点图上空白、点亮工具再按 Esc 都不丢(样本还选着,Esc 先熄工具);random 换图、画新框先问一声,不要就都不动。
+ *    有没存的字时:点图上空白、点亮工具再按 Esc 都不丢(样本还选着,Esc 先熄工具);random 换图、画新框、放新样本、删它、图上按 Esc 先问一声,不要就都不动;←/→ 走开它还选着。
  *    截图 sample-note-unsaved.png(整页);
  * 4. annotate 下:存下的行首照样显示、拨不动,node 按钮只有行首挂着的(没有可挂的 node);只改字照样能存,行首与切法
  *    记录不变;
@@ -425,6 +425,27 @@ test.describe('正样本的 note 接新编辑器(new_step + 手写 mapping,CRNC)
     await expect.poll(() => asked.length).toBe(2)
     await kept()
     expect(await boxes()).toBe(n)
+    expect(await annOf(page, 'tool')).toBe('box')                                            // 没画成:工具还亮着
+    // 点工具放新样本、点 delete、在图上按 Esc:都先问,不要就都不动
+    await page.getByTestId('tool-point').click()
+    await page.mouse.click(await xOf(page, lo + 3), y)
+    await expect.poll(() => asked.length).toBe(3)
+    await kept()
+    await page.getByTestId('tool-point').click()                                             // 熄掉
+    expect(await annOf(page, 'tool')).toBeNull()
+    await smp(page).getByTestId('sample-delete').click()
+    const only = smp(page).getByTestId('sample-delete-no')
+    if (await only.count()) await only.click()
+    await expect.poll(() => asked.length).toBe(4)
+    await kept()
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+    await page.keyboard.press('Escape')
+    await expect.poll(() => asked.length).toBe(5)
+    await kept()
+    // 按键走到别的样本、别的买点:它还选着,不问
+    await page.keyboard.press('ArrowRight')
+    await page.keyboard.press('ArrowLeft')
+    await kept()
     // 工具亮着、焦点在 note 里:Esc 先熄工具,再按一下才丢掉
     await page.getByTestId('tool-box').click()
     await smpNote(page, 2).click()
@@ -433,7 +454,7 @@ test.describe('正样本的 note 接新编辑器(new_step + 手写 mapping,CRNC)
     await kept()
     await page.keyboard.press('Escape')
     await expect(smp(page).getByTestId('sample-note')).toHaveCount(2)
-    expect(asked).toHaveLength(2)
+    expect(asked).toHaveLength(5)
   })
 
   test('annotate 下:行首照样显示、拨不动,只有挂着的 node;只改字照样能存,行首与切法记录不变', async ({ page }) => {

@@ -158,7 +158,7 @@ function usedIssues(st: AnnState): string[] {
     .filter((v): v is string => !!v)
 }
 
-/** resize 的结果:saved 直接存了;same 已有另一条同范围的、不存;panel 那条没写 note、打开了它的面板。 */
+/** resize 的结果:saved 直接存了;same 已有另一条同范围的、不存;panel 没直接存、范围换进了它的面板(没写 note 的,或面板正开着它、有没存的)。 */
 export type ResizeResult = 'saved' | 'same' | 'panel'
 
 export const useFeedbackStore = defineStore('feedback', () => {
@@ -467,8 +467,10 @@ export const useFeedbackStore = defineStore('feedback', () => {
     return true
   }
 
-  /** 删一条反馈(面板里的 delete、侧栏行上的 delete 都走这里):面板正开着它就关掉,选中的是它就清掉。 */
+  /** 删一条反馈(面板里的 delete、侧栏行上的 delete、图上按 Delete 都走这里):面板正开着它就关掉(有没存的先问一声:撤回
+   *  删除只找得回存下的),选中的是它就清掉。 */
   function remove(id: string): void {
+    if (panel.value?.editingId === id && !mayClosePanel()) return
     ann.deleteFeedback(id)
     if (panel.value?.editingId === id) panel.value = null
     if (selectedId.value === id) selectedId.value = null
@@ -635,9 +637,7 @@ export const useFeedbackStore = defineStore('feedback', () => {
   watch([() => view.symbol, () => view.mode], () => { panel.value = null; editRequest.value = null })
   // 按键挪了选中(← / →、↑ / ↓):面板对着的那一块(point 是那一天;family 是这一族;点记号打开的是那条反馈
   // 收进来的那些 hit;拖出来的一段是那段日期)还包含当前那个就留着,出去了就关;有没存的时留着(同点面板外)
-  watch(() => view.moveSeq, () => {
-    const p = panel.value
-    if (!p) return
+  function movedAway(p: FeedbackPanel): boolean {
     const day = view.currentDay
     const date = day !== null ? view.barDates[day] ?? null : null
     const hit = view.selectedHit
@@ -654,8 +654,14 @@ export const useFeedbackStore = defineStore('feedback', () => {
       ? now.feedback !== openedFrom.feedback || now.family !== openedFrom.family
       : (!!p.editingId && now.feedback !== null && now.feedback !== p.editingId)
         || (p.target === 'family' && !!p.family_start && famStart !== null && famStart !== p.family_start)
-    if ((!covered || left) && !dirty.value) panel.value = null
-  })
+    return !covered || left
+  }
+  watch(() => view.moveSeq, () => { if (panel.value && movedAway(panel.value) && !dirty.value) panel.value = null })
+  /** 面板里有没存的,打开之后又去选中了别处、走出了面板对着的那一块:这时在面板外按 Enter 是对新选中的打开(先问一声),
+   *  不是存这里的(components/FeedbackPanel.vue、KlineChart.vue)。 */
+  let openedSel = ''
+  watch(opens, () => { openedSel = JSON.stringify(view.selPath) }, { flush: 'sync' })
+  const selMoved = computed(() => !!panel.value && dirty.value && JSON.stringify(view.selPath) !== openedSel && movedAway(panel.value))
   watch(() => view.linkedRun, () => { panel.value = null })
 
   // ── issue ──
@@ -739,7 +745,7 @@ export const useFeedbackStore = defineStore('feedback', () => {
     toggleShow: lineDraft.toggleShow, stretchToDay: lineDraft.stretchToDay, stretchDates: lineDraft.stretchDates,
     panelIssues, panelIssue, panelNeedsChoice, panelPlaces, panelShareLines, placesById, panelHints,
     panelForeign: lineDraft.foreign,
-    selTarget, openSelected, open, switchTo: open, close, toggleNode: lineDraft.toggleNode, focusLine: lineDraft.focusLine,
+    selTarget, selMoved, openSelected, open, switchTo: open, close, toggleNode: lineDraft.toggleNode, focusLine: lineDraft.focusLine,
     setLineText: lineDraft.setLineText, splitLine: lineDraft.splitLine, mergeUp: lineDraft.mergeUp, replaceLines: lineDraft.replaceLines,
     pickLine: lineDraft.pickLine, lineOps: lineDraft.lineOps, headOps: lineDraft.headOps,
     pickIssue, save, remove, resize, select,

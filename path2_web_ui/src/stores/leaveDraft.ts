@@ -5,8 +5,10 @@
  * - 没法留着的动作:动手之前问一声,他确认了才做,不要就什么都不动。问哪几样:
  *   · mayLeave:换图(换股票、随机一张、直达链接、扫描块);开另一道带图的题时连题一起问;
  *   · mayClosePanel:只换掉面板——换模式、换 pattern、打开另一条反馈或另一个事件、显示栏那个关面板的按钮;
- *   · mayLeaveNote:只换掉样本的选中——选另一个样本或框、画新框、放样本、改样本的 pattern;
+ *   · mayLeaveNote:只换掉样本的选中——选另一个样本或框、画新框、放样本;mayDropNoteOf:这几个样本要换 pattern、要删,
+ *     对着的那个 note 有没存的才问;
  *   · mayLeaveQuestion:只收起、换掉题。
+ *   删正写着的那条反馈由 stores/feedback.ts 的 remove 自己问(撤回删除找不回没存的字)。
  *   新加一处会换走它们的,也在最前面、别的状态还没变的时候先问。
  * 各样由管它的 store 登记(hold):有没有没存的、怎么丢。这里不去引它们,免得问一声就把它们提前建起来。
  * 刷新、关页面由浏览器问(stores/unsaved.ts)。app 自己重跑(mapping 换了 app)时面板照旧关:那不是他的动作,没有可问的时刻。
@@ -74,6 +76,12 @@ export function mayClosePanel(): boolean { return useLeaveDraftStore().ask(PANEL
 export function mayLeaveNote(sampleId?: string): boolean {
   const store = useLeaveDraftStore()
   return (!!sampleId && sampleId === store.noteSample()) || store.ask(['note'])
+}
+
+/** 能不能给这几个样本换 pattern、删掉它们:note 对着的那个在里面才问(换了 pattern,行首各块要重取,没存的留不住)。 */
+export function mayDropNoteOf(ids: readonly string[]): boolean {
+  const store = useLeaveDraftStore(), id = store.noteSample()
+  return id === null || !ids.includes(id) || store.ask(['note'])
 }
 
 /** 能不能收起、换掉开着的那道题(点的答法、写的话没存就没了;逐天点的那几下收起也留着,不算)。 */

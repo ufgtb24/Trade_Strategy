@@ -3,7 +3,7 @@ import { ref } from 'vue'
 import type { ScanProgress, ScanDone, ScanHistoryEntry } from '../types'
 import { startScan, streamScan, listScans, loadScan, deleteScan, cancelScan, renameScan, type ScanReq } from '../api'
 import { useViewStore } from './view'
-import { leavingDrops } from './leaveDraft'
+import { leavingDrops, mayLeave } from './leaveDraft'
 
 export const useScanStore = defineStore('scan', () => {
   const progress = ref<ScanProgress | null>(null)
@@ -59,7 +59,7 @@ export const useScanStore = defineStore('scan', () => {
         if (!done.error && !done.cancelled) {
           settleWcAfterDone({ partial: !!done.partial })   // Task 12 · 先 settle 再 open(open 会重置 workingCopy)
           void refreshHistory()
-          if (done.name && !leavingDrops()) void open(done.name)      // 有没存的字时不替他换走,结果在历史里点开
+          if (done.name) void open(done.name, true)
         }
       } else if (!cancelling.value) {
         progress.value = e as ScanProgress
@@ -72,9 +72,13 @@ export const useScanStore = defineStore('scan', () => {
     history.value = await listScans()
   }
 
-  async function open(name: string) {
+  /** 打开一份扫描结果,返回换没换:读回来、换上之前看有没有没存的字(stores/leaveDraft.ts)。auto = 跑完自动打开的,不是他点的:
+   *  有就不换也不问,结果在历史里点开。 */
+  async function open(name: string, auto = false): Promise<boolean> {
     const f = await loadScan(name)
+    if (auto ? leavingDrops() : !mayLeave()) return false
     useViewStore().loadScanFile(f)
+    return true
   }
 
   async function remove(name: string) {
@@ -103,7 +107,7 @@ export const useScanStore = defineStore('scan', () => {
           const entry = list.find(e => e.scan_ts === scanId)
           if (entry) {
             history.value = list
-            await open(scanId)
+            await open(scanId, true)
             lastDone.value = { type: 'done', hit_stocks: entry.hit_stocks ?? 0, errors: 0,
                                total: entry.total ?? 0, partial: true,
                                scan_ts: scanId }

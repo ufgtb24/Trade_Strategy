@@ -630,6 +630,26 @@ describe('作答面板', () => {
                                                      note: '草稿里改的字', reference: REF06 })
   })
 
+  it('删正写着的那条:有没存的先问,不要就不删;没改什么、删别的不问', async () => {
+    const r = twoRecords()
+    r.state.charts[0].feedback!.push(fbRec('f-pc-3', { target: 'point', start: '2025-01-07', end: '2025-01-07', note: '太早', family_start: undefined }))
+    const { ann, view, fb } = await setup(r)
+    await enterCompare(view)
+    const ask = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    fb.open({ id: 'f-pc-1' })
+    setNote(fb, '写了一半')
+    fb.remove('f-pc-3')
+    expect(ask).not.toHaveBeenCalled()
+    fb.remove('f-pc-1')
+    expect([ask.mock.calls.length, fb.panel?.lines[0].text]).toEqual([1, '写了一半'])
+    ask.mockReturnValue(true)
+    fb.remove('f-pc-1')
+    expect([ask.mock.calls.length, fb.panel]).toEqual([2, null])
+    await ann.flushed()
+    expect(fake.batches.flat().map((o: any) => [o.id, o.value])).toEqual([['f-pc-3', null], ['f-pc-1', null]])
+    ask.mockRestore()
+  })
+
   it('正写着的新的一处,再对同一段打开:接着写,不问、不重开;换一段才问', async () => {
     const { view, fb } = await setup(twoRecords())
     await enterCompare(view)

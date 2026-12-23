@@ -225,6 +225,7 @@
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useFeedbackStore, type PanelProblem } from '../stores/feedback'
+import { useBandCutStore } from '../stores/bandCut'
 import { useAnnotationStore } from '../stores/annotation'
 import { useViewStore } from '../stores/view'
 import { useAppLinkStore } from '../stores/appLink'
@@ -236,7 +237,7 @@ import { feedbackStatusTip, tagHint, type IssueChoice } from '../annotate/feedba
 import { bi, biJoin, rawTip, tipText, type Bi } from '../i18n/tipText'
 import { isDrag } from '../annotate/boxGeometry'
 import {
-  cannotSaveYet, clampToViewport, isOnScrollbar, keepsKeyInPanel, NOTE_MAX_H, panelKeyAction, placePanel, typesText,
+  cannotSaveYet, clampToViewport, isOnScrollbar, keepsKeyInPanel, NOTE_MAX_H, OWN_KEYS, panelKeyAction, placePanel, typesText,
   type PanelAnchor, type Pt, type Size,
 } from './feedbackPanel'
 import LinesEditor from './LinesEditor.vue'
@@ -254,6 +255,7 @@ const emit = defineEmits<{
 }>()
 
 const fb = useFeedbackStore()
+const bandCut = useBandCutStore()
 const ann = useAnnotationStore()
 const view = useViewStore()
 const appLink = useAppLinkStore()
@@ -626,8 +628,11 @@ function onKey(e: KeyboardEvent) {
   // 原话编辑器里 def 打开的定义面板(./DefinitionPanel.vue,DOM 上在面板里)写定义的那一格同面板外的框:Enter 换行、Esc 放弃
   // 这次改动都归那一格
   const inDefPanel = !!t?.closest('[data-def-panel]')
-  const act = panelKeyAction(e, editable(t) && (inDefPanel || !(root.value?.contains(t) ?? false)))
+  const outside = !!t && !(root.value?.contains(t) ?? false)
+  const act = panelKeyAction(e, (editable(t) && (inDefPanel || outside)) || (outside && !!t.closest(OWN_KEYS)))
   if (!act) return
+  // 有没存的、去选中了图上另一处:Enter 是对那一处打开(KlineChart.vue 接,换之前先问),不是把这里写了一半的存掉
+  if (act === 'save' && (outside || !t) && fb.selMoved && (fb.selTarget || bandCut.target)) return
   e.preventDefault()
   e.stopPropagation()
   if (act === 'back') fb.escape()

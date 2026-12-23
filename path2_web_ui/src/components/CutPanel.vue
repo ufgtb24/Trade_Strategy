@@ -47,9 +47,10 @@
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useBandCutStore, type BandCutProblem } from '../stores/bandCut'
+import { useFeedbackStore } from '../stores/feedback'
 import { isDrag } from '../annotate/boxGeometry'
 import {
-  cannotSaveYet, clampToViewport, isOnScrollbar, keepsKeyInPanel, NOTE_MAX_H, panelKeyAction, placePanel, typesText,
+  cannotSaveYet, clampToViewport, isOnScrollbar, keepsKeyInPanel, NOTE_MAX_H, OWN_KEYS, panelKeyAction, placePanel, typesText,
   type PanelAnchor, type Pt, type Size,
 } from './feedbackPanel'
 import LinesEditor from './LinesEditor.vue'
@@ -62,6 +63,7 @@ const props = defineProps<{
 }>()
 
 const bc = useBandCutStore()
+const fb = useFeedbackStore()
 const d = computed(() => bc.draft)
 
 const DRAG_TIP = bi('drag to move the panel', '拖动挪开面板')
@@ -196,8 +198,11 @@ function editable(el: HTMLElement | null): boolean {
 /** window 捕获阶段:Enter 存、Esc 退一层(没有叠着的层就关);组字中、焦点在面板外的输入框里不截 */
 function onKey(e: KeyboardEvent) {
   const t = e.target instanceof HTMLElement ? e.target : null
-  const act = panelKeyAction(e, editable(t) && !(root.value?.contains(t) ?? false))
+  const outside = !!t && !(root.value?.contains(t) ?? false)
+  const act = panelKeyAction(e, outside && (editable(t) || !!t.closest(OWN_KEYS)))
   if (!act) return
+  // 有没存的、去选中了图上另一处:Enter 是对那一处打开(同 ./FeedbackPanel.vue)
+  if (act === 'save' && (outside || !t) && bc.selMoved && (fb.selTarget || bc.target)) return
   e.preventDefault()
   e.stopPropagation()
   if (act === 'back') bc.escape()

@@ -378,6 +378,30 @@ describe('KlineChart · 对选中的那一个打开反馈面板', () => {
     expect(fb.opens).toBe(n)
   })
 
+  it('面板里有没存的、又选中了另一处:Enter 不把写了一半的存掉,是对那一处打开(先问一声),不要就都不动', async () => {
+    const { ann, view, fb } = await setup()
+    view.clickBuyDay('hits@0', 4)
+    enter()
+    fb.setLineText(0, '写了半句')
+    await settle()
+    const save = vi.spyOn(ann, 'saveFeedback'), ask = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    view.clickBuyDay('hits@0', 8)
+    await settle()
+    enter()
+    expect([ask.mock.calls.length, save.mock.calls.length, fb.panel?.start, fb.panel?.lines[0].text]).toEqual([1, 0, DATES[4], '写了半句'])
+    ask.mockReturnValue(true)
+    enter()
+    expect([ask.mock.calls.length, save.mock.calls.length, fb.panel?.start, fb.panel?.lines[0].text]).toEqual([2, 0, DATES[8], 'late'])
+    ask.mockRestore()
+    // 选中又回到面板对着的那一处:Enter 照旧是存
+    fb.setLineText(0, '写好了')
+    view.clickBuyDay('hits@0', 4)
+    view.clickBuyDay('hits@0', 8)
+    await settle()
+    enter()
+    expect([save.mock.calls.length, fb.panel]).toEqual([1, null])
+  })
+
   it('显示栏的 feedback 按钮:点了打开,再点关掉;有没存的字先问一声,他确认了才关(不存)', async () => {
     const { ann, view, fb } = await setup()
     view.clickBuyDay('hits@0', 8)

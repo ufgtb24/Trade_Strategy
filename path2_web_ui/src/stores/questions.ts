@@ -241,8 +241,12 @@ export const useQuestionsStore = defineStore('questions', () => {
 
   /** 展开答过的题那一段,开着这一道(已经开着的不收起)。 */
   async function openAnswered(q: Question): Promise<void> {
+    const was = answeredOpen.value
     answeredOpen.value = true
-    if (!isCurrent(q)) await select(q)
+    if (isCurrent(q)) return
+    const opening = select(q)
+    if (!isCurrent(q)) answeredOpen.value = was               // 开着的那道有没存的,他不换
+    await opening
   }
   /** 展开、收起答过的题那一段;收起时开着的那道一起收。 */
   function toggleAnswered(): void {

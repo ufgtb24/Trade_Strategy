@@ -46,7 +46,7 @@ export function isComposingKey(e: Pick<KeyLike, 'isComposing' | 'keyCode'>): boo
  * 面板开着时这一下按键归面板做什么:'save'、'back'(Esc 退一层:先退叠在面板上的层,没有了才关面板,
  * 见 annotate/escLayers.ts)、'ignore'(截下不做事:按住 Enter 的自动重复),或 null(不截,照常往下传)。
  * @param e 按键
- * @param outsideEditable 焦点在面板外的输入框 / 文本区 / 可编辑元素里
+ * @param outsideEditable 焦点在面板外的输入框 / 文本区 / 可编辑元素、或 OWN_KEYS 里
  */
 export function panelKeyAction(e: KeyLike, outsideEditable = false): PanelKeyAction {
   if (isComposingKey(e) || outsideEditable) return null
@@ -56,6 +56,10 @@ export function panelKeyAction(e: KeyLike, outsideEditable = false): PanelKeyAct
   if (e.key === 'Escape') return 'back'
   return null
 }
+
+/** 焦点在这些里面(面板之外)时按键归它们,开着的面板不截:样本的 note 那一块(Enter 存它、Esc 退它)、对话框、pattern
+ *  选择框、右键菜单。图上的 Enter 也照它让(KlineChart.vue)。 */
+export const OWN_KEYS = '[data-own-keys], .backdrop, [role="dialog"], dialog, .pattern-picker, .driver-menu'
 
 /** 只按下修饰键本身:焦点在面板里也照常往下传(按住 Ctrl 锁十字线等要知道它按着)。 */
 const MODIFIER_KEYS = new Set(['Shift', 'Control', 'Alt', 'Meta', 'AltGraph', 'CapsLock'])
