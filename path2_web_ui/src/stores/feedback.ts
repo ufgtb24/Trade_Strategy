@@ -65,6 +65,8 @@
  *   按键挪了选中、当前那个出了面板对着的那一块时也关(见下面对 view.moveSeq 的 watch)。有没存的改动时后两样都不关,
  *   换股票、换模式、打开另一条之前先问一句(stores/leaveDraft.ts)。平移、缩放、副图滚动、
  *   主图上按住 Shift 复制都不关(面板组件与 components/KlineChart.vue);
+ * - 存了没存成(stores/annotation.ts 的 ifLost):面板连同写的、拨的放回来,failed 为真(面板写 not saved),草稿一改就不算了;
+ *   这时已经走到别处、又写着别的,字留在页头的通知里;
  * - Esc 逐层退(annotate/escLayers.ts):面板上临时叠着的层(提示列表、等你在图上拖一段;亮着的画图工具也算一层)
  *   由叠上它的那一处 holdEsc(layer, exit) 登记(提示列表由原话编辑器登记)、自己收起时调返回的函数撤下;escape() 是面板上按一下 Esc:
  *   退掉最上面那一层,一层都没有才 close()。escTop 是此刻 Esc 会退的那一层(显示栏的 Esc 悬停用)。
@@ -195,6 +197,13 @@ export const useFeedbackStore = defineStore('feedback', () => {
   function escape(): void {
     if (!escLayers.escape()) close()
   }
+  /** 上一次没存成的那份草稿 */
+  const notSaved = shallowRef<FeedbackPanel | null>(null)
+  /** 上一次没存成,之后没改过 */
+  const failed = computed(() => {
+    const a = notSaved.value, b = panel.value
+    return !!a && !!b && a.lines === b.lines && a.legacy === b.legacy && a.link === b.link && a.cuts === b.cuts
+  })
   /** 改的这条反馈(新建的没有)。 */
   const editingRecord = (p: FeedbackPanel) => (p.editingId && ann.state ? findFeedback(ann.state, p.editingId)?.feedback ?? null : null)
   // ── 行、行首、切法草稿、补认的等待(和正样本的 note 共用,stores/lineDraft.ts) ──
@@ -433,7 +442,8 @@ export const useFeedbackStore = defineStore('feedback', () => {
     return contentOf(p) !== contentOf(saved) || lineDraft.cutWrites(p).length > 0
   })
 
-  useLeaveDraftStore().hold('feedback', { dirty: () => dirty.value, drop: close })
+  const leaving = useLeaveDraftStore()
+  leaving.hold('feedback', { dirty: () => dirty.value, drop: close })
   /** 面板改的是题带出的作答(答「不是」的那条):附的话可以不写(面板上 note 的占位字随它)。 */
   const panelAsked = computed(() => !!panel.value && editingRecord(panel.value)?.source === 'asked')
 
@@ -474,8 +484,17 @@ export const useFeedbackStore = defineStore('feedback', () => {
       draft.lines = toStoredLines(p.lines, shared.lines)
     }
     const id = ann.saveFeedback({ ...draft, id: p.editingId }, others, lineDraft.cutWrites(p), shared?.writes ?? [], p.fresh ?? [])
-    if (!id) return false
+    if (!id) { notSaved.value = p; return false }
+    const from = openedFrom, run = view.linkedRun, pattern = ann.currentPattern
     panel.value = null
+    ann.ifLost(() => {
+      const here = view.comparing && view.symbol === p.symbol && view.linkedRun === run && ann.currentPattern === pattern
+      if (!here || leaving.dirty('feedback') || leaving.dirty('cut')) { ann.keepWords('feedback', draftText(p.lines)); return }
+      panel.value = p
+      opens.value++
+      openedFrom = from
+      notSaved.value = p
+    })
     return true
   }
 
@@ -746,7 +765,7 @@ export const useFeedbackStore = defineStore('feedback', () => {
   })
   return {
     statusById, loading, error, app, appVer, reason, reasonBi, refresh,
-    panel, opens, selectedId, editRequest, problems, dirty, panelPosInside, panelNodes, panelCurNodes: lineDraft.curNodes,
+    panel, opens, failed, selectedId, editRequest, problems, dirty, panelPosInside, panelNodes, panelCurNodes: lineDraft.curNodes,
     panelNew, panelAsked, panelUnplaced, panelLeaves, canAttach: lineDraft.canAttach, panelHeads: lineDraft.heads, panelClash: lineDraft.clash,
     cutChecks,
     dialHead: lineDraft.dialHead, dialToHead: lineDraft.dialToHead, agreeHead: lineDraft.agreeHead,

@@ -24,6 +24,8 @@
  *   (缺范围、缺附话的补上那一样再存),附的话改了要点 save;存了题照开着。「不是」的反馈他在侧栏里写过、这一改会丢掉那些话的
  *   (loses),不当场存,点 save 才存。起草题已经写进定义的(written)不让改;逐天题的答案是他在对话里说的、或在反馈面板上
  *   改判的(dayElsewhere),只能在还算 / 不算之间改:那是他对那一天的判断,不是对这道题的,不能当成「不问了 / 先放着」抹掉。
+ * - 没存成(stores/annotation.ts 的 ifLost):没答过的那道连同点的、写的重新开着;答过的退回存着的答案,附的话改过的,改的放回来。
+ *   这时已经开着别的题的,写的字留在页头的通知里。
  */
 import { defineStore } from 'pinia'
 import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue'
@@ -53,7 +55,7 @@ export type QuestionsStatus = 'idle' | 'loading' | 'ready' | 'load_failed'
 /** 刚答(或刚改)的那一道:写下的那条记录(ids;逐天题一次答几天的是几条,said 是各答了几天,keys 是答了的几道);option 是选择题点的选项键(其余为
  *  null);was 是答之前的作答(没答过为 null),before 是那时页面上的记录(没有为空),撤回时写回它们。 */
 export interface LastAnswer {
-  kind: 'feedback' | 'reply'; ids: string[]; keys: string[]; note: PlainDraft; said: string | null; question: Question; choice: QuestionChoice; option: OptionKey | null
+  kind: 'feedback' | 'reply'; ids: string[]; keys: string[]; said: string | null; question: Question; choice: QuestionChoice; option: OptionKey | null
   was: SavedAnswer | null; before: AnswerRecord[]
 }
 /** 一道答过的题与它现在的作答。 */
@@ -229,8 +231,6 @@ export const useQuestionsStore = defineStore('questions', () => {
     draft.value = saved.value ? draftOf(saved.value) : blank()
     if (days.value.length === 1) draft.value.choice = markOf(days.value[0]) ?? null      // 只剩一天的不列逐天那几排,点过的写进答法
     openNote(draft.value.note)
-    // 一起答的几天没存成(如另一台机器先答了其中一天)又摆了回来:附的话还在
-    if (lastAnswer.value && days.value.length && isCurrent(lastAnswer.value.question)) putNote(lastAnswer.value.note)
     landProblem.value = null
     const chart = landingOf(days.value[0] ?? q, outdatedOf(q))
     if (!chart) return
@@ -316,11 +316,34 @@ export const useQuestionsStore = defineStore('questions', () => {
         ? revisedFeedback(had, q, d, was, ranges.value, origin) : askedFeedback(q, d, ranges.value!, { id, ...origin! })), before, marked.value)
     }
     if (!id) return false
-    lastAnswer.value = { kind: isReplyChoice(d.choice) ? 'reply' : 'feedback', ids: [id], keys: [keyOf(q)], note: note.value, said: null, question: q, choice: d.choice!,
+    lastAnswer.value = { kind: isReplyChoice(d.choice) ? 'reply' : 'feedback', ids: [id], keys: [keyOf(q)], said: null, question: q, choice: d.choice!,
                          option: d.option, was, before }
+    putBackIfLost()
     if (was) openNote(draft.value.note)      // 存下的只有字:标记不留着,免得再点别的答法时又建一遍
     else close()
     return true
+  }
+  /** 刚存的这一道(lastAnswer)没存成时,把点的、写的放回来(规则见模块说明)。在关上那一格之前调。 */
+  function putBackIfLost(): void {
+    const mine = lastAnswer.value!, key = currentKey.value, d = draft.value, n = note.value, h = held.value
+    const wrote = marked.value.length > 0 || d.note.trim() !== (mine.was ? draftOf(mine.was).note.trim() : '')
+    ann.ifLost(() => {
+      if (lastAnswer.value === mine) lastAnswer.value = null
+      if (mine.was && !wrote) return
+      if (currentKey.value === key && (mine.was ? revised.value : dirty.value)) return            // 又接着改了的不动
+      const other = currentKey.value !== null && currentKey.value !== key
+      if (!other) currentKey.value = key
+      if (other || !currentRow.value) {
+        if (!other) currentKey.value = null
+        if (wrote) ann.keepWords('question', d.note)
+        return
+      }
+      held.value = h
+      if (saved.value) answeredOpen.value = true
+      draft.value = d
+      note.value = n
+      noteOpens.value++
+    })
   }
   /** 存逐天题的这几天,一天一条、同一批;附的一句每条都带。没点到的几天照旧摆着。 */
   function saveDays(asked: DayQuestion[]): boolean {
@@ -328,8 +351,9 @@ export const useQuestionsStore = defineStore('questions', () => {
     const ids = ann.saveReplies(asked.map(q => id => ({ ...replyOf(q, { ...draft.value, choice: say.get(q.id)! }, id) })), marked.value)
     if (!ids) return false
     const q = asked.find(x => x.id === current.value?.id) ?? asked[0]      // 题号同行头上写的那个
-    lastAnswer.value = { kind: 'reply', ids, keys: asked.map(keyOf), note: note.value, said: countText(say.values()), question: q,
+    lastAnswer.value = { kind: 'reply', ids, keys: asked.map(keyOf), said: countText(say.values()), question: q,
                          choice: say.get(q.id)!, option: null, was: null, before: [] }
+    putBackIfLost()
     close()
     return true
   }

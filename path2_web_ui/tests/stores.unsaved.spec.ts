@@ -4,6 +4,7 @@
 //   答过的:和存着的不一样);
 // - 字只在组件自己的输入框里的:特征定义(侧栏那一格、原话里 def 打开的面板)、框的 note、框起名、加属性、特征改名、新 pattern;
 // - 动作做了、后端还没回话的那一会儿。
+// 末尾一组:存了没存成时,写的、拨的放回原处,又算没存的;人已经走开的,字留在页头的通知里。
 // 浏览器真的弹不弹在页面测试 e2e/unsaved-guard.spec.ts 里看。后端换成内存里的假实现(同 stores.band-cut.spec.ts)。
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { nextTick } from 'vue'
@@ -12,7 +13,7 @@ import { mount, type VueWrapper } from '@vue/test-utils'
 import type { AnnOp } from '../src/annotate/model'
 import type { EventDict, HitDict } from '../src/types'
 
-const fake = vi.hoisted(() => ({ read: null as any, n: 0, questions: [] as any[], hold: null as Promise<void> | null }))
+const fake = vi.hoisted(() => ({ read: null as any, n: 0, questions: [] as any[], hold: null as Promise<void> | null, refuse: false }))
 
 vi.mock('../src/api', async (orig) => {
   const m: Record<string, any> = await orig()
@@ -25,6 +26,7 @@ vi.mock('../src/api', async (orig) => {
     getQuestions: async () => structuredClone({ questions: fake.questions, chat_answers: [], problems: [], problems_bi: [] }),
     postAnnotationBatch: async (ops: AnnOp[]) => {
       if (fake.hold) await fake.hold
+      if (fake.refuse) throw Object.assign(new Error('refused'), { status: 400 })
       const stem = `pc-20261222T100000.000Z-${++fake.n}`
       const next = model.applyOps(fake.read, ops)
       const revs = structuredClone(fake.read.revs)
@@ -49,6 +51,8 @@ import { useViewStore } from '../src/stores/view'
 import BoxPanel from '../src/components/BoxPanel.vue'
 import DefinitionField from '../src/components/DefinitionField.vue'
 import DefinitionPanel from '../src/components/DefinitionPanel.vue'
+import FeedbackPanelView from '../src/components/FeedbackPanel.vue'
+import NoticeArea from '../src/components/NoticeArea.vue'
 import FeatureRename from '../src/components/FeatureRename.vue'
 import PatternPicker from '../src/components/PatternPicker.vue'
 
@@ -117,7 +121,7 @@ const at = (tid: string) => w!.get(`[data-testid="${tid}"]`)
 
 beforeEach(() => {
   setActivePinia(createPinia())
-  Object.assign(fake, { n: 0, hold: null })
+  Object.assign(fake, { n: 0, hold: null, refuse: false })
   localStorage.clear()
   document.body.innerHTML = ''
 })
@@ -322,4 +326,131 @@ it('动作做了、后端还没回话:算;回了话不算', async () => {
   done()
   await ann.flushed()
   expect(unsavedNow()).toEqual([])
+})
+
+describe('没存成:写的、拨的放回原处', () => {
+  /** 让这一次保存停在半路,先做 meanwhile,再被拒。 */
+  async function refused(ann: ReturnType<typeof useAnnotationStore>, save: () => unknown, meanwhile: () => unknown = () => {}) {
+    let go!: () => void
+    Object.assign(fake, { refuse: true, hold: new Promise<void>(r => { go = r }) })
+    expect(save()).toBe(true)
+    await meanwhile()
+    await settle()
+    go()
+    await ann.flushed()
+    await settle()
+    Object.assign(fake, { refuse: false, hold: null })
+  }
+
+  it('反馈面板:连同挂的 node、拨的日期又开着,写 not saved;一改就不写了;再点 save 存得进去', async () => {
+    const { ann } = await setup()
+    const fb = useFeedbackStore()
+    fb.open({ symbol: 'AAA', start: '2025-01-08', end: '2025-01-08', target: 'point' })
+    fb.close()
+    fb.open({ symbol: 'AAA', start: '2025-01-07', end: '2025-01-08', target: 'range' })
+    fb.toggleNode('step')
+    fb.setLineText(0, '台阶太陡')
+    fb.dialHead(0, 0, 'end', 1)
+    const was = JSON.stringify(fb.panel)
+    expect(JSON.parse(was).cuts).toHaveLength(1)
+    await refused(ann, () => fb.save(), () => { expect(fb.panel).toBeNull() })
+    expect([JSON.stringify(fb.panel), fb.failed, unsavedNow(), ann.lostWords]).toEqual([was, true, ['feedback'], []])
+    w = mount(FeedbackPanelView, { props: { anchor: null, featureOf: () => null } })
+    expect(at('feedback-blocked').text()).toBe('not saved')
+    fb.setLineText(0, '台阶太陡了')
+    await nextTick()
+    expect([fb.failed, w.find('[data-testid="feedback-blocked"]').exists()]).toEqual([false, false])
+    expect(fb.save()).toBe(true)
+    await ann.flushed()
+    expect([fb.panel, unsavedNow()]).toEqual([null, []])
+    const chart = ann.state!.charts[0]
+    expect([chart.feedback!.find(f => f.id !== 'f-pc-1')!.lines![0].body, chart.annotated_cuts!.length]).toEqual([['台阶太陡了'], 1])
+  })
+
+  it('反馈面板:这时已经换了股票、或又写着别的,不动他眼前的,字留在页头的通知里,点 ok 才收起', async () => {
+    const { ann, view } = await setup()
+    const fb = useFeedbackStore()
+    fb.open({ id: 'f-pc-1' })
+    fb.setLineText(0, '太高了，回落了')
+    await refused(ann, () => fb.save(), () => {
+      fb.open({ symbol: 'AAA', start: '2025-01-07', end: '2025-01-08', target: 'range' })
+      fb.setLineText(0, '另一条')
+    })
+    expect([fb.panel!.lines[0].text, fb.failed, ann.lostWords]).toEqual(['另一条', false, [{ field: 'feedback', text: '太高了，回落了' }]])
+    await refused(ann, () => fb.save(), () => { view.symbol = 'BBB' })
+    expect([fb.panel, ann.lostWords.map(x => x.text)]).toEqual([null, ['太高了，回落了', '另一条']])
+    w = mount(NoticeArea, { attachTo: document.body })
+    await settle()
+    const words = () => [...document.querySelectorAll('[data-testid="notice-save-words"]')].map(x => x.textContent)
+    expect(words()).toEqual(['not savedfeedback太高了，回落了', 'not savedfeedback另一条'])
+    document.querySelector<HTMLElement>('[data-testid="notice-save-ok"]')!.click()
+    await settle()
+    expect([words(), ann.saveError, ann.lostWords]).toEqual([[], null, []])
+  })
+
+  it('切法面板:拨的、写的又开着', async () => {
+    const { ann, view } = await setup()
+    const bc = useBandCutStore()
+    view.focusMark([S1.instance_id])
+    bc.openSelected()
+    bc.headOps.dial(0, 0, 'end', 1)
+    bc.lineOps.setText(0, '该早一天', [], [])
+    const was = JSON.stringify(bc.draft)
+    await refused(ann, () => bc.save(), () => { expect(bc.draft).toBeNull() })
+    expect([JSON.stringify(bc.draft), bc.failed, unsavedNow()]).toEqual([was, true, ['cut']])
+    expect(bc.save()).toBe(true)
+    await ann.flushed()
+    expect([bc.draft, unsavedNow(), ann.state!.charts[0].annotated_cuts!.length]).toEqual([null, [], 1])
+  })
+
+  it('样本的 note:写的、拨的都在;已经取消选中的,字留在通知里', async () => {
+    const { ann } = await setup()
+    const sn = useSampleNoteStore()
+    ann.selectSample('s-pc-1')
+    await nextTick()
+    sn.lineOps.focus(0)
+    sn.toggleNode('step')
+    sn.lineOps.setText(0, '放量还不够', [], [])
+    sn.headOps.dial(0, 0, 'end', 1)
+    expect(sn.draft!.cuts).toHaveLength(1)
+    const was = JSON.stringify([sn.draft!.lines, sn.draft!.cuts])
+    await refused(ann, () => sn.save())
+    expect([JSON.stringify([sn.draft!.lines, sn.draft!.cuts]), unsavedNow()]).toEqual([was, ['note']])
+    await refused(ann, () => sn.save(), () => ann.clearSelection())
+    expect([sn.draft, ann.lostWords.map(x => [x.field, x.text])]).toEqual([null, [['note', '放量还不够\n不够']]])
+  })
+
+  it('pattern 的定义:写的还在', async () => {
+    const { ann } = await setup()
+    const pd = usePatternDefinitionStore()
+    pd.lineOps.setText(0, '先派发、再突破', [], [])
+    await refused(ann, () => pd.save())
+    expect([pd.draft!.lines[0].text, unsavedNow()]).toEqual(['先派发、再突破', ['definition']])
+    await refused(ann, () => pd.save(), () => ann.setCurrentPattern(null))
+    expect(ann.lostWords).toEqual([{ field: 'definition', text: '先派发、再突破' }])
+  })
+
+  it('题:没答过的又开着,点的、写的都在;答过的,改过的附话放回来;这时开着别的题的,字留在通知里', async () => {
+    const { ann } = await setup()
+    const qs = useQuestionsStore()
+    await qs.refresh()
+    const [answered, fresh] = [qs.all[0], qs.all[1]]
+    await qs.select(fresh)
+    qs.chooseOption('b')
+    qs.noteOps.setText(0, '乙好', [], [])
+    await refused(ann, () => qs.save(), () => { expect(qs.current).toBeNull() })
+    expect([qs.current?.id, qs.draft.option, qs.draft.note, qs.note.lines[0].text, qs.lastAnswer]).toEqual(['q-pc-2', 'b', '乙好', '乙好', null])
+    await refused(ann, () => qs.save(), () => qs.openAnswered(answered))
+    expect([qs.current?.id, ann.lostWords]).toEqual(['q-pc-1', [{ field: 'question', text: '乙好' }]])
+    qs.noteOps.setText(0, '先这样吧', [], [])
+    await refused(ann, () => qs.save())
+    expect([qs.current?.id, qs.draft.note, qs.revised]).toEqual(['q-pc-1', '先这样吧', true])
+  })
+
+  it('框的 note、特征的定义:离开那一格就存的,字留在通知里', async () => {
+    const { ann } = await setup()
+    await refused(ann, () => { ann.setBoxNote('b-pc-1', '第三段'); return true })
+    await refused(ann, () => { ann.editDefinition('w-pc-1', '高位出货'); return true })
+    expect(ann.lostWords).toEqual([{ field: 'note', text: '第三段' }, { field: 'definition', text: '高位出货' }])
+  })
 })

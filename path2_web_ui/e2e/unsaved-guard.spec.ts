@@ -15,6 +15,8 @@ import { NEW_STEP_SEED, openSeedChart, smallScanName, useSeedScan } from './smal
  * 3. annotate 下焦点还在格里、没离开也没存的:样本 note、pattern 定义、特征定义、框的 note、题的 note——打开(点进去)不问,
  *    打了字问,存了(或离开那一格就存了)不问。
  * 4. 扫描块改过参数、标注这边没有没存的:不问(改动已存进浏览器),刷新后页头照样有 dormant_drafts,restore 装回的就是改过的。
+ * 5. 按了 save 却没存成(连不上后端):反馈面板连同写的字又开着、写 not saved,页头 save rejected 说原因;再点 save 存得进去。
+ *    这时他已经离开 compare 的,字留在 save rejected 的下拉里。PATH2_E2E_SHOTS 给了目录时另存两张整页图。
  * 页面被点过之后浏览器才肯问,所以每次刷新前都先真点过一下(「不问」才不是因为没点过)。
  *
  * 临时后端加临时标注目录(例子标注 annotation_grouping_v1 打底),现成的 app new_step 加一份手写的 mapping,股票 CRNC;题用接口
@@ -226,6 +228,51 @@ test.describe('刷新前:有没存的才问(new_step + 手写 mapping,CRNC)', ()
       expect(JSON.stringify(await stored())).toContain('又写了几个字')
     })
   }
+
+  test('5. 没存成:面板和字放回来,再点 save 存得进去;已经离开 compare 的,字留在页头的通知里', async ({ page }) => {
+    const panel = page.getByTestId('feedback-panel'), note = page.getByTestId('feedback-note')
+    const shot = async (name: string) => {
+      if (process.env.PATH2_E2E_SHOTS) await page.screenshot({ path: join(process.env.PATH2_E2E_SHOTS, name), scale: 'device' })
+    }
+    const edit = async (text: string) => {
+      await page.getByTestId('annotation-tab-feedback').click()
+      await page.locator(`[data-testid="feedback-row"][data-id="${F}"]`).first().getByTestId('feedback-row-edit').click()
+      await note.fill(text)
+    }
+    await openAt(page, 'compare')
+    const batch = (u: URL) => u.pathname.endsWith('/annotations/batch')
+    await page.route(batch, r => r.abort())
+    await edit('台阶太陡，后面没有企稳')
+    await panel.getByTestId('feedback-save').click()
+    await expect(page.getByTestId('notice-save-reason')).toBeVisible()
+    await expect(panel).toHaveAttribute('data-editing', F)
+    await expect(note).toHaveValue('台阶太陡，后面没有企稳')
+    await expect(panel.getByTestId('feedback-blocked')).toHaveText('not saved')
+    await shot('not-saved-panel.png')
+    await page.unroute(batch)
+    await page.getByTestId('notice-save-ok').click()
+    await panel.getByTestId('feedback-save').click()
+    await saved(page)
+    await expect(panel).toHaveCount(0)
+    const note1 = async () => (await stored()).charts.find((c: any) => c.symbol === SYMBOL).feedback.find((f: any) => f.id === F).note
+    expect(await note1()).toBe('台阶太陡，后面没有企稳')
+
+    let refuse!: () => void
+    const held = new Promise<void>(r => { refuse = r })
+    await page.route(batch, async r => { await held; await r.abort() })
+    await edit('台阶太陡，后面没有企稳。\n这种别买')
+    await panel.getByTestId('feedback-save').click()
+    await expect(panel).toHaveCount(0)
+    await page.getByTestId('mode-annotate').click()
+    await expect.poll(() => view(page, 'mode')).toBe('annotate')
+    refuse()
+    await expect(page.getByTestId('notice-save-words')).toContainText('这种别买')
+    await expect(panel).toHaveCount(0)
+    await shot('not-saved-words.png')
+    await page.getByTestId('notice-save-ok').click()
+    await expect(page.getByTestId('notice-save-words')).toHaveCount(0)
+    await page.unroute(batch)
+  })
 })
 
 test.describe('刷新前:扫描块改过的参数不拦', () => {
