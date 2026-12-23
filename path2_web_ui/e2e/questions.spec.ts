@@ -17,7 +17,7 @@ import { MACHINE, REPO, routeTo, settled, startBackend, stopBackend, type Backen
  * 1. 摆三道题(F 那天问「阶跃放量够不够」、推荐 no,rank 1;G 那天是没标过的买点,rank 2;F 第一天 rank 3)→ 页签上数 3、
  *    按 rank 排;点第一道:落到 compare、当前 pattern 换成 W底、当前日竖线停在题问的那天;答法 no 排第一、标 rec,有 other;
  *    点 no 之后不点这一天 / 这一族存不了(save 灰、标 need scope、在附话里按 Enter 也不存);点 family、附一句带特征名
- *    「派发」的话(refs 列出 派发)→ save;第二道(没标过的买点)不显示推荐,点 later → save;页签上数 1。截图(答题那一格)。
+ *    「派发」的话(字底下画线认出 派发)→ save;第二道(没标过的买点)不显示推荐,点 later → save;页签上数 1。截图(答题那一格)。
  * 2. 会话侧命令读回两条:不是 · 这一族 · 附话(带 派发),先放着;时刻到秒、机器名 e2e。
  * 3. 答「不是」的那条在侧栏 feedback 页里是一条反馈(行上标 asked):edit 改附话、保存 → 读回仍是题带出的作答
  *    (source asked、带题号),附话是改过的。
@@ -181,7 +181,7 @@ test.describe('答题那一块(new_step + 手写 mapping,CRNC)', () => {
     await settled(page)
     expect(await askedOnServer()).toEqual([])
     await expect(card(page)).toBeVisible()
-    await expect(card(page).getByTestId('question-refs')).toContainText('派发')
+    await expect(card(page).getByTestId('question-feature')).toHaveText('派发')
 
     // ── 点这一族 → save:题不再摆,页签上数 2 ──
     await card(page).getByTestId('question-scope-family').click()
@@ -299,7 +299,8 @@ test.describe('答题那一块(new_step + 手写 mapping,CRNC)', () => {
     await openDone(q1)
     await expect(card(again).getByTestId('question-choice-no')).toHaveClass(/\bon\b/)
     await expect(card(again).getByTestId('question-scope-family')).toHaveClass(/\bon\b/)
-    await expect(card(again).getByTestId('question-note')).toBeDisabled()
+    await expect(card(again).getByTestId('question-note-locked')).toContainText('这一族都在派发')
+    await expect(card(again).getByTestId('question-note')).toHaveCount(0)
     await card(again).getByTestId('question-scope-point').click()
     await saved()
     const day = await onServer(fid)

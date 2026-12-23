@@ -182,6 +182,45 @@ describe('答过的题', () => {
   })
 })
 
+describe('附的话写在原话编辑器里', () => {
+  it('多行照存;标成特征的字还没有特征叫它的,和作答同一批建一个;存下的只有字;换一道题重开', async () => {
+    const { ann, qs } = await setup()
+    await qs.select(qs.all[0])
+    qs.chooseOption('a')
+    const opens = qs.noteOpens
+    qs.noteOps.setText(0, '高点出货那几天', [{ s: 0, e: 4 }], [])
+    qs.noteOps.split(0, 7)
+    qs.noteOps.setText(1, '不该买', [], [])
+    expect([qs.draft.note, qs.noteOpen, qs.unsaved, qs.noteOpens]).toEqual(['高点出货那几天\n不该买', true, true, opens])
+    expect(qs.save()).toBe(true)
+    await ann.flushed()
+    expect(fake.batches).toHaveLength(1)
+    expect(replies()[0]).toMatchObject({ question: 'q-pc-1', option: 'a', note: '高点出货那几天\n不该买' })
+    expect(fake.read.state.features.map((f: any) => f.name)).toEqual(['高点出货'])
+    await qs.select(qs.all[1])
+    expect([qs.draft.note, qs.note.lines.length, qs.noteOpen]).toEqual(['', 1, false])
+    // 再标同样的字:已经有这个特征,不另建
+    qs.chooseOption('a')
+    qs.noteOps.setText(0, '高点出货', [{ s: 0, e: 4 }], [])
+    qs.save()
+    await ann.flushed()
+    expect([fake.read.state.features.length, fake.batches[1].length]).toEqual([1, 1])
+    await qs.openAnswered(qs.all[0])
+    expect(qs.note.lines.map(l => l.text)).toEqual(['高点出货那几天', '不该买'])
+  })
+
+  it('标着的字的特征改了名:没存的附话跟着换', async () => {
+    const { ann, qs } = await setup()
+    ann.writeDefinition('高点出货', null, '冲高之后放量下跌')
+    await ann.flushed()
+    await qs.select(qs.all[0])
+    qs.noteOps.setText(0, '这里高点出货', [{ s: 2, e: 6 }], [])
+    ann.renameFeature(fake.read.state.features[0].id, '派发')
+    await ann.flushed()
+    expect(qs.draft.note).toBe('这里派发')
+  })
+})
+
 describe('同一条反馈的几天逐天题并成一行', () => {
   const day = (n: number, date: string, extra = {}) => ({
     schema: 1, id: `q-pc-${n}`, pattern: P, type: 'day', created: '2026-12-14T10:00:00Z', machine: 'pc', rank: 5, symbol: 'AAA', date,

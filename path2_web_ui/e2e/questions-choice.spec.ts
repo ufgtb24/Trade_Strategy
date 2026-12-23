@@ -17,8 +17,8 @@ import { MACHINE, REPO, routeTo, settled, startBackend, stopBackend, type Backen
  * 1. 每种来源各摆一道(rank 依次 1～10;第一道 reading 贴着 CRNC 一天、三个选项、推荐第二个,其余不带图、两个选项、
  *    推荐的轮流是第一个和第二个)→ 页签上数 10、前 5 道摆开、more 展开其余;行上的题型依次是各来源、题号是摆题命令给的,点它只复制、不开题;每道点开:推荐的
  *    选项排第一、标 rec,另有 drop / later,没有 yes / no / other,没点选项存不了(need choice)。
- * 2. 第一道(带图):落到 compare、当前日竖线停在那天;点不是推荐的那个选项、附一句带特征名「派发」的话(refs 列出 派发)
- *    → save;截图(答题那一格)。第二道(不带图):图不动、没有落图的毛病,点推荐的选项 → save。第三道 drop 附一句,
+ * 2. 第一道(带图):落到 compare、当前日竖线停在那天;点不是推荐的那个选项、附一句带特征名「派发」的话(字底下画线认出 派发)
+ *    → save;截图(答题那一格)。第二道(不带图):图不动、没有落图的毛病,点推荐的选项 → save。第三道 drop 附两行、第二行里标一个新特征(存的时候一起建),
  *    第四道 later → save;页签上数 6;刚答那一行显示选项原文。
  *    存之前点拿来比的那条「AAPL 2024-05-10」:图换成那张,题照开着、附的话还在;点题头、点行头的股票日期都回到第一道的图。
  * 3. 会话侧命令读回四条:choice(选项键、选项原文、附话)、choice、drop(附话)、later;时刻到秒、机器名 e2e。
@@ -161,7 +161,7 @@ test.describe('选择题(new_step + 手写 mapping)', () => {
     }), { timeout: 60_000 }).toBe(DAY)
     await card(page).getByTestId('question-option-a').click()
     await card(page).getByTestId('question-note').fill(NOTE)
-    await expect(card(page).getByTestId('question-refs')).toContainText('派发')
+    await expect(card(page).getByTestId('question-feature').filter({ hasText: '派发' }).first()).toBeVisible()
     await expect(card(page).getByTestId('question-save')).toBeEnabled()
 
     // ── 点拿来比的那条的股票日期:换到那张图,题照开着、已填的不变;点题头回到这道题自己的图(不收起),再点行头的股票日期也回 ──
@@ -203,8 +203,16 @@ test.describe('选择题(new_step + 手写 mapping)', () => {
     // ── 第三道 drop 附一句、第四道 later → save ──
     await open(page, 0)
     await card(page).getByTestId('question-choice-drop').click()
+    // 附的话同写反馈的原话框:Shift+Enter 另起一行,选中几个字点 to feature,Enter 存,没有的特征同一批建好
     await card(page).getByTestId('question-note').fill('这件事不用再问')
-    await card(page).getByTestId('question-save').click()
+    await card(page).getByTestId('question-note').press('Shift+Enter')
+    const second = card(page).getByTestId('question-note').nth(1)
+    await second.fill('高点出货另说')
+    await second.evaluate((e: HTMLTextAreaElement) => { e.focus(); e.setSelectionRange(0, 4) })
+    await card(page).getByTestId('question-mark').click()
+    await expect(card(page).getByTestId('question-atom')).toHaveText('高点出货')
+    await shot(testInfo, page.getByTestId('finder-page-questions'), 'questions-note.png')
+    await second.press('Enter')
     await settled(page)
     await open(page, 0)
     await card(page).getByTestId('question-choice-later').click()
@@ -212,13 +220,15 @@ test.describe('选择题(new_step + 手写 mapping)', () => {
     await settled(page)
     await expect(page.getByTestId('questions-count')).toHaveText('6')
 
+    expect(await page.evaluate(() => (window as any).__e2e.ann().state.features.map((f: any) => f.name))).toContain('高点出货')
+
     // ── 会话侧读回四条:选项键与原文、附话;时刻到秒、机器名 ──
     const back = readBack()
     expect(back.map(x => [x.question.id, x.answer.value, x.answer.option ?? null, x.answer.option_text ?? null,
                           x.answer.note])).toEqual([
       [ids[0], 'choice', 'a', FIRST.options[0], NOTE],
       [ids[1], 'choice', recOf(1), optionsOf(1)['abc'.indexOf(recOf(1))], null],
-      [ids[2], 'drop', null, null, '这件事不用再问'],
+      [ids[2], 'drop', null, null, '这件事不用再问\n高点出货另说'],
       [ids[3], 'later', null, null, null],
     ])
     for (const x of back) {

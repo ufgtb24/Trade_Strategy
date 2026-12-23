@@ -6,34 +6,37 @@
  * (stores/annotation.ts 的「开着的草稿跟着改名」),所以不挡。合并(含改名时打了已有的名字)照旧挡:它还改框和属性、
  * 拿掉一个特征连同它的定义,草稿怎么跟着并没定过;代价是写着反馈时要并,得先存掉反馈。
  *
- * 算开着的四样:反馈面板开着(feedback)、副图 band 上起的切法记录面板开着(cut)、选中的样本 note 有没存的改动(note)、
+ * 算开着的五样:反馈面板开着(feedback)、副图 band 上起的切法记录面板开着(cut)、选中的样本 note 有没存的改动(note)、
  * pattern 页的 definition 有没存的改动(definition)。样本 note 的草稿在选中样本时一直在,所以只算有没存的改动的;没改动的
  * 那份在一批改完之后按存下的重开(stores/sampleNote.ts 的 discard)。definition 的草稿没有没存的改动时
  * (没改过,或改过但要存的样子和存下的一样),存下的定义一变就自己按存下的重开(stores/patternDefinition.ts),焦点离开
- * 那一块就存,所以通常只在正写着的时候算开着。
+ * 那一块就存,所以通常只在正写着的时候算开着。开着的那道题的附话只在标了特征、还没存时算(question;stores/questions.ts)。
  */
 import { computed, type ComputedRef } from 'vue'
 import { bi, biJoin, type Bi } from '../i18n/tipText'
 import { useBandCutStore } from './bandCut'
 import { useFeedbackStore } from './feedback'
 import { usePatternDefinitionStore } from './patternDefinition'
+import { useQuestionsStore } from './questions'
 import { useSampleNoteStore } from './sampleNote'
 
 /** 开着没存的是哪一样。 */
-export type OpenDraft = 'feedback' | 'cut' | 'note' | 'definition'
+export type OpenDraft = 'feedback' | 'cut' | 'note' | 'definition' | 'question'
 
-/** 开着没存的那几样(按 feedback、cut、note、definition 的次序);都没有为空。 */
+/** 开着没存的那几样(按 feedback、cut、note、definition、question 的次序);都没有为空。 */
 export function useOpenDrafts(): ComputedRef<OpenDraft[]> {
   const fb = useFeedbackStore()
   const bandCut = useBandCutStore()
   const sampleNote = useSampleNoteStore()
   const definition = usePatternDefinitionStore()
+  const questions = useQuestionsStore()
   return computed(() => {
     const out: OpenDraft[] = []
     if (fb.panel) out.push('feedback')
     if (bandCut.draft) out.push('cut')
     if (sampleNote.dirty) out.push('note')
     if (definition.dirty) out.push('definition')
+    if (questions.noteOpen) out.push('question')
     return out
   })
 }
@@ -43,6 +46,7 @@ const DRAFT_TEXT: Record<OpenDraft, Bi> = {
   cut: bi('the cut panel', 'cut 面板'),
   note: bi("the changes not saved in the selected sample's note", '选中的 sample 的 note 里没存的改动'),
   definition: bi('the changes not saved in the pattern 定义', 'pattern 定义里没存的改动'),
+  question: bi('the note of the open question', '开着的那道题的 note'),
 }
 
 /** 点不了时的悬停:先存或关掉开着的那几样(改名会跟着换、不挡,悬停里点明);都没开为 null。 */

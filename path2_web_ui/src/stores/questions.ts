@@ -16,7 +16,7 @@
  *   停在题问的那天,走直达链接同一条路 stores/directLinks.ts 的 openCompare),行下面摆开答题的那一格;落不了 compare
  *   的原因放在 landProblem,那一格里显示。不带图的选择题只摆开那一格,图不动。再点一次同一行收起。
  * - 答:先点答法——该不该买是 yes / no / other,选择题是它的一个选项(option,点的哪个在 draft.option),起草题是
- *   approve / reject,逐天题是 upheld / cleared(存成带反馈编号与日期的回答记录,不看图);都有 drop / later。no、other 再点这一天 / 这一族(缺省都不点,D4),可附一句;save 存。yes / no / other 要当前 app 在
+ *   approve / reject,逐天题是 upheld / cleared(存成带反馈编号与日期的回答记录,不看图);都有 drop / later。no、other 再点这一天 / 这一族(缺省都不点,D4),可附几句(写在原话编辑器里,同写反馈的那个:选中字点 to feature,存的时候建特征);save 存。yes / no / other 要当前 app 在
  *   题问的那天买(ranges 由这张图眼下现算的结果取;那天不买、图还没落定时答不了,只能 drop、later);选择题的选项、
  *   起草题的 approve / reject 不看图,落不了图也答得了。存不了的原因见 problems。存了就关上这一格,作答记进 lastAnswer(那一页顶上一行 answered … undo,
  *   撤回 = 退回答之前的样子,没答过的题又摆回来);再答一道就换成新的,刷新就没了。
@@ -28,6 +28,9 @@
 import { defineStore } from 'pinia'
 import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue'
 import { getQuestions } from '../api'
+import { blankLine, draftText, fromNote } from '../annotate/draftLines'
+import { withChange } from '../annotate/draftRename'
+import type { HintSource } from '../annotate/hints'
 import { feedbackValue, findFeedback } from '../annotate/model'
 import type { Bi } from '../i18n/tipText'
 import type { DayReply, OptionKey } from '../annotate/model'
@@ -39,6 +42,8 @@ import {
   type QuestionScope, type RowOf, type SavedAnswer,
 } from '../annotate/questions'
 import { useAnnotationStore } from './annotation'
+import { useHintPoolStore } from './hintPool'
+import { plainLineOps, type PlainDraft } from './plainLines'
 import { useDirectLinkStore, type LinkProblem } from './directLinks'
 import { useViewStore } from './view'
 
@@ -74,6 +79,22 @@ export const useQuestionsStore = defineStore('questions', () => {
   /** 开的是收走的那一段里的那一行(同一条反馈的逐天题,摆着的和收走的可以各有一行)。 */
   const fromWithdrawn = ref(false)
   const draft = ref<AnswerDraft>(blank())
+  /** 附的话在原话编辑器里的样子(各行、标成特征的字);存的只有字,就是 draft 的 note。draft 从别处换了字(开另一道、撤回、
+   *  没存成)时照它重开;noteOpens 每重开一次加一(编辑器据此清空撤销栈)。 */
+  const note = ref<PlainDraft>({ lines: [blankLine()], cur: 0 })
+  const noteOpens = ref(0)
+  function openNote(text: string): void {
+    note.value = { lines: fromNote(text), cur: 0 }
+    noteOpens.value++
+  }
+  watch(() => draft.value.note, (t) => { if (t !== draftText(note.value.lines)) openNote(t) }, { flush: 'sync' })
+  function putNote(d: PlainDraft): void {
+    note.value = d
+    draft.value = { ...draft.value, note: draftText(d.lines) }
+  }
+  const noteOps = plainLineOps(() => note.value, putNote)
+  /** 附的话里亲手标成特征的字(不重复)。 */
+  const marked = computed(() => [...new Set(note.value.lines.flatMap(l => (l.atoms ?? []).map(a => l.text.slice(a.s, a.e))))])
   /** 他逐天点的、还没存的(题的键 → 还带 / 不带),各行的都在。 */
   const marks = ref<Record<string, DayReply>>({})
   const landProblem = ref<LinkProblem | null>(null)
@@ -163,6 +184,17 @@ export const useQuestionsStore = defineStore('questions', () => {
   /** 有没有点了、写了还没存的(刷新页面会丢,stores/unsaved.ts):开着的那道没答过的看点没点、写没写;逐天点的,收起了的也算。 */
   const unsaved = computed(() => (!!current.value && (saved.value ? revised.value : draft.value.choice !== null || !!draft.value.note.trim()))
     || unanswered.value.some(q => keyOf(q) in marks.value))
+  /** 附的话里标了字、还没存:合并特征这类要等它存(stores/openDrafts.ts);改名时标着的字跟着换。 */
+  const noteOpen = computed(() => !!current.value && marked.value.length > 0)
+  ann.registerDraftHost({
+    draft: () => (noteOpen.value ? { kind: 'feedback', record: null, lines: note.value.lines, fresh: note.value.fresh } : null),
+    unsaved: () => noteOpen.value,
+    apply: (c) => { putNote(withChange(note.value, c)) },
+  })
+  const pools = useHintPoolStore()
+  /** 交给原话编辑器的提示来源(同反馈面板的,不列整行)。 */
+  const noteHints = computed<HintSource | null>(() => (current.value
+    ? { pool: pools.pool, pattern: current.value.pattern, mapped: pools.mappedOf(current.value.pattern), selfId: null, kind: 'feedback' } : null))
   // 存着的作答变了(存好了、撤回了、没存成退回去、别处改了)而这里没有没存的改动:草稿跟着它
   watch(saved, (now, was) => {
     if (was ? !isRevised(draft.value, was) : draft.value.choice === null && !draft.value.note) draft.value = now ? draftOf(now) : blank()
@@ -187,6 +219,7 @@ export const useQuestionsStore = defineStore('questions', () => {
     if (days.value.length === 1) draft.value.choice = markOf(days.value[0]) ?? null      // 只剩一天的不列逐天那几排,点过的写进答法
     // 一起答的几天没存成(如另一台机器先答了其中一天)又摆了回来:附的话还在
     if (lastAnswer.value && days.value.length && isCurrent(lastAnswer.value.question)) draft.value.note = lastAnswer.value.note
+    openNote(draft.value.note)
     landProblem.value = null
     const chart = landingOf(days.value[0] ?? q, outdatedOf(q))
     if (!chart) return
@@ -256,7 +289,7 @@ export const useQuestionsStore = defineStore('questions', () => {
     if (days.value.length) return saveDays(days.value.filter(x => answers.value.has(x.id)))
     let id: string | null = null
     if (isReplyChoice(d.choice)) {
-      id = ann.saveAnswer('reply', id => ({ ...replyOf(q, d, id) }), before)
+      id = ann.saveAnswer('reply', id => ({ ...replyOf(q, d, id) }), before, marked.value)
     } else if (q.type === 'buy') {
       const run = view.linkedRun
       const origin = run?.scan.app_ver ? { app_id: run.app, app_ver: run.scan.app_ver } : null
@@ -264,7 +297,7 @@ export const useQuestionsStore = defineStore('questions', () => {
       const had = old && ann.state ? findFeedback(ann.state, old.id)?.feedback ?? null : null
       if (!(was && had && sameAnswer(d, was)) && (!origin || !ranges.value)) return false
       id = ann.saveAnswer('feedback', id => feedbackValue(q.symbol, was && had
-        ? revisedFeedback(had, q, d, was, ranges.value, origin) : askedFeedback(q, d, ranges.value!, { id, ...origin! })), before)
+        ? revisedFeedback(had, q, d, was, ranges.value, origin) : askedFeedback(q, d, ranges.value!, { id, ...origin! })), before, marked.value)
     }
     if (!id) return false
     lastAnswer.value = { kind: isReplyChoice(d.choice) ? 'reply' : 'feedback', ids: [id], keys: [keyOf(q)], note: d.note, said: null, question: q, choice: d.choice!,
@@ -275,7 +308,7 @@ export const useQuestionsStore = defineStore('questions', () => {
   /** 存逐天题的这几天,一天一条、同一批;附的一句每条都带。没点到的几天照旧摆着。 */
   function saveDays(asked: DayQuestion[]): boolean {
     const say = answers.value
-    const ids = ann.saveReplies(asked.map(q => id => ({ ...replyOf(q, { ...draft.value, choice: say.get(q.id)! }, id) })))
+    const ids = ann.saveReplies(asked.map(q => id => ({ ...replyOf(q, { ...draft.value, choice: say.get(q.id)! }, id) })), marked.value)
     if (!ids) return false
     const q = asked.find(x => x.id === current.value?.id) ?? asked[0]      // 题号同行头上写的那个
     lastAnswer.value = { kind: 'reply', ids, keys: asked.map(keyOf), note: draft.value.note, said: countText(say.values()), question: q,
@@ -304,6 +337,6 @@ export const useQuestionsStore = defineStore('questions', () => {
     all, fileProblems, status, isCurrent, unfolded, shown, visible, folded, current, draft, landProblem, lastAnswer, ranges, problems,
     answered, answeredOpen, saved, revised, unsaved, written, dayElsewhere, loses, outdatedOf,
     withdrawn, withdrawnRows, withdrawnOpen, toggleWithdrawn, rows, days, markOf, answers,
-    refresh, select, openAnswered, toggleAnswered, choose, markDay, chooseOption, setScope, setNote, save, undo, ackLast,
+    refresh, select, openAnswered, toggleAnswered, choose, markDay, chooseOption, setScope, setNote, note, noteOps, noteOpens, noteHints, noteOpen, save, undo, ackLast,
   }
 })

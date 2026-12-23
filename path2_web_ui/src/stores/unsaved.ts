@@ -19,7 +19,7 @@ import { usePatternDefinitionStore } from './patternDefinition'
 import { useQuestionsStore } from './questions'
 import { useSampleNoteStore } from './sampleNote'
 
-export type Unsaved = OpenDraft | 'question' | 'input' | 'saving'
+export type Unsaved = OpenDraft | 'input' | 'saving'
 
 const inputs = new Set<() => boolean>()
 /** 组件里自己留着字的输入框:挂着的时候登记 typed(此刻有没有打了还没存的字),拆掉时撤下。 */
