@@ -56,7 +56,7 @@ annotation-round 的会话侧命令 check.py handback(交还前的检查)、ques
    那天的 collision 题(还摆着,或这一轮摆的)。挡掉它的是会话定的数值上限还是别的新条件,都成题(§4.7、SKILL.md
    「新条件挡掉他的正样本，成一道题」)。
 6. 没答的题牵涉的那一处这一轮不改:还摆着没答的题(逐天题除外,hold_exempt)牵涉的反馈,账本里引它的条件或读法在
-   这道题摆出之后改了的拦。只按账本认:没答的题牵涉的反馈的买点因为别的改动跟着变了,不拦,列进「要做的」。
+   这道题摆出之后改了的拦;改完才就后果摆的题不拦(拿掉的照账本 removed 记的时刻比,没记下时刻的当作在那之后)。只按账本认:没答的题牵涉的反馈的买点因为别的改动跟着变了,不拦,列进「要做的」。
 7. 每处挪出去的进了下一轮要做的事:下一轮开轮按毛病记录里 round 为「<pattern>/<round 名>」(move_out.bug_round)把这一轮
    挪出去的列回来(carried)。记着这一轮的 round 名、写法却不是这个的(只写 round 名、带 .json、带路径)拦:下一轮
    认不出它。别的 pattern 同名的一轮(<另一个 pattern>/<同一个 round 名>)不算。
@@ -277,7 +277,8 @@ def _bare(v: Optional[Mapping]) -> Optional[dict]:
 
 @dataclass(frozen=True)
 class Touch:
-    """这一轮改了一条反馈的一处:what 是条件的 where 或读法的键,at 是改后的时刻(删掉的为 None)。"""
+    """这一轮改了一条反馈的一处:what 是条件的 where 或读法的键,at 是改的时刻(拿掉的取账本 removed 里记的;没记下的
+    为 None:手改的、node 改名的、账本还不记它时拿掉的)。"""
     what: str
     at: Optional[str]
 
@@ -288,6 +289,7 @@ def touched(before: Optional[L.Ledger], after: L.Ledger) -> dict:
     out: dict = {}
     b = before.by_session if before is not None else {}
     a = after.by_session
+    gone = a.get("removed") or {}
     for key in ("conditions", "readings"):
         old, new = b.get(key) or {}, a.get(key) or {}
         for k in sorted(set(old) | set(new)):
@@ -296,7 +298,7 @@ def touched(before: Optional[L.Ledger], after: L.Ledger) -> dict:
                 continue
             fids = (_cited(o) | _cited(n)) if key == "conditions" else {k.split("/")[0]}
             for f in sorted(fids):
-                out.setdefault(f, []).append(Touch(k, (n or {}).get("at")))
+                out.setdefault(f, []).append(Touch(k, gone.get(k) if n is None else n.get("at")))
     return out
 
 

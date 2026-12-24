@@ -192,6 +192,35 @@ def test_changing_the_place_of_an_unanswered_question_is_stopped(env, qtype):
     assert not _has(_check(env, R).problems, "这一轮不改")
 
 
+@pytest.mark.parametrize("what", ["condition", "reading"])
+def test_a_question_about_what_a_removal_did_is_not_held(env, monkeypatch, what):
+    """照他的话先拿掉一条条件(或读法),再就后果出题问他 → 放;题摆着没答又拿掉一条 → 拦;账本没记下什么时候拿掉的
+    (手改的、旧账本)当作在那之后 → 拦。"""
+    _setup(env)
+    _save(env, _fb("f-pc-1", "AAA", DAY, note="涨幅过大"))
+    names = ("bo.wait", "bo.other") if what == "condition" else ("f-pc-1/1",)
+    for k in names:
+        _cond(where=k) if what == "condition" else L.set_reading(_mfile(), "f-pc-1", 1, "先站几天",
+                                                                 records={"f-pc-1": {"note": "涨幅过大"}})
+    R, _msg = _freeze(env, "2026-12-14-1")
+    remove = L.remove_condition if what == "condition" else L.remove_reading
+    now = dt.datetime.now(UTC)
+    monkeypatch.setattr(L, "_now", lambda: (now - dt.timedelta(minutes=20)).strftime("%Y-%m-%dT%H:%M:%SZ"))
+    remove(_mfile(), names[0])
+    q = _place(env, now=now, **_reading_q(type="escalation", symbol="AAA", date=DAY))
+    assert not _has(_check(env, R).problems, "这一轮不改")
+    kept = _mfile().read_text(encoding="utf-8")
+    if what == "condition":
+        monkeypatch.setattr(L, "_now", lambda: (now + dt.timedelta(minutes=5)).strftime("%Y-%m-%dT%H:%M:%SZ"))
+        remove(_mfile(), names[1])
+        held = [x for x in _check(env, R).problems if "这一轮不改" in x]
+        assert len(held) == 1 and q["id"] in held[0] and "bo.other" in held[0] and "bo.wait" not in held[0]
+    text = "\n".join(x for x in kept.split("\n") if "removed" not in x)
+    assert text != kept
+    _mfile().write_text(text, encoding="utf-8")
+    assert _has(_check(env, R).problems, q["id"], names[0], "这一轮不改")
+
+
 def _items_q(env, *rows, **extra) -> dict:
     """一道分了条的题(照现在的标注备齐)的字段。"""
     from path2_web.annotation import question_refs as QR

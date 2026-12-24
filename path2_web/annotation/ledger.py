@@ -35,6 +35,7 @@
         overruled:                              # skill 判过、被他在对话里亲口换掉的那几天(原样留着,by 是他那句的时刻)
           f-pc-92: {'2025-05-08': {value: upheld, at: …, by: '2026-11-17T10:02:00Z'}}
         tags: {f-pc-74: hindsight}              # 原因标签(还在买的反馈为什么还红着;取值 mapping.SESSION_TAGS)
+        removed: {plateau.big_wait: '2026-12-24T04:34:53Z'}   # 这一轮拿掉的条件(where)、读法(<记录编号>/<行号>)各是什么时候拿掉的
       user:                                     # 他在对话里说的,由 skill 记下
         places:                                 # 只管一处的值:每处每件事一个现在的值,带原话、记到秒
           days f-pc-92 2025-05-08: {value: cleared, quote: …, at: '2026-11-17T09:30:00Z'}
@@ -46,6 +47,8 @@
 - 时刻一律 UTC、到秒(`YYYY-MM-DDTHH:MM:SSZ`):他在对话里说这句话的时刻(会话开轮时补记以前说的,给的是他说的时刻,
   不是记账的时刻);从旧账本转来的值只到天(`YYYY-MM-DD`,比先后时当那天 0 点),找不到哪天的为空(比先后时当最早);
 - 他的原话必有;只有从旧账本转来、当时没存原话的值(时刻只到天或为空的)可以为空,迁移时补;
+- removed 只记拿掉的时刻、不记原来的值:交还前的检查要分得出「先拿掉、后就后果出题」和「题摆着没答就拿掉」
+  (backlog.touched)。同一处又记上时去掉;写新一轮的快照时整块清掉。node 改名不记进来(不留改名链);
 - 待办可另带两项,说明它管的是哪里(交还时「每条还在买的反馈都有去处」「点了先放着的题进了待办」照它们认,
   path2_web/annotation/backlog.py):question 是它从哪道题来(他在那道题上点了「先放着」),feedback 是它管哪几条
   反馈(编号的数组);另可带 single_task(cut):它是要单独一轮做的改切法(他在切法题里选了改切法),
@@ -210,7 +213,7 @@ CITE_USES = tuple(legacy.CITE_USES)                 # block / require
 WHEN_NEXT = "next"                                  # 待办:下一轮开头做
 TODO_KEYS = (("id", "what", "quote", "when", "at"), ("question", "feedback", "single_task"))   # 待办的键:必有的、可带的
 SINGLE_TASKS = ("cut",)     # 待办可带的 single_task:只有改切法(切法题他选了改切法;开头判断据此给只改切法的一轮)
-BY_SESSION_KEYS = ("conditions", "readings", "days", "overruled", "tags")
+BY_SESSION_KEYS = ("conditions", "readings", "days", "overruled", "tags", "removed")
 USER_KEYS = ("places", "todos")
 SESSION_KEYS = ("format", "snapshot", "by_session", "user")
 COND_KEYS = ("from", "reads", "segment", "lines", "sources", "cuts", "threshold", "why", "at")
@@ -551,6 +554,15 @@ def _by_session_problems(out: list, mine: Mapping) -> None:
                 or not all(v in mapping_mod.SESSION_TAGS for v in tags.values())):
             _p(out, f"session.by_session.tags must map feedback ids to one of {', '.join(mapping_mod.SESSION_TAGS)}",
                f"session.by_session.tags 要把反馈编号对到 {', '.join(mapping_mod.SESSION_TAGS)} 之一")
+    gone = mine.get("removed")
+    if gone is not None:
+        if (not isinstance(gone, dict)
+                or not all(isinstance(k, str) and (_WHERE.fullmatch(k) or _LINE.fullmatch(k)) for k in gone)):
+            _p(out, "session.by_session.removed must map where or <record>/<line> to a time",
+               "session.by_session.removed 要把 where 或 <记录编号>/<行号> 对到时刻")
+        else:
+            for k, at in gone.items():
+                _check_at(out, at, f"session.by_session.removed.{k}", f"session.by_session.removed.{k}")
 
 
 # check: verdict
@@ -1782,18 +1794,20 @@ def set_condition(path, where: str, *, from_ids: Optional[Sequence[str]] = None,
     c["at"] = _now()
     new = copy.deepcopy(cur)
     new.setdefault("by_session", {}).setdefault("conditions", {})[where] = c
+    (new["by_session"].get("removed") or {}).pop(where, None)
     return _commit(doc, new, f"条件 {where} {'改了' if old is not None else '记下了'}", mod)
 
 
 # check: verdict
 def remove_condition(path, where: str, *, mod=None) -> str:
-    """拿掉一条条件(app 里不再有它)。"""
+    """拿掉一条条件(app 里不再有它),记下什么时候拿掉的。"""
     doc = _open(path)
     cur = _current(doc)
     if where not in ((cur.get("by_session") or {}).get("conditions") or {}):
         raise LedgerError(f"账本里没有条件 {where}")
     new = copy.deepcopy(cur)
     new["by_session"]["conditions"].pop(where)
+    new["by_session"].setdefault("removed", {})[where] = _now()
     return _commit(doc, new, f"拿掉了条件 {where}", mod)
 
 
@@ -1867,18 +1881,20 @@ def set_reading(path, rid: str, line: int, text: str, *, records: Mapping, mod=N
         return f"{key} 已经是这条读法,没写"
     new = copy.deepcopy(cur)
     new.setdefault("by_session", {}).setdefault("readings", {})[key] = {"mark": mark, "text": text, "at": _now()}
+    (new["by_session"].get("removed") or {}).pop(key, None)
     return _commit(doc, new, f"{key} 的读法{'换了' if old else '记下了'}", mod)
 
 
 # check: verdict
 def remove_reading(path, rid_line: str, *, mod=None) -> str:
-    """拿掉一行的读法(rid_line 写成 <记录编号>/<行号>);账本里没有就拒写。"""
+    """拿掉一行的读法(rid_line 写成 <记录编号>/<行号>),记下什么时候拿掉的;账本里没有就拒写。"""
     doc = _open(path)
     cur = _current(doc)
     if rid_line not in ((cur.get("by_session") or {}).get("readings") or {}):
         raise LedgerError(f"账本里没有 {rid_line} 的读法")
     new = copy.deepcopy(cur)
     new["by_session"]["readings"].pop(rid_line)
+    new["by_session"].setdefault("removed", {})[rid_line] = _now()
     return _commit(doc, new, f"拿掉了 {rid_line} 的读法", mod)
 
 
@@ -1973,7 +1989,7 @@ def write_session(path, session: Mapping, *, replace_legacy: bool = False, mod=N
 # check: verdict
 def write_snapshot(path, snapshot: Mapping, *, mod=None) -> str:
     """写快照(定格用)。快照那一块两种格式形状一样:旧格式的账本只换 snapshot 那一块(ledger_legacy.write_snapshot,
-    其余逐字不动,不转格式);新格式、还没有会话段的照新格式整段写。snapshot = {seen, samples, at?}。"""
+    其余逐字不动,不转格式);新格式、还没有会话段的照新格式整段写,顺带清掉上一轮的 removed。snapshot = {seen, samples, at?}。"""
     snap = {k: snapshot[k] for k in ("seen", "samples", "at") if k in snapshot}
     if set(snapshot) - set(snap):
         raise LedgerError(f"快照只能有 seen、samples、at: {sorted(snapshot)}")
@@ -1986,7 +2002,10 @@ def write_snapshot(path, snapshot: Mapping, *, mod=None) -> str:
     cur = _current(doc)
     if _same(cur.get("snapshot"), snap):
         return "快照已经是这一份,没写"
-    return _commit(doc, {**cur, "snapshot": snap}, f"快照已写进 {path}(会话段里只换了快照)", mod)
+    new = {**cur, "snapshot": snap}
+    if new.get("by_session"):
+        new["by_session"] = {k: v for k, v in new["by_session"].items() if k != "removed"}
+    return _commit(doc, new, f"快照已写进 {path}(会话段里只换了快照)", mod)
 
 
 def before_path(round_path) -> Path:
@@ -1997,7 +2016,7 @@ def before_path(round_path) -> Path:
 
 def _outside_snapshot(data: bytes) -> object:
     """去掉快照之后剩下的部分(核对「除快照外没变」用):旧格式照 ledger_legacy 按行去掉快照那一块;新格式、没有会话段
-    的是 (会话段之前的文本, 去掉快照与 format 的会话段)。"""
+    的是 (会话段之前的文本, 去掉快照、format 与 removed(写快照时清掉)的会话段)。"""
     text = data.decode("utf-8")
     raw = yaml.safe_load(text)
     sess = raw.get("session") if isinstance(raw, dict) else None
@@ -2007,6 +2026,7 @@ def _outside_snapshot(data: bytes) -> object:
     s = [i for i, l in enumerate(lines) if re.match(r"^session\s*:", l)]
     prefix = ("\n".join(lines[:s[0]]) if s else text).rstrip("\n")
     rest = {k: v for k, v in _plain(sess or {}).items() if k not in ("snapshot", "format")}
+    rest["by_session"] = {k: v for k, v in (rest.get("by_session") or {}).items() if k != "removed"}
     return ("new", prefix, rest)
 
 

@@ -290,7 +290,30 @@ def test_condition_is_one_current_value_merged_by_field(mp):
     L.set_condition(mp, "bo.no_dump", why="只留理由", replace=True)
     assert set(_sess(mp)["by_session"]["conditions"]["bo.no_dump"]) == {"why", "at"}
     L.remove_condition(mp, "bo.no_dump")
-    assert "by_session" not in _sess(mp)
+    assert set(_sess(mp)["by_session"]) == {"removed"}
+
+
+def test_removal_leaves_only_the_moment_until_the_next_round(mp):
+    """拿掉条件、读法只留下什么时候拿掉的;同一处又记上时去掉;写新一轮的快照时清掉,别的不动。"""
+    rec = {"f-pc-9": {"note": "放量不够"}}
+    L.set_condition(mp, "bo.kept", why="x")
+    L.set_condition(mp, "bo.a", why="x")
+    L.set_reading(mp, "f-pc-9", 1, "看前五天", records=rec)
+    L.remove_condition(mp, "bo.a")
+    L.remove_reading(mp, "f-pc-9/1")
+    gone = L.load(mp).by_session["removed"]
+    assert set(gone) == {"bo.a", "f-pc-9/1"} and all(L._AT.fullmatch(at) for at in gone.values())
+    L.set_condition(mp, "bo.a", why="又加回来")
+    L.set_reading(mp, "f-pc-9", 1, "看前三天", records=rec)
+    assert not L.load(mp).by_session.get("removed")
+    L.remove_condition(mp, "bo.a")
+    before = mp.read_bytes()
+    L.write_snapshot(mp, {"seen": {"pc": 9}, "samples": []})
+    mine = L.load(mp).by_session
+    assert "removed" not in mine and set(mine["conditions"]) == {"bo.kept"} and set(mine["readings"]) == {"f-pc-9/1"}
+    assert L._outside_snapshot(before) == L._outside_snapshot(mp.read_bytes())
+    assert L.shape_problems({"format": 2, "by_session": {"removed": {"bo.a": "昨天"}}})
+    assert L.shape_problems({"format": 2, "by_session": {"removed": ["bo.a"]}})
 
 
 def test_rename_replaces_old_names_in_place(mp):
