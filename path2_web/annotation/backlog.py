@@ -83,7 +83,7 @@ annotation-round 的会话侧命令 check.py handback(交还前的检查)、ques
 挪出去的改不得(第 11 项),不必另放;第 1 项那道题不见了挪不出去(挪出去要那道题在)。其余照查。
 
 要做的(不拦,会话照着做或在交还时说):
-- 题举的图这一版变了(还摆着没答、不是逐天题,贴着的那天改之前买、现在不买,或反过来):换成看得出差别的图另摆一道、
+- 题举的图这一版变了(还摆着没答、不是逐天题,贴着的那天或引的某一条改之前买、现在不买,或反过来):换成看得出差别的图另摆一道、
   写 replaced(该不该买的题:同一次形状挪到别的那天买的,换成那天);处处看不出差别的,照旧那张图另摆一道并在题干
   注明「这一版这里已不买，你这句以后碰到时按哪种」,同样写 replaced。没标过的买点带不了题干(题面不讲 app 怎么认),
   没挪到别的那天的,题照留。
@@ -109,6 +109,7 @@ annotation/skill_days.py 的 count:这一版还在买、他没亲口改过的,�
      open_questions: [[题号, 一句标签]…](这时还摆着没答的), outdated?: [[题号, 一句标签, 改前改后]…](他把要他判的几条
      全改了、定格时结束掉的), todos: [待办编号…](这时在的),
      due: [待办编号…](到这一轮该做的,含过期的), overdue: [[待办编号, 过期几轮]…],
+     stale?: [[题号, 一句标签, 哪几处]…](题面写着要他判的几条还在买、这一版其实不买的:以前几轮改了 app、题面没跟着换),
      carried: [这一处的键…](上一轮挪出去的,这一轮回来要做;上一轮是只做一件事的一轮或提前结束的一轮时,连同它
                列回来的),
      counts: {open_questions, oldest_question_rounds, todos, oldest_todo_rounds, handback_chars, notes, moved_out,
@@ -969,15 +970,21 @@ def _days_in(fb: Mapping, buys: Optional[Mapping]) -> Optional[tuple]:
     return None if b is None else tuple(d for d in b.buy_days if fb["start"] <= d <= fb["end"])
 
 
+REWRITE = "。新题照样引他那几句原话,题面里写着旧版买不买的(关于哪件事、app 现状、选项)照这一版改写"
+_SAYS_BUYS = {"topic": re.compile(r"还在买"), "app": re.compile(r"\{asked\}[^。；，：,;:]*?(还在|都|又)买")}
+
+
 def _chart_changes(f: Facts, live: Sequence[Mapping]) -> list[str]:
     """要做的:题举的图这一版变了(不是问某一天的题)。"""
     out = []
     for q in live:
         if q["type"] in Q.DAY_TYPES or "symbol" not in q:
             continue
-        shown = q.get("items") or [{**q, "start": q["date"], "end": q["date"]}]      # 拿来比的也看:题面写着 app 买不买它
+        chart = {"symbol": q["symbol"], "start": q["date"], "end": q["date"]}
         diff = []
-        for x in shown:                       # 分了条的逐条比:那几天里还买不买
+        for x in [*(q.get("items") or ()), chart]:     # 分了条的逐条比那几天里还买不买(拿来比的也看:题面写着 app 买不买它)
+            if x is chart and diff:                    # 贴着的那天:引的一段里别的日子还在买时,只有它看得出变了
+                continue
             old, new = (_days_in(x, b) for b in (f.old_buys, f.new_buys))
             if old is not None and new is not None and bool(old) != bool(new):
                 diff.append((x, "改之前买、现在不买" if old else "改之前不买、现在买"))
@@ -990,7 +997,20 @@ def _chart_changes(f: Facts, live: Sequence[Mapping]) -> list[str]:
             continue
         other = "同一次形状挪到别的那天买的,换成那天" if q["type"] == "buy" else "换成看得出差别的图"
         out.append(head + f"{other}另摆一道并写 replaced;处处看不出差别的,照旧那张图另摆一道、题干注明「这一版这里已不买，"
-                   "你这句以后碰到时按哪种」,同样写 replaced")
+                   "你这句以后碰到时按哪种」,同样写 replaced" + (REWRITE if "items" in q else ""))
+    return out
+
+
+def _stale(f: Facts, live: Sequence[Mapping]) -> list[tuple]:
+    """开轮时:题面写着要他判的几条还在买(关于哪件事、app 现状)、照这一版(old_buys)其实不买的题
+    [(题, 不买的那几处)]。上一轮改了 app 却没换掉的题,这一轮前后的买点一样,_chart_changes 认不出。"""
+    out = []
+    for q in live:
+        if not any(p.search(q.get(k) or "") for k, p in _SAYS_BUYS.items()):
+            continue
+        gone = [x for x in q.get("items") or () if x["role"] == Q.ASKED and _days_in(x, f.old_buys) == ()]
+        if gone:
+            out.append((q, "、".join(QR.where(x) for x in gone)))
     return out
 
 
@@ -1061,6 +1081,7 @@ def opening(pattern: str, round_path, rnd: Mapping, *, cfg: Optional[dict] = Non
     rounds = f.rounds
     live = f.live
     gone = [q for q in f.reading.questions if f.answer(q["id"]) is None and q not in live]
+    stale = _stale(f, live)
     todos = f.todos
     prev = rounds[-2] if len(rounds) > 1 else None
     due, overdue = [], []
@@ -1087,6 +1108,7 @@ def opening(pattern: str, round_path, rnd: Mapping, *, cfg: Optional[dict] = Non
     return {**cur["backlog"], "open_questions": [[q["id"], _label(q)] for q in live],
             **({"outdated": [[q["id"], _label(q), "；".join(QR.describe(x) for x in f.look(q)["items"] if x["outdated"])]
                              for q in gone]} if gone else {}),
+            **({"stale": [[q["id"], _label(q), where] for q, where in stale]} if stale else {}),
             "todos": [x["id"] for x in todos], "due": due, "overdue": overdue,
             "carried": _carried(f, prev), "counts": counts}
 
@@ -1194,6 +1216,10 @@ def opening_lines(backlog: Mapping, todos: Sequence[Mapping]) -> list[str]:
                    "重摆一道:")
         out += [f"  - {qid}（{label}）{changed}" for qid, label, changed in backlog["outdated"]]
     only = backlog.get("single_task")
+    if backlog.get("stale") and not only:
+        out.append("题面写着还在买、这一版其实已经不买的题:出题时另摆一道,写 replaced(处处看不出差别的,照旧那张图,问话注明这一版"
+                   f"这里已不买){REWRITE}:")
+        out += [f"  - {qid}（{label}）{where}" for qid, label, where in backlog["stale"]]
     for tid in backlog.get("due") or ():
         t = by_id.get(tid, {})
         todo = "这一轮开头做掉,或变成答题那一块里的题" if not only else \

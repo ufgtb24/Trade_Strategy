@@ -114,8 +114,8 @@ D14,接口):
                 定格时由脚本写(backlog.close_outdated,round 是那一轮;在那之前页面只是不摆,他改回来题就回来);没分条的
                 由会话写、脚本核(backlog.outdate);
     replaced    换图:题举的图这一版变了,换成看得出差别的图(或照旧那张图、注明这一版这里已不买)另摆一道接替它,by
-                是接替它的题号(要先摆好、晚于它摆、同一题型;该不该买的题是同一只股票、同一个 about,别的题 topic
-                一字不差);他那句话的两种读法照旧要他定,题没有因此消失。
+                是接替它的题号(要先摆好、晚于它摆、同一题型;该不该买的题是同一只股票、同一个 about,别的题引着同样
+                几条标注的同样几句原话,或 topic 一字不差:topic、app 现状里写着旧版买不买的,照这一版改写);他那句话的两种读法照旧要他定,题没有因此消失。
   at 是写的时刻(UTC,到秒),machine 是写的机器,round 是哪一轮写的。
 - 格式与题文件同属页面、会话、重放共用的接口(D15),只做加法。
 
@@ -900,7 +900,7 @@ def _end_fits(e: Mapping, q: Mapping, live: Mapping) -> list[str]:
 
 def _same_matter(q: Mapping, by: Mapping) -> list[str]:
     """换图的接替题问的是不是同一件事:题型一样、晚于它摆;该不该买的题是同一只股票、问的同一个毛病(about),别的题
-    「关于哪件事」(topic)一字不差。没贴图的题(起草题、不带图的选择题)谈不上换图。防:随手拿一道别的题接替,等于会话
+    要他判的那几条、那几句原话都还在(_asks),认不出引了哪条的(没分条的旧题)「关于哪件事」(topic)一字不差。没贴图的题(起草题、不带图的选择题)谈不上换图。防:随手拿一道别的题接替,等于会话
     自己关题。"""
     if "symbol" not in q or "symbol" not in by:
         return [f"题 {q['id']} 或接替它的 {by['id']} 没贴图:换图只给贴着图的题"]
@@ -911,9 +911,17 @@ def _same_matter(q: Mapping, by: Mapping) -> list[str]:
     if q["type"] == "buy":
         if (by["symbol"], by.get("about")) != (q["symbol"], q.get("about")):
             return [f"该不该买的题换图只换日子:接替的题要是同一只股票({q['symbol']})、问同一个毛病"]
-    elif by.get("topic") != q.get("topic"):
-        return [f"接替它的题「关于哪件事」要一字不差(原来是「{q.get('topic')}」)"]
+    elif by.get("topic") != q.get("topic") and not (_asks(q) and _asks(q) <= _asks(by)):
+        return [f"接替它的题问的要是同一件事:要他判的那几条标注、那几句原话都引上,或「关于哪件事」一字不差(原来是「{q.get('topic')}」)"]
     return []
+
+
+def _asks(q: Mapping) -> set:
+    """一道分了条的题要他判的几条(两边都算,JUDGED):(哪边, 哪条标注或哪张图或出处, 原话)。别的题为空。"""
+    items = {(x["role"], x.get("ref") or (x["symbol"], x["start"], x["end"]), x.get("quote"))
+             for x in q.get("items") or () if x["role"] in JUDGED}
+    return items | {(x["role"], x.get("source"), x.get("quote") or x.get("text"))
+                    for x in q.get("words") or () if x["role"] in JUDGED}
 
 
 def _read_end(f: Path, where: str, pattern: str, ends: dict, out: Reading) -> None:
