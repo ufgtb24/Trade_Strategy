@@ -206,7 +206,7 @@ def test_the_desk_hears_about_all_of_them(main, tmp_path, live):
     _live(tmp_path, s_desk="busy", **live)
     board = F.look(tb.rounds_dir_of(main), lambda: main, "pc", {s.replace("_", "-"): [{"status": st}] for s, st in live.items()})
     out, new, loose = _run(main, DESK), [e["id"] for e in F.unoffered(board)], [e["id"] for e in board.loose]
-    assert len(new) == 3 and f"{HEAD}还没问过他修不修的有 3 处：" in out and "末尾加一行「标注那边又记了 3 件，聊完这件再看」" in out
+    assert len(new) == 3 and f"{HEAD}还没问过他修不修的有 3 处：" in out and "末尾加一行「标注那边又记了 3 件工具毛病，聊完这件我再拿给你看」" in out
     assert set(out.split("3 处：")[1].split("。")[0].split()) == set(new)
     assert loose and f"有 {len(loose)} 处没有人在改了。答完他就跑 `{F.OPEN} {' '.join(loose)}`" in out
     assert ("窗口有 2 处改好了，等你看图，有 1 处要你定。" in out) == bool(live)

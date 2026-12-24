@@ -119,7 +119,7 @@ def lines(main: Path, me: str) -> list:
                    f"{' '.join(e['id'] for e in broken)}`，照打印的做，不用跟他提")
     if new:
         out.append(f"（自动看到的，不是用户说的）还没问过他修不修的有 {len(new)} 处：{' '.join(e['id'] for e in new)}。他在聊别的：答完，末尾加一行"
-                   f"「标注那边又记了 {len(new)} 件，聊完这件再看」（说过的不重复）；没在聊别的：照说明查原因、摆给他")
+                   f"「标注那边又记了 {len(new)} 件工具毛病，聊完这件我再拿给你看」（说过的不重复）；没在聊别的：照说明查原因、摆给他")
     return out
 
 
