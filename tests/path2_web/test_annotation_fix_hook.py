@@ -206,7 +206,7 @@ def test_the_desk_hears_about_all_of_them(main, tmp_path, live):
     _live(tmp_path, s_desk="busy", **live)
     board = F.look(tb.rounds_dir_of(main), lambda: main, "pc", {s.replace("_", "-"): [{"status": st}] for s, st in live.items()})
     out, new, loose = _run(main, DESK), [e["id"] for e in F.unoffered(board)], [e["id"] for e in board.loose]
-    assert len(new) == 3 and f"{HEAD}还没问过他修不修的有 3 处：" in out and "末尾加一行「标注那边又记了 3 件工具毛病，聊完这件我再拿给你看」" in out
+    assert len(new) == 3 and f"{HEAD}还没问过他修不修的有 3 处：" in out and "末尾加一行「又转来 3 件工具毛病，聊完这件我再拿给你看」" in out
     assert set(out.split("3 处：")[1].split("。")[0].split()) == set(new)
     assert loose and f"有 {len(loose)} 处没有人在改了。答完他就跑 `{F.OPEN} {' '.join(loose)}`" in out
     assert ("「维修窗口」有 2 处改好了，等你看图，有 1 处要你定。" in out) == bool(live)
@@ -231,7 +231,7 @@ def test_what_the_desk_still_has_to_arrange_is_the_same_as_on_the_board(main, tm
     assert f"有 {len(loose)} 处没有人在改了。答完他就跑 `{F.OPEN} {' '.join(loose)}`" in _run(main) and "等你安排的" not in _run(main)
     if "s_desk" in live:
         out = _run(main, DESK)
-        assert f"他在标注对话里说了修、等你安排的有 {len(arranging)} 处：{' '.join(arranging)}。答完他就照说明「标注对话发来消息」" in out
+        assert f"他在别的对话里说了修、等你安排的有 {len(arranging)} 处：{' '.join(arranging)}。答完他就照说明「别的对话发来消息」" in out
         assert f"分好窗口直接交（`{F.OPEN} <编号> --arranged`）" in out
         assert f"没有人在改了。答完他就跑 `{F.OPEN} {' '.join(loose)}`" in out
 
@@ -257,6 +257,20 @@ def test_an_ordinary_talk_hears_only_its_own(main, tmp_path):
         f"{HEAD}这条回话的结尾带半句：（不急：「维修窗口」有 1 处改好了，等你看图。）\n"
         f"{HEAD}他说过的标注工具毛病有 1 处没有人在改了。答完他就跑 `{F.OPEN} {ids['断了']}`，照打印的做，不用跟他提")
     assert _run(main, FIX) == _run(main, "s-new") == ""
+
+
+def test_what_an_ordinary_talk_handed_over_is_the_desks(main, tmp_path):
+    """普通对话转给客服的(没说修的、说了修的):由客服递,那个对话里不再提;和 Board 的认法对上。"""
+    rounds = tb.rounds_dir_of(main)
+    ask, fix = _said(main, "没说修的"), _said(main, "说了修的")
+    tb.put(rounds, [ask], aside="2026-12-20T10:00:00.000Z")
+    tb.put_to_desk(rounds, [fix], "pc")
+    F.register(main, DESK, "测试", kind=tb.DESK)
+    _live(tmp_path, s_desk="idle", s_me="busy")
+    board = F.look(rounds, lambda: main, "pc", {"s-desk": [{"status": "idle"}], ME: [{"status": "busy"}]})
+    assert [e["id"] for e in F.unoffered(board)] == [ask] and [e["id"] for e in board.left if board.arranging(e)] == [fix] and board.loose == []
+    out = _run(main, DESK)
+    assert _run(main) == "" and f"等你安排的有 1 处：{fix}。" in out and f"还没问过他修不修的有 1 处：{ask}。" in out and "没有人在改" not in out
 
 
 @pytest.mark.parametrize("by", [tb.MARKING, None])

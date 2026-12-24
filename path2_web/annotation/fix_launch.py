@@ -1,5 +1,5 @@
 """把他说到的毛病交给维修窗口(deliver):他说了修的交过去、断了的接上,都走这里;大件拆成的票交给调度窗口(dispatch);标注对话记下一条时
-告诉客服(tell_desk),他在那里说了修的转给客服安排(ask_desk),弹出客服(pop_desk)。窗口活没活、什么算断了、还能不能再开一个、什么是大件,认法在 fix_window.py;命令行是
+告诉客服(tell_desk),他在那里说了修的转给客服安排(ask_desk),普通对话里聊出来的转给开着的客服(carried),弹出客服(pop_desk)。窗口活没活、什么算断了、还能不能再开一个、什么是大件,认法在 fix_window.py;命令行是
 .claude/skills/annotation-fix/scripts/window.py 的 open 与 dispatch。
 
 点名的几件归哪个维修窗口:
@@ -21,7 +21,7 @@
 (以后票归了档、或在另一台上看,都不会又算成没修)。
 
 客服由他打 /annotation-support 开,哪一步、在哪个对话里都行,不按走到哪一步替他弹(他 2026-12-24 定);一台机器至多一个。打在新对话里,那个对话
-就是客服;打在手上有别的活、当不了客服的对话里(tool_bug.py desk 认),用这套弹法另弹一个。每次都起新的,不接着开关掉的那个:它要用的都在清单里。
+就是客服(客服已经在别处开着的,把聊出来的毛病转过去,他不用重说,2026-12-24 定);打在手上有别的活、当不了客服的对话里(tool_bug.py desk 认),用这套弹法另弹一个。每次都起新的,不接着开关掉的那个:它要用的都在清单里。
 标注对话不等客服:客服没开着,记下的也在清单里,它开场时自己会看到,所以不为一条毛病去弹它。他在那里说了修的,客服开着就由客服分好窗口再交
 (他 2026-12-24 定);没开着、没查到、同一段客服开着两处(发不了消息)的,直接交给维修窗口,不等。
 
@@ -53,9 +53,11 @@ WAIT = 10.0                   # 弹窗之后等对话登记多少秒(正常不�
 STILL, PATIENCE = 2.0, 20.0   # 弹窗之前等他的手停下几秒、最多等几秒(待验证)
 TITLE = "标注工具"                             # 桌面提醒的标题;在哪个窗口写在正文里
 BIN_ENV = "ANNOTATION_FIX_BIN"                # 设了就只用这个目录里的 ghostty、notify-send:测试的总闸(tests/conftest.py)
+GO_ON = "你接着标，"                           # 没交成的那句里;普通对话里说修的去掉它,他不在标注
 MINE = "归这个窗口了"
 NEW = "new"                                   # 归一个还没弹出来的维修窗口
 HERE = "uv run python .claude/skills/annotation-fix/scripts/window.py here"
+NOTED, QUIET = "清单里已经有了", "它几分钟没动静，看板会叫他去说一声"      # 发给客服的没送到也不要紧的缘由:等它去问修不修的,等它安排的
 DESK_CMD = f'claude --name {F.DESK_NAME} "/{F.DESK_SKILL}"'       # 他自己开客服
 
 
@@ -112,7 +114,7 @@ def deliver(rounds: Path, main: Path, machine: str, ids: Iterable[str] = (), *, 
     except NoWay:
         raise
     except (OSError, RuntimeError, ValueError, subprocess.SubprocessError, tb.Refused) as e:
-        return Sent(manual=f"交的时候出错了（{e}）。你接着标，我过会儿再交一次。")
+        return Sent(manual=f"交的时候出错了（{e}）。{GO_ON}我过会儿再交一次。")
 
 
 def _trial(rounds: Path, main: Path) -> bool:
@@ -131,7 +133,7 @@ def _deliver(rounds: Path, main: Path, machine: str, ids: set[str], to: Optional
         if not dry_run:                                       # 他说了修,先记下来:这次没弹成的,之后算断了的,会接着交
             tb.put(rounds, said, aside=None)
         if b is None:
-            return Sent(manual="没查到维修窗口开没开着，怕多弹出一个。你接着标，我过会儿再交一次。")
+            return Sent(manual=f"没查到维修窗口开没开着，怕多弹出一个。{GO_ON}我过会儿再交一次。")
         for e in b.entries if not dry_run else ():
             if "tickets" in e and e["status"] == tb.RECORDED and b.done(e):
                 tb.update(rounds, e["id"], machine=machine, status=tb.FIXED)
@@ -227,7 +229,7 @@ def tell_desk(rounds: Path, main: Path, e: dict) -> list[str]:
             *desk_message(running, desk, main, f"清单里多了一条标注工具的毛病：{e['id']} {F.what(e)}。请先查原因、写进记录，再问他修不修。")]
 
 
-def desk_message(running: dict, desk: str, main: Path, text: str, anyway: str = "清单里已经有了") -> list[str]:
+def desk_message(running: dict, desk: str, main: Path, text: str, anyway: str = NOTED) -> list[str]:
     """叫会话把 text 发给开着的客服:发给谁、原样发什么(anyway 同 _send);它手上的说明旧了的,前面叫它先重读。同一段客服开着两处的不发(同 message)。"""
     if len(running[desk]) > 1:
         return []
@@ -237,7 +239,7 @@ def desk_message(running: dict, desk: str, main: Path, text: str, anyway: str = 
 
 
 def ask_desk(rounds: Path, main: Path, machine: str, ids: Iterable[str], *, dry_run: bool = False) -> Optional[Routed]:
-    """他在标注对话里说了修 ids 这几条:客服开着,就记成转给它安排的(tool_bugs 的 to_desk)。已经有人在做的、修好了的不转。一件也没转——客服没开着、没查到、
+    """他在标注对话、转给客服的普通对话里说了修 ids 这几条:客服开着,就记成转给它安排的(tool_bugs 的 to_desk)。已经有人在做的、修好了的不转。一件也没转——客服没开着、没查到、
     开着两处、只是试跑、中途出错——为 None,照旧直接交(deliver)。以前归过的不是这台的维修窗口的(普通对话、另一台的窗口),从此不算在那边手上:不然
     客服没安排就关了时没有人接,另一台的窗口也还当成自己的。"""
     if _trial(rounds, main):
@@ -255,11 +257,36 @@ def ask_desk(rounds: Path, main: Path, machine: str, ids: Iterable[str], *, dry_
                 tb.put(rounds, [e["id"] for e in es if "window" in e and not (e["window"]["machine"] == machine and F.owner(e) in b.windows)], window=None)
         if not es:
             return None
-        text = (f"他在标注对话里说了要修：{'；'.join(f'{e["id"]} {F.what(e)}' for e in es)}。请照说明「标注对话发来消息」做：查原因、写进记录，分好归哪个"
-                f"窗口就直接交，不再问他修不修：{F.OPEN} {' '.join(e['id'] for e in es)} --arranged")
-        return Routed(F.name_of(desk, running, F.DESK_NAME), es, b.desk_boxed, desk_message(running, desk, main, text + "。", "它几分钟没动静，看板会叫他去说一声"))
+        text = f"{_told_fix(es)}请照说明「别的对话发来消息」做。"
+        return Routed(F.name_of(desk, running, F.DESK_NAME), es, b.desk_boxed, desk_message(running, desk, main, text, QUIET))
     except (OSError, RuntimeError, ValueError, subprocess.SubprocessError, tb.Refused):
         return None
+
+
+def _told_fix(es: list[dict]) -> str:
+    """发给客服的:这几件他说了修,它该做什么。"""
+    return (f"他在别的对话里说了要修：{'；'.join(f'{e["id"]} {F.what(e)}' for e in es)}。查原因、写进记录，分好归哪个窗口就直接交，不再问他修不修："
+            f"{F.OPEN} {' '.join(e['id'] for e in es)} --arranged。")
+
+
+def carried(rounds: Path, main: Path, machine: str, e: dict, manual: Optional[str] = None) -> list[str]:
+    """普通对话里聊出来的转给开着的客服,记下 e 以后打印的:给他看的一段,叫会话把哪句话发给客服。这段对话里记的、还没着落的(没说修的、等客服安排的、客服
+    没开着就直接往外交的)都写在里面:几件的记完只贴、只发一次。没开着、没查到、只是试跑的不发,给他看的照实写。manual 是 e 直接交、没交成时要他做的。"""
+    running = {} if _trial(rounds, main) else F.agents()
+    desk = F.desk_of(main, running) if running else None
+    b = F.look(rounds, lambda: main, machine, running)
+    here = [x for x in b.left if x.get("session") == e.get("session") != F.owner(x)]
+    ask = [x for x in F.unoffered(b) if x in here]
+    fix = [x for x in here if "to_desk" in x and (b.arranging(x) or x in b.loose)]
+    twice = bool(desk) and len(running[desk]) > 1
+    given = [x for x in here if x not in fix and (x in b.loose or "aside" not in x and F.owner(x) in b.windows and not F.waits(x))] if twice or not desk else []
+    line = F.carried_line(b, ask, fix, given, F.name_of(desk, running, F.DESK_NAME) if desk else None, manual=(manual or "").replace(GO_ON, ""), twice=twice)
+    if not desk or not (ask or fix):
+        return [line]
+    text = (_told_fix(fix) if fix else "") + (
+        f"他在别的对话里聊到、没说要不要修的：{'；'.join(f'{x["id"]} {F.what(x)}' for x in ask)}。查原因、写进记录，再问他修不修。" if ask else "")
+    anyway = NOTED if not fix else QUIET if not ask else f"{NOTED}；他说了修的，{QUIET}"
+    return [line, *desk_message(running, desk, main, f"{text}请照说明「别的对话发来消息」做。", anyway)]
 
 
 def dispatch(rounds: Path, main: Path, machine: str, ids: list[str], folder: str) -> Sent:
@@ -374,7 +401,7 @@ def _open(b: F.Board, old: Optional[str], fresh: str, es: list[dict], main: Path
     finally:
         if manual:
             for e in es:
-                tb.put(rounds, [e["id"]], window=e.get("window"))
+                tb.put(rounds, [e["id"]], window=e.get("window"), to_desk=e.get("to_desk"))
     if manual:
         return Sent(manual=manual)
     return Sent([f"{'重开' if old else '弹出'}了「{name}」（在 {b.machine} 上）", *_stop_there(b, es, session, name)],

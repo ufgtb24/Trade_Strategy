@@ -26,7 +26,7 @@ from tests.path2_web.test_annotation_fix_window import (  # noqa: F401  home、r
 MARK, DESK, FIX, TALK = (f"{n}0000000-aaaa-bbbb-cccc-000000000000" for n in "1234")
 OTHER_PC = "50000000-aaaa-bbbb-cccc-000000000000"               # 另一台机器上的一段对话
 PIDS = {MARK: 40, DESK: 41, FIX: 42, TALK: 43}                    # _alive 从 40 起按次序给
-OPTIONS = ("1. **现在修**：交给维修窗口去改，你接着标。改好了请你看图，你回「好」后，马上换上\n2. **先攒着**：等你说「一起修」才修（不回就是攒着）\n3. **撤销**：不记了\n")
+OPTIONS = ("1. **现在修（一般选这个）**：交给维修窗口去改，你接着标。改好了请你看图，你回「好」后，马上换上\n2. **先攒着**：同一处还有话没说完，或还没想清楚要改成什么样时选它；等你说「一起修」才修（不回就是攒着）\n3. **撤销**：不记了\n")
 SOCK = re.compile(r"cc-socks/(\d+)\.sock")
 
 
@@ -106,7 +106,7 @@ def test_what_the_desk_records(bug, repo, four, monkeypatch, capsys):
     assert "原样贴在回话末尾（" in out and f"📝 **记下了，还没修**：拨不到 1-31\n{OPTIONS}他选 1、说修：{F.OPEN} {e['id']}\n" in out
     assert not SOCK.search(out)
     second, out = _say(bug, capsys, "没有 undo")
-    assert "**现在修，攒着的 1 件也一起**（「拨不到 1-31」）" in out and f"{F.OPEN} {e['id']} {second['id']}（" in out
+    assert "**现在修（一般选这个），攒着的 1 件也一起**（「拨不到 1-31」）" in out and f"{F.OPEN} {e['id']} {second['id']}（" in out
 
 
 def test_he_says_fix_at_the_desk(bug, repo, four, monkeypatch, capsys):
@@ -181,8 +181,8 @@ def test_he_says_fix_in_the_marking_talk(bug, cli, repo, four, monkeypatch, caps
         e, out = _say(bug, capsys, "拨不到 1-31", "--fix")
         assert "\n📝 **记下了，已经转给「我的客服」**：拨不到 1-31。它查出原因就安排去修，不用再说一遍「修」。你接着标。记错了说一声。\n" in out
     assert SOCK.findall(out) == [str(PIDS[DESK])] and (
-        f"：\n他在标注对话里说了要修：{e['id']} 拨不到 1-31。请照说明「标注对话发来消息」做：查原因、写进记录，分好归哪个窗口就直接交，不再问他修不修："
-        f"{F.OPEN} {e['id']} --arranged。不用回这条消息。\n") in out and "它几分钟没动静，看板会叫他去说一声" in out
+        f"：\n他在别的对话里说了要修：{e['id']} 拨不到 1-31。查原因、写进记录，分好归哪个窗口就直接交，不再问他修不修：{F.OPEN} {e['id']} --arranged。"
+        "请照说明「别的对话发来消息」做。不用回这条消息。\n") in out and "它几分钟没动静，看板会叫他去说一声" in out
     e = _now(repo, e)
     assert e["by"] == "marking" and e["to_desk"]["machine"] == "pc" and e["offered"] and not {"window", "aside", "raised"} & e.keys()
     b = _board(repo)
@@ -198,7 +198,7 @@ def test_he_says_fix_in_the_marking_talk(bug, cli, repo, four, monkeypatch, caps
     _run(cli, capsys, "open", other["id"])
     assert "window" not in _now(repo, e) and _arranging(repo) == ["拨不到 1-31"]
     out = _run(bug, capsys, "desk")
-    assert f"他在标注对话里说了修、等你安排的 1 条：照说明「标注对话发来消息」查完、分好就交，不问他：{F.OPEN} {e['id']} --arranged\n" in out
+    assert f"他在别的对话里说了修、等你安排的 1 条：照说明「别的对话发来消息」查完、分好就交，不问他：{F.OPEN} {e['id']} --arranged\n" in out
     assert "还没问过他修不修的" not in out and "没人在修的" not in out and _run(bug, capsys, "offer") == "没有还没问过他的\n"
     out = _run(cli, capsys, "open", e["id"], "--arranged")
     assert "是他刚应了的，跟他说一句：交给「修着的」了，改好了弹桌面提醒，请你去那边看图，你回「好」后，马上换上\n" in out
@@ -237,7 +237,7 @@ def test_a_desk_that_closed_before_arranging_drops_nothing(bug, cli, repo, four,
         assert _now(repo, e)["window"]["session"] == FIX and "to_desk" not in _now(repo, e)
     else:
         monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", TALK)
-        assert f"等你安排的 1 条：照说明「标注对话发来消息」查完、分好就交，不问他：{F.OPEN} {e['id']} --arranged\n" in _run(bug, capsys, "desk")
+        assert f"等你安排的 1 条：照说明「别的对话发来消息」查完、分好就交，不问他：{F.OPEN} {e['id']} --arranged\n" in _run(bug, capsys, "desk")
         assert _arranging(repo) == ["拨不到 1-31"]
 
 
@@ -253,7 +253,7 @@ def test_he_says_fix_all_together_in_the_marking_talk(bug, cli, repo, four, home
     out = _run(cli, capsys, "open", *ids)
     assert out.startswith("跟他说一句：2 件一起，转给「我的客服」了，它查出原因就安排去修，不用再说一遍「修」（「我的客服」正弹着一个框等你，点完它才看得到这件）。你接着标\n"
                           "其余的不用交：已经修好，或者已经在改了\n用 SendMessage")
-    assert f"说了要修：{a['id']} 一；{b['id']} 二。请照说明" in out and f"{F.OPEN} {a['id']} {b['id']} --arranged。不用回" in out
+    assert f"说了要修：{a['id']} 一；{b['id']} 二。查原因" in out and f"{F.OPEN} {a['id']} {b['id']} --arranged。请照说明" in out
     assert "to_desk" not in _now(repo, c) and _now(repo, b)["offered"] == b["offered"]
     assert F.place(_board(repo), _now(repo, a)) == F.Place("dialog", "「我的客服」弹着一个框，你点完它才安排这件", tb.DESK)
 
@@ -284,6 +284,7 @@ def test_he_put_it_down_then_says_fix_in_the_marking_talk(bug, cli, repo, four, 
     tb.put_aside(tb.rounds_dir_of(repo), e["id"])
     monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", MARK)
     assert "转给「我的客服」了" in _run(cli, capsys, "open", e["id"]) and _arranging(repo) == ["放下过的"]
+    assert _owner_of(repo, e) == (FIX if held_by == FIX else None)                   # 这台的维修窗口查过的还在那段对话里,交的时候回它那里
     monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", held_by)
     assert "放下过的" not in _run(cli, capsys, "here") and "to_desk" in _now(repo, e)
     monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", DESK)
@@ -437,7 +438,7 @@ def test_what_was_noted_while_the_desk_was_closed_is_all_put_to_him(bug, cli, re
     assert "攒着的，他说修" not in out
     out = _run(bug, capsys, "offer")
     assert ("📝 **记下了 2 件，还没修**：\n- **A** 拨不到 1-31\n- **B** 存过了 save 还能点\n\n"
-            "1. **现在修**：都交给维修窗口去改，你接着标；只修其中几件，回「修 A」这样。改好了请你看图，你回「好」后，马上换上\n2. **先攒着**：等你说「一起修」才修（不回就是攒着）\n"
+            "1. **现在修（一般选这个）**：都交给维修窗口去改，你接着标；只修其中几件，回「修 A」这样。改好了请你看图，你回「好」后，马上换上\n2. **先攒着**：同一处还有话没说完，或还没想清楚要改成什么样时选它；等你说「一起修」才修（不回就是攒着）\n"
             "3. **撤销**：不记了；只撤其中几件，回「撤 A」这样\n") in out
     assert f"他选 1、说修：{F.OPEN} {a['id']} {b['id']}（他只要其中几件的，只写那几件）\n" in out and f"；B 是 {b['id']}\n" in out
     assert _run(bug, capsys, "offer") == "没有还没问过他的\n" and "还没问过他修不修的" not in _run(bug, capsys, "list", "--open")
@@ -461,7 +462,7 @@ def test_which_ones_have_not_been_put_to_him(bug, cli, repo, four, monkeypatch, 
     assert {e["id"] for e in F.unoffered(_board(repo))} == new
     monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", DESK)
     out = _run(bug, capsys, "offer")
-    assert "**现在修，攒着的 1 件也一起**（「早先攒着、问过的」）：都交给维修窗口去改" in out and out.count("\n- **") == 3
+    assert "**现在修（一般选这个），攒着的 1 件也一起**（「早先攒着、问过的」）：都交给维修窗口去改" in out and out.count("\n- **") == 3
     assert set(re.search(r" open (.*)（", out)[1].split()) == new | {old["id"]}
     assert {e["id"] for e in F.piled(_board(repo))} == new | {old["id"]}
     monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", FIX)
@@ -490,10 +491,21 @@ def test_he_is_told_whether_the_fix_can_go_in_right_away(bug, repo, four, monkey
     def told(context) -> str:
         e, out = _say(bug, capsys, "拨不到 1-31", "--context", context)
         tb.update(tb.rounds_dir_of(repo), e["id"], machine="pc", status=tb.UNFOUNDED, note="只看打印")
-        return re.search(r"1\. \*\*现在修\*\*：交给维修窗口去改，你接着标。(.*)\n", out)[1]
+        return re.search(r"1\. \*\*现在修（一般选这个）\*\*：交给维修窗口去改，你接着标。(.*)\n", out)[1]
     assert {told(c) for c, _ in cases} == {now}
     _open_round(repo)
     assert [told(c) for c, _ in cases] == [want for _, want in cases]
+
+
+def test_the_options_say_when_to_pick_which(repo):
+    """「现在修」一般选、「先攒着」什么时候选,写在选项里:一件、带着攒着的、几件一起问都有。开轮前翻对话找漏记的,不把这几行当成漏记。"""
+    a, b, old = (_said(repo, what) for what in ("拨不到 1-31", "没有 undo", "题面太长"))
+    for es, pile, first in (([a], [], "1. **现在修（一般选这个）**：交给维修窗口去改，你接着标\n"),
+                            ([a], [old], "1. **现在修（一般选这个），攒着的 1 件也一起**（「题面太长」）：交给维修窗口去改，你接着标；只修这件，回「只修这件」\n"),
+                            ([a, b], [], "1. **现在修（一般选这个）**：都交给维修窗口去改，你接着标；只修其中几件，回「修 A」这样\n")):
+        text = F.choice_lines(es, pile)
+        assert f"\n{first}2. **先攒着**：同一处还有话没说完，或还没想清楚要改成什么样时选它；等你说「一起修」才修（不回就是攒着）\n3. **撤销**：不记了" in text
+        assert not [ln for ln in text.splitlines() if F._ABOUT_TOOL.search(ln) and not F._RECORDED.search(ln)]
 
 
 def test_each_says_its_own_when_they_differ(bug, cli, repo, four, monkeypatch, capsys):
@@ -526,14 +538,14 @@ def test_only_one_desk_at_a_time(bug, repo, home, monkeypatch, capsys):
         f"登记了：这个对话是客服。\n没修的 0 条\n维修窗口一个也没开：要修就跑 {F.OPEN} <编号>…，它自己弹一个。「做大件」窗口没开\n"] * 2
     monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", second)
     _alive(home, (DESK, "idle", "我的客服"), (second, "busy"))
-    assert _run(bug, capsys, "desk", code=1).startswith("没登记：客服已经开着一个（「我的客服」窗口）。告诉他：请到那边说")
+    assert _run(bug, capsys, "desk").startswith("没登记：客服已经开着一个（「我的客服」窗口），这个对话不当客服。")
     assert F.kind_of(second, repo) == "other"
     _alive(home, (second, "busy"))
     _run(bug, capsys, "desk")
     assert F.kind_of(second, repo) == F.kind_of(DESK, repo) == "desk"
     _alive(home, (DESK, "busy"), (second, "idle"))                       # 旧的又接着开了:认后登记的那个
     monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", DESK)
-    assert "客服已经开着一个（「客服」窗口）" in _run(bug, capsys, "desk", code=1)
+    assert "客服已经开着一个（「客服」窗口）" in _run(bug, capsys, "desk")
     (home / "agents.json").write_text("出错了", encoding="utf-8")
     assert "查不到现在开着哪些对话" in _run(bug, capsys, "desk", code=1)
 
@@ -581,6 +593,211 @@ mod = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(mod)
 sys.exit(mod.main(["desk"]))
 """
+
+
+# ---------------------------------------------------------------- 普通对话里聊出来的,转给开着的客服
+
+def test_what_an_ordinary_talk_found_goes_to_the_open_desk(bug, cli, repo, four, monkeypatch, capsys):
+    """客服已经开着,他在一个没有别的活的普通对话里打命令:不当客服,叫会话把聊出来的转过去,清单里早有的列出来、不另记。没说修的由客服去问,说了修的由客服
+    安排,都不归这个对话;几件的攒成一段、一条消息。客服先读得到这段对话。"""
+    old = _said(repo, "早记过的", aside=True, offered=True)
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", TALK)
+    out = _run(bug, capsys, "desk")
+    assert out.startswith("没登记：客服已经开着一个（「我的客服」窗口），这个对话不当客服。annotation-support 的说明别的都不照做，只把这段对话里聊出来的工具毛病转给它，他不用过去重说：\n")
+    assert f"\n- 记一条：{F.CARRY}（" in out and f"\n- 清单里早有的不另记，" in out and f"\n  - {old['id']} | said |" in out and "登记了" not in out
+    assert "\n没有要转的，什么都不记，只告诉他：客服在「我的客服」窗口，工具的事到那边说，这个对话可以关掉\n" in out
+    assert F.kind_of(TALK, repo) == "other"
+    a, out = _say(bug, capsys, "拨不到 1-31", "--to-desk", "--context", "他在看行首")
+    assert a["by"] == "other" and a["session"] == TALK and a["aside"] and not {"window", "offered", "to_desk"} & a.keys()
+    assert ("\n📝 **转给「我的客服」了**：\n- 「拨不到 1-31」：它查出原因，在那边问你修不修\n"
+            "它会先读这段对话（关掉了也读得到），不用重说。接下来在「我的客服」窗口说，这个对话可以关掉。\n用 SendMessage") in out
+    assert "（没送到也不要紧，清单里已经有了）" in out and SOCK.findall(out) == [str(PIDS[DESK])] and f"\n他随后说修：{F.OPEN} {a['id']} --to-desk\n" in out and "归这个对话" not in out and "你接着标" not in out
+    assert F.place(_board(repo), a).kind == "unasked" and a in F.unoffered(_board(repo))
+    b, out = _say(bug, capsys, "没有 undo", "--to-desk", "--fix")
+    b = _now(repo, b)
+    assert b["by"] == "other" and b["to_desk"] and not {"window", "aside"} & b.keys() and _arranging(repo) == ["没有 undo"]
+    assert "\n还有别的要转的，先接着记，这一段先不贴、不发；" in out
+    assert "**：\n- 「没有 undo」：你说了修，它查出原因就安排去修，不再问你\n- 「拨不到 1-31」：它查出原因，在那边问你修不修\n它会先读" in out
+    assert (f"：\n他在别的对话里说了要修：{b['id']} 没有 undo。查原因、写进记录，分好归哪个窗口就直接交，不再问他修不修：{F.OPEN} {b['id']} --arranged。"
+            f"他在别的对话里聊到、没说要不要修的：{a['id']} 拨不到 1-31。查原因、写进记录，再问他修不修。请照说明「别的对话发来消息」做。不用回这条消息。\n") in out and "（没送到也不要紧，清单里已经有了；他说了修的，它几分钟没动静，看板会叫他去说一声）" in out
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", FIX)
+    _run(cli, capsys, "here")
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", DESK)
+    assert f"{TALK}.jsonl" in _run(bug, capsys, "show", a["id"])
+    assert f"他在别的对话里说了修、等你安排的 1 条：照说明「别的对话发来消息」查完、分好就交，不问他：{F.OPEN} {b['id']} --arranged\n" in _run(bug, capsys, "list", "--open")
+    out = _run(bug, capsys, "offer")
+    assert "拨不到 1-31\n1. **现在修" in out and "没有 undo" not in out
+    _run(cli, capsys, "open", a["id"], b["id"], "--arranged")                       # 没说修的那件混了进去,不会跟着交
+    assert _owner_of(repo, b) == FIX and "window" not in _now(repo, a)
+
+
+def test_only_what_this_talk_found_is_in_what_it_sends(bug, repo, four, home, monkeypatch, capsys):
+    """标注对话转给客服的两种(没说修、说了修)不混进普通对话要贴、要发的那一段。客服正弹着框的,告诉他点完才看得到。"""
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", MARK)
+    _say(bug, capsys, "标注那边没说修的"), _say(bug, capsys, "标注那边说了修的", "--fix")
+    _alive(home, (MARK, "busy"), (DESK, "waiting", "我的客服"), (FIX, "busy", "修着的"), (TALK, "busy"))
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", TALK)
+    for more in ([], ["--fix"]):
+        _, out = _say(bug, capsys, "这里聊到的", "--to-desk", *more)
+        assert "这里聊到的" in out and "标注那边" not in out
+        assert "，这个对话可以关掉。那边正弹着一个框等你，点完它才看得到。\n" in out
+
+
+def test_the_names_he_is_shown_are_quoted_once(bug, repo, four, monkeypatch, capsys):
+    """贴给他的那段里,每件的名字用「」括起来,和后面的说明分得开;名字、原话里自己带「」的换成『』,不叠成两层。"""
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", TALK)
+    _say(bug, capsys, "点「存」没反应。", "--to-desk")
+    out = _run(bug, capsys, "said", "--to-desk", "--round", "r", "--step", "s", "--quote", "那个「撤销」呢")          # 没写哪件事的写原话
+    assert "\n- 「点『存』没反应」：它查出原因" in out and "\n- 「那个『撤销』呢」：它查出原因" in out
+
+
+def test_an_old_desk_hands_over_to_the_open_one(bug, repo, four, home, monkeypatch, capsys):
+    """他接着开了一个以前的客服,新的那个还开着:旧的不再当客服,聊出来的转给新的,不在自己这里摆三个选项。"""
+    old = "60000000-aaaa-bbbb-cccc-000000000000"
+    _transcript(home, old)
+    F.register(repo, old, "测试", kind=tb.DESK)
+    F.register(repo, DESK, "测试", kind=tb.DESK)                                    # 后登记的才算开着的那个
+    _alive(home, (old, "busy"), (DESK, "idle", "我的客服"))
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", old)
+    assert _run(bug, capsys, "desk").startswith("没登记：客服已经开着一个（「我的客服」窗口），这个对话不当客服。")
+    e, out = _say(bug, capsys, "拨不到 1-31", "--to-desk")
+    assert "**转给「我的客服」了**" in out and "1. **现在修" not in out and "offered" not in e and e in F.unoffered(_board(repo))
+
+
+def test_what_the_desk_leaves_lying_after_a_talk_handed_it_over(bug, repo, four, home, monkeypatch, capsys):
+    """转过去好一会儿、客服闲着没动静:他说了修的归「等你」、请他去说一声,没说修的仍是还没问过他;客服关了,说了修的写没人在修,没说修的不变。"""
+    rounds, at = tb.rounds_dir_of(repo), tb._iso(dt.datetime.now(dt.timezone.utc) - dt.timedelta(minutes=10))
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", TALK)
+    ask, fix = _say(bug, capsys, "没说修的", "--to-desk")[0], _say(bug, capsys, "说了修的", "--to-desk", "--fix")[0]
+    tb.put(rounds, [ask["id"]], aside=at)
+    tb.put(rounds, [fix["id"]], to_desk={"machine": "pc", "at": at})
+
+    def kinds() -> list:
+        return [F.place(_board(repo), _now(repo, e)).kind for e in (ask, fix)]
+    _alive(home, (TALK, "idle"), (DESK, "idle", "我的客服"), (FIX, "idle", "修着的"))
+    assert kinds() == ["unasked", "stalled"] and F.place(_board(repo), _now(repo, fix)).why.startswith("转给「我的客服」后没动静")
+    _alive(home, (TALK, "idle"), (FIX, "idle", "修着的"))
+    assert kinds() == ["unasked", "stalled"] and [e["id"] for e in _board(repo).free()] == [fix["id"]]
+
+
+def test_he_says_fix_later_in_that_talk(bug, cli, repo, four, monkeypatch, capsys):
+    """转过去以后他在这个对话里又说修、说不要了:照样经客服;不带 --to-desk 记的照旧归这个对话当场改。"""
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", TALK)
+    e, _ = _say(bug, capsys, "拨不到 1-31", "--to-desk")
+    out = _run(cli, capsys, "open", e["id"], "--to-desk")
+    assert out.startswith("跟他说一句：转给「我的客服」了，它查出原因就安排去修，不用再说一遍「修」\n用 SendMessage") and _arranging(repo) == ["拨不到 1-31"]
+    assert SOCK.findall(_run(bug, capsys, "update", e["id"], "--status", "unfounded", "--note", "看错了")) == [str(PIDS[DESK])]
+    mine, out = _say(bug, capsys, "没有 undo")
+    assert mine["window"]["session"] == TALK and "归这个对话了，在这里改。" in out
+    assert _run(bug, capsys, "desk", code=1) == f"没登记：客服已经开着一个（「我的客服」窗口）。告诉他：请到那边说\n{AS_BEFORE}"
+    _run(bug, capsys, "update", mine["id"], "--aside")                              # 归过这个对话的放下了,又转给客服:不再算在这个对话手上
+    _run(cli, capsys, "open", mine["id"], "--to-desk")
+    assert "to_desk" in _now(repo, mine) and "window" not in _now(repo, mine) and _arranging(repo) == ["没有 undo"]
+
+
+@pytest.mark.parametrize("why, told", [
+    ("关了", "📝 **记下了**：\n- 「第一件」：还没修，等「客服」查出原因、问你修不修\n- 「拨不到 1-31」：还没修，等「客服」查出原因、问你修不修\n"
+             "「客服」这会儿没开着，有空时打 `/annotation-support`，接着跟它说，不用重说。\n"),
+    ("没查到", "问你修不修\n没查到「客服」开没开着，有空时打 `/annotation-support`，接着跟它说，不用重说。\n"),
+    ("开着两处", "，这个对话可以关掉。它开着两处，发不了消息，你去那边说句话它才看得到。\n")])
+def test_what_could_not_be_sent_is_not_lost(bug, repo, four, home, monkeypatch, capsys, why, told):
+    """要转的时候客服关了、没查到、发不了消息:记下的还在,几件都写进最后那段、照实说;客服下次一开就列出来问他。"""
+    rows = json.loads((home / "agents.json").read_text(encoding="utf-8"))
+    rows = [r for r in rows if r["sessionId"] != DESK] if why == "关了" else [*rows, {**rows[1], "pid": 60}]
+    (home / "agents.json").write_text("坏的" if why == "没查到" else json.dumps(rows), encoding="utf-8")
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", TALK)
+    first, _ = _say(bug, capsys, "第一件", "--to-desk")
+    e, out = _say(bug, capsys, "拨不到 1-31", "--to-desk")
+    assert told in out and "- 「第一件」：" in out and not SOCK.search(out) and "window" not in e
+    _alive(home, (DESK, "busy", "我的客服"))
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", DESK)
+    assert f"还没问过他修不修的 2 条（{first['id']} {e['id']}）" in _run(bug, capsys, "desk")
+
+
+def test_carried_with_fix_but_no_desk_goes_straight_to_repair(bug, repo, four, home, monkeypatch, capsys):
+    """要转的时候客服关了、他又说了修:直接交给维修窗口,不等客服;发给维修窗口的那句当场就发。给他看的写在一段里:交出去的、前面没说修的都在,不提标注。
+    都交出去了,这个对话就可以关掉。"""
+    _alive(home, (TALK, "busy"), (FIX, "busy", "修着的"))
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", TALK)
+    e, out = _say(bug, capsys, "没有 undo", "--to-desk", "--fix")
+    gone = "- 「没有 undo」：你说了修，已经交给「修着的」，改好了弹桌面提醒，请你去那边看图，你回「好」才换上\n"
+    assert f"📝 **记下了**：\n{gone}这个对话可以关掉。\n下面的现在就照做，不等都记完：\n用 SendMessage" in out and "你接着标" not in out
+    assert e["window"]["session"] == FIX and not {"to_desk", "aside"} & e.keys()
+    _say(bug, capsys, "没说修的", "--to-desk")
+    out = _say(bug, capsys, "也说了修", "--to-desk", "--fix")[1]
+    assert gone in out and "- 「也说了修」：你说了修，已经交给" in out and "- 「没说修的」：还没修，等「客服」" in out and "「客服」这会儿没开着，" in out
+    (home / "agents.json").write_text("坏的", encoding="utf-8")                                      # 没查到:没交成的照实说
+    out = _say(bug, capsys, "交不出去的", "--to-desk", "--fix")[1]
+    assert "- 「交不出去的」：你说了修，还没交成\n" in out and "\n没查到维修窗口开没开着，怕多弹出一个。我过会儿再交一次。没查到「客服」开没开着，" in out
+
+
+def test_a_window_that_did_not_come_up_can_be_tried_again(bug, cli, repo, four, home, monkeypatch, capsys):
+    """客服安排的那件,弹维修窗口时没弹成:仍是等它安排的,再跑同一条就交得出去,不说成他改了主意。"""
+    monkeypatch.setattr(L, "STILL", 0.0)
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", MARK)
+    e, _ = _say(bug, capsys, "拨不到 1-31", "--fix")
+    _alive(home, (MARK, "busy"), (DESK, "busy", "我的客服"))
+    was = (home / ".bashrc").read_text(encoding="utf-8")
+    (home / ".bashrc").write_text("export https_proxy=http://127.0.0.1:1\n", encoding="utf-8")
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", DESK)
+    assert "代理没开" in _run(cli, capsys, "open", e["id"], "--arranged", code=1) and _arranging(repo) == ["拨不到 1-31"]
+    (home / ".bashrc").write_text(was, encoding="utf-8")
+    assert "弹出了「维修窗口」" in _run(cli, capsys, "open", e["id"], "--arranged")
+    assert _owner_of(repo, e) and "to_desk" not in _now(repo, e)
+
+
+def test_what_is_already_on_the_list_is_not_noted_again(bug, cli, repo, four, monkeypatch, capsys):
+    """清单里早有的、刚修好的都列给会话,不另记;他在这个对话里放下过的也在里面,不因为它就叫他去那边重说。说了修的给命令,跑了就转给客服。"""
+    fixed = _said(repo, "昨天修好的")
+    tb.update(tb.rounds_dir_of(repo), fixed["id"], machine="pc", status=tb.FIXED)
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", TALK)
+    assert f"\n- 刚修好的也不另记。{F.RECENT_DAYS} 天内修好的 1 条（他还看到旧样子，就请他刷新页面；" in _run(bug, capsys, "desk")
+    put_down, _ = _say(bug, capsys, "放下过的")
+    assert _run(bug, capsys, "desk", code=1).endswith(AS_BEFORE)                      # 手上在改:照旧请他去那边说
+    _run(bug, capsys, "update", put_down["id"], "--aside")
+    out = _run(bug, capsys, "desk")
+    assert f"他在这里说了「修」「改掉」的，跑 {F.OPEN} <编号> --to-desk：\n  - {put_down['id']} | " in out and f"\n  - {fixed['id']} | 昨天修好的\n" in out
+    _run(cli, capsys, "open", put_down["id"], "--to-desk")
+    assert _arranging(repo) == ["放下过的"] and "window" not in _now(repo, put_down)
+
+
+def test_an_ordinary_talk_is_not_told_to_keep_marking(bug, cli, repo, four, home, monkeypatch, capsys):
+    """普通对话里没交成的那句不说「你接着标」,标注对话、客服里照旧。"""
+    e = _said(repo, "拨不到 1-31", aside=True)
+    (home / "agents.json").write_text("坏的", encoding="utf-8")
+    for me, on in ((TALK, ""), (MARK, "你接着标，"), (DESK, "你接着标，")):
+        monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", me)
+        assert _run(cli, capsys, "open", e["id"], code=1) == f"没交过去。把这句告诉他：没查到维修窗口开没开着，怕多弹出一个。{on}我过会儿再交一次。\n"
+
+
+def test_the_desk_itself_carries_nothing(bug, cli, repo, four, monkeypatch, capsys):
+    """普通对话后来自己当了客服,还照旧话带 --to-desk:当成没带,不给自己发消息。"""
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", DESK)
+    e, out = _say(bug, capsys, "拨不到 1-31", "--to-desk")
+    assert e["offered"] and "1. **现在修（一般选这个）**" in out and not SOCK.search(out)
+    for out in (_run(cli, capsys, "open", e["id"], "--to-desk"), _say(bug, capsys, "没有 undo", "--to-desk", "--fix")[1]):
+        assert SOCK.findall(out) == [str(PIDS[FIX])]
+    assert _arranging(repo) == []
+
+
+def test_what_he_never_said_to_fix_is_not_called_a_change_of_mind(bug, cli, repo, four, monkeypatch, capsys):
+    """没说修的混进 --arranged:叫客服照说明问他,不说成他改了主意、不用跟他提。"""
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", TALK)
+    e, _ = _say(bug, capsys, "拨不到 1-31", "--to-desk")
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", DESK)
+    assert _run(cli, capsys, "open", e["id"], "--arranged") == f"没交，他还没说要修：{e['id']} 拨不到 1-31。照说明查原因、问他\n"
+    assert F.unoffered(_board(repo)) == [_now(repo, e)]
+
+
+def test_a_trial_sends_nothing(bug, cli, repo, four, tmp_path, monkeypatch, capsys):
+    """带别的轮次目录(试跑)的:客服开着也不发消息、不记成转给它。"""
+    trial = str(tmp_path / "试跑")
+    for me, more in ((MARK, []), (MARK, ["--fix"]), (TALK, ["--to-desk"]), (TALK, ["--to-desk", "--fix"])):
+        monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", me)
+        out = _run(bug, capsys, "said", "--rounds-dir", trial, "--round", "r", "--step", "s", "--quote", "x", *more)
+        assert "📝" in out and not SOCK.search(out) and "SendMessage" not in out
+    assert L.ask_desk(tmp_path / "试跑", repo, "pc", [e["id"] for e in tb.read(tmp_path / "试跑").entries]) is None
+    assert not any("to_desk" in e for e in tb.read(tmp_path / "试跑").entries)
 
 
 def test_two_talks_at_once_pop_one_desk(repo, home):
