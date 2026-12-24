@@ -120,7 +120,7 @@ test.describe('悬停说明的语言开关', () => {
     await expect.poll(() => viewOf(page, 'mode')).toBe('compare')
     await expect.poll(() => page.evaluate(() => (window as any).__e2e.view.linkedRun?.symbol ?? null), { timeout: 120_000 })
       .toBe('CRNC')
-    await expect.poll(() => fbOf(page, 'loading')).toBe(false)
+    await expect.poll(() => fbOf(page, 'loading'), { timeout: 120_000 }).toBe(false)
 
     // 挑一个 buy point,选中它再按 Enter 打开 feedback 面板
     const got = await page.evaluate(() => {

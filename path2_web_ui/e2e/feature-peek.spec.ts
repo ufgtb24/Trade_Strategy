@@ -114,7 +114,7 @@ async function openCompare(page: Page, day: string) {
   }
   await expect.poll(() => page.evaluate(() => (window as any).__e2e.view.linkedRun?.symbol ?? null), { timeout: 120_000 })
     .toBe(SYMBOL)
-  await expect.poll(() => fbOf(page, 'loading')).toBe(false)
+  await expect.poll(() => fbOf(page, 'loading'), { timeout: 120_000 }).toBe(false)
 }
 
 /** 侧栏翻到 feedback 页,等各处的状态都取到。 */

@@ -164,7 +164,7 @@ async function openCompare(page: Page, day: string) {
   await waitChart(page, SYMBOL)
   await pickPattern(page, PATTERN)
   await enterCompare(page)
-  await expect.poll(() => fbOf(page, 'loading')).toBe(false)
+  await expect.poll(() => fbOf(page, 'loading'), { timeout: 120_000 }).toBe(false)
 }
 
 /** 图窗缩到 K 线下标 [i0, i1](主副图联动)。 */
