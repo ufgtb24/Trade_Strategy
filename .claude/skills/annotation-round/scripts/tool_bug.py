@@ -13,7 +13,8 @@
 
 - said:记他说的,照字面、不核原话。存成什么、打印什么,看在哪种对话里跑(fix_window.py 的 kind_of),记进 by。修不修由他定(2026-12-23 他定的),
   没说的先存成攒着的。标注对话:打印给他看的一行 📝(客服会去查原因、问他修不修),客服开着的,连同发给它的那句。客服:打印 📝 开头的三选一
-  (现在修、先攒着、撤销),原样贴进给他的回话,他不回就是攒着。--fix:他已经说了要修——存好就自己交给维修窗口
+  (现在修、先攒着、撤销),原样贴进给他的回话,他不回就是攒着。「现在修」那一项写着改好了能不能马上换上,照 --context 里写的
+  要动哪些文件估。--fix:他已经说了要修——存好就自己交给维修窗口
   (path2_web/annotation/fix_launch.py:弹一个、重开、或转给开着的那个,最多花 30 秒),打印一行 📝;窗口没弹成的,那行照实写,带一条
   他能粘贴的命令。看见 📝,就是真的存进去了。没带 --summary 的,📝 那行写他的原话。--context 写他当时在看什么,给修的人当线索,不打印给他。--held 写他因为这处毛病放下、要回来做
   的事,写明他要的是什么、现在存的是什么:记答题完时、开轮前会先提这件;--session 缺省是跑命令的这段对话,补记别的对话里的事时另给。在维修窗口、普通对话里记的直接归
@@ -149,10 +150,14 @@ def _said(a, tb, rounds: Path, repo, machine: str) -> int:
                        summary=a.summary, context=a.context, held=a.held, aside=hold, offered=ask, by=kind, session=a.session or me)
     undo = f"uv run python {SELF} update {e['id']}"
     print(f"记下：{e['id']}")
+    pile, swap = [], ""
     try:
-        pile = [x for x in F.piled(F.look(rounds, repo, machine)) if x["id"] != e["id"] and "offered" in x] if ask or (a.fix and not mine) else []
+        if ask or (a.fix and not mine):
+            b = F.look(rounds, repo, machine)
+            pile = [x for x in F.piled(b) if x["id"] != e["id"] and "offered" in x]
+            swap = F.swap_words(b, [e], pile) if ask else ""
     except (OSError, RuntimeError, ValueError, subprocess.SubprocessError):                  # 已经存下了,别报成没记
-        pile = []
+        pass
     if mine:
         L.own(rounds, [e], me, machine)
         print("归这个窗口了" if kind == tb.REPAIR else f"归这个对话了，在这里改。不在这里改的，交给维修窗口：先 {undo} --aside，再 {F.OPEN} {e['id']}")
@@ -166,7 +171,7 @@ def _said(a, tb, rounds: Path, repo, machine: str) -> int:
         to = sent.to if sent.given or sent.manual else F.look(rounds, repo, machine).where(tb.get(rounds, e["id"]))
         print("\n".join([PASTE, F.noted_line(e, sent.manual, to=to, new=sent.new, boxed=sent.boxed, pile=len(pile)), *sent.lines]))
     elif ask:
-        _ask([e], pile, "原样贴在回话末尾", "；一次记了几件的，只贴最后这份")
+        _ask([e], pile, swap, "原样贴在回话末尾", "；一次记了几件的，只贴最后这份")
     else:
         print("\n".join([PASTE, *L.tell_desk(rounds, repo(), e), f"他随后说修：{F.OPEN} {e['id']}"]))
     print(f"他{'选 3、说记错了（记了几件、没说哪件的，问一句）' if ask else '说记错了'}：{undo} --status unfounded --note \"<他的话>\""
@@ -174,11 +179,11 @@ def _said(a, tb, rounds: Path, repo, machine: str) -> int:
     return 0
 
 
-def _ask(es: list, pile: list, where: str, once: str = "") -> None:
-    """印出三个选项(fix_window.choice_lines):贴在哪、他选 1 跑什么。"""
+def _ask(es: list, pile: list, swap: str, where: str, once: str = "") -> None:
+    """印出三个选项(fix_window.choice_lines,前三个参数同它):贴在哪、他选 1 跑什么。"""
     from path2_web.annotation import fix_window as F
     ids = [e["id"] for e in [*pile, *es]]
-    print(f"{where}（只问这一次{once}。他不回、选 2、说不急，就是攒着，什么都不用跑）：\n{F.choice_lines(es, pile)}\n"
+    print(f"{where}（只问这一次{once}。他不回、选 2、说不急，就是攒着，什么都不用跑）：\n{F.choice_lines(es, pile, swap)}\n"
           f"他选 1、说修：{F.OPEN} {' '.join(ids)}" + ("（他只要其中几件的，只写那几件）" if len(ids) > 1 else ""))
 
 
@@ -220,8 +225,9 @@ def _offer(tb, rounds: Path, repo, machine: str) -> int:
         print("没有还没问过他的")
         return 0
     pile = [e for e in F.piled(b) if e not in new]
+    swap = F.swap_words(b, new, pile)                  # 写上问过了以前算好:算不成时下次还会列
     tb.put_offered(rounds, [e["id"] for e in new])
-    _ask(new, pile, "贴在回话末尾，每件后面补上查到的原因")
+    _ask(new, pile, swap, "贴在回话末尾，每件后面补上查到的原因")
     print(f"他选 3、说记错了{'（没说哪件的，问一句）' if len(new) > 1 else ''}：uv run python {SELF} update <编号> --status unfounded --note \"<他的话>\"")
     if len(new) > 1:
         print("；".join(f"{chr(65 + i)} 是 {e['id']}" for i, e in enumerate(new)))

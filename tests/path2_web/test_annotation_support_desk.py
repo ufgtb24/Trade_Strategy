@@ -15,11 +15,11 @@ from path2_web.annotation import fix_launch as L
 from path2_web.annotation import fix_window as F
 from path2_web.annotation import tool_bugs as tb
 from tests.path2_web.test_annotation_fix_window import (  # noqa: F401  home、repo、cli 是 fixture
-    REPO, _alive, _board, _now, _own, _said, _skill, _transcript, cli, home, repo)
+    REPO, _alive, _board, _commit, _now, _open_round, _own, _said, _skill, _transcript, cli, home, repo)
 
 MARK, DESK, FIX, TALK = (f"{n}0000000-aaaa-bbbb-cccc-000000000000" for n in "1234")
 PIDS = {MARK: 40, DESK: 41, FIX: 42, TALK: 43}                    # _alive 从 40 起按次序给
-OPTIONS = ("1. **现在修**：交给维修窗口去改，你接着标\n2. **先攒着**：等你说「一起修」才修（不回就是攒着）\n3. **撤销**：不记了\n")
+OPTIONS = ("1. **现在修**：交给维修窗口去改，你接着标。改好就能换上\n2. **先攒着**：等你说「一起修」才修（不回就是攒着）\n3. **撤销**：不记了\n")
 SOCK = re.compile(r"cc-socks/(\d+)\.sock")
 
 
@@ -220,7 +220,7 @@ def test_what_was_noted_while_the_desk_was_closed_is_all_put_to_him(bug, cli, re
     assert "攒着的，他说修" not in out
     out = _run(bug, capsys, "offer")
     assert ("📝 **记下了 2 件，还没修**：\n- **A** 拨不到 1-31\n- **B** 存过了 save 还能点\n\n"
-            "1. **现在修**：都交给维修窗口去改，你接着标；只修其中几件，回「修 A」这样\n2. **先攒着**：等你说「一起修」才修（不回就是攒着）\n"
+            "1. **现在修**：都交给维修窗口去改，你接着标；只修其中几件，回「修 A」这样。改好就能换上\n2. **先攒着**：等你说「一起修」才修（不回就是攒着）\n"
             "3. **撤销**：不记了；只撤其中几件，回「撤 A」这样\n") in out
     assert f"他选 1、说修：{F.OPEN} {a['id']} {b['id']}（他只要其中几件的，只写那几件）\n" in out and f"；B 是 {b['id']}\n" in out
     assert _run(bug, capsys, "offer") == "没有还没问过他的\n" and "还没问过他修不修的" not in _run(bug, capsys, "list", "--open")
@@ -254,6 +254,40 @@ def test_which_ones_have_not_been_put_to_him(bug, cli, repo, four, monkeypatch, 
     assert cli.main(["open", counted["id"]]) == 0 and _now(repo, counted)["window"]["session"] == FIX
     b = F.look(rounds, lambda: repo, "pc", {})
     assert counted["id"] in {e["id"] for e in b.loose}
+
+
+def test_he_is_told_whether_the_fix_can_go_in_right_away(bug, repo, four, monkeypatch, capsys):
+    """「现在修」那一项写明改好了能不能马上换上:没有开着的轮都能;开着轮时只动页面的能,动到页面以外的等交还,没写动哪些文件、认不出是哪边的照实说。
+    只写文件名的,照主目录里有的认。"""
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", DESK)
+    for f in ("path2_web_ui/src/annotate/progress.ts", "path2_web_ui/index.html", "docs/index.html", "path2_web/annotation/revision.py"):
+        _commit(repo, f, "x")
+    now, later, unsure = "改好就能换上", "改好后等这一轮交还，自动换上", "能不能马上换上还说不准：只动页面的改好就能换上，动到出题规矩这类的等这一轮交还，自动换上"
+    cases = [("path2_web_ui/src/a.vue 和 .test-suite-e2e", now), ("annotate/progress.ts:114 那句悬停", now),
+             ("progress.ts 和 path2_web/api.py", later), ("revision.py", later), ("path2_web/annotation/new_one.py(新建)", later),
+             ("原因还没查清", unsure), ("index.html", unsure), ("progress.ts、不知在哪的 gone.ts", unsure)]
+
+    def told(context) -> str:
+        e, out = _say(bug, capsys, "拨不到 1-31", "--context", context)
+        tb.update(tb.rounds_dir_of(repo), e["id"], machine="pc", status=tb.UNFOUNDED, note="只看打印")
+        return re.search(r"1\. \*\*现在修\*\*：交给维修窗口去改，你接着标。(.*)\n", out)[1]
+    assert {told(c) for c, _ in cases} == {now}
+    _open_round(repo)
+    assert [told(c) for c, _ in cases] == [want for _, want in cases]
+
+
+def test_each_says_its_own_when_they_differ(bug, repo, four, monkeypatch, capsys):
+    """开着轮、几件一起问:都一样的只写一句,不一样的各写各的,早先攒着、一起带上的也算。"""
+    page, rule = "path2_web_ui/src/a.vue", ".claude/skills/annotation-round/SKILL.md"
+    _commit(repo, rule, "x")
+    _said(repo, "早先攒着的", aside=True, offered=True, context=rule)
+    for what, context in (("一", page), ("二", rule), ("三", page)):
+        _said(repo, what, aside=True, context=context)
+    _open_round(repo)
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", DESK)
+    assert "回「修 A」这样。A、C 改好就能换上；B 和攒着的「早先攒着的」改好后等这一轮交还，自动换上\n2. " in _run(bug, capsys, "offer")
+    assert "回「只修这件」。" in (out := _say(bug, capsys, "四", "--context", "没写")[1])
+    assert "；这件能不能马上换上还说不准：" in out and "。攒着的「一」、「三」改好就能换上；攒着的「早先攒着的」、「二」改好后等" in out
 
 
 def test_only_one_desk_at_a_time(bug, repo, home, monkeypatch, capsys):

@@ -226,7 +226,7 @@ def _queued(main: Path, branch: str):
 def _beyond_page(main: Path, branch: str) -> list[str]:
     """这个分支动到的页面以外的文件(规则、脚本、后端):开着一轮时换上,前后半轮就不是一套。"""
     files = _git(main, "diff", "--name-only", f"{tb.checked_out_branch(main)}...{branch}").stdout.splitlines()
-    return [f for f in files if not f.startswith(F.PAGE_DIR) and f != F.PAGE_TESTS]
+    return [f for f in files if F.outside_page(f)]
 
 
 def _copies(main: Path) -> dict[str, Path]:

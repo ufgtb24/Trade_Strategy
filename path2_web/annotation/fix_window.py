@@ -14,6 +14,8 @@
 修不修由他定(2026-12-23):他说了要修的记下就交过去;没说的先攒着(piled),由客服问他现在修、先攒着、还是撤销,不回就是攒着。攒着的他说修才一次交
 过去,好让有关联的几件放在一起想做法。三个选项摆没摆给过他,看那一条的 offered:还没问过的(unoffered)由客服一次摆出来(tool_bug.py offer),
 标注对话记的、脚本数出来的、挪出这一轮的都在内,问过以后和他说的一样算(_he_knows)。
+记下还是现在修,和标注走到哪一步无关;有关的只有改好了能不能马上换上(他 2026-12-24 定):没有开着的轮、或只动页面的能,动到页面以外的等交还。
+问他时照要动的文件先估一句(Board.lands),真合的时候 window.py 的 merge 照改到的文件再核。
 
 哪件归哪个维修窗口,由客服看 window_lines 打印的来判(怎么分写在 annotation-support 的说明里)。脚本只拦两样(Board.why_full),都是他定的:已经开着
 MOST 个;调度窗口活着时只留一个。调度窗口弹出来时已经开着两个的,后开的不关,只是不再收新的(Board.taking)。没指明的归先开的。
@@ -93,6 +95,8 @@ PLACES = {                                # 一件的状态:归哪组、叫什�
     "landed": (LANDED, "换上了")}
 PAGE_DIR = "path2_web_ui/"                # 页面的代码与测试都在它下面:只动它的,开着轮也合得进
 PAGE_TESTS = ".test-suite-e2e"            # 页面测试的清单,随页面测试生成,也算页面的
+LANDS = {True: "改好就能换上", False: "改好后等这一轮交还，自动换上",             # Board.lands 写给他看的
+         None: "能不能马上换上还说不准：只动页面的改好就能换上，动到出题规矩这类的等这一轮交还，自动换上"}
 RECENT_DAYS = 14                          # 「刚修好的」列多少天内的(待验证)
 MAX_COMMITS, MAX_SAID = 10, 30            # 开轮前给会话核的提交、像漏记的话各最多几行(待验证)
 _TOOL_PATHS = ("path2_web_ui/src", "path2_web", _ROUND)
@@ -353,10 +357,35 @@ class Board:
         return [n for n in names if not any(x.endswith(f"/{n}") for x in names)]
 
     @cached_property
+    def _tracked(self) -> list[str]:
+        return _git(self.main, "-c", "core.quotepath=off", "ls-files").splitlines() if self.main else []
+
+    def _outside(self, name: str) -> Optional[bool]:
+        """一个文件是不是页面以外的。查原因时常只写文件名:照主目录里有的那几个认,页面里外都有、一个也找不到的为 None。"""
+        if name.startswith(PAGE_DIR) or name == PAGE_TESTS:
+            return False
+        sides = {outside_page(f) for f in self._tracked if f == name or f.endswith(f"/{name}")}
+        if sides:
+            return sides.pop() if len(sides) == 1 else None
+        return True if "/" in name and self.main and (self.main / name.partition("/")[0]).is_dir() else None       # 要新建的:写全了路径才认得出
+
+    def lands(self, e: dict) -> Optional[bool]:
+        """改好以后能不能马上换上(预计,模块说明):能;不能,要等开着的这一轮交还;说不准(还没写要动哪些文件)为 None。"""
+        if not self.in_round:
+            return True
+        sides = {self._outside(f) for f in self.files(e)} or {None}
+        return False if True in sides else None if None in sides else True
+
+    @cached_property
     def halted(self) -> list[dict]:
         """停着的大件:在这台做、没做完,现在没有调度窗口在做它。认不出那个窗口在做什么的,不说停着。"""
         es = [e for e in self.left if self.state(e) == SPLIT and "aside" not in e and e["tickets"]["machine"] == self.machine]
         return [e for e in es if self.doing is None or self.doing and e["tickets"]["dir"] not in self.doing]
+
+
+def outside_page(f: str) -> bool:
+    """页面以外的(规则、脚本、后端):开着一轮时换上,前后半轮就不是一套,要等交还。"""
+    return not f.startswith(PAGE_DIR) and f != PAGE_TESTS
 
 
 def _marked_fixed(e: dict) -> str:
@@ -505,15 +534,38 @@ def unoffered(b: Board) -> list[dict]:
     return [e for e in piled(b) if "offered" not in e] + found
 
 
-def choice_lines(es: list[dict], pile: list[dict]) -> str:
-    """记下之后问他的三选一(模块说明):es 是要问的,几件时各带一个字母,他能只点其中几件;pile 是早先攒着、问过的几件。"""
-    more = "、".join(f"「{tb.clip(what(x), 20)}」" for x in pile[:3]) + (" 等" if len(pile) > 3 else "")
+def _short(pile: list[dict]) -> str:
+    """攒着的几件各写几个字,最多列三件。"""
+    return "、".join(f"「{tb.clip(what(x), 20)}」" for x in pile[:3]) + (" 等" if len(pile) > 3 else "")
+
+
+def swap_words(b: Board, es: list[dict], pile: list[dict]) -> str:
+    """「现在修」那一项末尾:改好了能不能马上换上(Board.lands)。都一样的只写一句,不一样的各写各的;es、pile 同 choice_lines。"""
+    groups: dict[Optional[bool], tuple[list[str], list[dict]]] = {}
+    for i, e in enumerate(es):
+        groups.setdefault(b.lands(e), ([], []))[0].append(chr(65 + i))
+    for e in pile:
+        groups.setdefault(b.lands(e), ([], []))[1].append(e)
+    if len(groups) == 1:
+        return LANDS[next(iter(groups))]
+
+    def who(letters: list[str], old: list[dict]) -> str:
+        new = "、".join(letters) + " " if len(es) > 1 else "这件"
+        return "和".join([new] * bool(letters) + [f"攒着的{_short(old)}"] * bool(old))
+    return "；".join(f"{who(*groups[k])}{LANDS[k]}" for k in LANDS if k in groups)
+
+
+def choice_lines(es: list[dict], pile: list[dict], swap: str = "") -> str:
+    """记下之后问他的三选一(模块说明):es 是要问的,几件时各带一个字母,他能只点其中几件;pile 是早先攒着、问过的几件;swap 是改好了能不能马上
+    换上(swap_words),没查成的不写。"""
+    more = _short(pile)
     first = f"**现在修，攒着的 {len(pile)} 件也一起**（{more}）" if pile else "**现在修**"
     if len(es) == 1:
         head, fix, drop = f"📝 **记下了，还没修**：{what(es[0])}", "交给维修窗口去改，你接着标" + ("；只修这件，回「只修这件」" if pile else ""), ""
     else:
         head = "\n".join([f"📝 **记下了 {len(es)} 件，还没修**：", *(f"- **{chr(65 + i)}** {what(e)}" for i, e in enumerate(es)), ""])
         fix, drop = "都交给维修窗口去改，你接着标；只修其中几件，回「修 A」这样", "；只撤其中几件，回「撤 A」这样"
+    fix += f"。{swap}" if swap else ""
     return (f"{head}\n1. {first}：{fix}\n2. **先攒着**：等你说「一起修」才修（不回就是攒着）\n3. **撤销**：不记了{drop}")
 
 
