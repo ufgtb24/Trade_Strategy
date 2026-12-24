@@ -297,6 +297,26 @@ def test_cli_place_open_answers(tmp_path, capsys):
     assert "还没答的题 0 道" in capsys.readouterr().out
 
 
+def test_cli_days_of_one_feedback_read_as_one_question(tmp_path, capsys):
+    """同一条反馈的两天逐天题:open 说页面上是 1 道、下面仍一天一行;一起答的附话只列一遍。"""
+    cli = _cli()
+    rounds, adir = tmp_path / "rounds", tmp_path / "annotations"
+    adir.mkdir()
+    base = ["--rounds-dir", str(rounds), "--annotation-dir", str(adir)]
+    qs = [Q.place(rounds, "new_step", {"type": Q.DAY, "rank": 5, "symbol": "AAPL", "date": d, "feedback": "f-pc-1",
+                                       "marked": ["2024-03-07", "2024-03-07"], "lines": [{"body": "放量不够"}]}, machine="pc")
+          for d in ("2024-03-08", "2024-03-11")]
+    assert cli.main(["open", "new_step", *base]) == 0
+    out = capsys.readouterr().out
+    assert "还没答的题 1 道（逐天题同一条反馈的几天页面上并成一道" in out and all(q["id"] in out for q in qs)
+    cfg = {"annotation_dir": str(adir), "machine": "pc"}
+    store.append_batch(cfg, [_reply(f"r-pc-{i + 1}", q["id"], v, feedback="f-pc-1", date=q["date"], note="看着像")
+                             for i, (q, v) in enumerate(zip(qs, ("upheld", "cleared")))], now=_at(10, 6))
+    assert cli.main(["answers", "new_step", *base]) == 0
+    out = capsys.readouterr().out
+    assert out.count("附话「看着像」") == 1 and out.count(f"附话同 {qs[0]['id']}（") == 1
+
+
 def test_cli_place_takes_the_open_round_by_default(tmp_path, capsys):
     """摆题不给 --round:有开着的一轮就记它,两轮之间不记;给了的照给的记。"""
     cli = _cli()

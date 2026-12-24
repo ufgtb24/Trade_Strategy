@@ -313,6 +313,10 @@ def test_asked_in_a_cut_round_lists_a_draft_placed_between_rounds(rounds, tmp_pa
     assert f"页面上还有 2 道没答：{q['id']}（「你 12-14 说的「按最高价切」写进定义」，起草题）、逐天题 1 道" in out
     assert "其中有问这件事本身的,先等他答;都不是才接着往下做" in out and "不用等他" not in out and day["id"] not in out
     assert f"\n要等他答时，{S.HIS_TURN}\n" in out
+    Q.place(rounds, P, {"type": Q.DAY, "rank": 5, "symbol": "AAPL", "date": "2024-03-11", "feedback": "f-pc-1",
+                        "marked": ["2024-03-07", "2024-03-07"], "lines": [{"body": "放量不够"}]}, machine="pc")
+    again = _asked(_script(), capsys, rounds / P / "2026-12-14-1.json", "cut")
+    assert "页面上还有 2 道没答" in again and "、逐天题 1 道（共 2 天）" in again      # 同一条反馈的两天,页面上是一道
 
 
 def test_asked_in_a_cut_round_lists_a_question_held_before_the_freeze(rounds, tmp_path, monkeypatch, capsys):

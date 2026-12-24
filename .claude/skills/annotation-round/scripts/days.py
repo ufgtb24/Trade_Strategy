@@ -131,7 +131,7 @@ def run(a, cfg: dict | None = None) -> int:
     print(f"判了 {up + cl} 天：还带毛病 {up} 天、不带 {cl} 天")
     for fid, d in sorted(done.judged.items()):
         print(f"- {_label(f, fid)}：带着 {'、'.join(d[L.UPHELD]) or '无'}；不带着 {'、'.join(d[L.CLEARED]) or '无'}")
-    print(f"读不出、摆成逐天题 {len(done.asked)} 道" + ("：" + "、".join(f"{q}（{fid} {d}）" for q, fid, d in done.asked)
+    print(f"读不出、摆成逐天题 {len(done.asked)} 天（页面上同一条反馈的几天是一道，这些归到 {len({fid for _, fid, _ in done.asked})} 条反馈）" + ("：" + "、".join(f"{q}（{fid} {d}）" for q, fid, d in done.asked)
                                                 if done.asked else ""))
     if done.already:
         print("同一天已经摆着逐天题、这几行没记没摆：" + "、".join(f"{fid} {d}" for fid, d in done.already))

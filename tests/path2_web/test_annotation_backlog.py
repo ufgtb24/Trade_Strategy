@@ -338,6 +338,24 @@ def test_later_goes_into_a_todo_and_leaves_the_page(env):
     assert q1["id"] not in [q["id"] for q in left]
 
 
+def test_days_put_aside_together_need_one_todo(env):
+    """同一条反馈的几天逐天题在页面上一起点「先放着」(同一批、同一句):记一条待办就够;另一次放下的那天另要一条。"""
+    _setup(env)
+    a, b, c = (_place(env, **_day_q(D[i])) for i in (21, 22, 23))
+    R, _msg = _freeze(env, "2026-12-14-1")
+    later = lambda n, q, note: {"kind": "reply", "id": f"r-pc-{n}", "base": None,
+                                "value": {"id": f"r-pc-{n}", "pattern": P, "question": q["id"], "value": "later", "note": note}}
+    store.append_batch(env.cfg, [later(1, a, "等改完切法再说"), later(2, b, "等改完切法再说")])
+    store.append_batch(env.cfg, [later(3, c, "这天另说")])
+    out = _check(env, R)
+    [both] = [p for p in out.problems if a["id"] in p]                 # 一起放下的几天合成一行,叫它把几天都写进待办
+    assert "另 1 天" in both and f"写全这 2 天:{D[21]}、{D[22]}" in both and not _has(out.problems, b["id"])
+    L.add_todo(_mfile(), "改完切法再问", "等改完切法再说", "next", question=a["id"])
+    out = _check(env, R)
+    assert not _has(out.problems, a["id"], "没进待办") and not _has(out.problems, b["id"], "没进待办")
+    assert _has(out.problems, c["id"], "没进待办")
+
+
 def test_a_day_no_longer_bought_ends_its_question_but_a_charted_reading_question_stays(env):
     """逐天题(CAPR 2025-12-15 那种)那天这一版不再买 → 写 unbought 结束记录、页面上没了、计进「N 天不再买」;同一天
     贴着的读法题不结束(派发口径那道,LUMN),列成「题举的图变了」。"""
