@@ -40,8 +40,10 @@
   (对话编号)、几时交给它的,waits 取 WAITS——look 改好了等他看,answer 等他定一处,ok 他点过头、等测试或等开着的那一轮交还才合,没有这一格
   就是还没改好;since 是现在这一步从几时起:有 waits 的是几时给他看的、问他的、他点头的,没有 waits 的是几时起正在改它(没有这一格:还没轮到,或没记),换一步就换掉,
   旧记录没有;beyond 随 look、ok 写,为真是那一批动到页面以外(开着轮时合不进来,等着是正常的);tip 随 ok 写,是他点头时那个分支末尾的提交;raised 是开轮前跟他提过一次的时刻(只管 held)。还没更新代码的那台机器读得出,只是不认。旧条目里的 files 不再用;
+- to_desk:可有可无,{machine, at}:他在标注对话里说了修、转给哪台机器上的客服去安排(fix_launch.ask_desk),几时转的。交给维修窗口、先不修时去掉;客服关了、
+  它还在的,照断了的算(fix_window.py 的 Board.arranging);
 - by、offered:可有可无。by 是在哪种对话里记的(KINDS;认法在 fix_window.py 的 kind_of),没有的(旧条目、不是他说的那几种来源)按 marking 算;offered 是
-  三个选项(现在修、先攒着、撤销)摆给他的时刻,他说了修又改口先不修的也写上(put_aside)。和 raised 是两件事:raised 只说开轮前提过没有,合用一个,
+  三个选项(现在修、先攒着、撤销)摆给他的时刻,他自己先说了的也写上(转给客服安排的 put_to_desk、说了修又改口先不修的 put_aside)。和 raised 是两件事:raised 只说开轮前提过没有,合用一个,
   问过修不修以后,他放下的事开轮前就不会再问;
 - tickets:可有可无,{dir, machine}:一个对话做不完、拆成了实施票的(fix_window.py「大件」),dir 是主目录里的实施目录(.scratch/<名字>-implementation,
   相对主目录),machine 是在哪台上做。写上它时去掉 window;重新归维修窗口时去掉它;
@@ -233,7 +235,7 @@ def put_aside(rounds_dir: Path, bug_id: str, why: str | None = None) -> dict:
     e, at = get(rounds_dir, bug_id), _iso(_now(None))
     window = {k: v for k, v in e.get("window", {}).items() if k in ("session", "machine", "at")}
     asked = {"offered": at} if e["source"] == SAID or {"offered", "window"} & e.keys() else {}
-    put(rounds_dir, [bug_id], aside=" ".join([at, *(why or "").split()]), window=window or None, **asked)
+    put(rounds_dir, [bug_id], aside=" ".join([at, *(why or "").split()]), window=window or None, to_desk=None, **asked)
     return get(rounds_dir, bug_id)
 
 
@@ -243,8 +245,15 @@ def put_offered(rounds_dir: Path, bug_ids: Iterable[str]) -> None:
     put(rounds_dir, bug_ids, offered=at, aside=at)
 
 
+def put_to_desk(rounds_dir: Path, bug_ids: Iterable[str], machine: str) -> None:
+    """他在标注对话里说了修这几条,转给 machine 上的客服安排(模块说明的 to_desk):不再是先不修的,也不用再问他修不修。"""
+    at = _iso(_now(None))
+    for i in bug_ids:
+        put(rounds_dir, [i], to_desk={"machine": machine, "at": at}, aside=None, offered=get(rounds_dir, i).get("offered") or at)
+
+
 def put(rounds_dir: Path, bug_ids: Iterable[str], **fields) -> None:
-    """给几条各写上 window、aside、raised、tickets 这类可有可无的字段(值为 None 的去掉),别的不动。"""
+    """给几条各写上 window、to_desk、aside、raised、tickets 这类可有可无的字段(值为 None 的去掉),别的不动。"""
     for bug_id in bug_ids:
         path = _path(rounds_dir, bug_id)
         entry = {**_load(path), **fields}
@@ -477,6 +486,9 @@ def _shape_problems(e, stem: str) -> list[str]:
     t = e.get("tickets", {"dir": "-", "machine": "-"})
     if not (isinstance(t, dict) and all(isinstance(t.get(k), str) and t[k] for k in ("dir", "machine"))):
         out.append("tickets 要带 dir、machine")
+    d = e.get("to_desk", {"machine": "-", "at": "-"})
+    if not (isinstance(d, dict) and all(isinstance(d.get(k), str) and d[k] for k in ("machine", "at"))):
+        out.append("to_desk 要带 machine、at")
     if "deferral" in e and (e["deferral"] is not True or e["moved_out"] is not False):
         out.append("deferral 只在为真、且这一处没挪(moved_out 为 false)时写")
     qs = e["quotes"]

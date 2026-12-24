@@ -8,12 +8,13 @@
                                   [--context 查到的] [--held-done] [--aside]
     uv run python $P list  [--open | --status S …] [--place 那一处]
     uv run python $P show  <编号> [--branch B]
-    uv run python $P desk                      # 客服开场跑:登记成客服,接着打印 list --open 的几段
+    uv run python $P desk                      # 打了 /annotation-support 就跑:登记成客服,接着打印 list --open 的几段;有别的活的对话里另弹一个
     uv run python $P offer                     # 客服跑:还没问过他修不修的几件,连同三个选项打印成一段
 
 - said:记他说的,照字面、不核原话。存成什么、打印什么,看在哪种对话里跑(fix_window.py 的 kind_of),记进 by。修不修由他定(2026-12-23 他定的),
   没说的先存成攒着的。标注对话:打印给他看的一行 📝(客服会去查原因、问他修不修),客服开着的,连同发给它的那句。客服:打印 📝 开头的三选一
-  (现在修、先攒着、撤销),原样贴进给他的回话,他不回就是攒着。--fix:他已经说了要修——存好就自己交给维修窗口
+  (现在修、先攒着、撤销),原样贴进给他的回话,他不回就是攒着。「现在修」那一项(带 --fix 的在 📝 那行)写着改好了能不能马上换上,照 --context 里写的
+  要动哪些文件估。--fix:他已经说了要修——在标注对话里、客服开着的,转给客服安排(fix_launch.ask_desk),打印一行 📝 和发给它的那句;别的存好就自己交给维修窗口
   (path2_web/annotation/fix_launch.py:弹一个、重开、或转给开着的那个,最多花 30 秒),打印一行 📝;窗口没弹成的,那行照实写,带一条
   他能粘贴的命令。看见 📝,就是真的存进去了。没带 --summary 的,📝 那行写他的原话。--context 写他当时在看什么,给修的人当线索,不打印给他。--held 写他因为这处毛病放下、要回来做
   的事,写明他要的是什么、现在存的是什么:记答题完时、开轮前会先提这件;--session 缺省是跑命令的这段对话,补记别的对话里的事时另给。在维修窗口、普通对话里记的直接归
@@ -24,9 +25,10 @@
 - list:默认列全部;--status 可给几次。单给 --open 是另一种列法,他说到标注工具时先跑它:还没修的(没修完、这台的代码里也没有
   修它的提交;他说的排前面)各到哪了、刚修好的,各一段,另报这段对话手上的说明是不是旧的。在客服里另打印每个维修窗口忙不忙、
   手上几件各动哪些文件、还能不能再开一个(fix_window.window_lines)。读不出的文件在末尾逐个报出。
-- desk:这台已经有一个开着的客服、或这个对话在走标注流程、是维修窗口、手上还有在改的,登记不上,打印怎么告诉他。压缩过、说明旧了再跑一次不碍事。
+- desk:这个对话在走标注流程、是维修窗口、在调度实施票(「做大件」窗口)、手上还有在改的,当不了客服,另弹一个客服窗口(fix_launch.py 的 pop_desk);这台已经有一个开着的客服,不开
+  第二个。都打印怎么告诉他。压缩过、说明旧了再跑一次不碍事。
 - offer:还没问过的(fix_window.py 的 unoffered)各写上 offered,从此算他攒着的,第二次跑不再列;所以查完原因、马上要贴给他时才跑。
-- show:一条的全部字段,外加它在主目录检出的分支(或 --branch)上生效没有。
+- show:一条的全部字段,外加出自哪份对话记录(查原因的先去读他那时说了什么、贴了什么图;这台找不到的照实说)、它在主目录检出的分支(或 --branch)上生效没有。
 - --rounds-dir(试跑用):轮次目录,缺省是主目录的 outputs/annotation_rounds。--repo(试跑用):认生效看的仓库,
   缺省是主目录。
 
@@ -40,9 +42,12 @@ import os
 import subprocess
 import sys
 from pathlib import Path
+from typing import Optional
 
 SELF = ".claude/skills/annotation-round/scripts/tool_bug.py"
+READ = ".claude/skills/annotation-round/scripts/transcript.py"
 PASTE = "这一行原样贴进给他的回话，单独成行："
+AS_BEFORE = "这个对话接着做原来的事：annotation-support 的说明是给那个窗口的，这里别的都不照做"
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -79,9 +84,9 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("--open", action="store_true", help="还没修的、在维修窗口里的、刚修好的,分段列")
     p.add_argument("--status", action="append", default=[], help="只列这些状态(可给几次)")
     p.add_argument("--place", help="只列这一处的")
-    sub.add_parser("desk", parents=[common], help="把这个对话登记成客服,接着列还没修的")
+    sub.add_parser("desk", parents=[common], help="把这个对话登记成客服,接着列还没修的;有别的活的对话里另弹一个客服窗口")
     sub.add_parser("offer", parents=[common], help="还没问过他修不修的几件,连同三个选项打印成一段")
-    p = sub.add_parser("show", parents=[common], help="一条的全部字段,和它生效没有")
+    p = sub.add_parser("show", parents=[common], help="一条的全部字段,出自哪份对话记录,和它生效没有")
     p.add_argument("id")
     p.add_argument("--branch", help="认生效看的分支(缺省是主目录当前检出的分支)")
     return ap
@@ -100,32 +105,46 @@ def run(a, tb, rounds: Path, repo, machine: str) -> int:
     if a.cmd == "said":
         return _said(a, tb, rounds, repo, machine)
     if a.cmd == "update":
+        was = tb.get(rounds, a.id)
         if a.aside:
             if a.status or a.held_done or a.summary or a.category or a.context:          # 同一条命令里给的别的也存
                 tb.update(rounds, a.id, machine=machine, status=a.status, note=a.note if a.status else None, summary=a.summary,
                           category=a.category, held_done="弄好了" if a.held_done else None, context=a.context)
-            e = tb.put_aside(rounds, a.id, a.note)
-            print(f"先不修了：{e['id']}。他应了再交：{_open_cmd()} {e['id']}")
-            return _stop(e, "他说先不修", tb, rounds, repo, machine)
+            tb.put_aside(rounds, a.id, a.note)
+            print(f"先不修了：{a.id}。他应了再交：{_open_cmd()} {a.id}")
+            return _stop(was, "他说先不修", tb, rounds, repo, machine)
         e = tb.update(rounds, a.id, machine=machine, status=a.status, note=a.note, summary=a.summary,
                       category=a.category, held_done="弄好了" if a.held_done else None, context=a.context)
         print(f"改好：{e['id']} 状态 {e['status']}")
         if a.held_done:
             print(f"{e['history'][-1]['note']}。读那一处时照这句:用绕法存下的,记录本身看不出他的本意")
-        return _stop(e, a.note or "他不要了", tb, rounds, repo, machine) if a.status in (tb.UNFOUNDED, tb.DECLINED) else 0
+        return _stop(was, a.note or "他不要了", tb, rounds, repo, machine) if a.status in (tb.UNFOUNDED, tb.DECLINED) else 0
     if a.cmd == "list":
         return _list(a, tb, rounds, repo, machine)
     if a.cmd == "desk":
-        _seat(tb, rounds, repo())
-        return _overview(tb.read(rounds), rounds, repo, machine)
+        code = _desk(tb, rounds, repo())
+        return _overview(tb.read(rounds), rounds, repo, machine) if code is None else code
     if a.cmd == "offer":
         return _offer(tb, rounds, repo, machine)
     e = tb.get(rounds, a.id)
     branch = a.branch or tb.checked_out_branch(repo())
     on = e["id"] in tb.effective_ids(repo(), branch)
     print(json.dumps(e, ensure_ascii=False, indent=1))
+    if where := _said_where(e):
+        print(where)
     print(f"{'生效' if on else '没生效'}：{e['id']}(分支 {branch})")
     return 0
+
+
+def _said_where(e: dict) -> str:
+    """这一条出自哪份对话记录;没记是哪段对话的(脚本数出来的、旧条目)为空。"""
+    from path2_web.annotation.fix_window import transcript_of
+    if not (session := e.get("session")):
+        return ""
+    if session == os.environ.get("CLAUDE_CODE_SESSION_ID"):
+        return "就是在这个对话里说的"
+    f = transcript_of(session)
+    return f"出自别的对话，查原因之前先读（贴的图在原文件里）：uv run python {READ} {f}" if f else "出自别的对话，这台找不到它的记录：只有上面的原话和 context 可看，别猜他那时在看什么"
 
 
 def _open_cmd() -> str:
@@ -146,13 +165,19 @@ def _said(a, tb, rounds: Path, repo, machine: str) -> int:
                        summary=a.summary, context=a.context, held=a.held, aside=hold, offered=ask, by=kind, session=a.session or me)
     undo = f"uv run python {SELF} update {e['id']}"
     print(f"记下：{e['id']}")
+    pile, swap, later = [], "", F.LATER
     try:
-        pile = [x for x in F.piled(F.look(rounds, repo, machine)) if x["id"] != e["id"] and "offered" in x] if ask or (a.fix and not mine) else []
+        if ask or (a.fix and not mine):
+            b = F.look(rounds, repo, machine)
+            pile = [x for x in F.piled(b) if x["id"] != e["id"] and "offered" in x]
+            swap, later = F.swap_words(b, [e], pile), F.lands_words(b, [e]) if kind == tb.DESK else later
     except (OSError, RuntimeError, ValueError, subprocess.SubprocessError):                  # 已经存下了,别报成没记
-        pile = []
+        pass
     if mine:
         L.own(rounds, [e], me, machine)
         print("归这个窗口了" if kind == tb.REPAIR else f"归这个对话了，在这里改。不在这里改的，交给维修窗口：先 {undo} --aside，再 {F.OPEN} {e['id']}")
+    elif a.fix and kind == tb.MARKING and not (a.to or a.new) and (went := L.ask_desk(rounds, repo(), machine, [e["id"]])):
+        print("\n".join([PASTE, F.routed_line(e, went.to, went.boxed), *went.lines]))
     elif a.fix:
         try:
             sent = L.deliver(rounds, repo(), machine, [e["id"]], to=a.to, new=a.new)
@@ -161,27 +186,29 @@ def _said(a, tb, rounds: Path, repo, machine: str) -> int:
             return 1
         # 没经这次交的:存好到轮到它之间,已经被一个维修窗口认走了
         to = sent.to if sent.given or sent.manual else F.look(rounds, repo, machine).where(tb.get(rounds, e["id"]))
-        print("\n".join([PASTE, F.noted_line(e, sent.manual, to=to, new=sent.new, boxed=sent.boxed, pile=len(pile)), *sent.lines]))
+        print("\n".join([PASTE, F.noted_line(e, sent.manual, to=to, new=sent.new, boxed=sent.boxed, pile=len(pile), later=later), *sent.lines]))
     elif ask:
-        _ask([e], pile, "原样贴在回话末尾", "；一次记了几件的，只贴最后这份")
+        _ask([e], pile, swap, "原样贴在回话末尾", "；一次记了几件的，只贴最后这份")
     else:
-        print("\n".join([PASTE, *L.tell_desk(rounds, repo(), e), f"他随后说修：{F.OPEN} {e['id']}"]))
+        print("\n".join([PASTE, *L.tell_desk(rounds, repo(), e), f"他随后说修：{F.OPEN} {e['id']}",
+                         "他随后说先不管、不急：什么都不用跑，本来就攒着，客服会问他"]))
     print(f"他{'选 3、说记错了（记了几件、没说哪件的，问一句）' if ask else '说记错了'}：{undo} --status unfounded --note \"<他的话>\""
-          f"；说了修又改口先攒着：{undo} --aside（他说了要等什么的，加 --note \"<等什么>\"）")
+          f"；说了修又改口先攒着：{undo} --aside。--note \"<等什么>\" 只在他说了要等什么时加：加了就不再问他，他说一起修也不带上")
     return 0
 
 
-def _ask(es: list, pile: list, where: str, once: str = "") -> None:
-    """印出三个选项(fix_window.choice_lines):贴在哪、他选 1 跑什么。"""
+def _ask(es: list, pile: list, swap: str, where: str, once: str = "") -> None:
+    """印出三个选项(fix_window.choice_lines,前三个参数同它):贴在哪、他选 1 跑什么。"""
     from path2_web.annotation import fix_window as F
     ids = [e["id"] for e in [*pile, *es]]
-    print(f"{where}（只问这一次{once}。他不回、选 2、说不急，就是攒着，什么都不用跑）：\n{F.choice_lines(es, pile)}\n"
+    print(f"{where}（只问这一次{once}。他不回、选 2、说不急，就是攒着，什么都不用跑）：\n{F.choice_lines(es, pile, swap)}\n"
           f"他选 1、说修：{F.OPEN} {' '.join(ids)}" + ("（他只要其中几件的，只写那几件）" if len(ids) > 1 else ""))
 
 
-# check: none — 客服只能有一个,登记不上是已经有了,不是规矩
-def _seat(tb, rounds: Path, main: Path) -> None:
-    """desk:把跑命令的这段对话登记成客服(模块说明);登记不上 → Refused,写着怎么告诉他。"""
+# check: none — 客服只能有一个,登记不上是已经有了、或这个对话有别的活,不是规矩
+def _desk(tb, rounds: Path, main: Path) -> Optional[int]:
+    """desk:把跑命令的这段对话登记成客服,登记上了为 None;手上有别的活的另弹一个(模块说明),打印怎么告诉他,返回退出码。认不出、已经开着的
+    → Refused。整段锁着:核过没有开着的到弹出来,中间不会又开一个。"""
     from path2_web.annotation import fix_launch as L
     from path2_web.annotation import fix_window as F
     me = os.environ.get("CLAUDE_CODE_SESSION_ID")
@@ -191,15 +218,22 @@ def _seat(tb, rounds: Path, main: Path) -> None:
         running = F.agents()
         if running is None:
             raise tb.Refused(["查不到现在开着哪些对话（`claude agents --json` 没跑成），怕开着两个客服。再跑一次"])
-        if (other := F.desk_of(main, running)) not in (None, me):
-            raise tb.Refused([f"客服已经开着一个（「{F.name_of(other, running, F.DESK_NAME)}」窗口）。告诉他：请到那边说，这个对话可以关掉。别的都不做"])
         kind = F.kind_of(me, main, running)
         busy = any(F.owner(e) == me for e in tb.open_entries(tb.read(rounds).entries))               # 当了客服就没人改它了
-        if no := (None if kind == tb.DESK else "是维修窗口" if kind == tb.REPAIR else "手上还有在改的毛病" if busy else
-                  "在走标注流程" if kind == tb.MARKING and F.transcript_of(me) else None):
-            raise tb.Refused([f"这个对话{no}，当不了客服。告诉他：请另开一个对话打 `/annotation-support`。别的都不做"])
-        F.register(main, me, "他自己开的", kind=tb.DESK)
-    print("登记了：这个对话是客服。")
+        no = (None if kind == tb.DESK else "是维修窗口" if kind == tb.REPAIR else "手上还有在改的毛病" if busy else
+              "在调度实施票" if me in F.dispatchers(main, running) else
+              "在走标注流程" if kind == tb.MARKING and F.transcript_of(me) else None)
+        if (other := F.desk_of(main, running)) not in (None, me):
+            raise tb.Refused([f"客服已经开着一个（「{F.name_of(other, running, F.DESK_NAME)}」窗口）。告诉他：请到那边说" +
+                              (f"\n{AS_BEFORE}" if no else "，这个对话可以关掉。别的都不做")])
+        if no is None:
+            F.register(main, me, "他自己开的", kind=tb.DESK)
+            print("登记了：这个对话是客服。")
+            return None
+        failed = L.pop_desk(rounds, main)
+    print(f"没登记：这个对话{no}，当不了客服，{'另弹一个没弹成' if failed else '另弹了一个'}。\n"
+          f"告诉他：{failed or f'「{F.DESK_NAME}」窗口弹出来了，工具的事到那边说；在这里说过、记下的，不用再说一遍。'}\n{AS_BEFORE}")
+    return 1 if failed else 0
 
 
 def _offer(tb, rounds: Path, repo, machine: str) -> int:
@@ -210,8 +244,9 @@ def _offer(tb, rounds: Path, repo, machine: str) -> int:
         print("没有还没问过他的")
         return 0
     pile = [e for e in F.piled(b) if e not in new]
+    swap = F.swap_words(b, new, pile)                  # 写上问过了以前算好:算不成时下次还会列
     tb.put_offered(rounds, [e["id"] for e in new])
-    _ask(new, pile, "贴在回话末尾，每件后面补上查到的原因")
+    _ask(new, pile, swap, "贴在回话末尾，每件后面补上查到的原因")
     print(f"他选 3、说记错了{'（没说哪件的，问一句）' if len(new) > 1 else ''}：uv run python {SELF} update <编号> --status unfounded --note \"<他的话>\"")
     if len(new) > 1:
         print("；".join(f"{chr(65 + i)} 是 {e['id']}" for i, e in enumerate(new)))
@@ -219,12 +254,15 @@ def _offer(tb, rounds: Path, repo, machine: str) -> int:
 
 
 def _stop(e: dict, why: str, tb, rounds: Path, repo, machine: str) -> int:
-    """这一条正在维修窗口手上的:打印叫它停手的话;拆成票在做的,请他去那边停。"""
+    """他改口以前(e)正在维修窗口手上的:打印叫它停手的话;等客服安排的,告诉客服不用交了;拆成票在做的,请他去那边停。"""
     from path2_web.annotation import fix_launch as L
     from path2_web.annotation import fix_window as F
-    b = F.look(rounds, repo, machine)
+    b = F.look(rounds, repo, machine, F.agents() if "to_desk" in e else None)
     session = F.owner(e)
-    if session in b.live and session != os.environ.get("CLAUDE_CODE_SESSION_ID") and F.kind_of(session, repo()) != tb.MARKING:      # 标注对话从不收消息
+    if b.arranging(e):
+        if b.desk not in (None, os.environ.get("CLAUDE_CODE_SESSION_ID")):
+            print("\n".join(L.desk_message(b.running, b.desk, repo(), f"这件不用安排了：{e['id']} {F.what(e)}（{why}）。")))
+    elif session in b.live and session != os.environ.get("CLAUDE_CODE_SESSION_ID") and F.kind_of(session, repo()) != tb.MARKING:      # 标注对话从不收消息
         print("\n".join(L.message(b, session, f"这件停手：{e['id']} {F.what(e)}（{why}）。已经提交的，每个提交逐个 `git revert`；别的照常改。")))
     elif session and session == os.environ.get("CLAUDE_CODE_SESSION_ID"):
         print("它在你手上：停手。已经提交的，每个提交逐个 `git revert`，不然那一批合不进")

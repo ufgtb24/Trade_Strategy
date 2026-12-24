@@ -1,5 +1,5 @@
-"""把他说到的毛病交给维修窗口(deliver):他说了修的交过去、断了的接上,都走这里;大件拆成的票交给调度窗口(dispatch);开轮时弹出客服
-(pop_desk),标注对话记下一条时告诉它(tell_desk)。窗口活没活、什么算断了、还能不能再开一个、什么是大件,认法在 fix_window.py;命令行是
+"""把他说到的毛病交给维修窗口(deliver):他说了修的交过去、断了的接上,都走这里;大件拆成的票交给调度窗口(dispatch);标注对话记下一条时
+告诉客服(tell_desk),他在那里说了修的转给客服安排(ask_desk),弹出客服(pop_desk)。窗口活没活、什么算断了、还能不能再开一个、什么是大件,认法在 fix_window.py;命令行是
 .claude/skills/annotation-fix/scripts/window.py 的 open 与 dispatch。
 
 点名的几件归哪个维修窗口:
@@ -20,8 +20,10 @@
 调度窗口同一套弹法,只是同一个仓库至多一个:已经有活着的就不弹,票留着、记在清单里。大件的票都做完了,交的时候顺手把那条标成修好
 (以后票归了档、或在另一台上看,都不会又算成没修)。
 
-客服也是这套弹法,一台机器至多一个。每次都起新的,不接着开关掉的那个:它要用的都在清单里。没弹成不碍着开轮,给他一条能粘贴的命令。标注对话
-不等客服:客服没开着,记下的也在清单里,它开场时自己会看到,所以不为一条毛病去弹它。
+客服由他打 /annotation-support 开,哪一步、在哪个对话里都行,不按走到哪一步替他弹(他 2026-12-24 定);一台机器至多一个。打在新对话里,那个对话
+就是客服;打在手上有别的活、当不了客服的对话里(tool_bug.py desk 认),用这套弹法另弹一个。每次都起新的,不接着开关掉的那个:它要用的都在清单里。
+标注对话不等客服:客服没开着,记下的也在清单里,它开场时自己会看到,所以不为一条毛病去弹它。他在那里说了修的,客服开着就由客服分好窗口再交
+(他 2026-12-24 定);没开着、没查到、同一段客服开着两处(发不了消息)的,直接交给维修窗口,不等。
 
 只认主目录的轮次目录:给的是别的目录(试跑、测试)时什么也不开、不写,只说一句。
 """
@@ -55,6 +57,15 @@ MINE = "归这个窗口了"
 NEW = "new"                                   # 归一个还没弹出来的维修窗口
 HERE = "uv run python .claude/skills/annotation-fix/scripts/window.py here"
 DESK_CMD = f'claude --name {F.DESK_NAME} "/{F.DESK_SKILL}"'       # 他自己开客服
+
+
+@dataclass(frozen=True)
+class Routed:
+    """转给客服安排的 es:to 是客服现在的名字,boxed 是它正弹着选择框,lines 是叫会话把哪句话发给它。"""
+    to: str
+    es: list[dict]
+    boxed: bool
+    lines: list[str]
 
 
 class NoWay(tb.Refused):
@@ -124,7 +135,7 @@ def _deliver(rounds: Path, main: Path, machine: str, ids: set[str], to: Optional
         for e in b.entries if not dry_run else ():
             if "tickets" in e and e["status"] == tb.RECORDED and b.done(e):
                 tb.update(rounds, e["id"], machine=machine, status=tb.FIXED)
-        todo = [e for e in b.left if e["id"] in ids and (e["id"] in said or _movable(b, e, aim))]
+        todo = [e for e in b.left if e["id"] in ids and (e["id"] in said or "to_desk" in e or _movable(b, e, aim))]
         goes, home = _plan(b, todo, [e for e in b.loose if e["id"] not in ids], aim)
         if read_through:
             goes.setdefault(aim or home, [])
@@ -192,25 +203,17 @@ def _plan(b: F.Board, todo: list[dict], loose: list[dict], aim: Optional[str]) -
 
 
 def pop_desk(rounds: Path, main: Path) -> Optional[str]:
-    """开轮时:没有开着的客服就弹一个(模块说明)。返回开轮那条消息里要带的一句(给他看的话);已经开着、只是试跑的为 None。"""
+    """另弹一个客服窗口、登记成客服(模块说明)。弹成了为 None,没弹成、只是试跑的是给他看的一句。调它的已经拿着 one_at_a_time、核过没有开着的客服:
+    这里再拿那把锁会自己等死。"""
     if _trial(rounds, main):
-        return None
+        return "（试跑：不弹客服窗口）"
     paste = f"另开一个终端，粘贴这一行：`cd {shlex.quote(str(main))} && {DESK_CMD}`"
+    session = str(uuid.uuid4())
     try:
-        with one_at_a_time():
-            running = F.agents()
-            if running and F.desk_of(main, running):
-                return None
-            if running is None:                       # 当成没开着,会弹出第二个
-                failed = f"没查到它开没开着。没看到那个窗口的话，{paste}"
-            else:
-                session = str(uuid.uuid4())
-                F.register(main, session, "脚本弹出来的", kind=tb.DESK)
-                failed = _pop(main, ["--session-id", session, "--name", F.DESK_NAME, f"/{F.DESK_SKILL}"], session, then=f"再{paste}")
+        F.register(main, session, "脚本弹出来的", kind=tb.DESK)
+        return _pop(main, ["--session-id", session, "--name", F.DESK_NAME, f"/{F.DESK_SKILL}"], session, then=f"再{paste}")
     except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as e:
-        failed = f"弹的时候出错了（{e}）。{paste}"
-    say = "专管标注工具：工具或 skill 不顺手、想问为什么这样，到那边说；在这里说了，我也会记下、转给它。"
-    return f"「{F.DESK_NAME}」窗口{say}它没弹出来，不急，要用时再开：{failed}" if failed else f"刚弹出来的「{F.DESK_NAME}」窗口{say}"
+        return f"弹的时候出错了（{e}）。{paste}"
 
 
 def tell_desk(rounds: Path, main: Path, e: dict) -> list[str]:
@@ -220,13 +223,43 @@ def tell_desk(rounds: Path, main: Path, e: dict) -> list[str]:
     desk = F.desk_of(main, running) if running else None
     if not desk:
         return [F.kept_line(e, None, unsure=running is None)]
-    rows, name = running[desk], F.name_of(desk, running, F.DESK_NAME)
-    if len(rows) > 1:                                 # 同 message:发给旧的那个,对话记录会岔成两支
-        return [F.kept_line(e, name)]
-    text = f"清单里多了一条标注工具的毛病：{e['id']} {F.what(e)}。请先查原因、写进记录，再问他修不修。"
+    return [F.kept_line(e, F.name_of(desk, running, F.DESK_NAME)),
+            *desk_message(running, desk, main, f"清单里多了一条标注工具的毛病：{e['id']} {F.what(e)}。请先查原因、写进记录，再问他修不修。")]
+
+
+def desk_message(running: dict, desk: str, main: Path, text: str, anyway: str = "清单里已经有了") -> list[str]:
+    """叫会话把 text 发给开着的客服:发给谁、原样发什么(anyway 同 _send);它手上的说明旧了的,前面叫它先重读。同一段客服开着两处的不发(同 message)。"""
+    if len(running[desk]) > 1:
+        return []
     if F.stale_rules(F.transcript_of(desk), lambda: main, F.DESK_SKILL):
         text = f"你手上的说明旧了：先重读 .claude/skills/{F.DESK_SKILL}/SKILL.md，往后照它做。\n{text}"
-    return [F.kept_line(e, name), *_send(rows[0], name, text, "清单里已经有了")]
+    return _send(running[desk][0], F.name_of(desk, running, F.DESK_NAME), text, anyway)
+
+
+def ask_desk(rounds: Path, main: Path, machine: str, ids: Iterable[str], *, dry_run: bool = False) -> Optional[Routed]:
+    """他在标注对话里说了修 ids 这几条:客服开着,就记成转给它安排的(tool_bugs 的 to_desk)。已经有人在做的、修好了的不转。一件也没转——客服没开着、没查到、
+    开着两处、只是试跑、中途出错——为 None,照旧直接交(deliver)。以前归过的不是这台的维修窗口的(普通对话、另一台的窗口),从此不算在那边手上:不然
+    客服没安排就关了时没有人接,另一台的窗口也还当成自己的。"""
+    if _trial(rounds, main):
+        return None
+    try:
+        with one_at_a_time():
+            running = F.agents()
+            desk = F.desk_of(main, running) if running else None
+            if not desk or len(running[desk]) > 1:
+                return None
+            b, ids = F.look(rounds, lambda: main, machine, running), set(ids)
+            es = [e for e in b.left if e["id"] in ids and "tickets" not in e and ("aside" in e or _movable(b, e, None))]
+            if es and not dry_run:
+                tb.put_to_desk(rounds, [e["id"] for e in es], machine)
+                tb.put(rounds, [e["id"] for e in es if "window" in e and not (e["window"]["machine"] == machine and F.owner(e) in b.windows)], window=None)
+        if not es:
+            return None
+        text = (f"他在标注对话里说了要修：{'；'.join(f'{e["id"]} {F.what(e)}' for e in es)}。请照说明「标注对话发来消息」做：查原因、写进记录，分好归哪个"
+                f"窗口就直接交，不再问他修不修：{F.OPEN} {' '.join(e['id'] for e in es)} --arranged")
+        return Routed(F.name_of(desk, running, F.DESK_NAME), es, b.desk_boxed, desk_message(running, desk, main, text + "。", "它几分钟没动静，看板会叫他去说一声"))
+    except (OSError, RuntimeError, ValueError, subprocess.SubprocessError, tb.Refused):
+        return None
 
 
 def dispatch(rounds: Path, main: Path, machine: str, ids: list[str], folder: str) -> Sent:
@@ -234,7 +267,7 @@ def dispatch(rounds: Path, main: Path, machine: str, ids: list[str], folder: str
     if _trial(rounds, main):
         return Sent(["（试跑：不弹调度窗口）"])
     with one_at_a_time():
-        tb.put(rounds, ids, tickets={"dir": folder, "machine": machine}, window=None, aside=None)
+        tb.put(rounds, ids, tickets={"dir": folder, "machine": machine}, window=None, to_desk=None, aside=None)
         b = F.look(rounds, lambda: main, machine, F.agents())
         doing = b.doing
         if doing is None:
@@ -255,7 +288,7 @@ def own(rounds: Path, entries: Iterable[dict], session: str, machine: str) -> No
     for e in entries:
         same = F.owner(e) == session
         tb.put(rounds, [e["id"]], aside=None, tickets=None, window=e["window"] if same else
-               {"session": session, "machine": machine, "at": tb._iso(dt.datetime.now(dt.timezone.utc))})
+               {"session": session, "machine": machine, "at": tb._iso(dt.datetime.now(dt.timezone.utc))}, to_desk=None)
 
 
 def message(b: F.Board, session: str, text: str) -> list[str]:

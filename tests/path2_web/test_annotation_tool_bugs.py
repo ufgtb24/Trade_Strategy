@@ -313,7 +313,7 @@ def test_held_is_closed_with_what_he_wanted_kept(tmp_path):
 
 
 @pytest.mark.parametrize("field, value", [("session", ""), ("held", 3), ("aside", True), ("window", {"session": "s"}), (
-    "window", {"session": "s", "machine": "pc", "at": "x", "waits": "别的"}), ("tickets", ".scratch/x-implementation")])
+    "window", {"session": "s", "machine": "pc", "at": "x", "waits": "别的"}), ("tickets", ".scratch/x-implementation"), ("to_desk", {"at": "x"})])
 def test_malformed_window_fields_are_unreadable(tmp_path, field, value):
     e = _said(tmp_path)
     tb.put(tmp_path, [e["id"]], **{field: value})
@@ -366,6 +366,7 @@ def test_cli_said_hands_it_over_and_prints_the_line_for_him(tmp_path, repo, caps
         handed.append([(tb.get(rounds, i)["summary"], main) for i in ids])
         return sent
     monkeypatch.setattr(fix_launch, "deliver", deliver)
+    monkeypatch.setattr(fix_launch.F, "agents", dict)                              # 客服没开着
     assert cli.main(["said", *base, "--round", "r", "--step", "s", "--quote", "为题号增加点击复制", "--summary",
                      "题号想点一下就复制。", "--context", "他在看 questions 页；题号旁没写能点", "--held", "CBUS 拨到 01-31", "--fix"]) == 0
     out = capsys.readouterr().out
@@ -382,7 +383,7 @@ def test_cli_said_hands_it_over_and_prints_the_line_for_him(tmp_path, repo, caps
     capsys.readouterr()
     assert cli.main(["update", *base, bug, "--held-done"]) == 0
     assert "弄好了:CBUS 拨到 01-31" in capsys.readouterr().out and "held" not in tb.get(rounds, bug)
-    assert f"update {bug} --aside（他说了要等什么的，加 --note" in out and cli.main(["update", *base, bug, "--aside"]) == 0
+    assert f"update {bug} --aside。--note \"<等什么>\" 只在他说了要等什么时加：" in out and cli.main(["update", *base, bug, "--aside"]) == 0
     assert "aside" in tb.get(rounds, bug) and f"window.py open {bug}\n" in capsys.readouterr().out
     assert f"update {bug} --status unfounded --note" in out
     assert cli.main(["update", *base, bug, "--status", "unfounded", "--note", "记错了"]) == 0
@@ -410,12 +411,12 @@ def test_cli_said_asks_him_first_and_keeps_it_until_he_says_fix(tmp_path, repo, 
         out = capsys.readouterr().out
         return out, out.split("记下：")[1].split()[0]
     out, a = say("拨不到 1-31")
-    assert ("\n📝 **记下了，还没修**：拨不到 1-31\n1. **现在修**：交给维修窗口去改，你接着标\n"
+    assert ("\n📝 **记下了，还没修**：拨不到 1-31\n1. **现在修**：交给维修窗口去改，你接着标。改好了请你看图，你回「好」后，马上换上\n"
             "2. **先攒着**：等你说「一起修」才修（不回就是攒着）\n"
             f"3. **撤销**：不记了\n他选 1、说修：{fix_window.OPEN} {a}\n") in out
     assert f"他选 3、说记错了（记了几件、没说哪件的，问一句）：uv run python {cli.SELF} update {a} --status unfounded --note" in out
     out, b = say("拨日期没有 undo")
-    assert "\n1. **现在修，攒着的 1 件也一起**（「拨不到 1-31」）：交给维修窗口去改，你接着标；只修这件，回「只修这件」\n" in out and f"{fix_window.OPEN} {a} {b}（他只要其中几件的，只写那几件）\n" in out
+    assert "\n1. **现在修，攒着的 1 件也一起**（「拨不到 1-31」）：交给维修窗口去改，你接着标；只修这件，回「只修这件」。改好了请你看图，你回「好」后，马上换上\n" in out and f"{fix_window.OPEN} {a} {b}（他只要其中几件的，只写那几件）\n" in out
     assert all(e["aside"] for e in tb.read(rounds).entries)
 
     def piled() -> list[str]:
@@ -437,7 +438,7 @@ def test_cli_said_asks_him_first_and_keeps_it_until_he_says_fix(tmp_path, repo, 
     assert "也一起" not in say("另一处")[0]
     monkeypatch.setattr(fix_window, "look", lambda *a, **kw: (_ for _ in ()).throw(RuntimeError("查不成")))
     out, c = say("又一处")                                                                 # 已经存下了,查不出攒着几件也不报成没记
-    assert "没记" not in out and "**记下了，还没修**：又一处" in out and tb.get(rounds, c)
+    assert "没记" not in out and "**记下了，还没修**：又一处\n1. **现在修**：交给维修窗口去改，你接着标\n" in out and tb.get(rounds, c)
 
 
 def test_cli_said_in_the_window_itself_and_stopping_it(tmp_path, repo, capsys, monkeypatch):

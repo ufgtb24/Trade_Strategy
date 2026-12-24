@@ -69,7 +69,7 @@ test.describe('维修看板', () => {
       ['选改法', '逐天题按同一条反馈并成一道', '去「维修窗口 2」 ↗', '等了 3 分钟']])
     expect((await texts('board-going')).map(r => [r[0], r[3]])).toEqual([
       ['正在修', '修了 8 分钟'], ['排队', '排在「答题时的 note …」后面'], ['等换上', expect.stringMatching(/^(\d\d:\d\d |昨天)你点过头，在等测试$/)],
-      ['等换上', expect.stringMatching(/你点过头，等这轮新版 app 交给你$/)]])
+      ['等换上', expect.stringMatching(/你点过头，等这一轮的新版 app 交给你以后换上$/)]])
     expect((await texts('board-held')).map(r => [r[0], r[3]])).toEqual([
       ['攒着', expect.stringMatching(/^\d\d-\d\d 起先攒着$/)], ['还没问你', '标注时自动记下的'], ['大件停着', '5 张票做完 2 张']])
     await expect(page.getByTestId('board-landed')).toHaveText(/^▸\s*今天换上的\s*1$/)

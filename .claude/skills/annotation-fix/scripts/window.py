@@ -2,7 +2,7 @@
 模块说明里;弹窗与转交在 path2_web/annotation/fix_launch.py。
 
     P=.claude/skills/annotation-fix/scripts/window.py
-    uv run python $P open [<编号>…] [--to <窗口名> | --new] [--dry-run]    # 把这几条和断了的交给维修窗口;不带编号另叫它从头看一遍标注时的对话
+    uv run python $P open [<编号>…] [--to <窗口名> | --new] [--arranged] [--dry-run]    # 把这几条和断了的交给维修窗口;不带编号另叫它从头看一遍标注时的对话
     uv run python $P here [<编号>…] [--start]      # 维修窗口跑:认领,打印每件到哪了、副本在哪、有没有开着的轮
     uv run python $P here --agreed "<他的原话>"     # 他明确说要这个对话收工具毛病:登记成维修窗口
     uv run python $P show <分支>…                  # 给他看之前跑:标成在等他看、发桌面提醒,打印那条消息的开头
@@ -12,9 +12,10 @@
     uv run python $P merge <分支>                 # land 测过了、他后来才点头的:核过就合进来,把合进来的几条标成修好
     uv run python $P dispatch <编号>… [<实施目录>]  # 拆成票的大件:弹一个调度窗口去做;停着的接着做也是它(哪个对话都能跑)
 
-open:--to 归哪个开着的维修窗口(它现在的名字,或对话编号的开头),--new 另开一个(已经开着两个、「做大件」窗口开着时拒绝);都不写的归先开的,一个
+open:标注对话里点名几条、客服开着的,先转给客服安排,由它分好再交(fix_launch.ask_desk),写明了归谁的除外。--to 归哪个开着的维修窗口(它现在的名字,或对话编号的开头),--new 另开一个(已经开着两个、「做大件」窗口开着时拒绝);都不写的归先开的,一个
 都没开就弹一个。写明了归谁的,在维修窗口手上正在改的也转得走;维修窗口转走自己的,分支上那件的提交要先退掉,不然两份副本里各有一半。断了的不管写没写
-都各回原来的窗口(fix_launch.py)。拆成票的大件不在这里交,停着的用 dispatch 接着做。--dry-run 给改这几份代码的人在真弹窗之前核对,只打印会怎么开。
+都各回原来的窗口(fix_launch.py)。拆成票的大件不在这里交,停着的用 dispatch 接着做。--arranged 是客服安排标注对话转来的那几件时带的
+(发给它的话和它的清单里都写着):只交还在等它安排的——他改了口、而那句「不用安排了」没送到时,不会又交出去。--dry-run 给改这几份代码的人在真弹窗之前核对,只打印会怎么开。
 here:登记过的维修窗口,顺手认下他说了修、又从没归过谁的;没问过他的、别的窗口关掉后留下的不认(后一种由 open 交回原来的对话)。没登记的对话只认带的编号。
 带编号的不管在不在里面都认,在别的活着的对话手上的除外(那边标了先放着的认得走:他要拿去单独谈);拆成票在做的除外,
 要收回来自己改,先标成先不修(tool_bug.py update <编号> --aside)再带编号跑。平常带编号跑
@@ -226,7 +227,7 @@ def _queued(main: Path, branch: str):
 def _beyond_page(main: Path, branch: str) -> list[str]:
     """这个分支动到的页面以外的文件(规则、脚本、后端):开着一轮时换上,前后半轮就不是一套。"""
     files = _git(main, "diff", "--name-only", f"{tb.checked_out_branch(main)}...{branch}").stdout.splitlines()
-    return [f for f in files if not f.startswith(F.PAGE_DIR) and f != F.PAGE_TESTS]
+    return [f for f in files if F.outside_page(f)]
 
 
 def _copies(main: Path) -> dict[str, Path]:
@@ -414,6 +415,13 @@ def _open(a, main: Path, rounds: Path, machine: str) -> int:
     small = [i for i in a.id if i not in {e["id"] for e in big}]
     me = os.environ.get("CLAUDE_CODE_SESSION_ID")
     b = F.look(rounds, lambda: main, machine)
+    if a.arranged:
+        wait = {e["id"] for e in b.left if b.arranging(e)}
+        if gone := [tb.get(rounds, i) for i in small if i not in wait]:
+            print(f"没交，已经不等你安排了（他改了主意，或已经有窗口在做、修好了）：{'；'.join(f'{e["id"]} {F.what(e)}' for e in gone)}。不用跟他提")
+        small = [i for i in small if i in wait]
+        if not small:
+            return 0
     if me and (a.to or a.new):
         where = _where(main, b)
         if mine := [e for i in small if i in where and F.owner(e := tb.get(rounds, i)) == me]:
@@ -425,20 +433,32 @@ def _open(a, main: Path, rounds: Path, machine: str) -> int:
     small = [i for i in small if i not in held]
     if held and not small:
         return 0
+    kind = F.kind_of(me, main)
+    if small and not (a.to or a.new) and kind == tb.MARKING and (
+            went := L.ask_desk(rounds, main, machine, small, dry_run=a.dry_run)):
+        many = f"{len(went.es)} 件一起，" if len(went.es) > 1 else ""
+        print(f"跟他说一句：{many}转给「{went.to}」了，{F.routed_words(went.to, went.boxed)}。你接着标" if not a.dry_run else
+              f"「{went.to}」开着：转给它安排 {len(went.es)} 件")
+        if len(went.es) < len(small):
+            print("其余的不用交：已经修好，或者已经在改了")
+        if not a.dry_run:
+            print("\n".join(went.lines))
+        return 0
     sent = L.deliver(rounds, main, machine, small, to=a.to, new=a.new, read_through=not a.id, dry_run=a.dry_run)
     if sent.lines or small and not sent.manual:
         print("\n".join(sent.lines or ["不用交：这几条已经修好，或者已经在改了"]))
     if sent.given:
-        print(f"是他刚应了的，跟他说一句：{_given_words(sent.given, bool(a.id))}")
+        later = F.lands_words(b, [e for g in sent.given for e in g.es]) if kind == tb.DESK and a.id else F.LATER
+        print(f"是他刚应了的，跟他说一句：{_given_words(sent.given, bool(a.id), later)}")
     if sent.manual:
         print(f"没交过去。把这句告诉他：{sent.manual}")
         return 1
     return 0
 
 
-def _given_words(given: list[L.Given], named: bool) -> str:
-    """点名的交到了哪儿、接下来会怎样,给他看的一句。named 为假是叫它从头看一遍对话。"""
-    later = f"改好了{F.LATER}" if named else "找到的会在那边列给你挑"
+def _given_words(given: list[L.Given], named: bool, later: str) -> str:
+    """点名的交到了哪儿、接下来会怎样(later:改好以后),给他看的一句。named 为假是叫它从头看一遍对话。"""
+    later = f"改好了{later}" if named else "找到的会在那边列给你挑"
     if len(given) > 1:
         each = "；".join(f"{''.join(map(F.named, g.es))}{'新开了' if g.new else '交给'}「{g.to}」{'，交给它' if g.new else '了'}" for g in given)
         boxed = "".join(f"。「{g.to}」正弹着一个框等你，点完它才开始" for g in given if g.boxed)
@@ -479,7 +499,7 @@ def _here(a, main: Path, rounds: Path, machine: str) -> int:
         print(f"在别的对话手上，没认到，不要改：{'；'.join(f'{F.what(e)}（「{b.where(e)}」）' for e in taken)}。请他去那边说；他要拿到这里来做，"
               f"先跑 {F.BUG} update <编号> --aside --note \"单独谈\"，照它打印的叫那边停手，再带编号跑这条")
     b = F.look(rounds, lambda: main, machine, running)
-    mine = [e for e in b.left if F.owner(e) == me and "aside" not in e]
+    mine = b.hands(me)
     if not window and mine:
         print("这个对话没登记成维修窗口，只做他在这里点名的，别的不收。" + (
             "告诉他：「这件在这里改；你标注时说的别的毛病不会转到这里」" if {e["id"] for e in mine} & {e["id"] for e in named} else ""))
@@ -550,7 +570,7 @@ def _mark(rounds: Path, ids, **new) -> None:
         if w := tb.get(rounds, i).get("window"):
             since = w.get("since") if w.get("waits") == new.get("waits") else None
             step = {k: v for k, v in {"since": since or now, **new}.items() if v is not None}
-            tb.put(rounds, [i], window={**{k: w[k] for k in ("session", "machine", "at")}, **step})
+            tb.put(rounds, [i], window={**{k: w[k] for k in ("session", "machine", "at")}, **step}, to_desk=None)
 
 
 def _dropped(entries: list[dict]) -> list[str]:
@@ -608,7 +628,7 @@ def _show(a, main: Path, rounds: Path, machine: str) -> int:
         print(f"{n}. {name}。换上后，<现在是什么样>。<它那张图的链接，或消息原文>")
     later = [i for br, xs in on.items() if open_now(rounds) and _beyond_page(main, br) for i in xs if i in ids]
     if later:
-        print(f"第 {'、'.join(str(ids.index(i) + 1) for i in later)} 处还改了出题的规矩，要等这一轮的新版 app 交给你以后才换；"
+        print(f"第 {'、'.join(str(ids.index(i) + 1) for i in later)} 处还改了出题的规矩，要{F.AFTER_ROUND}才换；"
               "别的测试过了就换。")
     print("审查和测试大约还要 <几> 分钟。中间可能再补旁边的小处：样子和用法不变，就不再叫你，换上时列给你。")
     print("（不写给他）先在后台派一个没参与的代理审（说明第 4 节第 2 条），派出去就把上面这条发给他，不用等结果。它指出的都补完、提交了，再在后台跑 "
@@ -813,7 +833,7 @@ def _merge_in(main: Path, rounds: Path, machine: str, branch: str, reviewed: str
             (None, "还没给他看："), (tb.ANSWER, "等他定："), (tb.LOOK, "等他看了点头：")) if (some := [e for e in es if F.waits(e) == waits])]
         if not left and now and "beyond" in es[0]["window"]:
             print(f"{other} 在等交还：现在就在后台跑 {_land_cmd(main, other)}，它把 {work} 并进去、重测，交还后直接能合。跟他说一句："
-                  f"{''.join(map(F.named, es))}等这一轮交完，我自己换")
+                  f"{''.join(map(F.named, es))}{F.AFTER_ROUND}，我自己换")
         else:
             print(f"{other} 还没合，还差：{'；'.join([*left, f'审完、补完，在后台跑 {_land_cmd(main, other)}'])}（{work} 刚变了，以前测的不算）")
     if held := [e["held"] for e in entries if e.get("held")]:
@@ -846,6 +866,7 @@ def main(argv=None) -> int:
     who = p.add_mutually_exclusive_group()
     who.add_argument("--to", metavar="窗口名", help="归哪个开着的维修窗口:它现在的名字,或对话编号的开头")
     who.add_argument("--new", action="store_true", help="另开一个维修窗口;开不了的拒绝,写明为什么")
+    p.add_argument("--arranged", action="store_true", help="客服安排标注对话转来的:只交还在等它安排的,他这期间改了主意的不交")
     p.add_argument("--dry-run", action="store_true", help="只打印会怎么开,不弹窗、什么也不写")
     h = sub.add_parser("here", help="维修窗口跑:认领,打印每件到哪了")
     h.add_argument("--agreed", help="他明确要这个对话收工具毛病:他的原话。登记成维修窗口")

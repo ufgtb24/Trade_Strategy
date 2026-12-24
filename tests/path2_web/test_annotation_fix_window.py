@@ -124,6 +124,12 @@ def _board(repo):
     return F.look(tb.rounds_dir_of(repo), lambda: repo, "pc")
 
 
+def test_which_files_count_as_the_page():
+    """页面的代码与测试、页面测试的清单算页面的:只动它们的,开着轮也换得上。"""
+    page, rest = ["path2_web_ui/src/a.vue", "path2_web_ui/e2e/a.spec.ts", ".test-suite-e2e"], [".test-suite", "path2_web/api.py", "docs/path2_web_ui/x.md"]
+    assert [f for f in page + rest if F.outside_page(f)] == rest
+
+
 def _owner_of(repo, e):
     return tb.get(tb.rounds_dir_of(repo), e["id"]).get("window", {}).get("session")
 
@@ -603,7 +609,7 @@ def test_merge_waits_for_the_round_unless_it_is_only_the_page(window, repo, home
     assert "有开着的轮（p 2026-12-19-1）" in out and RULE in out and "round_step.py open --wait" in out
     assert F.waits(_now(repo, a)) == tb.OK and not (repo / RULE).exists()
     assert window.main(["merge", "fix-page", "--reviewed", "没有要改的"]) == 0 and _now(repo, b)["status"] == tb.FIXED
-    assert (f"\nfix-rule 在等交还：现在就在后台跑 {_land('fix-rule')}，它把 work 并进去、重测，交还后直接能合。跟他说一句：「拨不到 1-31」等这一轮交完，"
+    assert (f"\nfix-rule 在等交还：现在就在后台跑 {_land('fix-rule')}，它把 work 并进去、重测，交还后直接能合。跟他说一句：「拨不到 1-31」等这一轮的新版 app 交给你以后，"
             "我自己换\n") in capsys.readouterr().out
     assert window.copy.is_dir() and not window.copy.with_name("copy-2").exists()                   # 合进来的那份副本顺手删掉
     (tb.rounds_dir_of(repo) / "p" / "2026-12-19-1.handback.md").write_text("交还了\n", encoding="utf-8")
