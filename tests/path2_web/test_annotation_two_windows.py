@@ -4,6 +4,7 @@
 """
 from __future__ import annotations
 
+import importlib.util
 import json
 import re
 import time
@@ -14,7 +15,7 @@ from path2_web.annotation import fix_launch as L
 from path2_web.annotation import fix_window as F
 from path2_web.annotation import tool_bugs as tb
 from tests.path2_web.test_annotation_fix_window import (  # noqa: F401  home、repo、cli、spawn 是 fixture
-    BIG_DIR, RULES_FILE, TICKETS, _alive, _board, _commit, _dispatcher, _fix, _git, _now, _own, _owner_of, _ran, _said, _skill, _tickets, _transcript,
+    BIG_DIR, REPO, RULES_FILE, TICKETS, _alive, _board, _commit, _dispatcher, _fix, _git, _now, _own, _owner_of, _ran, _said, _skill, _tickets, _transcript,
     _until, cli, home, repo, spawn)
 
 ONE, TWO, GONE, MARK, DESK = (f"{n}0000000-aaaa-bbbb-cccc-000000000000" for n in "12345")
@@ -97,6 +98,53 @@ def test_a_wrong_window_changes_nothing(cli, repo, home, two, capsys):
     assert "aside" in _now(repo, a) and _owner_of(repo, a) is None
 
 
+def test_the_one_opened_first_is_the_one_open_longest(cli, repo, home, two):
+    """先后看几时起开着:先登记的那个关掉以后他自己又接着开的,排到一直开着的后面。"""
+    _alive(home, (ONE, "busy", "先开的"), (TWO, "busy", "后开的"))
+    f = home / "agents.json"
+    rows = json.loads(f.read_text(encoding="utf-8"))
+    rows[0]["startedAt"] = 1893456000000                                # 2030 年;另一个查不到几时起的,看登记的时刻
+    f.write_text(json.dumps(rows), encoding="utf-8")
+    assert _board_now(repo).seats == [TWO, ONE]
+
+
+def _board_now(repo) -> F.Board:
+    return F.look(tb.rounds_dir_of(repo), lambda: repo, "pc", F.agents())
+
+
+@pytest.fixture
+def bug(repo, cli):
+    """tool_bug.py 的 main(机器名 pc,由 cli 换好)。"""
+    spec = importlib.util.spec_from_file_location("_tool_bug", REPO / ".claude/skills/annotation-round/scripts/tool_bug.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+SAY = ("said", "--round", "r", "--step", "s", "--quote", "x", "--summary", "一处", "--fix")
+
+
+def test_said_with_fix_can_name_the_window(bug, repo, home, two, capsys):
+    """客服里他当场说修的,记的时候就能写明归哪个;那个归不了的,记下了、没交,照打印的再交。"""
+    out = _run(bug, capsys, *SAY, "--to", "后开的")
+    assert "📝 **记下了，已经交给「后开的」**：一处。" in out and SOCK.findall(out) == ["41"]
+    out = _run(bug, capsys, *SAY, "--new", code=1)
+    assert "记下了，还没交出去：开不了新的维修窗口：维修窗口已经开着 2 个" in out and "📝" not in out
+    assert [e["summary"] for e in _board_now(repo).free()] == ["一处"]
+
+
+def test_the_note_names_whoever_has_it(bug, repo, home, two, capsys, monkeypatch):
+    """记下以后、轮到交之前,先被另一个窗口认走了的:给他看的那一行写的是那个窗口。"""
+    deliver = L.deliver
+
+    def late(rounds, main, machine, ids, **kw):
+        L.own(rounds, [tb.get(rounds, i) for i in ids], TWO, machine)
+        return deliver(rounds, main, machine, ids, **kw)
+    monkeypatch.setattr(L, "deliver", late)
+    out = _run(bug, capsys, *SAY)
+    assert "已经交给「后开的」" in out and not SOCK.findall(out)
+
+
 # ---------------------------------------------------------------- 开不开得了第二个
 
 def test_a_second_one_opens_beside_the_first(cli, repo, home, two, capsys):
@@ -122,7 +170,7 @@ def test_only_one_while_the_big_one_is_being_done(cli, repo, home, two, capsys):
     _dispatcher(home, repo, BIG_DIR)
     _alive(home, (ONE, "busy", "先开的"))
     out = _run(cli, capsys, "open", a["id"], "--new", code=1)
-    assert "开不了新的维修窗口：「做大件」窗口开着，这时维修窗口只留一个\n" in out and _owner_of(repo, a) is None and not _popped(home)
+    assert f"开不了新的维修窗口：「做大件」窗口开着（在做 {BIG_DIR}），这时维修窗口只留一个\n" in out and _owner_of(repo, a) is None and not _popped(home)
     _run(cli, capsys, "open", a["id"])
     assert _owner_of(repo, a) == ONE
     talk = "60000000-aaaa-bbbb-cccc-000000000000"
@@ -131,7 +179,7 @@ def test_only_one_while_the_big_one_is_being_done(cli, repo, home, two, capsys):
     for rows, where in (([(ONE, "busy", "先开的")], "（开着的：「先开的」）。请他去开着的那边说"), ([], "。请他去客服说")):
         _alive(home, (talk, "busy"), *rows)
         out = _run(cli, capsys, "here", "--agreed", "都收在这里", code=1)
-        assert f"没做：没登记，「做大件」窗口开着，这时不另加维修窗口{where}" in out and talk not in F.registered(repo)
+        assert f"没做：没登记，「做大件」窗口开着（在做 {BIG_DIR}），这时不另加维修窗口{where}" in out and talk not in F.registered(repo)
     _alive(home)
     _run(cli, capsys, "open", b["id"], "--new")
     assert _popped(home) >= 1 and _owner_of(repo, b) not in (ONE, TWO, None)
@@ -147,10 +195,11 @@ def test_the_later_one_takes_nothing_new_once_the_big_one_starts(cli, repo, home
     assert "\n「后开的」从现在起不再收新的，修完手上的就闲着；不用关它" in out
     _dispatcher(home, repo, BIG_DIR)
     both(home)
-    assert "「后开的」不收新的了：「做大件」窗口开着，这时维修窗口只留一个，归先开的那个" in _run(cli, capsys, "open", new["id"], "--to", "后开的", code=1)
+    only = f"「做大件」窗口开着（在做 {BIG_DIR}），这时维修窗口只留一个"
+    assert f"「后开的」不收新的了：{only}，归先开的那个" in _run(cli, capsys, "open", new["id"], "--to", "后开的", code=1)
     two(TWO)
     out = _run(cli, capsys, "here")
-    assert "「做大件」窗口开着，这时维修窗口只留一个：这个窗口不再收新的，把手上的修完就行，不用关\n" in out
+    assert f"{only}：这个窗口不再收新的，把手上的修完就行，不用关\n" in out
     assert "归这个窗口的 1 条" in out and _owner_of(repo, new) is None and _owner_of(repo, mine) == TWO
     both(home, two="idle")                                               # 停住了:手上的仍叫它自己接着做,新的归先开的
     two(DESK)
@@ -226,6 +275,25 @@ def test_each_goes_back_to_its_own(cli, repo, home, two, capsys):
     assert [_owner_of(repo, e) for e in (stopped, new, left, seen)] == [ONE, ONE, GONE, GONE] and F.waits(_now(repo, seen)) == tb.LOOK
     assert f"claude -r {GONE} '/annotation-fix {left['id']} {seen['id']}'" in (home / "ghostty.script").read_text(encoding="utf-8")
     assert "重开了「关了的」（在 pc 上）" in out and "交给「先开的」了" in out and "刚说的" in out and SOCK.findall(out) == ["40"]
+
+
+def test_a_new_one_does_not_take_the_name_of_one_that_may_come_back(cli, repo, home, two, capsys):
+    """关了的窗口手上还留着攒着的:以后说修,会用原来的对话重开。新弹的不和它重名。"""
+    kept = _said(repo, "攒着的", aside=True)
+    _seat(repo, GONE)
+    _transcript(home, GONE, {"type": "agent-name", "agentName": F.NAME})
+    _give(repo, kept, GONE)
+    _alive(home)
+    assert "弹出了「维修窗口 2」" in _run(cli, capsys, "open", _said(repo, "新的")["id"])
+    assert "重开了「维修窗口」" in _run(cli, capsys, "open", kept["id"])
+
+
+def test_one_put_off_on_the_other_machine(cli, repo, home, two, capsys):
+    """在另一台的窗口手上时攒下的,在这台说修:归这台的,写明原来的分支不在这台。"""
+    a = _said(repo, "甲", aside=True)
+    _own(repo, a, "s-far", machine="upc")
+    out = _run(cli, capsys, "open", a["id"])
+    assert _owner_of(repo, a) == ONE and f"- {a['id']} 甲（原来在 upc 上，那边的分支这台没有）\n" in out
 
 
 def test_naming_a_broken_one_sends_it_home_too(cli, repo, home, two, capsys):
@@ -314,6 +382,9 @@ def test_the_desk_moves_one_between_windows(cli, repo, home, two, capsys):
     two(TWO)
     out = _run(cli, capsys, "here")
     assert f"- {a['id']} 甲 | 还没动\n" in out
+    _fix(repo, repo / ".claude/worktrees" / f"fix-{TWO[:8]}", "fix-2", a, path="path2_web_ui/src/b.ts")            # 那边一直没退,这边改好了
+    _run(cli, capsys, "show", "fix-2")
+    assert "记下他点过头的 1 处：甲\n" in _run(cli, capsys, "ok", "fix-2") and F.waits(_now(repo, a)) == tb.OK
 
 
 def test_an_ordinary_talk_is_not_robbed(cli, repo, home, two, capsys):

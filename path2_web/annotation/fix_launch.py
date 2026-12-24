@@ -118,7 +118,8 @@ def _deliver(rounds: Path, main: Path, machine: str, ids: set[str], to: Optional
         goes, home = _plan(b, todo, [e for e in b.loose if e["id"] not in ids], aim)
         if read_through:
             goes.setdefault(aim or home, [])
-        names = {F.name_of(s, b.live) for s in {*b.seats, *goes} - {NEW}}
+        kept = {s for e in b.left if (s := F.owner(e)) in b.windows and F.transcript_of(s)}       # 关了、手上还留着几件的:以后会重开,不和它重名
+        names = {F.name_of(s, b.live) for s in {*b.seats, *goes, *kept} - {NEW}}
         fresh = next(n for i in range(1, 99) if (n := F.NAME + (f" {i}" if i > 1 else "")) not in names)
         sent, failed = Sent(), []
         for session in sorted(goes, key=lambda s: (s not in b.seats, s == NEW)):         # 开着的先交,再重开关了的,最后弹新的
@@ -143,7 +144,7 @@ def _aim(b: F.Board, to: Optional[str], new: bool) -> Optional[str]:
     seats = [ln for s in b.seats for ln in F.seat_lines(b, s)]
     now = "\n现在开着的：\n" + "\n".join(seats) + f"\n归其中一个：{F.OPEN} <编号>… --to \"<窗口名>\"" if seats else "\n现在一个也没开"
     if new:
-        if no := b.full():
+        if no := b.why_full():
             raise NoWay([f"开不了新的维修窗口：{no}{now}"])
         return NEW
     hit = [s for s in b.seats if F.name_of(s, b.live) == to] or [s for s in b.seats if s.startswith(to)]
@@ -151,15 +152,15 @@ def _aim(b: F.Board, to: Optional[str], new: bool) -> Optional[str]:
         raise NoWay([(f"叫「{to}」的维修窗口不止一个，改写对话编号的开头：{'、'.join(s[:8] for s in hit)}" if hit else
                       f"没有叫「{to}」、开着的维修窗口") + now])
     if hit[0] in b.late:
-        raise NoWay([f"「{to}」不收新的了：{b.full()}，归先开的那个{now}"])
+        raise NoWay([f"「{to}」不收新的了：{b.why_full()}，归先开的那个{now}"])
     return hit[0]
 
 
 def _movable(b: F.Board, e: dict, aim: Optional[str]) -> bool:
     """点名的这一件现在交不交得出去:没有人在做的都行;在维修窗口手上、或在自己手上正在改的,指明了归另一个才行。"""
-    s, me = F.owner(e), os.environ.get("CLAUDE_CODE_SESSION_ID")
+    s = F.owner(e)
     return b.state(e) in (None, F.CLOSED, F.STOPPED) or bool(
-        aim and s != aim and b.state(e) in (F.WORKING, F.WAITING) and (s == me or s in b.seats))
+        aim and s != aim and b.state(e) in (F.WORKING, F.WAITING) and (s == _me() or s in b.seats))
 
 
 def _plan(b: F.Board, todo: list[dict], loose: list[dict], aim: Optional[str]) -> tuple[dict[str, list[dict]], str]:
@@ -227,6 +228,11 @@ def message(b: F.Board, session: str, text: str) -> list[str]:
             "会重看清单）：", f"{text}不用回这条消息。"]
 
 
+def _me() -> Optional[str]:
+    """跑命令的这段对话的编号。"""
+    return os.environ.get("CLAUDE_CODE_SESSION_ID")
+
+
 def _windows(b: F.Board, entries: list[dict]) -> list[str]:
     """entries 归过的、这台机器上的维修窗口,后交给它的在前。"""
     mine = [e["window"] for e in entries if e.get("window", {}).get("machine") == b.machine]
@@ -238,6 +244,8 @@ def _origin(b: F.Board, e: dict, session: str) -> str:
     was = F.owner(e)
     if was in (None, session):
         return ""
+    if e["window"]["machine"] != b.machine:
+        return f"（原来在 {e['window']['machine']} 上，那边的分支这台没有）"
     if was in b.live:
         return f"（从「{b.where(e)}」转来，那边不改它了）"
     return f"（原来在「{b.where(e)}」改，那边关了：`here` 列着它原来分支的，从那里接着做）"
@@ -245,12 +253,12 @@ def _origin(b: F.Board, e: dict, session: str) -> str:
 
 def _hand_over(b: F.Board, session: str, es: list[dict], main: Path, rounds: Path, read_through: bool, dry_run: bool) -> Sent:
     """窗口开着:归它,给出要发给它的话;从另一个开着的窗口手上转走的,另给出叫那边停手的话。"""
-    name, me = F.name_of(session, b.live), os.environ.get("CLAUDE_CODE_SESSION_ID")
+    name = F.name_of(session, b.live)
     if dry_run:
         return Sent([f"「{name}」开着（{session}）：不弹窗，转给它 {len(es)} 件"])
     own(rounds, es, session, b.machine)
     stop = _stop_there(b, es, session, name)
-    if session == me:
+    if session == _me():
         return Sent([MINE, *stop])
     parts = []
     if F.stale_rules(F.transcript_of(session), lambda: main, "annotation-fix"):
@@ -266,9 +274,9 @@ def _hand_over(b: F.Board, session: str, es: list[dict], main: Path, rounds: Pat
 
 def _stop_there(b: F.Board, es: list[dict], session: Optional[str], name: str) -> list[str]:
     """这几件里从别的开着的维修窗口手上转走的:叫那边停手的话,一个窗口一条。是自己手上的不用。"""
-    me, out = os.environ.get("CLAUDE_CODE_SESSION_ID"), []
+    out = []
     for was in b.seats:
-        if was not in (me, session) and (mine := [e for e in es if F.owner(e) == was]):
+        if was not in (_me(), session) and (mine := [e for e in es if F.owner(e) == was]):
             listed = "；".join(f"{e['id']} {F.what(e)}" for e in mine)
             out += message(b, was, f"停手，转给「{name}」了：{listed}。已经提交的，每个提交逐个 `git revert`；别的照常改。")
     return out

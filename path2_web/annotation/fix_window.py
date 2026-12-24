@@ -13,8 +13,8 @@
 过去,好让有关联的几件放在一起想做法。三个选项摆没摆给过他,看那一条的 offered:还没问过的(unoffered)由客服一次摆出来(tool_bug.py offer),
 脚本数出来的、挪出这一轮的也在内,问过以后和他说的一样算(_he_knows)。
 
-哪件归哪个维修窗口,由客服看 window_lines 打印的来判:第一个闲着就还用它,有关联的放一起,正忙、又不相干才开第二个。脚本只拦两样(Board.full):
-已经开着 MOST 个;调度窗口活着时只留一个。调度窗口弹出来时已经开着两个的,后开的不关,只是不再收新的(Board.taking)。没指明的归先开的。
+哪件归哪个维修窗口,由客服看 window_lines 打印的来判(怎么分写在 annotation-support 的说明里)。脚本只拦两样(Board.why_full):已经开着 MOST 个;调度窗口
+活着时只留一个。调度窗口弹出来时已经开着两个的,后开的不关,只是不再收新的(Board.taking)。没指明的归先开的。
 维修窗口跑 here 时只顺手认他说了修、又从没归过谁的(Board.free):没问过他的要先征得他同意;别的窗口关掉后留下的,查好的都在原来那段对话里,由
 fix_launch.py 交回去(各回各的)。
 
@@ -250,6 +250,11 @@ class Board:
         return dispatching(self.main, self.running) if self.main else None
 
     @property
+    def doing_words(self) -> str:
+        """调度窗口在做哪一套,写进打印里:它可能是给别的事开的、名字也不叫这个,只说开着会找不到是哪个。"""
+        return f"在做 {self.doing}" if self.doing else "认不出在做哪一套"
+
+    @property
     def limit(self) -> int:
         """现在最多开几个维修窗口(模块说明)。"""
         return MOST if self.doing is None else 1
@@ -264,11 +269,11 @@ class Board:
         """开着、不再收新的维修窗口(模块说明)。"""
         return self.seats[self.limit:]
 
-    def full(self) -> Optional[str]:
+    def why_full(self) -> Optional[str]:
         """不能再多一个维修窗口是为什么;能为 None。"""
         if len(self.seats) < self.limit:
             return None
-        return f"维修窗口已经开着 {len(self.seats)} 个，最多 {MOST} 个" if self.doing is None else f"「{BIG}」窗口开着，这时维修窗口只留一个"
+        return f"维修窗口已经开着 {len(self.seats)} 个，最多 {MOST} 个" if self.doing is None else f"「{BIG}」窗口开着（{self.doing_words}），这时维修窗口只留一个"
 
     def hands(self, session: str) -> list[dict]:
         """这个窗口手上还没修完的,他说先不修的不算。"""
@@ -342,7 +347,12 @@ def look(rounds_dir: Path, repo: Callable[[], Path], machine: str, running: Opti
                 fixed[e["id"]] = at
     known, windows = _known(main), registered(main, running or None)
     live = {s: rows for s, rows in (running or {}).items() if s in mine or s in windows}
-    seats = sorted(windows & live.keys(), key=lambda s: known[s].get("at", ""))
+
+    def since(s: str) -> str:
+        """几时起是开着的维修窗口:登记的时刻,和这个进程开起来的时刻里晚的那个(关掉以后他自己又接着开的,登记还是老早那次)。"""
+        started = [tb._iso(dt.datetime.fromtimestamp(r["startedAt"] / 1000, dt.timezone.utc)) for r in live[s] if r.get("startedAt")]
+        return max([known[s].get("at", ""), *started[:1]])
+    seats = sorted(windows & live.keys(), key=since)
     return Board(machine, entries, [e for e in tb.open_entries(entries) if e["id"] not in fixed], fixed, live,
                  bool(open_now(rounds_dir)), reading.unreadable, main, tickets, windows, seats, running)
 
@@ -502,11 +512,11 @@ def window_lines(b: Board) -> list[str]:
     """维修窗口各怎样、还能不能再开一个、「做大件」窗口开没开着,给客服分活用(模块说明)。"""
     if b.running is None:
         return ["没查到开着哪些维修窗口（`claude agents --json` 没跑成）：要分给哪个窗口的，先再跑一次"]
-    big = f"「{BIG}」窗口" + ("没开" if b.doing is None else f"开着，在做 {b.doing or '哪一套（认不出）'}")
+    big = f"「{BIG}」窗口" + ("没开" if b.doing is None else f"开着，{b.doing_words}")
     if not b.seats:
         return [f"维修窗口一个也没开：要修就跑 {OPEN} <编号>…，它自己弹一个。{big}"]
     out = [f"维修窗口开着 {len(b.seats)} 个{'（先开的在前）' if len(b.seats) > 1 else ''}：", *(ln for s in b.seats for ln in seat_lines(b, s)),
-           f"归其中一个：{OPEN} <编号>… --to \"<窗口名>\"；" + (f"不能再开：{no}" if (no := b.full()) else f"另开一个：{OPEN} <编号>… --new")]
+           f"归其中一个：{OPEN} <编号>… --to \"<窗口名>\"；" + (f"不能再开：{no}" if (no := b.why_full()) else f"另开一个：{OPEN} <编号>… --new")]
     if b.late:
         out.append(f"不再收新的、只修完手上的：{'、'.join(f'「{name_of(s, b.live)}」' for s in b.late)}")
     return [*out, big]

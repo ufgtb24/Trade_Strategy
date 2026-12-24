@@ -3,7 +3,7 @@
 
     P=.claude/skills/annotation-round/scripts/tool_bug.py
     uv run python $P said  --round R --step S --quote 他的原话 [--quote …] --summary 记的是哪件事 --context 当时的情况
-                           [--fix] [--held 他因此放下的事] [--session 对话编号] [--cost C] [--category K]
+                           [--fix [--to 窗口名 | --new]] [--held 他因此放下的事] [--session 对话编号] [--cost C] [--category K]
     uv run python $P update <编号> [--status S [--note 说明]] [--summary 一句话] [--category K]
                                   [--context 查到的] [--held-done] [--aside]
     uv run python $P list  [--open | --status S …] [--place 那一处]
@@ -59,6 +59,9 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("--summary", help="记的是哪件事,一句话(写进给他看的那一行)")
     p.add_argument("--context", help="当时的情况:他在看什么、答案写没写、写在哪(给修的人当线索)")
     p.add_argument("--fix", action="store_true", help="他已经说了要修:不问,直接交给维修窗口")
+    who = p.add_mutually_exclusive_group()
+    who.add_argument("--to", metavar="窗口名", help="随 --fix:归哪个开着的维修窗口,同 window.py open")
+    who.add_argument("--new", action="store_true", help="随 --fix:另开一个维修窗口,同 window.py open")
     p.add_argument("--ask", action="store_true", help=argparse.SUPPRESS)          # 以前的写法,就是现在的缺省;手上是旧规则的对话还会带
     p.add_argument("--held", help="他因为这处毛病放下、要回来做的事,写明他要的是什么、现在存的是什么")
     p.add_argument("--session", help="在哪个对话里说的(对话编号;缺省是跑命令的这段对话)")
@@ -149,9 +152,15 @@ def _said(a, tb, rounds: Path, repo, machine: str) -> int:
         L.own(rounds, [e], me, machine)
         print("归这个窗口了" if kind == tb.REPAIR else f"归这个对话了，在这里改。不在这里改的，交给维修窗口：先 {undo} --aside，再 {F.OPEN} {e['id']}")
     elif a.fix:
-        sent = L.deliver(rounds, repo(), machine, [e["id"]])
+        try:
+            sent = L.deliver(rounds, repo(), machine, [e["id"]], to=a.to, new=a.new)
+        except L.NoWay as no:
+            print(f"记下了，还没交出去：{no.reasons[0]}\n归定了就跑：{F.OPEN} {e['id']}（后面跟 --to，或都不写）")
+            return 1
+        # 没经这次交的:存好到轮到它之间,已经被一个维修窗口认走了
+        to = sent.to if sent.given or sent.manual else F.look(rounds, repo, machine).where(tb.get(rounds, e["id"]))
         print("\n".join(["这一行原样贴进给他的回话，单独成行：",
-                         F.noted_line(e, sent.manual, to=sent.to, new=sent.new, boxed=sent.boxed, pile=len(pile)), *sent.lines]))
+                         F.noted_line(e, sent.manual, to=to, new=sent.new, boxed=sent.boxed, pile=len(pile)), *sent.lines]))
     else:
         if kind == tb.MARKING and "held" not in e:            # 开轮时不再提一遍;放下了事的,开轮前另问
             tb.put(rounds, [e["id"]], raised=e["created"])
