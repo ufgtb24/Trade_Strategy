@@ -349,7 +349,7 @@ def test_a_window_passes_on_what_it_is_working_on(cli, repo, home, two, capsys):
     _fix(repo, copy, "fix-1", a)
     two(ONE)
     out = _run(cli, capsys, "here")
-    assert (f"别的维修窗口手上的：\n- 「后开的」：忙，手上 1 件\n  - {b['id']} 对面那件（在「后开的」改） | 动 path2_web_ui/src/a.ts、path2_web/api.py\n"
+    assert (f"别的维修窗口手上的：\n- 「后开的」：忙，手上 1 件\n  - {b['id']} 对面那件（在修或排队，在「后开的」：那个窗口在忙，没记是哪件在修） | 动 path2_web_ui/src/a.ts、path2_web/api.py\n"
             in out) and f"{F.OPEN} <编号> --to" in out
     assert _run(cli, capsys, "open", a["id"]) == "不用交：这几条已经修好，或者已经在改了\n"
     assert "要转走的，提交还在你的分支上：甲（fix-1）。它的每个提交先逐个 `git revert`" in _run(cli, capsys, "open", a["id"], "--to", "后开的", code=1)
@@ -416,8 +416,8 @@ def test_the_desk_sees_both_windows(cli, repo, home, two, capsys):
         return "\n".join(F.window_lines(F.look(tb.rounds_dir_of(repo), lambda: repo, "pc", F.agents())))
     assert says() == (
         "维修窗口开着 2 个（先开的在前）：\n"
-        f"- 「先开的」：忙，手上 1 件\n  - {a['id']} 甲（在「先开的」改） | 动 FlowPanel.vue\n"
-        f"- 「后开的」：闲着，手上 1 件\n  - {b['id']} 乙（改好了，在「后开的」等他看图） | 动 path2_web_ui/src/a.ts\n"
+        f"- 「先开的」：忙，手上 1 件\n  - {a['id']} 甲（在修或排队，在「先开的」：那个窗口在忙，没记是哪件在修） | 动 FlowPanel.vue\n"
+        f"- 「后开的」：闲着，手上 1 件\n  - {b['id']} 乙（看改好的图，在「后开的」：改好了，等你看图） | 动 path2_web_ui/src/a.ts\n"
         f"归其中一个：{F.OPEN} <编号>… --to \"<窗口名>\"；不能再开：维修窗口已经开着 2 个，最多 2 个\n「做大件」窗口没开")
     text = "\n".join(F.list_lines(_board(repo), kind=tb.MARKING))
     assert "维修窗口开着" not in text                                    # 只给客服
@@ -455,13 +455,13 @@ def test_each_window_signs_with_its_own_name(cli, repo, home, two, capsys):
     said = (home / "notified").read_text(encoding="utf-8")
     assert "请到「先开的」看图（网页还没换）：「甲」" in said and "请到「后开的」看图（网页还没换）：「乙」" in said and "请到「后开的」回一句：「乙」" in said
     text = "\n".join(F.list_lines(_board(repo), kind=tb.MARKING))
-    assert "甲（改好了，在「先开的」等他看图）" in text and "乙（有一处要他定，在「后开的」等他回）" in text
+    assert "甲（看改好的图，在「先开的」：等了不到 1 分钟）" in text and "乙（选改法，在「后开的」：等了不到 1 分钟）" in text
     out = _run(cli, capsys, "open", _said(repo, "丙")["id"], "--to", "后开的")
     for s, br, name in ((ONE, "fix-1", "先开的"), (TWO, "fix-2", "后开的")):
         two(s)
         copy = repo / ".claude/worktrees" / f"fix-{s[:8]}"
         if s == TWO:
-            _run(cli, capsys, "here", b["id"], "--redo")
+            _run(cli, capsys, "here", b["id"], "--start")
             _run(cli, capsys, "show", br)
             _git(copy, "merge", "-q", "--no-edit", "work")
         _ran(home, copy)

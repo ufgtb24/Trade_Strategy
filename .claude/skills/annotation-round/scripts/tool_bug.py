@@ -260,9 +260,11 @@ def _overview(r, rounds: Path, repo, machine: str) -> int:
     """还没修的各到哪了、刚修好的(fix_window.list_lines),这段对话手上的说明旧没旧。"""
     from path2_web.annotation import fix_window as F
     from path2_web.annotation import tool_bugs as tb
+    from path2_web.config import board_url, load_config
     session = os.environ.get("CLAUDE_CODE_SESSION_ID")
     kind = F.kind_of(session, repo())
-    for line in F.list_lines(F.look(rounds, repo, machine, F.agents() if kind == tb.DESK else None), kind=kind):
+    for line in F.list_lines(F.look(rounds, repo, machine, F.agents() if kind == tb.DESK else None), kind=kind,
+                             board=board_url(load_config())):
         print(line)
     if kind == tb.DESK:                                 # 只有他打命令才调得起,会话自己只能重读文件
         if F.stale_rules(F.transcript_of(session), repo, F.DESK_SKILL):

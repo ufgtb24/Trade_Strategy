@@ -68,7 +68,7 @@ onBeforeUnmount(() => ro?.disconnect())
 </script>
 
 <style scoped>
-/* 字体与色值见 App.vue 的 :root 变量 */
+/* 字体与色值见 shared/theme.css 的 :root 变量 */
 .annotation-sidebar {
   display: flex; flex-direction: column; min-height: 0; overflow: auto;
   background: #fff; color: var(--ink);   /* 和图之间的分隔线由 ColumnEdge 画 */

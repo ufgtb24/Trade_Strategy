@@ -319,7 +319,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onPageKey))
 </script>
 
 <style scoped>
-/* 字体与色值见 App.vue 的 :root 变量。页签、表头、状态是程序固定文字(等宽);行里是数据(正常字体),
+/* 字体与色值见 shared/theme.css 的 :root 变量。页签、表头、状态是程序固定文字(等宽);行里是数据(正常字体),
    股票代码与用户起的 pattern 名加浅灰底;unsorted 是程序的词,等宽、不加底。
    悬停底色取比浅灰底深一档的 --hover-bg,白底上看得出、行里的浅灰底也还分得开;当前打开的那行加黑框 */
 .finder-list { display: flex; flex-direction: column; flex: 1; min-height: 0; background: #fff; color: var(--ink); }

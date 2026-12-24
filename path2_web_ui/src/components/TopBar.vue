@@ -47,7 +47,7 @@
  *   annotation = 标注块:点它回到进扫描前的那种看法(annotate / compare / app),那种看法这时用不了就落在 annotate
  *   (stores/appLink.ts 的 enterAnnotationBlock)。点块页签算换上下文,开着的作答面板照旧关(有没存的先问)。
  * - 标注块:流程导航(FlowNav.vue)——pattern 下拉(当前 pattern,不写键名;下拉里有 unsorted · n 和 + new)、第几轮、
- *   两轮之间还是一轮走到哪一步、该谁、questions N(点它跳到左栏 questions 页)、记下的工具毛病几条。别的 pattern 有轮在走时由通知区的
+ *   两轮之间还是一轮走到哪一步、该谁、questions N(点它跳到左栏 questions 页)、维修看板与等他的工具毛病几件(RepairsNav.vue)。别的 pattern 有轮在走时由通知区的
  *   other 一块说。
  * - 扫描块:active(画哪个 app 的扫描结果,active pattern)与它的参数 chip(ParamsChip;参数抽屉开没开记在
  *   stores/panels.ts,抽屉画在图区)。
@@ -106,7 +106,7 @@ onMounted(() => { void prog.refresh() })
 </script>
 
 <style scoped>
-/* 字体与色值见 App.vue 的 :root 变量。白底,下沿一条线。高度写死(一行 32、两行 61,见 headerFit.ts):两块里放的东西
+/* 字体与色值见 shared/theme.css 的 :root 变量。白底,下沿一条线。高度写死(一行 32、两行 61,见 headerFit.ts):两块里放的东西
    不一样高、来了通知,都不改它;一行时不许自己折行,宽度不够由通知区按内容压。两行时在 row-break 处换行,中间那条
    空行高 0,两行贴着上下沿 */
 .top-bar {
@@ -121,7 +121,7 @@ onMounted(() => { void prog.refresh() })
 .entry {
   padding: 1px 8px; border: 1px solid var(--line-strong); border-radius: 3px; background: #fff; cursor: pointer;
 }
-.entry.on { border-color: var(--ink); box-shadow: inset 0 -2px 0 currentColor; }   /* 点不了(变灰)的样子见 App.vue 的 button:disabled */
+.entry.on { border-color: var(--ink); box-shadow: inset 0 -2px 0 currentColor; }   /* 点不了(变灰)的样子见 shared/theme.css 的 button:disabled */
 /* 块页签:没选上灰字,选上黑字加下划线(页签的样子,不是按钮) */
 .blocks { display: flex; align-items: stretch; gap: 8px; align-self: stretch; padding-right: 12px; border-right: 1px solid var(--line-strong); }
 .btab {

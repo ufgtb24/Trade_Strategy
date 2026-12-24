@@ -239,7 +239,7 @@ function rowTip(tip: Bi): Bi {
 </script>
 
 <style scoped>
-/* 字体与色值见 App.vue 的 :root 变量。不带框,前面一道竖线和通知小块隔开;排成一行不折(页头的高度不随它变)。
+/* 字体与色值见 shared/theme.css 的 :root 变量。不带框,前面一道竖线和通知小块隔开;排成一行不折(页头的高度不随它变)。
    特征名是用户的内容,加浅灰底;页头放不下时怎么截见 NoticeArea.vue 的样式 */
 .undo {
   display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; white-space: nowrap;

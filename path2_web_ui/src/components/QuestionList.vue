@@ -137,7 +137,7 @@ async function openLast(): Promise<void> {
 
 <style src="./annotationPanel.css"></style>
 <style scoped>
-/* 字体与色值见 App.vue 的 :root 变量;按钮用 annotationPanel.css 的共用样式 */
+/* 字体与色值见 shared/theme.css 的 :root 变量;按钮用 annotationPanel.css 的共用样式 */
 .question-list { display: flex; flex-direction: column; gap: 2px; padding: 4px var(--fit-gap, 0px) 4px 0; font-size: 12px; color: var(--ink); }   /* --fit-gap 见 LeftPanel.vue */
 .status { display: block; padding: 8px 12px; font-family: var(--mono); font-size: 12px; }
 .status.empty { color: var(--ink-empty); }

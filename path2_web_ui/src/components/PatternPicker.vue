@@ -93,7 +93,7 @@ onBeforeUnmount(() => document.removeEventListener('mousedown', onDocDown, true)
 
 <style src="./annotationPanel.css"></style>
 <style scoped>
-/* 字体与色值见 App.vue 的 :root 变量;程序固定文字等宽,pattern 名是用户的内容(正常字体、浅灰底) */
+/* 字体与色值见 shared/theme.css 的 :root 变量;程序固定文字等宽,pattern 名是用户的内容(正常字体、浅灰底) */
 .pattern-picker { position: relative; display: inline-block; }
 .cur {
   display: inline-flex; align-items: center; gap: 4px; padding: 1px 6px;

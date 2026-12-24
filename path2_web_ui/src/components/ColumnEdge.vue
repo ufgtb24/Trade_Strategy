@@ -84,7 +84,7 @@ function onStripClick() {
 <style scoped>
 /* 栏边是浅灰底两侧各一道分隔线,和两边的白底靠深浅分开(不靠色相):开着时 --edge-bg,悬停深一档 --line-soft,
    拖动时再深一档 --line;收着时整条用 --line-soft,比开着时深,一眼看得出这里收着一栏,悬停 --line。
-   箭头是程序固定符号,黑色、等宽。灰都取自 App.vue 的 :root 变量(用户确认过的安全色板) */
+   箭头是程序固定符号,黑色、等宽。灰都取自 shared/theme.css 的 :root 变量(用户确认过的安全色板) */
 .column-edge {
   flex: none; position: relative; min-height: 0;   /* 宽度见 EDGE_STYLE */
   border-left: 1px solid var(--line); border-right: 1px solid var(--line);

@@ -1,7 +1,7 @@
-/* annotate 侧栏各页共用的样式(字体与色值见 App.vue 的 :root 变量)。
+/* annotate 侧栏各页共用的样式(字体与色值见 shared/theme.css 的 :root 变量)。
    - 程序固定文字(字段名、按钮、状态)用等宽字体:.ann-k、.ann-btn、.ann-sym;
    - 用户写的内容(特征名、定义、note)用正常字体,不在输入框里的加浅灰底:.ann-biz;
-   - 文字一律黑(例外:会话原因标签 .ann-tag,和答题那一块里选中的答法,见 QuestionRow.vue);灰字只留给空着或没判过的状态(.ann-nil),和点不了的按钮(全界面一种样子,见 App.vue 的 button:disabled);
+   - 文字一律黑(例外:会话原因标签 .ann-tag,和答题那一块里选中的答法,见 QuestionRow.vue);灰字只留给空着或没判过的状态(.ann-nil),和点不了的按钮(全界面一种样子,见 shared/theme.css 的 button:disabled);
    - 按下的按钮靠黑边加粗与下划线区分,不靠颜色(答题那一块的是深底白字)。 */
 .ann-hdr { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; }
 .ann-grow { flex: 1; }

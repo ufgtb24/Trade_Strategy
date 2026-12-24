@@ -36,9 +36,10 @@
 - session、held、aside、window、raised:可有可无,转给维修窗口、开轮前问一次、答题完核一次时用(path2_web/annotation/fix_window.py)。session
   是在哪个对话里记的(对话编号,修的人从那段记录里读来龙去脉);held 是他因为这处毛病放下、要回来做的事,写明他要的是什么、现在存的是什么,
   了结了就去掉(update 的 held_done,原话留在 history 的说明里);aside 是先不修的时刻:他攒着的(记下时没说要修),或他说不急,
-  有它就不自动交给维修窗口,他应了就去掉。时刻后面空一格可以跟缘由(如「在走 wayfinder」):有缘由的不算攒着的;window 是 {session, machine, at, waits?, beyond?, tip?}:归哪台机器上的哪个维修窗口
+  有它就不自动交给维修窗口,他应了就去掉。时刻后面空一格可以跟缘由(如「在走 wayfinder」):有缘由的不算攒着的;window 是 {session, machine, at, waits?, since?, beyond?, tip?}:归哪台机器上的哪个维修窗口
   (对话编号)、几时交给它的,waits 取 WAITS——look 改好了等他看,answer 等他定一处,ok 他点过头、等测试或等开着的那一轮交还才合,没有这一格
-  就是在改;beyond 随 look、ok 写,为真是那一批动到页面以外(开着轮时合不进来,等着是正常的);tip 随 ok 写,是他点头时那个分支末尾的提交;raised 是开轮前跟他提过一次的时刻(只管 held)。还没更新代码的那台机器读得出,只是不认。旧条目里的 files 不再用;
+  就是还没改好;since 是现在这一步从几时起:有 waits 的是几时给他看的、问他的、他点头的,没有 waits 的是几时起正在改它(没有这一格:还没轮到,或没记),换一步就换掉,
+  旧记录没有;beyond 随 look、ok 写,为真是那一批动到页面以外(开着轮时合不进来,等着是正常的);tip 随 ok 写,是他点头时那个分支末尾的提交;raised 是开轮前跟他提过一次的时刻(只管 held)。还没更新代码的那台机器读得出,只是不认。旧条目里的 files 不再用;
 - by、offered:可有可无。by 是在哪种对话里记的(KINDS;认法在 fix_window.py 的 kind_of),没有的(旧条目、不是他说的那几种来源)按 marking 算;offered 是
   三个选项(现在修、先攒着、撤销)摆给他的时刻,他说了修又改口先不修的也写上(put_aside)。和 raised 是两件事:raised 只说开轮前提过没有,合用一个,
   问过修不修以后,他放下的事开轮前就不会再问;
@@ -58,7 +59,7 @@
 - 改一条:先写临时文件再原子改名替换,读的人看不到写了一半的文件。两台机器同时改同一条,Syncthing 会留一份
   冲突副本,读的时候报出来。
 - 读:写坏的文件(写了一半、不是 JSON、字段不对、格式版本比这份代码新)和冲突副本逐个报进 unreadable(文件名、原因
-  成对;problems 是拼成一句的;GET /progress 的悬停两版 fixes_problems_bi 用成对的),不妨碍读其余条目;目录里别的
+  成对;problems 是拼成一句的;维修看板 GET /repairs 列在末尾),不妨碍读其余条目;目录里别的
   文件(隐藏的临时文件、锁文件)不管。
 """
 from __future__ import annotations
@@ -471,8 +472,8 @@ def _shape_problems(e, stem: str) -> list[str]:
         out.append(f"by 只取 {KINDS}:{e['by']!r}")
     w = e.get("window", {"session": "-", "machine": "-", "at": "-"})
     if not (isinstance(w, dict) and all(isinstance(w.get(k), str) and w[k] for k in ("session", "machine", "at"))
-            and w.get("waits", LOOK) in WAITS):
-        out.append(f"window 要带 session、machine、at,waits 只取 {WAITS}")
+            and w.get("waits", LOOK) in WAITS and isinstance(w.get("since", ""), str)):
+        out.append(f"window 要带 session、machine、at,waits 只取 {WAITS},since 是时刻")
     t = e.get("tickets", {"dir": "-", "machine": "-"})
     if not (isinstance(t, dict) and all(isinstance(t.get(k), str) and t[k] for k in ("dir", "machine"))):
         out.append("tickets 要带 dir、machine")

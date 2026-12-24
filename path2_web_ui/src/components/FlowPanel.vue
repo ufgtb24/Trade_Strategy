@@ -41,34 +41,12 @@
       <span class="key" :title="tipText(EARLIER_TIP)">open</span><span class="val" data-testid="flow-earlier-open">{{
         numbers.earlier }}</span>
     </div>
-
-    <!-- 工具毛病的两节:在等他的,记下、还没修好的 -->
-    <div class="tools" data-testid="flow-tools">
-      <div class="sec" data-testid="flow-waiting-head"
-           :title="tipText(waitingTip(nav.toolWaiting, fixItems.waiting))">tool_needs_you {{ nav.toolWaiting }}</div>
-      <div v-for="k in waitsIn(fixItems.waiting)" :key="k" class="say" data-testid="flow-waiting-todo">{{ tipText(waitsTodo(k, fixItems.waiting)) }}</div>
-      <table v-if="fixItems.waiting.length" class="fixes" data-testid="flow-waiting-items">
-        <tr v-for="(x, i) in fixItems.waiting" :key="i" data-testid="flow-waiting-item" :data-waits="x.waits">
-          <td class="key" :title="tipText(waitsTodo(x.waits, [x]))">{{ WAITS_WORD[x.waits] }}</td>
-          <td><span class="word" :title="tipText(fixItemTip(x))">{{ x.text }}</span></td>
-        </tr>
-      </table>
-      <div class="sec" data-testid="flow-noted-head" :title="tipText(notedTip(fixItems.fixing))">tool_noted {{ nav.noted }}</div>
-      <div v-for="k in heldIn(fixItems.fixing)" :key="k" class="say" data-testid="flow-held-todo">{{ tipText(HELD_TODO[k]) }}</div>
-      <div v-if="goingText(fixItems.fixing)" class="say" data-testid="flow-going">{{ tipText(goingText(fixItems.fixing)!) }}</div>
-      <table v-if="fixItems.fixing.length" class="fixes" data-testid="flow-noted-items">
-        <tr v-for="(x, i) in fixItems.fixing" :key="i" data-testid="flow-noted-item" :data-source="x.source">
-          <td class="key" :title="tipText(notedLead(x).tip)">{{ notedLead(x).word }}</td>
-          <td><span class="word" :title="tipText(fixItemTip(x))">{{ x.text }}</span></td>
-        </tr>
-      </table>
-    </div>
   </div>
 </template>
 
 <script setup lang="ts">
 /**
- * 流程面板(点页头流程导航打开,从导航往下展开;开关与弹层规矩在 FlowNav.vue),五节:
+ * 流程面板(点页头流程导航打开,从导航往下展开;开关与弹层规矩在 FlowNav.vue),三节:
  * - between rounds 与 round N(还没开的写 next round N):前一节只有 look,后一节是一轮的三步 ask、answer、revise,分法同导航;
  *   各一行——步名与该谁、做什么、做完怎么告诉会话(annotate/progress.ts 的 STEP_TEXT;
  *   导航上每步的悬停只一句,完整说明在这里);当前一步那行加黑框和底部粗线,同导航;answer 那行的 questions 是跳到左栏 questions
@@ -77,25 +55,14 @@
  *   上一轮);两轮之间摆的题另起一行;更早几轮还没答的题有就再起一行(annotate/progress.ts 的 flowNumbers)。三行的
  *   open 加起来就是导航上 questions N 的 N。changed 为 null 时写 null,悬停按开着的这一轮、已经交还的上一轮分开说
  *   为什么没有(changedTip)。
- * - tool_needs_you N:在维修窗口里等他的工具毛病几条(为 0 也写);有就写出要他做什么、去哪个窗口(waitsTodo,有哪种写哪种),
- *   下面一条一行:fixed(改好了等他看图)或 undecided(等他定)、那句话,悬停写原话和让他多花了什么(annotate/progress.ts 的
- *   WaitingItem)。只看不操作:看图、回话在那个窗口里。
- * - tool_noted N:记下、还没处理的几条,一条一行:来源、那句话;没有人在做、要他说了才动的两种,来源的位置写
- *   not_fixing(先不修的)、paused(停着的大件),节里另写一句怎么让它动起来(HELD_TODO,有哪种写哪种);
- *   不用他管的那几条另写一句在修或排着(goingText),不写出来,只看得到来源,不知道有没有人在做。
- *   只看不操作:哪里不对在客服说,在标注对话里说了也会记下。
- *   两节一起在自己里面滚,要他做的那一节在前,面板不出窗口。
- * 说明句(做什么、做完、别的做法)是显示出来的说明句,同悬停说明一样随 tip 的语言切换。程序固定文字等宽黑字;tool_needs_you、
- * tool_noted 两节的那句话是业务内容,正常字体加浅灰底。
+ * 说明句(做什么、做完、别的做法)是显示出来的说明句,同悬停说明一样随 tip 的语言切换。程序固定文字等宽黑字。
  */
 import {
-  DONE_LABEL, HELD_TODO, OTHER_WAYS, WAITS_WORD, changedTip, fixItemTip, goingText, heldIn, notedLead, notedTip, roundLabel,
-  roundLabelTip, waitingTip, waitsIn, waitsTodo,
-  type FixItems, type FlowNav, type FlowNumbers, type RoundNumbers,
+  DONE_LABEL, OTHER_WAYS, changedTip, roundLabel, roundLabelTip, type FlowNav, type FlowNumbers, type RoundNumbers,
 } from '../annotate/progress'
 import { bi, tipText, type Bi } from '../i18n/tipText'
 
-defineProps<{ nav: FlowNav; numbers: FlowNumbers; fixItems: FixItems }>()
+defineProps<{ nav: FlowNav; numbers: FlowNumbers }>()
 const emit = defineEmits<{ jump: [] }>()
 
 const BETWEEN_ROUNDS_TIP = bi('between rounds: no round is in progress', 'between rounds：两轮之间，没有轮在走')
@@ -125,16 +92,12 @@ function roundTip(r: RoundNumbers): Bi {
 </script>
 
 <style scoped>
-/* 字体与色值见 App.vue 的 :root 变量。程序固定文字等宽黑色,工具毛病两节的那句话正常字体加浅灰底。当前一步靠黑框和底部粗线
-   认出,同导航 */
-/* 面板最高到窗口下沿(56 是页头、面板的边与内距,加 8 的空),放不下时只有工具毛病那一块压矮、自己滚 */
-.flow-panel { display: flex; flex-direction: column; max-height: calc(100vh - 56px); }
-.flow-panel > * { flex: none; }
-.flow-panel > .tools { flex: 0 1 auto; min-height: 60px; overflow-y: auto; }
+/* 字体与色值见 shared/theme.css 的 :root 变量。程序固定文字等宽黑色。当前一步靠黑框和底部粗线认出,同导航 */
+/* 面板最高到窗口下沿(56 是页头、面板的边与内距,加 8 的空),放不下时自己滚 */
+.flow-panel { max-height: calc(100vh - 56px); overflow-y: auto; }
 .sec, .key, .val, .say, .qbtn { font-family: var(--mono); font-size: 12px; color: var(--ink); }
 .sec { font-size: 11px; font-weight: 700; padding: 6px 0 3px; margin-bottom: 4px; border-bottom: 1px solid var(--line); }
 .sec:first-child { padding-top: 0; }
-.tools > .sec:first-child { padding-top: 6px; }
 .steps { border-collapse: collapse; }
 .steps td { padding: 2px 4px; vertical-align: top; line-height: 1.55; }
 .steps td.name { white-space: nowrap; padding-right: 12px; }
@@ -152,11 +115,4 @@ function roundTip(r: RoundNumbers): Bi {
 .qbtn:focus:not(:focus-visible) { outline: none; }
 .prow { display: flex; align-items: center; gap: 6px; margin: 4px 0; white-space: nowrap; }
 .lead { min-width: 76px; }
-.fixes { border-collapse: collapse; }
-.fixes td { padding: 2px 10px 2px 0; vertical-align: baseline; line-height: 1.55; }
-.fixes td.key { white-space: nowrap; }
-.word {
-  font-size: 13px; color: var(--ink); background: var(--chip-bg); padding: 1px 6px; border-radius: 3px;
-  white-space: pre-wrap; overflow-wrap: anywhere; box-decoration-break: clone; -webkit-box-decoration-break: clone;
-}
 </style>

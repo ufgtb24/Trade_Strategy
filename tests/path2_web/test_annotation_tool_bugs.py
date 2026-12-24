@@ -429,7 +429,7 @@ def test_cli_said_asks_him_first_and_keeps_it_until_he_says_fix(tmp_path, repo, 
     assert piled() == [a, b]
     assert cli.main(["list", *base, "--open"]) == 0
     listed = capsys.readouterr().out
-    assert f"\n攒着的，他说修、一起修：{fix_window.OPEN} {a} {b}（" in listed and "拨不到 1-31（攒着，他说修才修）" in listed
+    assert f"\n攒着的，他说修、一起修：{fix_window.OPEN} {a} {b}（" in listed and "拨不到 1-31（攒着：" in listed
     assert cli.main(["update", *base, b, "--aside", "--note", "你说过不急"]) == 0
     assert cli.main(["update", *base, a, "--status", "unfounded", "--note", "说错了"]) == 0
     assert piled() == []

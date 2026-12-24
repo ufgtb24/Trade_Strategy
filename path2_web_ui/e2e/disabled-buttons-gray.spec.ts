@@ -47,7 +47,7 @@ const MAPPING = [
 const UNLINKED = '假突破'
 const SEEDED = 'f-e2e-951'
 
-/** 统一的「点不了」样子(App.vue 的 :root:--ink-off #888888、--line #d1d5db) */
+/** 统一的「点不了」样子(shared/theme.css 的 :root:--ink-off #888888、--line #d1d5db) */
 const GRAY = 'rgb(136, 136, 136)'
 const LINE = 'rgb(209, 213, 219)'
 const INK = 'rgb(17, 17, 17)'

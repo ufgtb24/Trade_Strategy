@@ -3,7 +3,7 @@
 
     P=.claude/skills/annotation-fix/scripts/window.py
     uv run python $P open [<编号>…] [--to <窗口名> | --new] [--dry-run]    # 把这几条和断了的交给维修窗口;不带编号另叫它从头看一遍标注时的对话
-    uv run python $P here [<编号>…] [--redo]       # 维修窗口跑:认领,打印每件到哪了、副本在哪、有没有开着的轮
+    uv run python $P here [<编号>…] [--start]      # 维修窗口跑:认领,打印每件到哪了、副本在哪、有没有开着的轮
     uv run python $P here --agreed "<他的原话>"     # 他明确说要这个对话收工具毛病:登记成维修窗口
     uv run python $P show <分支>…                  # 给他看之前跑:标成在等他看、发桌面提醒,打印那条消息的开头
     uv run python $P ask <编号>…                   # 有一处要他定,问之前跑:标成在等他回、发桌面提醒
@@ -18,7 +18,8 @@ open:--to 归哪个开着的维修窗口(它现在的名字,或对话编号的�
 here:登记过的维修窗口,顺手认下他说了修、又从没归过谁的;没问过他的、别的窗口关掉后留下的不认(后一种由 open 交回原来的对话)。没登记的对话只认带的编号。
 带编号的不管在不在里面都认,在别的活着的对话手上的除外(那边标了先放着的认得走:他要拿去单独谈);拆成票在做的除外,
 要收回来自己改,先标成先不修(tool_bug.py update <编号> --aside)再带编号跑。平常带编号跑
-不动「在等他看」的标记(窗口压缩后会照开场白的编号再跑一次);他答了、他说不对要重改、他看过之后又改了那处的,带 --redo 才清掉。
+不动「在等他看」的标记(窗口压缩后会照开场白的编号再跑一次)。--start:现在开始改这几件(合成一件改的一起写;他答了的、他说不对要重改的、他看过之后
+又改了那处的也是)——记下从几时起在改,不再算在等他;上一次写的、还没给他看的就不算正在改了。维修看板靠它写正在修哪件(fix_window.place)。
 认领和 open 拿同一把锁:open 弹窗的几十秒里跑它,要等弹完。--agreed 只在开着的不到两个、「做大件」窗口也没开着时登记得上。
 show:几个分支一起给他看就一起写,提醒只发一条。已经在等他看的不再列(只有改过的那处要再看);全都已经在等的,全列。有没带编号的提交时
 提醒一句,不拦。
@@ -57,7 +58,7 @@ import sys
 import tempfile
 import time
 from contextlib import contextmanager
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import NamedTuple, Optional
 
@@ -452,6 +453,8 @@ def _here(a, main: Path, rounds: Path, machine: str) -> int:
     me = os.environ.get("CLAUDE_CODE_SESSION_ID")
     if not me:
         raise tb.Refused(["认不出这段对话的编号（环境里没有 CLAUDE_CODE_SESSION_ID）：在 Claude Code 的对话里跑"])
+    if a.start and not a.id:
+        raise tb.Refused(["--start 要带编号：现在开始改的是哪几件"])
     with L.one_at_a_time():                           # 和 open 同一把锁(模块说明)
         running = F.agents()
         if running is None:
@@ -466,8 +469,10 @@ def _here(a, main: Path, rounds: Path, machine: str) -> int:
         taken = [e for e in named if F.owner(e) in others and "aside" not in e and e not in big]
         found = [e for e in b.free() if e["id"] not in a.id] if window and me not in b.late else []
         L.own(rounds, [e for e in named if e not in big and e not in taken] + found, me, machine)
-        if a.redo:
-            _mark(rounds, a.id)
+        if a.start:
+            before = [e for e in b.hands(me) if F.being_fixed(e)]
+            _mark(rounds, [e["id"] for e in before if e["id"] not in a.id or not b.began(e)], since=None)
+            _mark(rounds, [e["id"] for e in named if e not in big and e not in taken])
     if big:
         print(f"拆成票在做的，不认领：{'；'.join(F.what(e) for e in big)}")
     if taken:
@@ -495,7 +500,7 @@ def _here(a, main: Path, rounds: Path, machine: str) -> int:
     print(f"归这个窗口的 {len(mine)} 条（`{F.BUG} show <编号>` 看原话和当时的情况）：")
     for e in mine:
         now = {tb.LOOK: "在等他看", tb.ANSWER: "在等他定", tb.OK: "他点过头，还没合"}.get(F.waits(e))
-        now = now or ("改过了，还没给他看" if e["id"] in where else "还没动")
+        now = now or "正在改" * F.being_fixed(e) or ("改过了，还没给他看" if e["id"] in where else "还没动")
         br = where.get(e["id"])
         theirs = f"（关了的那个窗口留下的，接着用它的副本 {everywhere[br]}）" if br in everywhere and br not in copies else ""
         print(f"- {e['id']} {F.what(e)} | {now}" + (f" | 分支 {br}{theirs}" if br else ""))
@@ -503,6 +508,8 @@ def _here(a, main: Path, rounds: Path, machine: str) -> int:
             print(f"  他因此放下的事：{e['held']}")
         if said_in := F.transcript_of(e.get("session")):
             print(f"  出自对话记录：{said_in}")
+    if any(not F.waits(e) for e in mine) and not any(map(F.being_fixed, mine)):
+        print(f"开始改哪件，就跑 {SELF} here <编号>… --start（合成一件改的一起写）：维修看板才写得出正在修的是它")
     if any(F.waits(e) in (tb.LOOK, tb.ANSWER) for e in mine) and all(F.waits(e) for e in mine):
         print("手上只剩等他的了：后台也没有测试、代理在跑，就用选择框问他（说明第 4 节末尾「怎么问他」）")
     for line in F.resume_lines(b):
@@ -536,10 +543,14 @@ def _sign_up(b: F.Board, me: str, said: str, main: Path) -> None:
 
 
 def _mark(rounds: Path, ids, **new) -> None:
-    """换上这几条在等什么(tool_bugs 的 window.waits、beyond、tip,没给的去掉);没归过窗口的不标。"""
+    """这几条换到下一步:等什么(tool_bugs 的 window.waits、beyond、tip),没给的去掉,都没给就是在改;since 记成现在,步没换的(给他看过、又看一遍)照旧,
+    给了 None 的不记。没归过窗口的不标。"""
+    now = tb._iso(datetime.now(timezone.utc))
     for i in ids:
         if w := tb.get(rounds, i).get("window"):
-            tb.put(rounds, [i], window={**{k: w[k] for k in ("session", "machine", "at")}, **new})
+            since = w.get("since") if w.get("waits") == new.get("waits") else None
+            step = {k: v for k, v in {"since": since or now, **new}.items() if v is not None}
+            tb.put(rounds, [i], window={**{k: w[k] for k in ("session", "machine", "at")}, **step})
 
 
 def _dropped(entries: list[dict]) -> list[str]:
@@ -609,7 +620,7 @@ def _ask(a, main: Path, rounds: Path, machine: str) -> int:
     entries = [tb.get(rounds, i) for i in a.id]
     _mark(rounds, a.id, waits=tb.ANSWER)
     L.notify(f"有 {len(entries)} 处要你定，请到「{_my_name()}」回一句：{''.join(map(F.named, entries))}")
-    print(f"标成在等他定了，桌面提醒也发了。他答了就跑 {SELF} here {' '.join(a.id)} --redo。别的几件照常改")
+    print(f"标成在等他定了，桌面提醒也发了。他答了就跑 {SELF} here {' '.join(a.id)} --start。别的几件照常改")
     return 0
 
 
@@ -781,7 +792,7 @@ def _merge_in(main: Path, rounds: Path, machine: str, branch: str, reviewed: str
                           "写的，带着推荐问他"])
     release()
     _git(main, "config", "--unset", f"branch.{branch}.{REVIEWED}", check=False)
-    _mark(rounds, on)
+    _mark(rounds, on, since=None)
     for e in entries:
         tb.update(rounds, e["id"], machine=machine, status=tb.FIXED)
     print(f"合好了，这几条标成修好了：{'；'.join(names)}")
@@ -838,7 +849,7 @@ def main(argv=None) -> int:
     p.add_argument("--dry-run", action="store_true", help="只打印会怎么开,不弹窗、什么也不写")
     h = sub.add_parser("here", help="维修窗口跑:认领,打印每件到哪了")
     h.add_argument("--agreed", help="他明确要这个对话收工具毛病:他的原话。登记成维修窗口")
-    h.add_argument("--redo", action="store_true", help="这几条要重改(他答了、他说不对、他看过又改了):不再算在等他")
+    h.add_argument("--start", action="store_true", help="现在开始改这几条(合成一件的一起写;要重改的也是):记下几时起在改,不再算在等他")
     k = sub.add_parser("ask", help="有一处要他定,问之前跑")
     for x, n in ((p, "*"), (h, "*"), (k, "+")):
         x.add_argument("id", nargs=n, help="毛病编号")
