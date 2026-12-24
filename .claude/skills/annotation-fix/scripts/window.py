@@ -135,38 +135,49 @@ def _where(main: Path) -> dict[str, str]:
 
 @contextmanager
 def _unstoppable():
-    """这一段里先不响应终止信号,它起的 git 也不响应;出去以后才停(模块说明)。"""
+    """这一段里先不响应终止信号,出去才生效(模块说明)。它起的 git 继承挡住的信号;这个进程里还有别的线程(numpy 的),光挡这一个线程不够,处理函数也
+    换成只记下来的。"""
+    came: list[int] = []
     before = signal.pthread_sigmask(signal.SIG_BLOCK, STOP)
+    handlers = {x: signal.signal(x, lambda n, _: came.append(n)) for x in STOP}
     try:
         yield
     finally:
-        sys.stdout.flush()                            # 出去就可能当场结束:打印了的先送出去
+        sys.stdout.flush()                            # 下面可能当场结束:打印了的先送出去
+        for x, was in handlers.items():
+            signal.signal(x, was)
         signal.pthread_sigmask(signal.SIG_SETMASK, before)
+        for x in came:
+            signal.raise_signal(x)
 
 
 @contextmanager
 def _locked(main: Path):
-    """拿着主目录的合并锁(模块说明);有人拿着就等,等不到不合。没装 parallel-tickets 的不用拿。"""
+    """拿着主目录的合并锁(模块说明);有人拿着就等,等不到不合。没装 parallel-tickets 的不用拿。给出一个函数:合好就调它放锁,后面的收尾不占着。
+    从拿到锁到出去为止不响应终止信号,等锁的时候照常。"""
     lock = Path(F.TICKET_LOCK).expanduser()
-    if not lock.exists():
-        yield
-        return
 
     def run(*args: str) -> subprocess.CompletedProcess:
         return subprocess.run([sys.executable, str(lock), "-C", str(main), *args], capture_output=True, text=True)
     until = time.monotonic() + LOCK_WAIT
-    with _unstoppable():
-        while (r := run("acquire", "fix", "--who", F.NAME, "--op", "merge", "--wait", "0")).returncode:
-            if time.monotonic() >= until:
-                raise tb.Refused([f"有一张票正往主目录合，等了 {LOCK_WAIT} 秒还没完：{(r.stdout or r.stderr).strip()}。过一会儿再跑这条；"
-                                  "写着「已退出」的是那边中断留下的，请他到调度窗口说「继续」，由那边收拾"])
-            signal.pthread_sigmask(signal.SIG_UNBLOCK, STOP)       # 还没拿着:这会儿叫停就停
-            time.sleep(1)
-            signal.pthread_sigmask(signal.SIG_BLOCK, STOP)
-        try:
-            yield
-        finally:
-            run("release", "fix")
+    while True:
+        with _unstoppable():
+            held = lock.exists()
+            if not held or not (r := run("acquire", "fix", "--who", F.NAME, "--op", "merge", "--wait", "0")).returncode:
+                def release() -> None:
+                    nonlocal held
+                    if held:
+                        held = False
+                        run("release", "fix")
+                try:
+                    yield release
+                finally:
+                    release()
+                return
+        if time.monotonic() >= until:
+            raise tb.Refused([f"有一张票正往主目录合，等了 {LOCK_WAIT} 秒还没完：{(r.stdout or r.stderr).strip()}。过一会儿再跑这条；"
+                              "写着「已退出」的是那边中断留下的，请他到调度窗口说「继续」，由那边收拾"])
+        time.sleep(1)
 
 
 @contextmanager
@@ -257,8 +268,8 @@ def _runs(main: Path, branch: str) -> list[tuple[dict, list[str]]]:
     return [(r, since[r["commit"]][1]) for started, r in runs if r["commit"] in since and started >= since[r["commit"]][0]]
 
 
-def _select(main: Path, branch: str, listed: str, files: list[str], root: Path) -> Optional[tuple[set[str], bool]]:
-    """动到 files 该跑清单 listed(取分支上的)里的哪几份,由 select_tests.py 挑(同一条命令加 --run 就是跑它们);另一格是有没有它看不出谁会读的。
+def _select(main: Path, branch: str, listed: str, files: list[str], root: Path) -> Optional[tuple[set[str], set[str]]]:
+    """动到 files 该跑清单 listed(取分支上的)里的哪几份,由 select_tests.py 挑(同一条命令加 --run 就是跑它们);另一格是它看不出谁会读的那几个文件。
     分支上没有这份清单为 None。"""
     manifest = _git(main, "show", f"{branch}:{listed}", check=False)
     if manifest.returncode:
@@ -270,21 +281,21 @@ def _select(main: Path, branch: str, listed: str, files: list[str], root: Path) 
                             "--files", *files], capture_output=True, text=True)
     if r.returncode not in (0, 3, 4):               # 3、4:有挑不准的、一个也没挑中,都不是出错
         raise tb.Refused([f"挑不出该跑哪些测试：{(r.stderr or r.stdout).strip()}"])
-    lines = r.stdout.splitlines()
-    return {ln.removeprefix("pick: ") for ln in lines if ln.startswith("pick: ")}, any(ln.startswith("unseen: ") for ln in lines)
+    picked, unseen = ({ln.removeprefix(x) for ln in r.stdout.splitlines() if ln.startswith(x)} for x in ("pick: ", "unseen: "))
+    return picked, unseen
 
 
 def _page_units(main: Path, branch: str) -> set[str]:
     """这个分支动到的,该跑哪几份页面测试。"""
     files = _git(main, "diff", "--name-only", f"{tb.checked_out_branch(main)}...{branch}").stdout.splitlines()
-    return (files and _select(main, branch, F.PAGE_TESTS, files, main) or (set(), False))[0]
+    return (files and _select(main, branch, F.PAGE_TESTS, files, main) or (set(), set()))[0]
 
 
-def _redo(main: Path, branch: str, files: list[str], copy: Optional[Path]) -> Optional[set[str]]:
-    """跑过一遍以后又动到 files,那一遍里哪几份要重跑:只动了测试文件的,是它们自己和引用它们的;动到别的为 None,整遍作废。票务记录、清单
-    写着测试不读的文件,不算动到。copy 是分支的副本:谁引用谁要在它的文件里看。"""
+def _redo(main: Path, branch: str, files: list[str], copy: Optional[Path]) -> Optional[tuple[set[str], set[str]]]:
+    """跑过一遍以后又动到 files,那一遍里哪几份要重跑:(全量里的, 页面测试里的)。只动了测试文件的,是它们自己和引用它们的;动到别的为 None,整遍
+    作废。票务记录、清单写着测试不读的文件,不算动到。copy 是分支的副本:谁引用谁要在它的文件里看。"""
     if not files:
-        return set()
+        return set(), set()
     if not copy:
         return None
     tests = [f for f in files if TEST_FILE.fullmatch(f)]
@@ -293,13 +304,13 @@ def _redo(main: Path, branch: str, files: list[str], copy: Optional[Path]) -> Op
         if hit is None or any(hit):
             return None
     if not tests:
-        return set()
-    hit = _select(main, branch, SUITE_LIST, tests, copy)
-    if hit is None or hit[1]:
-        return None
+        return set(), set()
     pages = [f for f in tests if f.startswith(f"{F.PAGE_DIR}e2e/")]
-    more = _select(main, branch, F.PAGE_TESTS, pages, copy) if pages else None
-    return hit[0] | (more[0] if more else set()) | ({LIST_CHECK} if pages and (copy / LIST_CHECK).is_file() else set())
+    whole = _select(main, branch, SUITE_LIST, tests, copy)
+    units = _select(main, branch, F.PAGE_TESTS, pages, copy) if pages else (set(), set())
+    if whole is None or units is None or whole[1] - set(pages) or units[1]:
+        return None
+    return whole[0] | ({LIST_CHECK} if pages and (copy / LIST_CHECK).is_file() else set()), units[0]
 
 
 def _untested(main: Path, branch: str) -> list[Left]:
@@ -310,14 +321,14 @@ def _untested(main: Path, branch: str) -> list[Left]:
     if copy and (new := _git(copy, "ls-files", "--others", "--exclude-standard").stdout.splitlines()):
         raise tb.Refused([f"副本里有没加进提交的新文件：{'、'.join(new[:3])}{' 等' if len(new) > 3 else ''}。测的时候带着它，合进来就没有了："
                           "要的提交、重新测，不要的删掉"])
-    seen: dict[tuple[str, ...], Optional[set[str]]] = {}
+    seen: dict[tuple[str, ...], Optional[tuple[set[str], set[str]]]] = {}
     runs, left = [], []
     for r, files in _runs(main, branch):
         if (k := tuple(files)) not in seen:
             seen[k] = _redo(main, branch, files, copy)
         if (redo := seen[k]) is not None:
             runs.append((r, redo))
-    results = [x for r, redo in runs for x in r["files"] if x["file"] not in redo]
+    results = [x for r, redo in runs for x in r["files"] if x["file"] not in set().union(*redo)]
     passed = {x["file"] for x in results if x["final"] in PASSED}
 
     def say(what: str, results: list[dict], cmd: str) -> None:
@@ -325,7 +336,7 @@ def _untested(main: Path, branch: str) -> list[Left]:
         why = f"没过：{'、'.join(bad)}" if bad else "没跑完" if results else "没跑过（跑的时候还有没提交的改动、跑过又动了测试文件以外的，都不算）"
         left.append(Left(what, why, f"python3 {SUITE}/{cmd}"))
     whole = [(r, redo) for r, redo in runs if not r["only"] and r["collected_files"] == r["collected_whole"] > 0]
-    todo = [redo - passed for r, redo in whole if r["complete"] and not r["unrun"] and all(x["final"] in PASSED for x in r["files"])]
+    todo = [redo[0] - passed for r, redo in whole if r["complete"] and not r["unrun"] and all(x["final"] in PASSED for x in r["files"])]
     if not todo:
         say("全量", whole[0][0]["files"] if whole else [], "run_suite.py run")
     elif all(todo):                                 # 过了一遍,后来只动了测试文件
@@ -685,23 +696,24 @@ def _merge(a, main: Path, rounds: Path, machine: str) -> int:
               f"后台跑 `{F.STEP} open --wait`（timeout 给 7200000），它结束就是交还了，再跑 {SELF} merge {a.branch}；到时间没等到就再挂一次，"
               "不用他来说。这期间照常改下一件")
         return 1
-    with _unstoppable():
-        return _merge_in(main, rounds, machine, a.branch, on, entries, reviewed, now)
+    with _locked(main) as release:
+        return _merge_in(main, rounds, machine, a.branch, on, entries, reviewed, now, release)
 
 
-def _merge_in(main: Path, rounds: Path, machine: str, branch: str, on: dict[str, list[str]], entries: list[dict], reviewed: str, now: list) -> int:
-    """都核过了:合进来、标成修好、删掉副本,打印怎么告诉他、别的几批还差什么。now 是开着的轮。"""
+def _merge_in(main: Path, rounds: Path, machine: str, branch: str, on: dict[str, list[str]], entries: list[dict], reviewed: str, now: list,
+              release) -> int:
+    """都核过了:合进来、标成修好、删掉副本,打印怎么告诉他、别的几批还差什么。now 是开着的轮;release 放开合并锁。"""
     work, names, later = tb.checked_out_branch(main), [F.what(e) for e in entries], _since_ok(main, branch, entries, on)
-    with _locked(main):
-        _up_to_date(main, work, branch)                 # 等锁的时候可能又合进来一张
-        if _merging(main):
-            raise tb.Refused(["主目录里有人合到一半，还没提交：等那边弄完再合。不是你起的，别替他取消"])
-        r = _git(main, "merge", "--no-ff", "-m", f"合并 {branch}：{'；'.join(names)}", "-m", f"审查：{reviewed}", branch, check=False)
-        if r.returncode:
-            if _merging(main):                            # 起合并之前没有:是这一次的
-                _git(main, "merge", "--abort", check=False)
-            raise tb.Refused([f"git 没合成，什么也没动：{(r.stderr or r.stdout).strip()}\n主目录里有没提交的改动挡着的，先查清是哪段对话"
-                              "写的，带着推荐问他"])
+    _up_to_date(main, work, branch)                 # 等锁的时候可能又合进来一张
+    if _merging(main):
+        raise tb.Refused(["主目录里有人合到一半，还没提交：等那边弄完再合。不是你起的，别替他取消"])
+    r = _git(main, "merge", "--no-ff", "-m", f"合并 {branch}：{'；'.join(names)}", "-m", f"审查：{reviewed}", branch, check=False)
+    if r.returncode:
+        if _merging(main):                            # 起合并之前没有:是这一次的
+            _git(main, "merge", "--abort", check=False)
+        raise tb.Refused([f"git 没合成，什么也没动：{(r.stderr or r.stdout).strip()}\n主目录里有没提交的改动挡着的，先查清是哪段对话"
+                          "写的，带着推荐问他"])
+    release()
     _git(main, "config", "--unset", f"branch.{branch}.{REVIEWED}", check=False)
     _mark(rounds, on)
     for e in entries:
