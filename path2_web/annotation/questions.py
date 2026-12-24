@@ -917,6 +917,14 @@ def _same_matter(q: Mapping, by: Mapping) -> list[str]:
     return []
 
 
+def successor(reading: Reading, qid: str) -> Optional[str]:
+    """撤下的题 qid 换成了哪道:顺着「换图」的结束记录找到还摆着的那道;没换、或换上的那道后来也不用问了,为 None。"""
+    by = {q["id"]: e.get("by") for q, e in reading.ended}
+    while qid in by:
+        qid = by[qid]
+    return qid
+
+
 def _asks_the_same(q: Mapping, by: Mapping) -> bool:
     """题面改写过的接替题 by 问的还是不是 q 那件事:q 要他判的几条都引着、同样的原话;q 的 topic 里「」引的字,by 的 topic 里
     都还在。只看引的原话不够:引整条标注的,那条里常写着几个毛病。topic 里没引字的认不出是哪个毛病,不算。"""

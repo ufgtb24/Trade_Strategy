@@ -12,8 +12,8 @@
  *   作答取当前显示的标注(含还没存完的),答完立刻不再摆;撤回、另一台机器的作答同步来了,照标注重算。
  *   要他判的几条全过时的(他改了标注)收到底下 outdated 那一段(withdrawn),不算还摆着;正开着的那道等他收起再挪过去;
  *   他改回原样,题就回来。
- * - 撤下的题(会话换成了新题、或不用再问了,后端不再给):正开着、有点了写了没存的那道留着(ended),行头写换成了哪道
- *   (endedOf),照样能存;存了、收起、换一道就撤。别的当场就没了。
+ * - 撤下的题(会话换成了新题、或不用再问了,后端不再给):正开着、有点了写了没存的那一行留着(ended;逐天点过的也算),写换成了
+ *   哪道(endedOf),不算进题数(waiting),照样能存;存了、收起、换一道就撤,存了又撤回、没存成的连同写的放回来。别的当场就没了。
  * - 开着的题(current):有点了、写了没存的,收起、换一道之前先问一声(dirty,stores/leaveDraft.ts)。点一行就开它——贴着图的题落到它那张图上(compare、当前 pattern 换成题的 pattern、当前日竖线
  *   停在题问的那天,走直达链接同一条路 stores/directLinks.ts 的 openCompare),行下面摆开答题的那一格;落不了 compare
  *   的原因放在 landProblem,那一格里显示。不带图的选择题只摆开那一格,图不动。再点一次同一行收起。
@@ -126,14 +126,15 @@ export const useQuestionsStore = defineStore('questions', () => {
       const r = await getQuestions()
       if (mine !== request) return
       const given = new Set(r.questions.map(keyOf))
-      const kept = dirty.value ? askedOf(currentRow.value!).filter(q => !given.has(keyOf(q))) : []
-      const marks = outdated.value.filter(o => kept.some(q => q.id === o.question && q.pattern === o.pattern))      // 划掉的几条照旧划着
+      const open = currentRow.value ? askedOf(currentRow.value) : []
+      const kept = dirty.value || open.some(q => keyOf(q) in marks.value) ? open.filter(q => !given.has(keyOf(q))) : []
+      const struck = outdated.value.filter(o => kept.some(q => q.id === o.question && q.pattern === o.pattern))      // 划掉的几条照旧划着
       all.value = [...r.questions, ...kept]
       ended.value = kept
       endings.value = r.ended ?? []
       chat.value = r.chat_answers ?? []
       if (currentRow.value && rows.value.includes(currentRow.value)) held.value = new Set(askedOf(currentRow.value).map(keyOf))
-      outdated.value = [...(r.outdated ?? []), ...marks]
+      outdated.value = [...(r.outdated ?? []), ...struck]
       fileProblems.value = r.problems_bi
       status.value = 'ready'
     } catch {
@@ -160,9 +161,16 @@ export const useQuestionsStore = defineStore('questions', () => {
   /** 还摆着的题排成的几行(逐天题按反馈并成一行),题数按它数;收走的同样并。 */
   const rows = computed(() => questionRows(shown.value))
   const withdrawnRows = computed(() => questionRows(withdrawn.value))
-  /** 首屏摆开的几行与折起的几行(D3)。 */
-  const folded = computed(() => (unfolded.value ? 0 : Math.max(0, rows.value.length - FIRST_SCREEN)))
-  const visible = computed(() => (folded.value ? rows.value.slice(0, FIRST_SCREEN) : rows.value))
+  /** 要他答的有几行:撤下了、只因为没存还留着的不算。 */
+  const waiting = computed(() => rows.value.filter(r => askedOf(r).some(q => !ended.value.includes(q))))
+  /** 首屏摆开的几行(开着的那行总在里面:新题排到前面时不把它挤进折起的)与折起的几行(D3)。 */
+  const visible = computed(() => {
+    if (unfolded.value) return rows.value
+    const first = rows.value.slice(0, FIRST_SCREEN)
+    const open = fromWithdrawn.value ? undefined : rows.value.find(r => r.key === currentKey.value)
+    return open && !first.includes(open) ? [...first, open] : first
+  })
+  const folded = computed(() => rows.value.length - visible.value.length)
   const saves = computed(() => savedAnswers(all.value, ann.state ? { state: ann.state, revs: ann.server?.revs ?? {} } : null, chat.value))
   /** 这次打开页面以来第一次见到一道题答过时,它那个作答的时刻(刚答、还没存完的取此刻):列表按它排,改答案不换位置。 */
   const firstAt = new Map<string, string>()
@@ -202,9 +210,10 @@ export const useQuestionsStore = defineStore('questions', () => {
   /** 开着的那道,点的、写的和存着的不一样,或附的话里标了要新建的特征(没答过的题恒为真)。 */
   const revised = computed(() => !saved.value || isRevised(draft.value, saved.value) || toMake.value.length > 0)
   /** 开着的那道有没有点了、写了还没存的,收起、换一道就丢(stores/leaveDraft.ts 先问):没答过的看点没点、写没写。只剩一天的
-   *  逐天题,答法是照他点过的填进来的,没再改就不算(那一下收起也留着)。 */
+   *  逐天题,答法是照他点过的填进来的,没再改就不算(那一下收起也留着);撤下的那几天点过的,收起就没了,算。 */
   const dirty = computed(() => !!current.value && (saved.value ? revised.value
-    : draft.value.choice !== (days.value.length === 1 ? markOf(days.value[0]) ?? null : null) || !!draft.value.note.trim()))
+    : draft.value.choice !== (days.value.length === 1 ? markOf(days.value[0]) ?? null : null) || !!draft.value.note.trim()
+      || ended.value.some(q => keyOf(q) in marks.value)))
   useLeaveDraftStore().hold('question', { dirty: () => dirty.value, drop: close })
   /** 刷新页面会丢的(stores/unsaved.ts):上面那些,加上逐天点的,收起了的也算。 */
   const unsaved = computed(() => dirty.value || unanswered.value.some(q => keyOf(q) in marks.value))
@@ -258,8 +267,11 @@ export const useQuestionsStore = defineStore('questions', () => {
     if (currentKey.value === key) landProblem.value = problem
   }
 
-  /** 展开答过的题那一段,开着这一道(已经开着的不收起)。 */
+  /** q 还在不在(撤下以后才答的,存了就不在了:点不开)。 */
+  const known = (q: Question): boolean => all.value.some(x => keyOf(x) === keyOf(q))
+  /** 展开答过的题那一段,开着这一道(已经开着的不收起;不在了的不动)。 */
   async function openAnswered(q: Question): Promise<void> {
+    if (!known(q)) return
     const was = answeredOpen.value
     answeredOpen.value = true
     if (isCurrent(q)) return
@@ -342,26 +354,34 @@ export const useQuestionsStore = defineStore('questions', () => {
     else close()
     return true
   }
+  /** 撤下以后才存的那一道(lastAnswer)撤回时怎么放回来;别的题为 null。 */
+  let reopen: (() => void) | null = null
   /** 刚存的这一道(lastAnswer)没存成时,把点的、写的放回来(规则见模块说明)。在关上那一格之前调。 */
   function putBackIfLost(): void {
-    const mine = lastAnswer.value!, key = currentKey.value, d = draft.value, n = note.value, h = held.value
+    const mine = lastAnswer.value!, key = currentKey.value, d = draft.value, n = note.value, h = held.value, kept = ended.value
+    /** 那一行重新开着,撤下的几道也摆回来。 */
+    const openAgain = (): void => {
+      currentKey.value = key
+      const back = kept.filter(q => !known(q))
+      if (back.length) all.value = [...all.value, ...back]
+      ended.value = kept
+    }
+    const fill = (): void => { held.value = h; draft.value = d; note.value = n; noteOpens.value++ }
+    reopen = kept.length ? () => { openAgain(); fill() } : null
     const wrote = marked.value.length > 0 || d.note.trim() !== (mine.was ? draftOf(mine.was).note.trim() : '')
     ann.ifLost(`question:${key}`, () => true, () => {
       if (lastAnswer.value === mine) lastAnswer.value = null
       if (mine.was && !wrote) return
       if (currentKey.value === key && (mine.was ? revised.value : dirty.value)) return            // 又接着改了的不动
       const other = currentKey.value !== null && currentKey.value !== key
-      if (!other) currentKey.value = key
+      if (!other) openAgain()
       if (other || !currentRow.value) {
         if (!other) currentKey.value = null
         if (wrote) ann.keepWords('question', mine.question.id, d.note)
         return
       }
-      held.value = h
       if (saved.value) answeredOpen.value = true
-      draft.value = d
-      note.value = n
-      noteOpens.value++
+      fill()
     })
   }
   /** 存逐天题的这几天,一天一条、同一批;附的一句每条都带。没点到的几天照旧摆着。 */
@@ -383,18 +403,21 @@ export const useQuestionsStore = defineStore('questions', () => {
     draft.value = blank()
   }
 
-  /** 撤回刚答、刚改的那一道:退回答之前的样子(没答过的题又摆回来)。 */
+  /** 撤回刚答、刚改的那一道:退回答之前的样子(没答过的题又摆回来;撤下以后才答的,连同写的重新开着,开着的那道有没存的先问)。 */
   function undo(): void {
     const rec = lastAnswer.value
     if (!rec) return
+    const again = reopen
+    if (again && !mayLeaveQuestion()) return
     lastAnswer.value = null
     if (!rec.was && currentKey.value !== null && rec.keys.includes(currentKey.value)) currentKey.value = rowKey(rec.question)   // 逐天题回到它并进的那一行
     ann.swapAnswers(rec.ids.map(id => ({ kind: rec.kind, id })), rec.before)
+    again?.()
   }
   function ackLast(): void { lastAnswer.value = null }
 
   return {
-    all, fileProblems, status, isCurrent, endedOf, unfolded, shown, visible, folded, current, draft, landProblem, lastAnswer, ranges, problems,
+    all, fileProblems, status, isCurrent, endedOf, known, waiting, unfolded, shown, visible, folded, current, draft, landProblem, lastAnswer, ranges, problems,
     answered, answeredOpen, saved, revised, dirty, unsaved, written, dayElsewhere, loses, outdatedOf,
     withdrawn, withdrawnRows, withdrawnOpen, toggleWithdrawn, rows, days, markOf, answers,
     refresh, select, openAnswered, toggleAnswered, choose, markDay, chooseOption, setScope, note, noteOps, noteOpens, noteHints, noteOpen, save, undo, ackLast,

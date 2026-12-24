@@ -1,7 +1,7 @@
 <template>
   <section class="question-list" data-testid="question-list">
     <div v-if="qs.lastAnswer && !qs.isCurrent(qs.lastAnswer.question)" class="last" data-testid="question-last"
-         :title="tipText(LAST_TIP)" @click="openLast()">
+         :title="tipText(qs.known(qs.lastAnswer.question) ? LAST_TIP : LAST_ENDED_TIP)" @click="openLast()">
       <span class="key">answered</span>
       <QuestionId :id="qs.lastAnswer.question.id" data-testid="question-last-id" />
       <template v-if="lastChart">
@@ -89,6 +89,8 @@ const answeredEl = ref<HTMLElement | null>(null)
 
 const LAST_TIP = bi('the question you just answered; click to open it, see your answer and change it',
                     '刚答的那道题；点开能看、能改你的回答')
+const LAST_ENDED_TIP = bi('the question you just answered; it had already been taken down, so it does not open any more. annotation-round reads your answer all the same',
+                          '刚答的那道题；它已经撤下，点不开了。你的回答 annotation-round 照样读得到')
 const UNDO_TIP = bi('undo: take this answer back (all the days answered together); a question answered for the first time shows here again, a changed one goes back to the answer before',
                     'undo：撤回这个回答（一起答的几天一起撤）；第一次答的，题重新摆回来；改过答案的，回到改之前那个')
 const OK_TIP = bi('ok: hide this line', 'ok：收起这一行')

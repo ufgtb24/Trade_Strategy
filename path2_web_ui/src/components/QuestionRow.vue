@@ -132,6 +132,7 @@
             <button type="button" class="back num" data-testid="question-day-date" :title="tipText(DAY_TIP)" @click="lineTo(d)">{{ d.date }}</button>
             <button v-for="v in DAY_CHOICES" :key="v" type="button" :class="['ann-btn', { on: qs.answers.get(d.id) === v }]"
                     :data-testid="`question-day-${v}`" :title="tipText(CHOICE_TIP[v])" @click="qs.markDay(d, v)">{{ v }}</button>
+            <span v-if="!ending && qs.endedOf(d)" class="key need" data-testid="question-day-ended" :title="tipText(DAY_ENDED_TIP)">ended</span>
             <ChartRefText v-if="d.text" class="ann-biz say" data-testid="question-text" :text="d.text" :pattern="d.pattern" :context="wordsOf(d)" />
           </div>
         </div>
@@ -289,7 +290,11 @@ const props = withDefaults(defineProps<{ question: Question; days?: DayQuestion[
 const q = toRef(props, 'question')
 const days = computed(() => props.days ?? [])
 const many = computed(() => days.value.length > 1)
-const ending = computed(() => (days.value.length ? days.value : [q.value]).map(qs.endedOf).find(Boolean))
+/** 整行撤下了:接替它的是哪道;并成一行的几天只撤了其中几天的,标在那几天上。 */
+const ending = computed(() => {
+  const all = (days.value.length ? days.value : [q.value]).map(qs.endedOf)
+  return all.every(Boolean) ? all.find(e => e?.by) ?? all[0] : null
+})
 const qs = useQuestionsStore()
 const ann = useAnnotationStore()
 const rs = useRemarksStore()
@@ -351,10 +356,12 @@ const spanOf = (a: string, b: string) => (a === b ? a : `${a} … ${b}`)
 /** 现象时段写成一段:标到买点当天的结尾留空。 */
 const stretchOf = (s: NonNullable<DayLine['stretch']>) => (s.to_day ? `${s.start} …` : spanOf(s.start, s.end ?? s.start))
 const replacedTip = (by: string) => bi(
-  `replaced_by: while you were writing, annotation-round replaced this question with ${by}, which asks about the same thing. Answer either one: `
-  + `what you save here counts, and you can leave ${by} alone; annotation-round deals with it when it reads your answer. `
+  `replaced_by: while you were writing, annotation-round replaced this question with ${by}, which asks about the same thing. `
+  + `What you save here counts, so leave ${by} alone for now: once annotation-round has read your answer, it only asks again what your answer does not settle. `
   + 'If you click the row head to close this one without saving, what you wrote is dropped (you are asked first)',
-  `replaced_by：你写着的时候，annotation-round 把这道题换成了 ${by}，问的是同一件事。两道答一道就行：在这里存的照样算数，${by} 先不用管，annotation-round 读到你的回答时会处理。不存、点题头收起这道题，写的字就不要了（会先问你一声）`)
+  `replaced_by：你写着的时候，annotation-round 把这道题换成了 ${by}，问的是同一件事。在这里存的照样算数，${by} 先不用答：annotation-round 读到你的回答以后，还定不下来的才再问你。不存、点题头收起这道题，写的字就不要了（会先问你一声）`)
+const DAY_ENDED_TIP = bi('ended: this day no longer needs an answer. What you clicked or wrote stays until you save or close; if you save it, annotation-round still reads it',
+                         'ended：这一天不用再答了。你点的、写的留到你存或收起为止；存了的话，annotation-round 照样读得到')
 const ENDED_TIP = bi('ended: while you were writing, annotation-round took this question down: it no longer needs an answer. If you still save it, '
                      + 'annotation-round reads it. If you click the row head to close it without saving, what you wrote is dropped (you are asked first)',
                      'ended：你写着的时候，annotation-round 撤下了这道题：不用再答了。你还是存了的话，annotation-round 照样读得到。不存、点题头收起这道题，写的字就不要了（会先问你一声）')
