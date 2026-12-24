@@ -534,7 +534,7 @@ def test_opening_does_not_ask_about_what_he_put_aside_himself(ask, rounds, repo)
     b = F.look(rounds, lambda: repo, "pc", {})
     line = "攒着 1 件没修：「不急的」；要修就说「修」，不回就接着攒着。先放着：「要先定方向的」（在走 wayfinder）；要接着弄就说一声。"
     assert "".join(F.handback_line(b).split("\n- ")[:3]) == f"标注工具（不急）：{line}"
-    assert "（先放着：在走 wayfinder）" in "\n".join(F.list_lines(b, in_window=False))
+    assert "（先放着：在走 wayfinder）" in "\n".join(F.list_lines(b, kind=tb.MARKING))
     out = ask()
     assert f"工具还有 2 件没好，不耽误开轮。{line}\n" in out
     S.clear_opened(rounds / P)
@@ -578,7 +578,7 @@ def test_opening_digs_up_what_was_never_written_down(ask, rounds, tmp_path, monk
     _noted_like = {"summary": "我就修这一处", "quotes": []}
     said = [("assistant", "2026-12-14T09:00:00.000Z", "定格之前：回「好」我就修 A"),
             ("assistant", "2026-12-14T11:00:00.000Z", "范围从 02-01 开始。\n拨不到是工具的毛病，回「好」我就修拨日期\n"
-             "📝 **记下了，已经交给维修窗口「修标注工具」**：记过的，也是工具的毛病。\n" + F.choice_lines(_noted_like, []) + "\n能加，就在 save 旁边。**要加吗？**"),
+             "📝 **记下了，已经交给维修窗口「修标注工具」**：记过的，也是工具的毛病。\n" + F.choice_lines([_noted_like], []) + "\n能加，就在 save 旁边。**要加吗？**"),
             ("user", "2026-12-14T11:01:00.000Z", "这也是工具的毛病？")]
     f.write_text("".join(json.dumps({"type": who, "timestamp": at, "message": {"content": [{"type": "text", "text": t}]}},
                                     ensure_ascii=False) + "\n" for who, at, t in said) + "{写了一半", encoding="utf-8")

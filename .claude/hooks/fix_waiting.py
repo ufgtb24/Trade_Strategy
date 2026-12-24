@@ -1,8 +1,9 @@
-"""每次收到用户的话时跑(UserPromptSubmit):他在这段对话里说过的标注工具毛病,有改好了在等他看的、没有人在改的,递一行给会话。
+"""每次收到用户的话时跑(UserPromptSubmit):标注工具的毛病有改好了在等他看的、没有人在改的,递一行给会话。在客服里递全部的,不管在哪记下,
+另递还没问过他修不修的;在别的对话里只递在那里记下的。
 
-只用标准库(导入 path2_web 要一秒多,他每说一句都得等),所以毛病记录怎么读、什么算断了,照抄 path2_web/annotation/fix_window.py
-模块说明里的认法:那边改了,这里一起改,tests/path2_web/test_annotation_fix_hook.py 拿两边对。维修窗口自己不递。出错、超时一律
-什么也不打印、以 0 退出:不能因为它挡住他说话。
+只用标准库(导入 path2_web 要一秒多,他每说一句都得等),所以毛病记录怎么读、什么算断了、什么算还没问过,照抄 path2_web/annotation/fix_window.py
+模块说明里的认法:那边改了,这里一起改,tests/path2_web/test_annotation_fix_hook.py 拿两边对。同样因为要快,是不是客服只看登记,不读对话
+记录。维修窗口自己不递。出错、超时一律什么也不打印、以 0 退出:不能因为它挡住他说话。
 """
 import json
 import re
@@ -38,6 +39,27 @@ def alive() -> dict:
     return out
 
 
+def listed(main: Path, name: str) -> dict:
+    """一份登记名单(fix_window.py 的 LISTS);没有、读不出的当空的。"""
+    try:
+        return json.loads((main / ".git/annotation-fix" / name).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def he_knows(e: dict) -> bool:
+    """fix_window.py 的 _he_knows。"""
+    return e.get("source") == "said" or "offered" in e
+
+
+def unoffered(e: dict) -> bool:
+    """fix_window.py 的 unoffered。"""
+    if {"offered", "tickets"} & e.keys():
+        return False
+    return e.get("source") == "said" and "aside" in e and " " not in e["aside"] or (
+        e.get("source") in ("moved_out", "counted") and "window" not in e)
+
+
 def lines(main: Path, me: str) -> list:
     """递给会话的几行;没有要说的为空。"""
     entries = []
@@ -49,11 +71,14 @@ def lines(main: Path, me: str) -> list:
         # 写坏的、两台同时改留下的冲突副本(里面写的编号是正本的):清单命令会报,这里跳过
         if isinstance(e, dict) and e.get("id") == f.stem and isinstance(e.get("window", {}), dict):
             entries.append(e)
-    if any(e.get("window", {}).get("session") == me for e in entries):
+    desk = me in listed(main, "desks.json")
+    if not desk and any(e.get("window", {}).get("session") == me for e in entries):
         return []
-    mine = [(e, e.get("window", {})) for e in entries if e.get("status") == "recorded" and e.get("source") == "said"
-            and e.get("session") == me and not {"aside", "tickets"} & e.keys()]
-    if not mine:
+    entries = [e for e in entries if e.get("status") == "recorded"]
+    new = [e for e in entries if desk and unoffered(e)]
+    mine = [(e, e.get("window", {})) for e in entries if not {"aside", "tickets"} & e.keys()
+            and (desk or e.get("source") == "said" and e.get("session") == me)]
+    if not mine and not new:
         return []
     here = machine(main)
     live = alive() if any(w.get("machine") == here for _, w in mine) else {}
@@ -61,10 +86,7 @@ def lines(main: Path, me: str) -> list:
                    or re.fullmatch(r"\d{4}-\d{2}-\d{2}-\d+\.json", f.name)
                    and not any(f.with_name(f.stem + x).exists() for x in (".handback.md", ".report.md")))
 
-    try:                                                  # 登记过的维修窗口(fix_window.py 的 registered)
-        windows = json.loads((main / ".git/annotation-fix/windows.json").read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        windows = {}
+    windows = listed(main, "windows.json")                # 登记过的维修窗口(fix_window.py 的 registered)
 
     def loose(w: dict) -> bool:
         if w and w.get("machine") != here:
@@ -75,13 +97,13 @@ def lines(main: Path, me: str) -> list:
             return False                                  # 没登记的对话:开着就在它手上
         now = {r.get("status") for r in rows}
         return not now or not (now & {"busy", "waiting"} or w.get("waits") in ("look", "answer") or in_round and w.get("beyond"))
-    broken = [e for e, w in mine if loose(w)]
+    broken = [e for e, w in mine if he_knows(e) and loose(w)]
     look, answer = ([e for e, w in mine if w.get("waits") == k and e not in broken] for k in ("look", "answer"))
-    if not (broken or look or answer):
+    if not (broken or look or answer or new):
         return []
     done = subprocess.run(["git", "-C", str(main), "log", "HEAD", "--fixed-strings", "--grep=Tool-Bug:", "--format=%B"],
                           capture_output=True, text=True, timeout=2).stdout
-    broken, look, answer = ([e for e in es if f"Tool-Bug: {e['id']}\n" not in done] for es in (broken, look, answer))
+    broken, look, answer, new = ([e for e in es if f"Tool-Bug: {e['id']}\n" not in done] for es in (broken, look, answer, new))
     what, out = [], []
     def seat(e: dict) -> tuple:                           # 在哪台、哪个窗口(它现在的名字;另一台的查不到)
         w = e["window"]
@@ -95,6 +117,9 @@ def lines(main: Path, me: str) -> list:
     if broken:
         out.append(f"（自动看到的，不是用户说的）他说过的标注工具毛病有 {len(broken)} 处没有人在改了。答完他就跑 `{OPEN} "
                    f"{' '.join(e['id'] for e in broken)}`，照打印的做，不用跟他提")
+    if new:
+        out.append(f"（自动看到的，不是用户说的）还没问过他修不修的有 {len(new)} 处：{' '.join(e['id'] for e in new)}。他在聊别的：答完，末尾加一行"
+                   f"「标注那边又记了 {len(new)} 件工具毛病，聊完这件我再拿给你看」（说过的不重复）；没在聊别的：照说明查原因、摆给他")
     return out
 
 
