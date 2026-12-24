@@ -68,8 +68,8 @@ export const STEP_TEXT: Record<StepNo, StepText> = {
   1: { does: [bi('look at the new version of the app on the charts; questions still waiting can be answered any time on '
                  + 'the questions page; marking the charts is optional: see "At any time" below.',
                  '在图上看 app 的新一版；还摆着的题随时能在 questions 页答；在图上标是可选的，见下面「任何时候都能做」。')],
-       done: bi('to start the next round, say so in the session (e.g. "new round")',
-                '想开下一轮，在会话里说一句（如「新一轮」）') },
+       done: bi('to start the next round, say so in the annotation session (e.g. "new round")',
+                '想开下一轮，在标注对话里说一句（如「新一轮」）') },
   2: { does: [bi('annotation-round is asking — it writes down what you said in the session, freezes the round, reads '
                  + 'everything in, picks charts and puts the questions on the questions page.',
                  'annotation-round 在出题——记下你在会话里说的话、定格、读齐、挑图、把题摆到 questions 页。')],
@@ -78,8 +78,8 @@ export const STEP_TEXT: Record<StepNo, StepText> = {
                 '它在会话里说一共几道、大约多久。这时你照常看图') },
   3: { does: [bi('answer the questions on the ', '在 '),
               bi(' page; how many you answer is up to you.', ' 页答题，答多少你定。')],
-       done: bi('say "done" in the session, or "revise now" if you answered only part of them',
-                '在会话里说一句「答完了」；只答了一部分也可以说「先改吧」') },
+       done: bi('say "done" in the annotation session, or "revise now" if you answered only part of them',
+                '在标注对话里说一句「答完了」；只答了一部分也可以说「先改吧」') },
   4: { does: [bi('annotation-round is revising — it changes the app by the questions you answered and the changes you '
                  + 'marked yourself before the round started, then hands back in a few lines in the session.',
                  'annotation-round 在改版——照你答了的题和开轮前你自己标的改动改 app，然后在会话里用几句话交还。')],
@@ -328,9 +328,9 @@ export function roundLabelTip(nav: Pick<FlowNav, 'ordinal' | 'inRound'>): Bi {
     ? bi(`${label}: in progress; a round runs from ask to revise, then it is back to look. Rounds are counted from 1 `
          + '(rounds of the old flow count too)',
          `${label}：正在走；一轮从 ask 到 revise，走完回到 look。从 1 数（旧流程走完的轮也算）`)
-    : bi(`${label}: not started; say "new round" in the session to start it. A round runs from ask to revise; rounds are `
+    : bi(`${label}: not started; say "new round" in the annotation session to start it. A round runs from ask to revise; rounds are `
          + 'counted from 1 (rounds of the old flow count too)',
-         `${label}：还没开始；在会话里说一句「新一轮」就开始。一轮从 ask 到 revise；从 1 数（旧流程走完的轮也算）`)
+         `${label}：还没开始；在标注对话里说一句「新一轮」就开始。一轮从 ask 到 revise；从 1 数（旧流程走完的轮也算）`)
 }
 
 /** 别的 pattern 的一轮(通知区 other 一块)。 */

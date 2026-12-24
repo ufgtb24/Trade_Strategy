@@ -196,7 +196,7 @@ describe('页头 · 流程面板', () => {
       expect(rowText(w, 'revise')).toBe(`revise(skill)${fullText(STEP_TEXT[4])}`)
       expect(w.get('[data-testid="flow-panel-ways"]').text()).toBe(tipText(OTHER_WAYS))
     }
-    expect(rowText(w, 'answer')).toBe('answer(you)在 questions 页答题，答多少你定。做完：在会话里说一句「答完了」；只答了一部分也可以说「先改吧」')
+    expect(rowText(w, 'answer')).toBe('answer(you)在 questions 页答题，答多少你定。做完：在标注对话里说一句「答完了」；只答了一部分也可以说「先改吧」')
     expect(w.get('[data-testid="flow-panel-ways"]').text()).toMatch(
       /^任何时候都能做：app 哪里不对、skill 没问到 → 自己在图上写 feedback.*下次开轮时读进去。\n在标注对话里说：/)
     setTipLang('en')
@@ -204,7 +204,7 @@ describe('页头 · 流程面板', () => {
     expect(rowText(w, 'look')).toBe('look(you)look at the new version of the app on the charts; questions still waiting can be '
                                     + 'answered any time on the questions page; marking the charts is optional: '
                                     + 'see "At any time" below.'
-                                    + ' When done: to start the next round, say so in the session (e.g. "new round")')
+                                    + ' When done: to start the next round, say so in the annotation session (e.g. "new round")')
   })
 
   it('answer 那行的 questions 和导航上的一样跳到左栏 questions 页,并收起面板', async () => {

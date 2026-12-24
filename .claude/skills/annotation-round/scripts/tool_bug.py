@@ -147,7 +147,7 @@ def _said(a, tb, rounds: Path, repo, machine: str) -> int:
     undo = f"uv run python {SELF} update {e['id']}"
     print(f"记下：{e['id']}")
     try:
-        pile = [x for x in F.piled(F.look(rounds, repo, machine)) if x["id"] != e["id"] and "offered" in x] if ask or a.fix and not mine else []
+        pile = [x for x in F.piled(F.look(rounds, repo, machine)) if x["id"] != e["id"] and "offered" in x] if ask or (a.fix and not mine) else []
     except (OSError, RuntimeError, ValueError, subprocess.SubprocessError):                  # 已经存下了,别报成没记
         pile = []
     if mine:
@@ -165,8 +165,7 @@ def _said(a, tb, rounds: Path, repo, machine: str) -> int:
     elif ask:
         _ask([e], pile, "原样贴在回话末尾", "；一次记了几件的，只贴最后这份")
     else:
-        desk, send = L.tell_desk(rounds, repo(), e)
-        print("\n".join([PASTE, F.kept_line(e, desk), *send, f"他随后说修：{F.OPEN} {e['id']}"]))
+        print("\n".join([PASTE, *L.tell_desk(rounds, repo(), e), f"他随后说修：{F.OPEN} {e['id']}"]))
     print(f"他{'选 3、说记错了（记了几件、没说哪件的，问一句）' if ask else '说记错了'}：{undo} --status unfounded --note \"<他的话>\""
           f"；说了修又改口先攒着：{undo} --aside（他说了要等什么的，加 --note \"<等什么>\"）")
     return 0

@@ -18,7 +18,6 @@ import datetime as dt
 import importlib.util
 import json
 import os
-import re
 import subprocess
 from pathlib import Path
 
@@ -564,7 +563,7 @@ def test_opening_digs_up_what_was_never_written_down(ask, rounds, tmp_path, monk
     monkeypatch.setenv("HOME", str(tmp_path / "home"))
     monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "s-mark")
     out = ask()
-    assert "    12-14T11:00 拨不到是工具的毛病，回「好」我就修拨日期\n" in out and "没有要问他的" in out
+    assert "    12-14T11:00 拨不到是工具的毛病，回「好」我就修拨日期\n" in out and "没有要问他的" in out and f"：{F.SAY}\n" in out
     assert "我就修 A" not in out and "范围从" not in out and "这也是" not in out and "记过的" not in out
     assert "要加吗" in out and "我就修这一处" not in out                  # 三选一,问的那一刻就记下了
     assert ask("--rounds-dir", str(rounds)).startswith("记下：")           # 试跑不翻记录:页面测试就这样跑它

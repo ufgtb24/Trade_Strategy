@@ -68,7 +68,7 @@ disable-model-invocation: true
 
 ## 5. 找没说出口的不顺
 
-读标注时的对话，客服的也算：`grep -lE '"text":"Base directory for this skill: [^"]*/skills/annotation-(round|support)\\n' ~/.claude/projects/<主目录路径把 / 和 _ 换成 ->*/*.jsonl`，取上次从头看之后动过的（最近一次打不带编号的 `/annotation-fix`，或有对话转来「从头看一遍」；没有就取最近两轮的）。用 `.claude/skills/annotation-round/scripts/transcript.py` 排成时间线从头读，紧要处用 `--full` 看全文；他贴的图在那一行的 JSON 里（base64），取出来看。原因像在别处的（忽然撤掉一轮、停下不说话），看他同一时刻在别的对话里说了什么。
+读标注时的对话，客服的也算：`grep -lE '"text":"Base directory for this skill: [^"]*/skills/annotation-(round|support)\\n' ~/.claude/projects/<主目录路径把 / 和 _ 换成 ->*/*.jsonl`，取上次从头看之后动过的（这次以外最近一次打不带编号的 `/annotation-fix`，或有对话转来「从头看一遍」；没有就取最近两轮的）。用 `.claude/skills/annotation-round/scripts/transcript.py` 排成时间线从头读，紧要处用 `--full` 看全文；他贴的图在那一行的 JSON 里（base64），取出来看。原因像在别处的（忽然撤掉一轮、停下不说话），看他同一时刻在别的对话里说了什么。
 
 **先只读对话，圈出他在哪多花了力气**，这时不读规则：先读了规则，容易把自己看见的毛病安到他的话上。看两样：
 

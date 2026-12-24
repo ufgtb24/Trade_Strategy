@@ -104,8 +104,13 @@ def deliver(rounds: Path, main: Path, machine: str, ids: Iterable[str] = (), *, 
         return Sent(manual=f"交的时候出错了（{e}）。你接着标，我过会儿再交一次。")
 
 
+def _trial(rounds: Path, main: Path) -> bool:
+    """用的不是这个仓库真的轮次目录:试跑或测试,不弹窗口、不发消息。"""
+    return Path(rounds).resolve() != tb.rounds_dir_of(main).resolve()
+
+
 def _deliver(rounds: Path, main: Path, machine: str, ids: set[str], to: Optional[str], new: bool, read_through: bool, dry_run: bool) -> Sent:
-    if Path(rounds).resolve() != tb.rounds_dir_of(main).resolve():
+    if _trial(rounds, main):
         return Sent(["（试跑：不交给维修窗口）"] if ids else [])
     with one_at_a_time():
         running = F.agents()
@@ -188,7 +193,7 @@ def _plan(b: F.Board, todo: list[dict], loose: list[dict], aim: Optional[str]) -
 
 def pop_desk(rounds: Path, main: Path) -> Optional[str]:
     """开轮时:没有开着的客服就弹一个(模块说明)。返回开轮那条消息里要带的一句(给他看的话);已经开着、只是试跑的为 None。"""
-    if Path(rounds).resolve() != tb.rounds_dir_of(main).resolve():
+    if _trial(rounds, main):
         return None
     paste = f"另开一个终端，粘贴这一行：`cd {shlex.quote(str(main))} && {DESK_CMD}`"
     try:
@@ -208,22 +213,25 @@ def pop_desk(rounds: Path, main: Path) -> Optional[str]:
     return f"「{F.DESK_NAME}」窗口{say}它没弹出来，不急，要用时再开：{failed}" if failed else f"刚弹出来的「{F.DESK_NAME}」窗口{say}"
 
 
-def tell_desk(rounds: Path, main: Path, e: dict) -> tuple[Optional[str], list[str]]:
-    """标注对话记下一条以后:(开着的客服现在叫什么, 叫会话把哪句话发给它)。没开着、查不到、只是试跑的为 (None, []):不发(模块说明)。"""
-    running = F.agents() or {}
-    desk = F.desk_of(main, running) if Path(rounds).resolve() == tb.rounds_dir_of(main).resolve() else None
+def tell_desk(rounds: Path, main: Path, e: dict) -> list[str]:
+    """标注对话记下一条以后打印的:给他看的一行(fix_window.kept_line),客服开着时另有叫会话把哪句话发给它。没开着、没查到、只是试跑的不发
+    (模块说明)。"""
+    running = {} if _trial(rounds, main) else F.agents()
+    desk = F.desk_of(main, running) if running else None
     if not desk:
-        return None, []
-    rows = running[desk]
-    name = next((r["name"] for r in rows if r.get("name")), F.DESK_NAME)
+        return [F.kept_line(e, None, unsure=running is None)]
+    rows, name = running[desk], F.name_of(desk, running, F.DESK_NAME)
     if len(rows) > 1:                                 # 同 message:发给旧的那个,对话记录会岔成两支
-        return name, []
-    return name, _send(rows[0], name, f"清单里多了一条标注工具的毛病：{e['id']} {F.what(e)}。请先查原因、写进记录，再问他修不修。", "清单里已经有了")
+        return [F.kept_line(e, name)]
+    text = f"清单里多了一条标注工具的毛病：{e['id']} {F.what(e)}。请先查原因、写进记录，再问他修不修。"
+    if F.stale_rules(F.transcript_of(desk), lambda: main, F.DESK_SKILL):
+        text = f"你手上的说明旧了：先重读 .claude/skills/{F.DESK_SKILL}/SKILL.md，往后照它做。\n{text}"
+    return [F.kept_line(e, name), *_send(rows[0], name, text, "清单里已经有了")]
 
 
 def dispatch(rounds: Path, main: Path, machine: str, ids: list[str], folder: str) -> Sent:
     """大件拆好的票交给调度窗口(模块说明):ids 从此看 folder 里的票,没有活着的调度窗口就弹一个。"""
-    if Path(rounds).resolve() != tb.rounds_dir_of(main).resolve():
+    if _trial(rounds, main):
         return Sent(["（试跑：不弹调度窗口）"])
     with one_at_a_time():
         tb.put(rounds, ids, tickets={"dir": folder, "machine": machine}, window=None, aside=None)

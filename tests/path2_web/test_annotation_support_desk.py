@@ -134,8 +134,24 @@ def test_what_the_marking_talk_records(bug, repo, four, home, monkeypatch, capsy
     assert not SOCK.search(_say(bug, capsys)[1])
     _alive(home, (MARK, "busy"), (FIX, "busy"))
     _, out = _say(bug, capsys, "没有 undo？")
-    assert "\n📝 **记下了，还没修**：没有 undo？「客服」没开着，下次开轮它弹出来，会查出原因、问你修不修。你接着标；想现在就修，在这里说「修」。\n" in out
+    assert "\n📝 **记下了，还没修**：没有 undo？「客服」没开着，开轮时它会弹出来，查出原因、问你修不修。你接着标；想现在就修，在这里说「修」。\n" in out
     assert not SOCK.search(out) and "SendMessage" not in out
+    (home / "agents.json").write_text("坏的", encoding="utf-8")                                      # 没查到开没开着:不说死
+    _, out = _say(bug, capsys, "拨不到 1-31")
+    assert "没查到「客服」开没开着；没开着的话，开轮时它会弹出来" in out and not SOCK.search(out)
+
+
+def test_the_message_tells_a_desk_with_old_instructions_to_reread(bug, repo, four, home, monkeypatch, capsys):
+    """客服手上的说明旧了:发给它的那句前面叫它先重读。"""
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", MARK)
+    f = repo / ".claude/skills/annotation-support/SKILL.md"
+    f.parent.mkdir(parents=True)
+    f.write_text("---\nname: x\n---\n\n现在的正文\n", encoding="utf-8")
+    for body, old in (("现在的正文", False), ("老的正文", True)):
+        _transcript(home, DESK, _skill("a", None, body, name="annotation-support"))
+        out = _say(bug, capsys)[1]
+        assert ("：\n你手上的说明旧了：先重读 .claude/skills/annotation-support/SKILL.md，往后照它做。\n清单里多了一条" in out) == old
+        assert "\n清单里多了一条标注工具的毛病：" in out
 
 
 @pytest.mark.parametrize("later", [False, True])

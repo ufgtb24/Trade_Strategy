@@ -448,10 +448,11 @@ def noted_line(e: dict, manual: Optional[str] = None, *, to: str = NAME, new: bo
     return f"📝 **记下了，但窗口没弹出来**：{text}{manual}"
 
 
-def kept_line(e: dict, desk: Optional[str]) -> str:
-    """标注对话记下、没说要修的,给他看的那一行:修不修由客服问他。desk 是开着的客服现在叫什么,没开着为 None。"""
+def kept_line(e: dict, desk: Optional[str], *, unsure: bool = False) -> str:
+    """标注对话记下、没说要修的,给他看的那一行:修不修由客服问他。desk 是开着的客服现在叫什么,没开着为 None;unsure 是没查到开没开着。"""
     asks = (f"「{desk}」窗口会查出原因，在那边问你修不修，有空再过去看。你接着标。" if desk else
-            f"「{DESK_NAME}」没开着，下次开轮它弹出来，会查出原因、问你修不修。你接着标；想现在就修，在这里说「修」。")
+            (f"没查到「{DESK_NAME}」开没开着；没开着的话，" if unsure else f"「{DESK_NAME}」没开着，")
+            + "开轮时它会弹出来，查出原因、问你修不修。你接着标；想现在就修，在这里说「修」。")
     text = what(e)
     return f"📝 **记下了，还没修**：{text}{'' if text[-1] in '？！?!' else '。'}{asks}"
 
@@ -646,7 +647,7 @@ def before_opening(b: Board, pattern: str, *, repo: Callable[[], Path], transcri
     go = f"跑 {STEP} opened {pattern} --go"
     check = []
     if unsaid:
-        check += [f"- 这段对话里像在说工具毛病的话。是毛病、清单里却没有的，先用 {BUG} said 补记（原话照抄，他因此放下的事写进 --held）：",
+        check += [f"- 这段对话里像在说工具毛病的话。是毛病、清单里却没有的，先补记（原话照抄，他因此放下的事写进 --held）：{SAY}",
                 *(f"    {x}" for x in unsaid)]
     if held:
         check += [f"- 他放下的事，对着标注看现在弄好没有。弄好了的不跟他提，跑 {BUG} update <编号> --held-done：",
