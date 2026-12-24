@@ -438,8 +438,8 @@ def _here(a, main: Path, rounds: Path, machine: str) -> int:
         if open_window:
             raise tb.Refused([f"已经有一个维修窗口开着（「{F.name_of(open_window, running)}」），只留一个：请他去那边说，或先关掉它。他只想在这里改某一件的，"
                               "不用登记，带编号跑 here"])
-        if F.is_marking(me):
-            raise tb.Refused(["这个对话在走标注流程，只记毛病、不改工具，当不了维修窗口：请他另开一个对话说"])
+        if no := {tb.MARKING: "在走标注流程，只记毛病", tb.DESK: "是客服，只查只问"}.get(F.kind_of(me, main, running)):
+            raise tb.Refused([f"这个对话{no}、不改工具，当不了维修窗口：请他另开一个对话说"])
         if not (pid := next((r.get("pid") for r in running.get(me, ())), None)):
             raise tb.Refused(["在开着的对话里没查到这一个，登记了也认不出它关没关。再跑一次"])
         with L.one_at_a_time():

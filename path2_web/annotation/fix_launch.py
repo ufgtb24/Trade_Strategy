@@ -195,11 +195,11 @@ def _pop(main: Path, args: list[str], session: str) -> Optional[str]:
         return f"{down}。请先把代理打开，再跟我说一声，我接着弹。"
     _hands_off()
     if failed := _launch(main, args, session):
-        if F.NAME in args:                           # 换一个编号再登记:原来那个这次可能已经占用了
-            args = ["--session-id", str(uuid.uuid4()), *args[2:]]
-            F.register(main, args[1], "给他粘贴的那一行")
-        elif args[0] == "--session-id":
+        if args[0] == "--session-id":                # 原来那个编号这次可能已经占用了:登记过的换一个、登记成同一种,别的不带编号
             args = args[2:]
+            if kind := F.registered_as(main, session):
+                args = ["--session-id", str(uuid.uuid4()), *args]
+                F.register(main, args[1], "给他粘贴的那一行", kind=kind)
         by_hand = shlex.join(["claude", *args])
         return f"{failed}另开一个终端，粘贴这一行：`cd {shlex.quote(str(main))} && {by_hand}`"
     return None

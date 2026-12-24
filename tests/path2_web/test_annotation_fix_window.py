@@ -206,7 +206,7 @@ def test_a_window_with_nothing_on_its_hands_is_still_the_window(cli, repo, home,
     assert ME not in F.registered(repo)
     assert not (home / "ghostty.args").exists()
     _transcript(home, OLD, _skill("a", None, "正文", name="annotation-round"), _skill("b", "a", "正文", name="annotation-fix"))
-    assert F.is_marking(OLD) and not F.is_marking(ME) and F.is_marking("没有记录的")
+    assert F.kind_of(OLD, repo) == F.kind_of("没有记录的", repo) == tb.MARKING and F.kind_of(ME, repo) == tb.OTHER
 
 
 def test_open_hands_over_to_a_window_that_is_still_open(cli, repo, home, capsys):
@@ -330,7 +330,7 @@ def test_nothing_is_done_when_it_cannot_tell_what_is_open(cli, repo, home, monke
                       (["here", e["id"]], "查不到现在开着哪些对话")):
         assert cli.main(args) == 1 and why in capsys.readouterr().out
     assert _owner_of(repo, e) == OLD and not (home / "ghostty.args").exists()
-    assert F.list_lines(_board(repo), in_window=False)[0] == "没修的 1 条"
+    assert F.list_lines(_board(repo), kind=tb.MARKING)[0] == "没修的 1 条"
 
 
 def test_it_never_opens_outside_the_real_rounds_dir(cli, repo, home, tmp_path, capsys):
@@ -1322,7 +1322,7 @@ def test_only_one_dispatcher_and_a_word_when_it_stopped(window, repo, home, caps
 
     def said() -> list[str]:
         b = _board(repo)
-        return [F.standing_line(b), F.handback_line(b), "\n".join(F.list_lines(b, in_window=False))]
+        return [F.standing_line(b), F.handback_line(b), "\n".join(F.list_lines(b, kind=tb.MARKING))]
     halted = "「拨不到 1-31」拆成 4 张票，做完 2 张，停着；要接着做，在这里说一声。"
     assert all(halted in x for x in said()) and f"{F.DISPATCH} {a['id']}" in said()[2]
     _dispatcher(home, repo, f"{BIG_DIR} 限额 80%")
@@ -1395,24 +1395,24 @@ def test_board_sorts_the_list_by_commits_and_by_window(repo, home, monkeypatch):
     assert [x["summary"] for x in b.loose] == ["没归过", "关了", "一行俩"]
     assert [n for n in names if b.done(got[n])] == ["合了", "别的机器修的", "本机标的"]
     assert b.windows == {"s-busy", "s-gone"} and set(b.live) == {"s-busy"}
-    text = "\n".join(F.list_lines(b, in_window=False))
+    text = "\n".join(F.list_lines(b, kind=tb.MARKING))
     assert text.startswith("没修的 7 条\n")
     for row in ("没归过（没有人在改）", "在做（正在改）", "等他看（改好了，在「修标注工具」窗口等他看图）", "关了（没有人在改）",
                 "别处（在 upc 上改，12-20", "不急的（攒着，他说修才修）"):
         assert f"| {row}" in text, row
     assert "告诉他这件早记着、现在到哪了" in text and "刷新了还是旧的，多半是这台没更新代码" in text and "存好" not in text
     assert f"{F.OPEN} {' '.join(x['id'] for x in b.loose)}\n" in text and f"攒着的，他说修、一起修：{F.OPEN} {e['不急的']['id']}（" in text
-    assert F.OPEN not in "\n".join(F.list_lines(b, in_window=True))
+    assert F.OPEN not in "\n".join(F.list_lines(b, kind=tb.REPAIR))
     assert f"`{tb.TRAILER_KEY}: <编号>`" in F.repair_lines(b)[-1] and len(F.repair_lines(b)) == 9
     monkeypatch.setattr(F, "RECENT_DAYS", -1)                       # 当成都是很久以前修好的:不再列
-    assert "天内修好的" not in "\n".join(F.list_lines(b, in_window=False))
+    assert "天内修好的" not in "\n".join(F.list_lines(b, kind=tb.MARKING))
 
 
 def test_nothing_is_looked_up_for_an_empty_list(tmp_path):
     def never():
         raise AssertionError("清单空着,不该问仓库")
     b = F.look(tmp_path, never, "pc")
-    assert F.list_lines(b, in_window=False) == ["没修的 0 条"] and F.repair_lines(b) == []
+    assert F.list_lines(b, kind=tb.MARKING) == ["没修的 0 条"] and F.repair_lines(b) == []
 
 
 # ---------------------------------------------------------------- 手上的规矩旧没旧
@@ -1599,7 +1599,7 @@ def test_he_is_told_the_real_name_and_that_a_box_is_open(cli, repo, home, monkey
     capsys.readouterr()
     assert bug.main(["said", "--round", "r", "--step", "s", "--quote", "x", "--summary", "第三处", "--fix"]) == 0
     assert "📝 **记下了，已经交给维修窗口「修改修改工具」，但它正弹着一个框等你**：第三处。去那边点完，它马上开始这件。" in capsys.readouterr().out
-    text = "\n".join(F.list_lines(_board(repo), in_window=False))
+    text = "\n".join(F.list_lines(_board(repo), kind=tb.MARKING))
     assert "（改好了，在「修改修改工具」窗口等他看图）" in text and "（「修改修改工具」窗口正弹着一个框等他，他点完才接着做这件）" in text
     new = _said(repo, "再一处")
     assert cli.main(["open", new["id"]]) == 0 and "交给维修窗口「修改修改工具」了，它正弹着一个框等你，点完马上开始" in capsys.readouterr().out
