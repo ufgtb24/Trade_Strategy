@@ -162,7 +162,7 @@ function modeTitle(m: 'compare' | 'app'): Bi {
 </script>
 
 <style scoped>
-/* 字体与色值见 App.vue 的 :root 变量。白底,下沿一条线。高度写死(一行 27、两行 51,见 headerFit.ts):各看法放的按钮
+/* 字体与色值见 shared/theme.css 的 :root 变量。白底,下沿一条线。高度写死(一行 27、两行 51,见 headerFit.ts):各看法放的按钮
    不一样、开没开 peaks、app 在不在跑,都不改它,换看法时 K 线不跳;一行时不许自己折行。两行时在 row-break 处换行,
    中间那条空行高 0,两行贴着上下沿 */
 .chart-header {
@@ -182,7 +182,7 @@ function modeTitle(m: 'compare' | 'app'): Bi {
 .entry {
   padding: 1px 8px; border: 1px solid var(--line-strong); border-radius: 3px; background: #fff; cursor: pointer;
 }
-.entry.on { border-color: var(--ink); box-shadow: inset 0 -2px 0 currentColor; }   /* 点不了(变灰)的样子见 App.vue 的 button:disabled */
+.entry.on { border-color: var(--ink); box-shadow: inset 0 -2px 0 currentColor; }   /* 点不了(变灰)的样子见 shared/theme.css 的 button:disabled */
 /* 股票代码是数据:自然字体、浅灰底;可以选中复制 */
 .symbol-text {
   font-family: system-ui, sans-serif; font-size: 13px; font-weight: 600; color: var(--ink);

@@ -1,6 +1,5 @@
 /**
- * 页头流程导航与流程面板的纯函数:当前 pattern 第几轮、现在是两轮之间还是一轮走到哪一步、该谁、还有几道题没答、记下几条工具毛病、
- * 几条在等他看图或等他定,面板里
+ * 页头流程导航与流程面板的纯函数:当前 pattern 第几轮、现在是两轮之间还是一轮走到哪一步、该谁、还有几道题没答,面板里
  * 每一步的完整说明与这一轮(或上一轮)的数,以及别的 pattern 有轮在走时通知区那一块要说的。不碰网络和界面;状态在
  * stores/progress.ts,界面在 components/FlowNav.vue、components/FlowPanel.vue。
  *
@@ -16,9 +15,7 @@
  * - 导航只说当前 pattern(页头下拉里那个)。别的 pattern 有轮在走(不在第 1 步)时由通知区的 other 一块说
  *   (otherRounds),导航不改说别的 pattern:换 pattern 会改新放的 sample 归谁,长度也就固定。
  * - 没答的题数照答题那一块(questions 页)同一个判法(annotate/questions.ts 的 openQuestions),只数当前 pattern 的。
- * - 记下、还没处理的工具毛病几条(页面上写 tool_noted)取 /progress 顶层 fixes.fixing,是哪几条取 fix_items.fixing,列在面板的 tool_noted 节
- *   (FixItem);在维修窗口里等他看图、等他定的几条(tool_needs_you,排在它前面)取 fixes.waiting 与 fix_items.waiting,列在
- *   tool_needs_you 节。两个数不重叠,导航上为 0 都不显示,后端没带也当 0。数不出、读不出的毛病记录(fixes_problems)不显示。
+ * - 标注工具的毛病不在这里:页头那两个按钮与维修看板见 annotate/repairs.ts。
  * - 每一步的悬停只一句:步名、该谁、做什么,点一下看完整说明;当前一步的悬停末尾接上后端报的读不出的记录、不止一轮
  *   开着。完整说明(做什么、做完怎么告诉会话,STEP_TEXT)与几种别的做法(OTHER_WAYS)在流程面板的
  *   steps 节。
@@ -117,148 +114,9 @@ export const OTHER_WAYS = bi(
   + '在「客服」窗口说（开轮时它自己弹出来；关掉了的，另开一个对话打 /annotation-support）：工具或 skill 不顺手、想问为什么'
   + '这样 → 直接说，它查出原因，问你现在修还是先攒着。在标注对话里说了，也会记下、转给它。')
 
-/** /progress 顶层 fixes:fixing 是记下、还没修好的条数(页面上写 tool_noted);waiting 是在维修窗口里等他看图、等他定的条数
- *  (页面上写 tool_needs_you;旧后端没有)。两个数不重叠。 */
-export interface ToolFixes {
-  fixing: number
-  waiting?: number
-}
-
-/** 工具毛病的来源(后端 path2_web/annotation/tool_bugs.py 的 SOURCES)。 */
-export type FixSource = 'said' | 'moved_out' | 'spotted' | 'counted'
-
-/** 面板 tool_noted、tool_needs_you 两节列的一条工具毛病(形状见后端 fix_window.py 的 page_items)。 */
-export interface FixItem {
-  source: FixSource
-  /** 显示的那句:它说的事(多为他的原话) */
-  text: string
-  /** text 是记的哪件事那一句时,它原来说的事;否则为 null */
-  quote?: string | null
-  /** 让他多花了什么;没写为 null */
-  cost: string | null
-  /** 先不修的(他攒着的,或他说了不急):没在修,他说要修才修。只有 fixing 里的会带;仍算在 tool_noted 的条数里 */
-  aside?: boolean
-  /** 停着的大件(拆成几步做、没做完、现在没有人在做):他说接着做才做。也只有 fixing 里的会带,不和 aside 一起带 */
-  paused?: boolean
-}
-/** 等他做什么:look 改好了等他看图,answer 有不止一种改法等他定 */
-export type FixWaits = 'look' | 'answer'
-/** window 是在哪个窗口等他(它现在的名字,他会改名);旧后端没有 */
-export interface WaitingItem extends FixItem { waits: FixWaits; window?: string }
-export interface FixItems {
-  fixing: FixItem[]
-  waiting: WaitingItem[]
-}
-export const NO_FIX_ITEMS: FixItems = { fixing: [], waiting: [] }
-
-/** 每种来源的悬停。 */
-const FIX_SOURCE_TIP: Record<FixSource, Bi> = {
-  said: bi('said: you pointed it out in the session', 'said：你在会话里指出的'),
-  moved_out: bi('moved_out: a place the session hit the problem at during a round and put off or worked around; the line '
-                + 'says why',
-                'moved_out：一轮里会话碰到毛病、往后挪或绕过去的一处；后面写的是为什么'),
-  spotted: bi('spotted: you did not call it a problem; found afterwards in the session transcript, from what you said',
-              'spotted：你没说它是毛病，是事后翻会话记录、从你的话里找出来的'),
-  counted: bi('counted: found by a count when a round opened', 'counted：开轮时数出来的'),
-}
-
-/** 一条的悬停:它原来说的事(显示的那句不是它时),让他多花了什么(记的时候没写就说没记:悬停空着像坏了)。 */
-export function fixItemTip(x: FixItem): Bi {
-  return biJoin([x.quote ? bi(`noted as: ${x.quote}\n`, `原话：${x.quote}\n`) : null,
-                 x.cost ? bi(`cost: ${x.cost}`, `代价：${x.cost}`) : bi('cost: not recorded', '代价：没记')])
-}
-
-/** 记下的里没有人在做、要他说了才动的两种:aside 先不修的(他攒着的,或他说了不急),paused 停着的大件。 */
-export type FixHeld = 'aside' | 'paused'
-const heldOf = (x: FixItem): FixHeld | null => (x.aside ? 'aside' : x.paused ? 'paused' : null)
-/** 这两种在行首写的词,代替来源:不标出来,会以为已经有人在做。 */
-const HELD_WORD: Record<FixHeld, string> = { aside: 'not_fixing', paused: 'paused' }
-/** 两种各怎么让它动起来(面板 tool_noted 节里写出来,也是那一行行首的悬停)。 */
-export const HELD_TODO: Record<FixHeld, Bi> = {
-  aside: bi('not_fixing: nobody is fixing this one; it gets fixed only when you say so. To have it fixed, say so in the '
-            + '「客服」 window (the annotation session will do too); to have several fixed together, say "fix them together"',
-            'not_fixing：这处没在修，你说要修才修。想修，在「客服」窗口说一声，在标注对话里说也行；几处一起修，说「一起修」'),
-  paused: bi('paused: a big one, done in several steps; not all of them are done and nobody is working on it now. To go on '
-             + 'with it, say so in the 「客服」 window',
-             'paused：这件大，分成几步做，还没做完，先停着。想接着做，在「客服」窗口说一声'),
-}
-/** 记下的几条里有这两种的哪几种(aside 在前)。 */
-export const heldIn = (items: readonly FixItem[]): FixHeld[] =>
-  (['aside', 'paused'] as const).filter(k => items.some(x => heldOf(x) === k))
-/** tool_noted 节一行的行首:写什么词、它的悬停。 */
-export function notedLead(x: FixItem): { word: string; tip: Bi } {
-  const held = heldOf(x)
-  return held ? { word: HELD_WORD[held], tip: HELD_TODO[held] } : { word: x.source, tip: FIX_SOURCE_TIP[x.source] }
-}
-
-const GOING = bi('being fixed or queued; once fixed they move to tool_needs_you for you to look at',
-                 '在修或排着，改好了会挪到 tool_needs_you，等你看')
-/** 要他说了才动的两种以外、不用他管的那几条现在怎样(面板 tool_noted 节里写出来,也接在节名的悬停里);一条都没有为 null。 */
-export function goingText(items: readonly FixItem[]): Bi | null {
-  const rest = items.filter(x => !heldOf(x)).length
-  if (!rest) return null
-  return biJoin([rest < items.length ? bi('the others are ', '其余的') : null, GOING])
-}
-
-/** tool_noted 的悬停(导航与面板 tool_noted 节共用):要他说了才动的两种各几处,其余的不用他管。旧后端没带清单时当作都不用他管。 */
-export function notedTip(items: readonly FixItem[]): Bi {
-  const count = (k: FixHeld) => items.filter(x => heldOf(x) === k).length
-  const aside = count('aside'), paused = count('paused'), held = aside + paused
-  const going = items.length ? goingText(items) : GOING
-  return biJoin([
-    bi('tool_noted: problems of the annotation tool written down and not fixed yet', 'tool_noted：记下、还没修好的标注工具毛病'),
-    held ? bi('. ', '。') : bi(', ', '，'),
-    aside ? bi(`not_fixing: ${aside}, fixed only when you say so`, `not_fixing 的 ${aside} 处没在修，你说一声才修`) : null,
-    aside && paused ? bi('; ', '；') : null,
-    paused ? bi(`paused: ${paused}, goes on only when you say so`, `paused 的 ${paused} 处停着，你说一声才接着做`) : null,
-    held && going ? bi('; ', '；') : null,
-    going,
-    bi('. When something else in the tool is wrong, say so in the 「客服」 window; said in the annotation session, it is noted down too',
-       '。又碰到哪里不对，在「客服」窗口说；在标注对话里说了也会记下'),
-  ])
-}
-
-/** 等他的两种在页面上写的词:look 写 fixed(改好了,等他看图),answer 写 undecided(等他定)。不照写后端的 look / answer:
- *  和流程的步名 look、answer 同字,会读成去看图、去 questions 页答题。 */
-export const WAITS_WORD: Record<FixWaits, string> = { look: 'fixed', answer: 'undecided' }
-/** 这几条在哪几个窗口里等他:「名字」,几个用顿号隔开。 */
-const windowsOf = (items: readonly WaitingItem[]): string =>
-  [...new Set(items.map(x => `「${x.window ?? '维修窗口'}」`))].join('、') || '「维修窗口」'
-/** 这种要他做什么(面板 tool_needs_you 节里写出来,也是那一行 fixed / undecided 的悬停);items 是这种的几条,写明去哪个窗口。 */
-export function waitsTodo(k: FixWaits, items: readonly WaitingItem[]): Bi {
-  const at = windowsOf(items.filter(x => x.waits === k))
-  return k === 'look'
-    ? bi(`fixed: changed but not in use yet, so refreshing now does not get it. Look at the screenshots in ${at}; `
-         + 'if they are right, say "ok" there, no need to wait for the tests. It goes in by itself after the tests pass; refresh then',
-         `fixed：改好了、还没换上，现在刷新也没有。到${at}看截图，看着对就回「好」，不用等测试；测试过了它自己换上，那时再刷新`)
-    : bi(`undecided: there is more than one way to change it and you decide. Say in ${at} which one you want`,
-         `undecided：有不止一种改法，等你定。到${at}里说要哪种`)
-}
-/** 等他的几条里有哪几种(look 在前)。 */
-export const waitsIn = (items: readonly WaitingItem[]): FixWaits[] =>
-  (['look', 'answer'] as const).filter(k => items.some(x => x.waits === k))
-
-/** tool_needs_you 的悬停(导航与面板 tool_needs_you 节共用):几处在等他,两种各几处。 */
-export function waitingTip(n: number, items: readonly WaitingItem[]): Bi {
-  const count = (k: FixWaits) => items.filter(x => x.waits === k).length
-  const look = count('look'), answer = count('answer')
-  const at = windowsOf(items)
-  return biJoin([
-    bi(`tool_needs_you: problems of the annotation tool waiting for you in ${at}: ${n}`,
-       `tool_needs_you：标注工具有 ${n} 处在${at}里等你`),
-    look ? bi(`\n${look} fixed, waiting for you to look at the screenshots`, `\n${look} 处改好了，等你看截图`) : null,
-    answer ? bi(`\n${answer} waiting for you to say which way to change it`, `\n${answer} 处有不止一种改法，等你定`) : null,
-  ])
-}
-
-/** 后端 GET /progress 的整份(形状见后端 api.py 的 progress_read);旧后端没有 fixes。 */
+/** 后端 GET /progress 的整份(形状见后端 api.py 的 progress_read)。 */
 export interface ProgressRead {
   patterns: Record<string, PatternProgress>
-  fixes?: ToolFixes
-  /** 是哪几条;旧后端没有 */
-  fix_items?: Partial<FixItems>
-  fixes_problems?: string[]
-  fixes_problems_bi?: Bi[]
   /** 后端那份代码里前端文件最新的修改时刻(秒);读不出为 null,旧后端没有 */
   page_changed?: number | null
 }
@@ -288,10 +146,6 @@ export interface FlowNav {
   steps: FlowStep[]
   /** 当前 pattern 还没答的题数(questions N) */
   open: number
-  /** 记下、还没处理的工具毛病几条,为 0 不显示 */
-  noted: number
-  /** 在等他看图、等他定的工具毛病几条,为 0 不显示 */
-  toolWaiting: number
 }
 
 /** 一步的悬停:一句话说步名、该谁、做什么,提示点一下看完整说明;notes 接在末尾(只给当前一步)。 */
@@ -302,9 +156,8 @@ function stepTip(no: StepNo, notes: Bi[]): Bi {
 }
 
 /** 导航:progress 是后端给当前 pattern 的那一项(后端没列、没选 pattern 为 undefined / null:第 1 步、第 1 轮),
- *  open 是它还没答的题数,fixes 是 /progress 顶层那一项(旧后端没有)。后端报了读不出的记录、不止一轮开着时,原因接在当前一步的悬停末尾。 */
-export function flowNav(progress: PatternProgress | null | undefined, open: number,
-                        fixes?: ToolFixes | null): FlowNav {
+ *  open 是它还没答的题数。后端报了读不出的记录、不止一轮开着时,原因接在当前一步的悬停末尾。 */
+export function flowNav(progress: PatternProgress | null | undefined, open: number): FlowNav {
   const step: StepNo = progress?.step ?? 1
   const notes = (progress?.problems_bi ?? []).map(p => biJoin([NOTE, p]))
   const steps = ([1, 2, 3, 4] as const).map(no => ({
@@ -313,7 +166,7 @@ export function flowNav(progress: PatternProgress | null | undefined, open: numb
     text: STEP_TEXT[no],
   }))
   const ordinal = progress ? (typeof progress.ordinal === 'number' ? progress.ordinal : null) : 1
-  return { ordinal, inRound: step > 1, step, steps, open, noted: fixes?.fixing ?? 0, toolWaiting: fixes?.waiting ?? 0 }
+  return { ordinal, inRound: step > 1, step, steps, open }
 }
 
 /** 一轮那一段开头的字(导航、面板同):在走的是 round N,两轮之间写即将开的 next round N;没有数字时只写前面的字。 */

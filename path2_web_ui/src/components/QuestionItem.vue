@@ -113,7 +113,7 @@ const moved = computed(() => {
 
 <style src="./annotationPanel.css"></style>
 <style scoped>
-/* 一条一块,左边一道细线把它的几行连在一起;字体与色值见 App.vue 的 :root 变量 */
+/* 一条一块,左边一道细线把它的几行连在一起;字体与色值见 shared/theme.css 的 :root 变量 */
 .item { display: flex; flex-direction: column; gap: 3px; padding: 2px 0 2px 6px; border-left: 2px solid var(--line-strong); }
 .line { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
 .kv { display: flex; align-items: baseline; gap: 6px; }

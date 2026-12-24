@@ -333,7 +333,7 @@ function onCancel() { emit('close') }
 .footer button { padding: 6px 14px; font-size: 12px; cursor: pointer;
                  border: 1px solid #cbd5e1; background: #fff; }
 .footer button.primary { background: #2563eb; color: #fff; border-color: #2563eb; }
-/* 点不了(灰)的样子全界面一种,见 App.vue 的 button:disabled(蓝底按钮灰了也是白底灰字) */
+/* 点不了(灰)的样子全界面一种,见 shared/theme.css 的 button:disabled(蓝底按钮灰了也是白底灰字) */
 
 .hint { font-size: 11px; color: #64748b; margin-top: 4px; }
 </style>

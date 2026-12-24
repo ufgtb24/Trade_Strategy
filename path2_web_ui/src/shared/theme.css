@@ -1,0 +1,34 @@
+/* 标注界面的共用字体与中性色(灰都取自用户确认过的安全色板):
+   --mono       程序固定文字(字段名、状态、页签)的等宽字体
+   --ink        文字一律黑
+   --ink-off    没选上的状态(如未选中的页签),和点不了的按钮(见下 button:disabled)
+   --ink-empty  空着的状态(如空页、占位)
+   --line       面板分隔线;--line-strong 输入框边;--line-soft 页签栏下沿;--bar-bg 找图清单表头的底色(页头、图头是白底)
+   --chip-bg    不在输入框里的业务内容(用户起的名字、清单里的股票代码)的浅灰底:白底上要看得出,和 --line-soft 同值;
+                画布里画的、悬停框里的同一种底用 render/annotateLanes.ts 的 CHIP_BG(同值,测试核对);副图 band 表头
+                隔行灰条上的名字底深一档,用同一文件的 CHIP_BG_ON_STRIPE(在灰条上和在白底上一样看得出)
+   --hover-bg   清单行悬停的底:比 --chip-bg 深一档,行里名字的浅灰底照样看得出
+   --name-max   页头上 pattern 名的最长宽度(pattern 下拉按钮、通知区 other 小块),超出截成省略号
+   --edge-bg    左右栏栏边开着时的底(一大条浅灰面,不是名字的底,比 --chip-bg 浅一档,见 ColumnEdge.vue) */
+:root {
+  --mono: ui-monospace, "JetBrains Mono", "DejaVu Sans Mono", Consolas, monospace;
+  --ink: #111;
+  --ink-off: #888888;
+  --ink-empty: #9ca3af;
+  --line: #d1d5db;
+  --line-strong: #9ca3af;
+  --line-soft: #e4e4e7;
+  --bar-bg: #fafafa;
+  --chip-bg: #e4e4e7;
+  --hover-bg: #d1d5db;
+  --edge-bg: #f4f4f5;
+  --name-max: 140px;
+}
+/* 点不了的按钮,全界面一种样子:字(连同按钮里的字)--ink-off、边框 --line(比能点的按钮的边浅)、白底、
+   指针不是手形;悬停照旧说原因。各组件的按钮样式是 scoped 的(带属性选择器,优先级更高),这里用 !important
+   压住,组件里不再各写一套禁用样式。按下(.on)的下沿线写成 currentColor 的,随字一起变灰。
+   灰之外的颜色不用来表示「点不了」;灰只用在空着、没选上和点不了这三种状态上(界面文字风格的规矩)。 */
+button:disabled, button:disabled * { color: var(--ink-off) !important; }
+button:disabled { border-color: var(--line) !important; background: #fff !important; cursor: default !important; }
+* { box-sizing: border-box; }
+body { margin: 0; font-family: system-ui, sans-serif; color: #0f172a; }

@@ -8,6 +8,7 @@ import type { AnnOp, AnnRead } from './annotate/model'
 import type { ChatAnswer, OutdatedQuestion, Question } from './annotate/questions'
 import type { ProgressRead } from './annotate/progress'
 import type { Remark } from './annotate/remarks'
+import type { RepairsRead, Seat } from './annotate/repairs'
 import type { Bi } from './i18n/tipText'
 // Task 10 · ParamsChip(及 Task 11 抽屉)按 `from '../api'` 消费 diff 响应类型,故随 getParamsDiff 一并重导出。
 export type { ParamsDiffResp }
@@ -71,10 +72,22 @@ export function getQuestions(): Promise<{ questions: Question[]; chat_answers: C
                                          problems: string[]; problems_bi: Bi[] }> {
   return getJson('/questions')
 }
-/** 每个 pattern 的一轮现在第几步、第几轮,与顶层记下的工具毛病(GET /progress,只读;后端
- *  path2_web/annotation/round_step.py、fix_window.py,形状见 annotate/progress.ts):不在 patterns 里的 pattern 是第 1 步。 */
+/** 每个 pattern 的一轮现在第几步、第几轮(GET /progress,只读;后端 path2_web/annotation/round_step.py,形状见
+ *  annotate/progress.ts):不在 patterns 里的 pattern 是第 1 步。 */
 export function getProgress(): Promise<ProgressRead> {
   return getJson('/progress')
+}
+/** 标注工具的毛病按轮到谁动分好的四组(GET /repairs,只读;后端 path2_web/annotation/fix_jump.py,形状见 annotate/repairs.ts)。 */
+export function getRepairs(): Promise<RepairsRead> {
+  return getJson('/repairs')
+}
+/** 去一段对话所在的终端窗口(POST /repairs/jump),返回去处:没去成的写着怎么办。看板上已经没有哪一件在它那里的 404(抛 HttpError)。 */
+export async function postRepairJump(session: string): Promise<Seat> {
+  const r = await fetch(`${BASE}/repairs/jump`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ session }),
+  })
+  if (!r.ok) throw new HttpError(`POST /repairs/jump → ${r.status}`, r.status)
+  return (await r.json()).to
 }
 /** annotation-round 贴在页面上的说明(还贴着的;后端 path2_web/annotation/remarks.py,只读投影)。 */
 export function getRemarks(): Promise<{ remarks: Remark[]; problems: string[]; problems_bi: Bi[] }> {

@@ -68,7 +68,7 @@ watch(() => scan.running, (r) => { if (!r && stopDialogOpen.value) stopDialogOpe
 .topbar { display: flex; flex-wrap: wrap; gap: 6px; }   /* --fit-gap 见 LeftPanel.vue */
 .topbar button { padding: 4px 10px; font-size: 12px; border: 1px solid #cbd5e1;
                  background: #fff; cursor: pointer; }
-/* 点不了(灰)的样子全界面一种,见 App.vue 的 button:disabled */
+/* 点不了(灰)的样子全界面一种,见 shared/theme.css 的 button:disabled */
 .prog, .done { font-size: 11px; margin-top: 6px; display: flex; align-items: center; gap: 8px; }
 .sym { font-family: var(--mono); }
 .btn-stop { padding: 2px 8px; font-size: 11px; border: 1px solid #ef4444;

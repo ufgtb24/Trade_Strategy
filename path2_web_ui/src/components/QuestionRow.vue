@@ -506,7 +506,7 @@ function onNoteKey(e: KeyboardEvent): void {
 
 <style src="./annotationPanel.css"></style>
 <style scoped>
-/* 字体与色值见 App.vue 的 :root 变量;按钮、题面的字、输入框用 annotationPanel.css 的共用样式 */
+/* 字体与色值见 shared/theme.css 的 :root 变量;按钮、题面的字、输入框用 annotationPanel.css 的共用样式 */
 .q { border-bottom: 1px solid var(--line-soft); }
 .q.current { outline: 2px solid var(--ink); outline-offset: -2px; }
 .head { display: flex; align-items: center; gap: 6px; padding: 3px 8px; cursor: pointer; white-space: nowrap; }

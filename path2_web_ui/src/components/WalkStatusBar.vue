@@ -214,7 +214,7 @@ const escTip = computed<Bi>(() => {
   cursor: pointer;
 }
 .fb-open.on { border: 1px solid #111111; box-shadow: inset 0 0 0 1px currentColor; font-weight: 700; }
-/* 点不了(灰)的样子全界面一种,见 App.vue 的 button:disabled */
+/* 点不了(灰)的样子全界面一种,见 shared/theme.css 的 button:disabled */
 .lb { margin-right: 1ch; }
 .na { color: #6b7078; }
 .kind {

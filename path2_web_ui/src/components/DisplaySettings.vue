@@ -164,13 +164,13 @@ onBeforeUnmount(() => unregister())
 </script>
 
 <style scoped>
-/* 字体与色值见 App.vue 的 :root 变量。固定文字等宽、黑色;灰只给点不了的(勾选、按钮、键名一起变灰,悬停写原因)。 */
+/* 字体与色值见 shared/theme.css 的 :root 变量。固定文字等宽、黑色;灰只给点不了的(勾选、按钮、键名一起变灰,悬停写原因)。 */
 .display-settings { position: relative; display: flex; align-items: center; flex: 0 1 auto; }
 .entry, .key, .status, .kbd, .chk, .sec, .none { font-family: var(--mono); font-size: 12px; color: var(--ink); }
 .entry {
   padding: 1px 8px; border: 1px solid var(--line-strong); border-radius: 3px; background: #fff; cursor: pointer;
 }
-.entry.on { border-color: var(--ink); box-shadow: inset 0 -2px 0 currentColor; }   /* 点不了的样子见 App.vue 的 button:disabled */
+.entry.on { border-color: var(--ink); box-shadow: inset 0 -2px 0 currentColor; }   /* 点不了的样子见 shared/theme.css 的 button:disabled */
 .entry:focus:not(:focus-visible) { outline: none; }
 /* 图头宽度不够时按钮先缩:档位、nodes 一段截成省略号,截光为止;display ▾ 与 peaks 一段不缩。三段各占一列:第三列
    最窄可到 0,按钮的下限(min-content)就只算前两列,再窄的图头由图头自己的压法、折行接手,不会裁到 peaks */

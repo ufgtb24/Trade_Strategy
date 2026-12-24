@@ -534,7 +534,7 @@ function edit(r: FeedbackRow): void {
 
 <style src="./annotationPanel.css"></style>
 <style scoped>
-/* 字体与色值见 App.vue 的 :root 变量;文字一律黑(会话原因标签除外),颜色只在行底与描边上 */
+/* 字体与色值见 shared/theme.css 的 :root 变量;文字一律黑(会话原因标签除外),颜色只在行底与描边上 */
 .fb-head { margin: 0 0 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: help; }
 /* 色块与 collapse all 那一行:往下滚时停在页签下面(页签的高 --tabs-h 见 AnnotationSidebar.vue);白底盖住滚过去的行,
    左右各伸出 8px(侧栏内容的边距),选中行描在行外的粗边也盖住 */

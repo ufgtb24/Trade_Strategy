@@ -117,7 +117,7 @@ async function onRandom() {
 </script>
 
 <style scoped>
-/* 字体与色值见 App.vue 的 :root 变量。白底,下沿一条线和页签栏分开(同页签栏下沿)。字段名、按钮、状态是程序固定文字
+/* 字体与色值见 shared/theme.css 的 :root 变量。白底,下沿一条线和页签栏分开(同页签栏下沿)。字段名、按钮、状态是程序固定文字
    (等宽、黑字);状态是黑框小块。这一行不比页签那一行宽,换页签时左栏宽度不因它变 */
 .symbol-random { flex: none; background: #fff; color: var(--ink); border-bottom: 1px solid var(--line-soft); }
 .row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 6px calc(8px + var(--fit-gap, 0px)) 6px 8px; white-space: nowrap; }   /* --fit-gap 见 LeftPanel.vue */
@@ -131,5 +131,5 @@ async function onRandom() {
 }
 .entry {
   padding: 1px 8px; border: 1px solid var(--line-strong); border-radius: 3px; background: #fff; cursor: pointer;
-}   /* 点不了(变灰)的样子见 App.vue 的 button:disabled */
+}   /* 点不了(变灰)的样子见 shared/theme.css 的 button:disabled */
 </style>

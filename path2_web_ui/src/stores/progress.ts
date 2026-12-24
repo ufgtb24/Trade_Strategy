@@ -1,11 +1,11 @@
 /**
  * 页头流程导航(components/FlowNav.vue)、流程面板(components/FlowPanel.vue)与通知区 other 一块的状态:各 pattern
- * 的一轮现在第几步、第几轮,修工具的两个数与各是哪几条,面板里的数。怎么算(步名、该谁、悬停、面板的数)是 annotate/progress.ts 的
+ * 的一轮现在第几步、第几轮,面板里的数。怎么算(步名、该谁、悬停、面板的数)是 annotate/progress.ts 的
  * 纯函数。
  *
- * - 步、第几轮、修工具的两个数与清单:GET /progress(会话侧命令记在轮次目录里的步与毛病记录,后端只读投影)。页面打开时取
+ * - 步、第几轮:GET /progress(会话侧命令记在轮次目录里的步,后端只读投影)。页面打开时取
  *   一次,窗口重新拿到焦点时再取(同 stores/questions.ts 取题的时机:会话记完一步,切回浏览器就看得到);页面看得见时另外
- *   每分钟取一次(POLL_MS):他答题可能两三个小时没离开过页面,工具改好了在等他看,要在这期间就写出来。只在页面内存里,
+ *   每分钟取一次(POLL_MS):他答题可能两三个小时没离开过页面,页面换过新的要在这期间就写出来。只在页面内存里,
  *   不写浏览器存储。
  * - 页面旧了没有(pageOutdated,通知区写 page outdated):后端同时报前端文件最新的修改时刻(page_changed),记住载入后第一次
  *   取到的那个,之后取到的不一样就是换过新的;刷新以后重新记,自己就没了。读不出(null)、旧后端没带当没变。
@@ -20,8 +20,7 @@ import { defineStore } from 'pinia'
 import { computed, onScopeDispose, ref, shallowRef } from 'vue'
 import { getProgress } from '../api'
 import {
-  NO_FIX_ITEMS, flowNav, flowNumbers, otherRounds, type FixItems, type FlowNav, type FlowNumbers, type OtherRound,
-  type PatternProgress, type ToolFixes,
+  flowNav, flowNumbers, otherRounds, type FlowNav, type FlowNumbers, type OtherRound, type PatternProgress,
 } from '../annotate/progress'
 import { useAnnotationStore } from './annotation'
 import { useQuestionsStore } from './questions'
@@ -36,16 +35,13 @@ export const useProgressStore = defineStore('progress', () => {
   const qs = useQuestionsStore()
 
   const patterns = shallowRef<Record<string, PatternProgress>>({})
-  const fixes = shallowRef<ToolFixes | null>(null)
-  /** 记下、还没处理的,和在等他看图、等他定的工具毛病各是哪几条(流程面板 tool_noted、tool_needs_you 两节);旧后端没带为空 */
-  const fixItems = shallowRef<FixItems>(NO_FIX_ITEMS)
   const status = ref<ProgressStatus>('idle')
   /** 页面载入以后前端文件又换过新的(刷新就有) */
   const pageOutdated = ref(false)
   let loadedAt: number | null = null                 // 载入后第一次取到的 page_changed
 
   let request = 0
-  /** 取各 pattern 的步与修工具的两个数、清单;连着取时只认最后一次的结果。 */
+  /** 取各 pattern 的步;连着取时只认最后一次的结果。 */
   async function refresh(): Promise<void> {
     const mine = ++request
     if (status.value === 'idle') status.value = 'loading'
@@ -53,8 +49,6 @@ export const useProgressStore = defineStore('progress', () => {
       const r = await getProgress()
       if (mine !== request) return
       patterns.value = r.patterns
-      fixes.value = r.fixes ?? null
-      fixItems.value = { ...NO_FIX_ITEMS, ...r.fix_items }
       const changed = r.page_changed ?? null
       if (changed !== null) {
         loadedAt ??= changed
@@ -80,7 +74,7 @@ export const useProgressStore = defineStore('progress', () => {
   const nav = computed<FlowNav | null>(() => {
     if (status.value !== 'ready') return null
     const p = ann.currentPattern
-    return flowNav(p === null ? null : patterns.value[p], open.value, fixes.value)
+    return flowNav(p === null ? null : patterns.value[p], open.value)
   })
 
   /** 流程面板 numbers 节的数(当前 pattern 的;题与答没答取 stores/questions.ts,收走的题不算摆过);还没取到、取失败为 null。 */
@@ -94,5 +88,5 @@ export const useProgressStore = defineStore('progress', () => {
   const others = computed<OtherRound[]>(() =>
     (status.value === 'ready' ? otherRounds(ann.currentPattern, patterns.value) : []))
 
-  return { patterns, fixes, fixItems, status, pageOutdated, open, nav, numbers, others, refresh }
+  return { patterns, status, pageOutdated, open, nav, numbers, others, refresh }
 })

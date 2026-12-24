@@ -1926,7 +1926,7 @@ watch(activeDetailCard, (v, prev) => {
   line-height: 1;
   cursor: pointer;
 }
-.band-zoom-btn:hover:not(:disabled) { background: var(--line-soft); }   /* 点不了(灰)的样子见 App.vue 的 button:disabled */
+.band-zoom-btn:hover:not(:disabled) { background: var(--line-soft); }   /* 点不了(灰)的样子见 shared/theme.css 的 button:disabled */
 .band-zoom-readout {
   min-width: 36px;
   text-align: center;

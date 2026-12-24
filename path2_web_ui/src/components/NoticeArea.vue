@@ -222,7 +222,7 @@ watch([chips, () => ann.lastDeletion, () => ann.lastToText, () => ann.lastMerge,
 </script>
 
 <style scoped>
-/* 字体与色值见 App.vue 的 :root 变量。紧急程度不靠颜色:被拒的小块边框加粗(加粗的部分画在框外,不占高度,页头不被
+/* 字体与色值见 shared/theme.css 的 :root 变量。紧急程度不靠颜色:被拒的小块边框加粗(加粗的部分画在框外,不占高度,页头不被
    撑高)且会自己展开;其余小块普通黑边框;小块的下拉开着时下沿加一道线。撤销那一行不带框(UndoRow.vue) */
 /* 高度定死:内容怎么变都不改它的高(ResizeObserver 只因宽度变才重试) */
 .notice-area { flex: 1 1 0; min-width: 0; height: 22px; display: flex; justify-content: flex-end; align-items: center; }

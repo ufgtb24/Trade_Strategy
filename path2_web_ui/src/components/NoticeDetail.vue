@@ -208,7 +208,7 @@ function feedbackLabel(c: AnnConflict): string | null {
 </script>
 
 <style scoped>
-/* 字体与色值见 App.vue 的 :root 变量;用户的名字加浅灰底,其余等宽黑字 */
+/* 字体与色值见 shared/theme.css 的 :root 变量;用户的名字加浅灰底,其余等宽黑字 */
 .detail { display: flex; flex-direction: column; gap: 3px; }
 .dline { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .dline.foot { margin-top: 4px; }

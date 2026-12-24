@@ -126,7 +126,7 @@ const topic = computed(() => {
 
 <style src="./annotationPanel.css"></style>
 <style scoped>
-/* 字体与色值见 App.vue 的 :root 变量;按下的 wrong 靠黑边加粗与下划线区分,不靠颜色 */
+/* 字体与色值见 shared/theme.css 的 :root 变量;按下的 wrong 靠黑边加粗与下划线区分,不靠颜色 */
 .remark { display: flex; flex-direction: column; gap: 3px; padding: 4px 8px; border-bottom: 1px solid var(--line-soft); }
 .head { display: flex; align-items: center; gap: 6px; cursor: pointer; white-space: nowrap; }
 .head:hover { background: var(--hover-bg); }   /* 比行里股票代码的浅灰底深一档 */

@@ -6,7 +6,6 @@
 //   (完整说明在流程面板,见 FlowPanel.spec.ts);
 // - questions N 在 answer 那步里,只数当前 pattern 还没答的题;点它展开左栏、切到 questions 页、要求滚一次;走到 answer
 //   那步不自动切页签;
-// - tool_noted N 取 /progress 顶层 fixes.fixing,tool_needs_you N(等他看图、等他定的)取 fixes.waiting:为 0 不显示,旧后端没带也不显示;
 // - page_changed 和载入后第一次取到的不一样时,通知区出 page outdated;
 // - 别的 pattern 有轮在走(不在第 1 步)时通知区出 other 一块:名字浅灰底、写步名,点开列出来并写那句话,不切 pattern;
 //   别的 pattern 在第 1 步时不出;
@@ -131,32 +130,6 @@ describe('页头 · 流程导航', () => {
       .toBe('p\n当前 pattern，管三样：新放的 sample 归它，旁边的 round 和各步说的是它，compare / app 用它的 app')
   })
 
-  it('tool_noted N 取顶层 fixes.fixing,tool_needs_you N 取 fixes.waiting,悬停分开说几处等他看图、几处等他定;为 0、旧后端没带的不显示', async () => {
-    const it = (waits: string) => ({ source: 'said', text: 't', quote: null, cost: null, waits })
-    const w = await mountIt({ p: progress(1) }, 'p', { fixes: { fixing: 1, waiting: 3 },
-                                                       fix_items: { fixing: [], waiting: [it('look'), it('answer'), it('look')] } })
-    const noted = w.get('[data-testid="flow-noted"]')
-    const waiting = w.get('[data-testid="flow-waiting"]')
-    expect([noted.text(), waiting.text()]).toEqual(['tool_noted1', 'tool_needs_you3'])
-    expect(noted.attributes('title')).toMatch(/^tool_noted: problems of the annotation tool written down/)
-    expect(waiting.attributes('title')).toBe('tool_needs_you: problems of the annotation tool waiting for you in 「维修窗口」: 3'
-      + '\n2 fixed, waiting for you to look at the screenshots\n1 waiting for you to say which way to change it')
-    setTipLang('zh')
-    await flushPromises()
-    expect(noted.attributes('title')).toBe('tool_noted：记下、还没修好的标注工具毛病，在修或排着，改好了会挪到 tool_needs_you，等你看。又碰到哪里不对，在「客服」窗口说；在标注对话里说了也会记下')
-    expect(waiting.attributes('title')).toBe('tool_needs_you：标注工具有 3 处在「维修窗口」里等你\n2 处改好了，等你看截图\n1 处有不止一种改法，等你定')
-    setTipLang('en')
-    setActivePinia(createPinia())
-    const w2 = await mountIt({ p: progress(1) }, 'p', { fixes: { fixing: 0, waiting: 0 },
-                                                        fixes_problems: ['x.bug：读不出'], fixes_problems_bi: [] })
-    expect(w2.find('[data-testid="flow-noted"]').exists()).toBe(false)
-    expect(w2.find('[data-testid="flow-waiting"]').exists()).toBe(false)
-    setActivePinia(createPinia())
-    const w3 = await mountIt({ p: progress(1) })
-    expect(w3.find('[data-testid="flow-noted"]').exists()).toBe(false)
-    expect(w3.find('[data-testid="flow-waiting"]').exists()).toBe(false)
-  })
-
   it('page outdated:载入后第一次取到的 page_changed 之后变了才出现;一样、读不出、旧后端没带都不出;刷新(重新载入)后没了', async () => {
     const chip = (x: any) => x.find('[data-testid="notice-page"]')
     const again = async (top: object) => {
@@ -193,11 +166,11 @@ describe('页头 · 流程导航', () => {
     const seen = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible')
     try {
       const w = await mountIt({ p: progress(1) })
-      expect(w.find('[data-testid="flow-waiting"]').exists()).toBe(false)
-      vi.mocked(api.getProgress).mockResolvedValue({ patterns: { p: progress(1) }, fixes: { fixing: 0, waiting: 1 } } as any)
+      expect(w.get('[data-testid="next-group"]').attributes('data-step')).toBe('1')
+      vi.mocked(api.getProgress).mockResolvedValue({ patterns: { p: progress(3) } } as any)
       await vi.advanceTimersByTimeAsync(POLL_MS)
       await flushPromises()
-      expect(w.get('[data-testid="flow-waiting"]').text()).toBe('tool_needs_you1')
+      expect(w.get('[data-testid="next-group"]').attributes('data-step')).toBe('3')
       expect(api.getProgress).toHaveBeenCalledTimes(2)
       seen.mockReturnValue('hidden')
       await vi.advanceTimersByTimeAsync(3 * POLL_MS)
@@ -362,7 +335,7 @@ describe('flowNav、otherRounds', () => {
         expect(s.text).toBe(STEP_TEXT[s.no])
       }
     }
-    expect(flowNav(undefined, 0)).toMatchObject({ step: 1, ordinal: 1, inRound: false, noted: 0 })
+    expect(flowNav(undefined, 0)).toMatchObject({ step: 1, ordinal: 1, inRound: false })
   })
 
   it('一轮那一段开头的字与悬停:两轮之间写 next、说怎么开;在走的写从哪到哪', () => {
@@ -375,12 +348,6 @@ describe('flowNav、otherRounds', () => {
 
   it('旧后端没带 ordinal:不写第几轮', () => {
     expect(flowNav({ step: 2, round: null, last: null, problems: [], problems_bi: [] } as any, 0).ordinal).toBeNull()
-  })
-
-  it('noted、toolWaiting:照搬后端的 fixing、waiting,没有当 0', () => {
-    expect(flowNav(progress(1) as any, 0, { fixing: 2, waiting: 3 })).toMatchObject({ noted: 2, toolWaiting: 3 })
-    expect(flowNav(progress(1) as any, 0, { fixing: 2 })).toMatchObject({ noted: 2, toolWaiting: 0 })
-    expect(flowNav(progress(1) as any, 0, null)).toMatchObject({ noted: 0, toolWaiting: 0 })
   })
 
   it('otherRounds:当前以外、不在第 1 步的,按名字排', () => {

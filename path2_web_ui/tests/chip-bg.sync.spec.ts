@@ -1,4 +1,4 @@
-// 名字的浅灰底(--chip-bg)全界面一个值:CSS 里是 App.vue 的 :root 变量,画布(ECharts 的轨标题、band 表头)和悬停框里的
+// 名字的浅灰底(--chip-bg)全界面一个值:CSS 里是 shared/theme.css 的 :root 变量,画布(ECharts 的轨标题、band 表头)和悬停框里的
 // HTML 用 render/annotateLanes.ts 的 CHIP_BG,两处必须同值。悬停行的底(--hover-bg)要比它深、栏边的底(--edge-bg)
 // 不跟着它走——行里的名字悬停时照样看得出,栏边开着、悬停、收着三档照样分得开。
 // 唯一的例外是副图 band 表头隔行灰条上的名字底 CHIP_BG_ON_STRIPE:CHIP_BG 和灰条几乎一样深,那里深一档,和灰条拉开的
@@ -9,10 +9,10 @@ import { describe, expect, it } from 'vitest'
 import { CHIP_BG, CHIP_BG_ON_STRIPE } from '../src/render/annotateLanes'
 import { BAND_STRIPE_OPAQUE } from '../src/render/subGeometry'
 
-const APP = readFileSync(join(__dirname, '../src/components/App.vue'), 'utf8')
+const THEME = readFileSync(join(__dirname, '../src/shared/theme.css'), 'utf8')
 const cssVar = (name: string): string => {
-  const m = APP.match(new RegExp(`--${name}:\\s*(#[0-9a-fA-F]{6})\\s*;`))
-  if (!m) throw new Error(`App.vue 的 :root 里没有 --${name}`)
+  const m = THEME.match(new RegExp(`--${name}:\\s*(#[0-9a-fA-F]{6})\\s*;`))
+  if (!m) throw new Error(`theme.css 的 :root 里没有 --${name}`)
   return m[1].toLowerCase()
 }
 /** 相对亮度(sRGB),比深浅用 */
