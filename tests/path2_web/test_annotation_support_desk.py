@@ -395,14 +395,17 @@ def test_which_ones_have_not_been_put_to_him(bug, cli, repo, four, monkeypatch, 
 
 def test_he_is_told_whether_the_fix_can_go_in_right_away(bug, repo, four, monkeypatch, capsys):
     """「现在修」那一项写明改好了能不能马上换上:没有开着的轮都能;开着轮时只动页面的能,动到页面以外的等交还,没写动哪些文件、认不出是哪边的照实说。都写明要他先看图点头。
-    只写文件名的,照主目录里有的认。"""
+    只写文件名的,照主目录里有的认;写成绝对路径、带 ./ 的一样认;数据文件、仓库外面的不当成要改的规矩。"""
     monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", DESK)
     for f in ("path2_web_ui/src/annotate/progress.ts", "path2_web_ui/index.html", "docs/index.html", "path2_web/annotation/revision.py"):
         _commit(repo, f, "x")
     now, later, unsure = ("改好了请你看图，你回「好」后，马上换上", "改好了请你看图，你回「好」后，要等这一轮的新版 app 交给你以后才换上", "还说不准能不能马上换上")
     cases = [("path2_web_ui/src/a.vue 和 .test-suite-e2e", now), ("annotate/progress.ts:114 那句悬停", now),
              ("progress.ts 和 path2_web/api.py", later), ("revision.py", later), ("path2_web/annotation/new_one.py(新建)", later),
-             ("原因还没查清", unsure), ("index.html", unsure), ("progress.ts、不知在哪的 gone.ts", unsure)]
+             (f"{repo}/path2_web_ui/src/a.vue", now), (f"{repo}/.claude/worktrees/fix-1/path2_web_ui/src/new.vue", now), ("./path2_web_ui/src/a.vue", now),
+             (f"{repo}/path2_web/annotation/new_one.py", later), ("revision.py、不知在哪的 gone.ts", later),
+             ("原因还没查清", unsure), ("index.html", unsure), ("progress.ts、不知在哪的 gone.ts", unsure),
+             ("progress.ts;数据在 outputs/annotation_rounds/p/x.json", unsure), ("progress.ts;照着 /somewhere/else.py", unsure)]
 
     def told(context) -> str:
         e, out = _say(bug, capsys, "拨不到 1-31", "--context", context)

@@ -369,8 +369,12 @@ class Board:
 
     def files(self, e: dict) -> list[str]:
         """这一件要动、已经动了哪些文件:查原因时写进 context 的,和带它编号的提交里的。同一个文件写了几种长短的,留最全的。"""
-        names = dict.fromkeys([*_FILE.findall(e.get("context") or ""), *self._changed.get(e["id"], ())])
+        names = dict.fromkeys([*map(self._from_root, _FILE.findall(e.get("context") or "")), *self._changed.get(e["id"], ())])
         return [n for n in names if not any(x.endswith(f"/{n}") for x in names)]
+
+    def _from_root(self, name: str) -> str:
+        """查原因时写的路径,换成从仓库根写起的:主目录的、某个副本里的绝对路径,开头带 ./ 的。"""
+        return re.sub(r"^\.claude/worktrees/[^/]+/", "", name.removeprefix(f"{self.main}/")).removeprefix("./")
 
     @cached_property
     def _tracked(self) -> list[str]:
@@ -383,7 +387,8 @@ class Board:
         sides = {outside_page(f) for f in self._tracked if f == name or f.endswith(f"/{name}")}
         if sides:
             return sides.pop() if len(sides) == 1 else None
-        return True if "/" in name and self.main and (self.main / name.partition("/")[0]).is_dir() else None       # 要新建的:写全了路径才认得出
+        top = name.partition("/")[0] + "/"                # 要新建的:写全了路径才认得出;顶层目录 git 不管的是数据、或在仓库外面
+        return True if "/" in name and any(f.startswith(top) for f in self._tracked) else None
 
     def lands(self, e: dict) -> Optional[bool]:
         """改好以后能不能马上换上(预计,模块说明):能;不能,要等开着的这一轮交还;说不准(还没写要动哪些文件)为 None。"""

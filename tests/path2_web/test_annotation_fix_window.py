@@ -124,6 +124,12 @@ def _board(repo):
     return F.look(tb.rounds_dir_of(repo), lambda: repo, "pc")
 
 
+def test_which_files_count_as_the_page():
+    """页面的代码与测试、页面测试的清单算页面的:只动它们的,开着轮也换得上。"""
+    page, rest = ["path2_web_ui/src/a.vue", "path2_web_ui/e2e/a.spec.ts", ".test-suite-e2e"], [".test-suite", "path2_web/api.py", "docs/path2_web_ui/x.md"]
+    assert [f for f in page + rest if F.outside_page(f)] == rest
+
+
 def _owner_of(repo, e):
     return tb.get(tb.rounds_dir_of(repo), e["id"]).get("window", {}).get("session")
 
