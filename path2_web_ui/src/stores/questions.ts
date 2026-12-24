@@ -12,8 +12,8 @@
  *   作答取当前显示的标注(含还没存完的),答完立刻不再摆;撤回、另一台机器的作答同步来了,照标注重算。
  *   要他判的几条全过时的(他改了标注)收到底下 outdated 那一段(withdrawn),不算还摆着;正开着的那道等他收起再挪过去;
  *   他改回原样,题就回来。
- * - 撤下的题(会话换成了新题、或不用再问了,后端不再给):正开着、有点了写了没存的那道留着,标 ended,照样能存;存了、收起、换一道
- *   就撤(ended)。别的当场就没了。
+ * - 撤下的题(会话换成了新题、或不用再问了,后端不再给):正开着、有点了写了没存的那道留着(ended),行头写换成了哪道
+ *   (endedOf),照样能存;存了、收起、换一道就撤。别的当场就没了。
  * - 开着的题(current):有点了、写了没存的,收起、换一道之前先问一声(dirty,stores/leaveDraft.ts)。点一行就开它——贴着图的题落到它那张图上(compare、当前 pattern 换成题的 pattern、当前日竖线
  *   停在题问的那天,走直达链接同一条路 stores/directLinks.ts 的 openCompare),行下面摆开答题的那一格;落不了 compare
  *   的原因放在 landProblem,那一格里显示。不带图的选择题只摆开那一格,图不动。再点一次同一行收起。
@@ -42,7 +42,7 @@ import {
   FIRST_SCREEN, UNSAVED_AT, answerProblems, askedFeedback, buyRanges, chatAnsweredKeys, countText, dayAnswers, draftOf, isDay, isReplyChoice,
   isRevised, isWritten, landingOf, losesWords, openQuestions, questionKey, questionRows, replyOf, revisedFeedback, revisionProblems, rowKey,
   sameAnswer, savedAnswers, type AnswerDraft, type AnswerProblem, type AnswerRecord, type BuyRanges, type ChatAnswer, type DayQuestion,
-  type OutdatedQuestion, type Question, type QuestionChoice,
+  type EndedQuestion, type OutdatedQuestion, type Question, type QuestionChoice,
   type QuestionScope, type RowOf, type SavedAnswer,
 } from '../annotate/questions'
 import { useAnnotationStore } from './annotation'
@@ -83,6 +83,7 @@ export const useQuestionsStore = defineStore('questions', () => {
   const currentKey = ref<string | null>(null)
   /** 后端已经撤下、因为开着又没存还留着的几道(都在开着的那一行里),在 all 里排在最后。 */
   const ended = shallowRef<Question[]>([])
+  const endings = shallowRef<EndedQuestion[]>([])
   watch(currentKey, () => {
     if (!ended.value.length) return
     const gone = new Set(ended.value)
@@ -129,6 +130,7 @@ export const useQuestionsStore = defineStore('questions', () => {
       const marks = outdated.value.filter(o => kept.some(q => q.id === o.question && q.pattern === o.pattern))      // 划掉的几条照旧划着
       all.value = [...r.questions, ...kept]
       ended.value = kept
+      endings.value = r.ended ?? []
       chat.value = r.chat_answers ?? []
       if (currentRow.value && rows.value.includes(currentRow.value)) held.value = new Set(askedOf(currentRow.value).map(keyOf))
       outdated.value = [...(r.outdated ?? []), ...marks]
@@ -227,8 +229,9 @@ export const useQuestionsStore = defineStore('questions', () => {
   const openKey = (q: Question): string => (saves.value.has(keyOf(q)) ? keyOf(q) : rowKey(q))
   /** 一行里的几道题。 */
   const askedOf = (r: RowOf): Question[] => r.days ?? [r.question]
-  /** q 撤下了,只因为他写着还没存才留着。 */
-  const isEnded = (q: Question): boolean => ended.value.includes(q)
+  /** q 撤下了、只因为他写着还没存才留着:接替它的是哪道(没有接替的 by 为空);没撤下的为 null。 */
+  const endedOf = (q: Question): Pick<EndedQuestion, 'by'> | null =>
+    (ended.value.includes(q) ? endings.value.find(e => e.question === q.id && e.pattern === q.pattern) ?? {} : null)
   /** q 在不在开着的那一行里。 */
   const isCurrent = (q: Question): boolean => !!currentRow.value && askedOf(currentRow.value).some(x => keyOf(x) === keyOf(q))
 
@@ -391,7 +394,7 @@ export const useQuestionsStore = defineStore('questions', () => {
   function ackLast(): void { lastAnswer.value = null }
 
   return {
-    all, fileProblems, status, isCurrent, isEnded, unfolded, shown, visible, folded, current, draft, landProblem, lastAnswer, ranges, problems,
+    all, fileProblems, status, isCurrent, endedOf, unfolded, shown, visible, folded, current, draft, landProblem, lastAnswer, ranges, problems,
     answered, answeredOpen, saved, revised, dirty, unsaved, written, dayElsewhere, loses, outdatedOf,
     withdrawn, withdrawnRows, withdrawnOpen, toggleWithdrawn, rows, days, markOf, answers,
     refresh, select, openAnswered, toggleAnswered, choose, markDay, chooseOption, setScope, note, noteOps, noteOpens, noteHints, noteOpen, save, undo, ackLast,

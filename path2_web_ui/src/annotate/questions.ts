@@ -192,6 +192,8 @@ export interface ChatAnswer {
 
 /** 题的一条,连同它过没过时:outdated 是摆题以后他改过、删过引的标注,now 是现在的样子(删掉了为 null)。 */
 export interface ItemState extends QuestionItem { outdated: boolean; now?: RefSide | null }
+/** 会话撤下的一道题(GET /questions 的 ended):by 是接替它的题号,不用再问了的没有。 */
+export interface EndedQuestion { pattern: string; question: string; by?: string }
 /** 引的标注有过时的一道题(GET /questions 的 outdated;怎么算见后端 question_refs.py):items 是它引的几条——分了条的题
  *  先后同题里的 items,逐天题就是它问的那条反馈,别的旧题是照题面认出来的;gone 是问的事不在了(要他判的,或和它对不上的那边,
  *  全过时了),没答就不摆。 */

@@ -10,7 +10,7 @@ import { setActivePinia, createPinia } from 'pinia'
 import type { AnnOp, AnnRead } from '../src/annotate/model'
 import type { ChoiceQuestion, DraftQuestion } from '../src/annotate/questions'
 
-const fake = vi.hoisted(() => ({ read: null as any, batches: [] as any[], n: 0, questions: [] as any[], chat: [] as any[], outdated: [] as any[], fetched: 0, refuse: false }))
+const fake = vi.hoisted(() => ({ read: null as any, batches: [] as any[], n: 0, questions: [] as any[], chat: [] as any[], outdated: [] as any[], fetched: 0, refuse: false, ended: [] as any[] }))
 
 vi.mock('../src/api', async (orig) => {
   const m: Record<string, any> = await orig()
@@ -22,7 +22,7 @@ vi.mock('../src/api', async (orig) => {
     getAnnotations: async () => structuredClone(fake.read),
     getQuestions: async () => {
       fake.fetched += 1
-      return structuredClone({ questions: fake.questions, chat_answers: fake.chat, outdated: fake.outdated, problems: [], problems_bi: [] })
+      return structuredClone({ questions: fake.questions, chat_answers: fake.chat, outdated: fake.outdated, ended: fake.ended, problems: [], problems_bi: [] })
     },
     postAnnotationBatch: async (ops: AnnOp[]) => {
       if (fake.refuse) throw new Error('refused')
@@ -67,7 +67,7 @@ const rev = (hh: number) => `pc-20261219T${hh}0000.000Z-1#0`
 
 beforeEach(() => {
   setActivePinia(createPinia())
-  Object.assign(fake, { batches: [], n: 0, outdated: [], fetched: 0, refuse: false })
+  Object.assign(fake, { batches: [], n: 0, outdated: [], ended: [], fetched: 0, refuse: false })
 })
 
 describe('答过的题', () => {
@@ -458,16 +458,21 @@ describe('引的标注改过', () => {
 describe('会话撤下的题(换成新题、不用再问):正写着没存的那道留着', () => {
   const ids = (xs: { id: string }[]) => xs.map(q => q.id)
   /** 第 1 道撤下、换成第 9 道,切回页面重取一次。 */
-  const swap = async (qs: ReturnType<typeof useQuestionsStore>) => { fake.questions = [choice(2), choice(3), choice(9)]; await qs.refresh() }
+  const swap = async (qs: ReturnType<typeof useQuestionsStore>) => { 
+    fake.questions = [choice(2), choice(3), choice(9)]
+    fake.ended = [{ pattern: P, question: 'q-pc-1', by: 'q-pc-9' }]
+    await qs.refresh()
+  }
 
-  it('点的、写的都在,标 ended,再重取也在;存得进去,存了就撤', async () => {
+  it('点的、写的都在,写着换成了哪道,再重取也在;存得进去,存了就撤', async () => {
     const { ann, qs } = await setup()
     await qs.select(qs.shown[0])
     qs.chooseOption('b')
     qs.noteOps.setText(0, '写了一半', [], [])
     await swap(qs)
     await qs.refresh()
-    expect([qs.current?.id, qs.isEnded(qs.current!), qs.draft.note, qs.draft.option]).toEqual(['q-pc-1', true, '写了一半', 'b'])
+    expect([qs.current?.id, qs.endedOf(qs.current!)?.by, qs.draft.note, qs.draft.option]).toEqual(['q-pc-1', 'q-pc-9', '写了一半', 'b'])
+    expect(qs.endedOf(qs.shown[1])).toBeNull()
     expect(ids(qs.shown)).toEqual(['q-pc-1', 'q-pc-2', 'q-pc-3', 'q-pc-9'])
     expect(qs.save()).toBe(true)
     await ann.flushed()

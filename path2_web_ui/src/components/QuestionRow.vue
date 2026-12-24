@@ -14,7 +14,8 @@
       <PatternNames :patterns="[q.pattern]" />
       <span v-if="!(isLaid(q) && isCurrent(q))" class="key" data-testid="question-type" :title="tipText(TYPE_TIP[q.type])">{{ q.type }}</span>
       <span v-if="outdatedMark" class="key need" data-testid="question-outdated" :title="tipText(allOutdated ? OUTDATED_ALL_TIP : OUTDATED_TIP)">{{ outdatedMark }}</span>
-      <span v-if="(days.length ? days : [q]).some(qs.isEnded)" class="key need" data-testid="question-ended" :title="tipText(ENDED_TIP)">ended</span>
+      <span v-if="ending" class="key need" data-testid="question-ended"
+            :title="tipText(ending.by ? replacedTip(ending.by) : ENDED_TIP)">{{ ending.by ? `replaced_by ${ending.by}` : 'ended' }}</span>
       <span v-if="'topic' in q && !isCurrent(q)" class="ann-biz clip" data-testid="question-head-topic">{{ q.topic }}</span>
       <span v-if="saved && !isCurrent(q)" :class="['picked', 'clip', { key: !optionSaid }]" data-testid="question-head-answer"
             :title="tipText(HEAD_ANSWER_TIP)">{{ optionSaid ?? saved.choice }}</span>
@@ -288,6 +289,7 @@ const props = withDefaults(defineProps<{ question: Question; days?: DayQuestion[
 const q = toRef(props, 'question')
 const days = computed(() => props.days ?? [])
 const many = computed(() => days.value.length > 1)
+const ending = computed(() => (days.value.length ? days.value : [q.value]).map(qs.endedOf).find(Boolean))
 const qs = useQuestionsStore()
 const ann = useAnnotationStore()
 const rs = useRemarksStore()
@@ -348,9 +350,13 @@ const FEATURE_TIP = bi('a 特征 your words refer to; its 定义 as it was when 
 const spanOf = (a: string, b: string) => (a === b ? a : `${a} … ${b}`)
 /** 现象时段写成一段:标到买点当天的结尾留空。 */
 const stretchOf = (s: NonNullable<DayLine['stretch']>) => (s.to_day ? `${s.start} …` : spanOf(s.start, s.end ?? s.start))
-const ENDED_TIP = bi('ended: this question was taken down while you were writing: a new one in this list replaced it, or it no longer needs an answer. '
-                     + 'It stays here because something is not saved. What you save here still counts; once you save or close it, it is gone',
-                     'ended：你写着的时候，这道题撤下了：换成了清单里的新题，或不用再答了。因为有没存的才留着。在这里存的照样算数；存了或收起，它就没了')
+const replacedTip = (by: string) => bi(
+  `replaced_by: while you were writing, annotation-round replaced this question with ${by}, which asks about the same thing. Answer either one: `
+  + 'what you save here counts. If you close this one instead, what you wrote is dropped (you are asked first)',
+  `replaced_by：你写着的时候，annotation-round 把这道题换成了 ${by}，问的是同一件事。两道答一道就行：在这里存的照样算数。不存、收起这道题，写的字就不要了（会先问你一声）`)
+const ENDED_TIP = bi('ended: while you were writing, annotation-round took this question down: it no longer needs an answer. If you still save it, '
+                     + 'annotation-round reads it. If you close it instead, what you wrote is dropped (you are asked first)',
+                     'ended：你写着的时候，annotation-round 撤下了这道题：不用再答了。你还是存了的话，annotation-round 照样读得到。不存、收起这道题，写的字就不要了（会先问你一声）')
 const OUTDATED_TIP = bi('outdated: after this question was put here you changed some of the feedback or samples it asks about; they are crossed '
                         + 'out below, and your answer is used only for the rest. 1/2: it asks about 2, 1 of them is outdated',
                         'outdated：这道题摆出来以后，你改过它问的 feedback 或 sample；改过的在下面划掉了，你的回答只用在其余的上。1/2：问到 2 条，'

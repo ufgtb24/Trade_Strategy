@@ -26,7 +26,7 @@ import { MACHINE, REPO, routeTo, settled, startBackend, stopBackend, type Backen
  * 5. 答过的题:第五道再答一次,点顶上那一行 → 下面 answered 5 展开、开着这一道,点的选项深底白字;点另一个选项 → 当场存,
  *    深底换到它上面,题照开着;读回仍是一条(编号不变),另带先前答的;undo 退回去。刷新后 answered 收着,展开点第一道:
  *    存着的选项与附的话都在;截图。
- * 6. 正写着一道题、还没存,会话把它换成了新题:切回页面,这道题还开着、标 ended,点的、写的都在,新题也在清单里;存得进去,存了它就撤,
+ * 6. 正写着一道题、还没存,会话把它换成了新题:切回页面,这道题还开着、写着 replaced_by 哪道,点的、写的都在,新题也在清单里;存得进去,存了它就撤,
  *    会话读回这一条、带着由哪道接替。收起的那道被换掉的当场就没了。截图。
  *
  * 环境变量 PATH2_E2E_SHOTS 给了目录时,截图另复制一份到那里(给人过目、做证据)。
@@ -298,7 +298,7 @@ test.describe('选择题(new_step + 手写 mapping)', () => {
     await shot(testInfo, page.getByTestId('finder-page-questions'), 'questions-answered.png')
   })
 
-  test('正写着的题被换掉:切回页面还开着、标 ended,字都在;存了才撤,会话读得到', async ({ page }, testInfo) => {
+  test('正写着的题被换掉:切回页面还开着、写着换成了哪道,字都在;存了才撤,会话读得到', async ({ page }, testInfo) => {
     const put = (topic: string, day: string) => /摆好了：(q-\S+)/.exec(checked('place', PATTERN, '--type', 'escalation', '--topic', topic,
       '--text', '{asked} 差在哪，才不该买？', '--option', '差在跌的时候放量', '--option', '差在别处（写在附话里）', '--recommendation', 'a',
       '--items', `[{chart: ${SYMBOL} ${day}}]`, '--app', '{asked} 还在买', '--rank', '1'))![1]
@@ -321,7 +321,7 @@ test.describe('选择题(new_step + 手写 mapping)', () => {
     await page.evaluate(() => window.dispatchEvent(new Event('focus')))
     await expect(row(by)).toBeVisible()
     await expect(row(shut)).toHaveCount(0)
-    await expect(row(writing).getByTestId('question-ended')).toHaveText('ended')
+    await expect(row(writing).getByTestId('question-ended')).toHaveText(`replaced_by ${by}`)
     await expect(card(page).getByTestId('question-note')).toHaveValue('前两天那根大阴线没有收回来')
     await shot(testInfo, page.getByTestId('finder-page-questions'), 'questions-ended.png')
     await card(page).getByTestId('question-save').click()
