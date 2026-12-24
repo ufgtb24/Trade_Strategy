@@ -6,16 +6,22 @@
  */
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef } from 'vue'
-import { HttpError, getRepairs, postRepairJump } from '../api'
-import { MOVED_ON, NOT_REACHED, canGo, rowsOf, type RepairGroup, type Seat } from '../annotate/repairs'
+import { getRepairs, postRepairJump, type HttpError } from '../api'
+import { MOVED_ON, canGo, notReached, rowsOf, whyFailed, type RepairGroup, type Seat } from '../annotate/repairs'
+
+/** 后端答了、但没给:它说的缘由;没应答为 null */
+function said(e: unknown): string | null {
+  const { status, detail } = e as Partial<HttpError>
+  return status ? detail ?? `HTTP ${status}` : null
+}
 
 export const useRepairsStore = defineStore('repairs', () => {
   const groups = shallowRef<RepairGroup[]>([])
   const problems = shallowRef<string[]>([])
   /** 上一次取到是几时;还没取到为 null */
   const readAt = shallowRef<Date | null>(null)
-  /** 最近一次没取成;取到过的照旧留着 */
-  const failed = ref(false)
+  /** 最近一次没取成的缘由(写在看板上,中文);取成了为空。取到过的照旧留着 */
+  const failed = ref('')
   const told = shallowRef<{ key: string; seat: Seat } | null>(null)
 
   let request = 0
@@ -28,9 +34,9 @@ export const useRepairsStore = defineStore('repairs', () => {
       groups.value = r.groups
       problems.value = r.problems
       readAt.value = new Date()
-      failed.value = false
-    } catch {
-      if (mine === request) failed.value = true
+      failed.value = ''
+    } catch (e) {
+      if (mine === request) failed.value = whyFailed(said(e)).zh
     }
   }
 
@@ -49,8 +55,8 @@ export const useRepairsStore = defineStore('repairs', () => {
       const to = await postRepairJump(seat.session!)
       if (to.say) told.value = { key, seat: to }
     } catch (e) {
-      const moved = e instanceof HttpError && e.status === 404
-      told.value = { key: moved ? '' : key, seat: { ...seat, how: 'unknown', say: moved ? MOVED_ON : NOT_REACHED, paste: null } }
+      const moved = (e as Partial<HttpError>).status === 404
+      told.value = { key: moved ? '' : key, seat: { ...seat, how: 'unknown', say: moved ? MOVED_ON : notReached(said(e)), paste: null } }
       void refresh()
     }
   }

@@ -3,7 +3,7 @@
     <header>
       <h1>维修看板</h1>
       <span v-if="readAt" class="read" data-testid="board-read-at" :title="tipText(READ_TIP)">最后读取 {{ clock(readAt) }}</span>
-      <span v-if="failed" class="failed" data-testid="board-failed">读不到：标注工具的后端没应答{{ readAt ? '，下面是上一次读到的' : '' }}</span>
+      <span v-if="failed" class="failed" data-testid="board-failed">读不到：{{ failed }}{{ readAt ? '，下面是上一次读到的' : '' }}</span>
     </header>
     <SeatNote v-if="told?.key === ''" class="top" :say="told.seat.say?.zh ?? ''" :paste="null" />
     <p v-if="readAt && !busy.length" class="none" data-testid="board-none">没有在修的，也没有等你的</p>
@@ -73,10 +73,10 @@ onBeforeUnmount(() => stop())
 
 <style scoped>
 /* 字体与色值见 shared/theme.css 的 :root 变量。等他的一组蓝底,和别的组靠冷色和深浅分开 */
-.board { --blue: rgb(26, 128, 186); --card-line: #c8c8c4; min-height: 100vh; padding: 28px 62px 40px; background: #fafaf7; color: var(--ink); }
+.board { --card-line: #c8c8c4; min-height: 100vh; padding: 28px 62px 40px; background: #fafaf7; color: var(--ink); }
 header { display: flex; align-items: baseline; gap: 18px; margin-bottom: 16px; }
 h1 { margin: 0; font-size: 24px; }
-.read, .failed, .why, .n { font-family: var(--mono); }
+.read, .failed, .none, .why, .n, .problems p { font-family: var(--mono); }
 .read, .failed { font-size: 13px; }
 .failed { font-weight: 700; }
 .none { font-size: 15px; }

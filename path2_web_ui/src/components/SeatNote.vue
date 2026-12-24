@@ -28,11 +28,11 @@ async function copy() {
 </script>
 
 <style scoped>
-.seat-note { display: flex; flex-direction: column; gap: 4px; font-size: 13px; line-height: 1.5; color: var(--ink); }
+.seat-note { display: flex; flex-direction: column; gap: 4px; font-family: var(--mono); font-size: 13px; line-height: 1.5; color: var(--ink); }
 .line { display: flex; align-items: center; gap: 8px; }
-code { font-family: var(--mono); font-size: 12px; padding: 2px 6px; background: var(--chip-bg); border-radius: 3px; overflow-wrap: anywhere; }
+code { font-family: inherit; font-size: 12px; padding: 2px 6px; background: var(--chip-bg); border-radius: 3px; overflow-wrap: anywhere; }
 .copy {
-  flex: none; font-family: var(--mono); font-size: 12px; line-height: 16px; color: var(--ink); padding: 1px 7px;
+  flex: none; font-family: inherit; font-size: 12px; line-height: 16px; color: var(--ink); padding: 1px 7px;
   border: 1px solid var(--line-strong); border-radius: 3px; background: #fff; cursor: pointer;
 }
 </style>

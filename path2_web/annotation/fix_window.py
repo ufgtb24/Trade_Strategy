@@ -237,10 +237,19 @@ class Board:
         w = e.get("window") or {}
         return name_of(w["session"], self.live) if w.get("machine") == self.machine else NAME
 
+    def session_of(self, to: str) -> Optional[str]:
+        """place 说的去处是哪段对话(编号);没开着的客服、认不出的调度窗口为 None。"""
+        return self.desk if to == tb.DESK else self.dispatcher if to == BIG else to
+
     def called(self, to: str) -> str:
-        """place 说的去处现在叫什么:客服、调度窗口,或一段对话。"""
-        session, plain = {tb.DESK: (self.desk, DESK_NAME), BIG: (self.dispatcher, BIG)}.get(to, (to, NAME))
+        """place 说的去处现在叫什么。"""
+        session, plain = self.session_of(to), {tb.DESK: DESK_NAME, BIG: BIG}.get(to, NAME)
         return name_of(session, self.running or self.live, plain) if session else plain
+
+    def began(self, e: dict) -> Optional[str]:
+        """现在这一步从几时起(tool_bugs 的 window.since);没记为 None。正在改的,那个窗口后来关掉又开过,也算没记:中间停了多久不知道。"""
+        since = e.get("window", {}).get("since")
+        return None if since and not waits(e) and _opened(self.live.get(owner(e), ())) > since else since
 
     def in_talk(self, e: dict) -> bool:
         """在一个没登记的对话手上、那边停着(没标在等他看、等他定,也不是先放着的):他不回那边,就没有人动它。"""
@@ -252,11 +261,11 @@ class Board:
 
     def done(self, e: dict) -> str:
         """几时修好的(模块说明);没修好为空。"""
-        return self.fixed.get(e["id"]) or (e["history"][-1]["at"] if e["status"] == tb.FIXED else "")
+        return self.fixed.get(e["id"]) or _marked_fixed(e)
 
     def landed(self, e: dict) -> str:
-        """几时换上的:标成修好的时刻;只看得到带编号的提交的,是提交的时刻。没换上为空。"""
-        return e["history"][-1]["at"] if e["status"] == tb.FIXED else self.fixed.get(e["id"], "")
+        """几时换上的:标成修好的时刻;还没标、只看得到带编号的提交的,是提交的时刻。没换上为空。"""
+        return _marked_fixed(e) or self.fixed.get(e["id"], "")
 
     @property
     def loose(self) -> list[dict]:
@@ -348,7 +357,23 @@ class Board:
         return [e for e in es if self.doing is None or self.doing and e["tickets"]["dir"] not in self.doing]
 
 
+def _marked_fixed(e: dict) -> str:
+    """几时标成修好的;现在没标成修好为空。标好以后再补的备注也记在 history 里,不能看最后一笔。"""
+    marked = ""
+    for h in reversed(e["history"]):
+        if h["status"] != tb.FIXED:
+            break
+        marked = h["at"]
+    return marked
+
+
+def _opened(rows: Iterable[dict]) -> str:
+    """一段对话(agents 的几行)这次是几时开起来的;查不到为空。"""
+    return next((tb._iso(dt.datetime.fromtimestamp(r["startedAt"] / 1000, dt.timezone.utc)) for r in rows if r.get("startedAt")), "")
+
+
 def _boxed(rows: Iterable[dict]) -> bool:
+    """这段对话(agents 的几行)正弹着选择框。"""
     return {r.get("status") for r in rows} == {"waiting"}
 
 
@@ -399,8 +424,7 @@ def look(rounds_dir: Path, repo: Callable[[], Path], machine: str, running: Opti
 
     def since(s: str) -> str:
         """几时起是开着的维修窗口:登记的时刻,和这个进程开起来的时刻里晚的那个(关掉以后他自己又接着开的,登记还是老早那次)。"""
-        started = [tb._iso(dt.datetime.fromtimestamp(r["startedAt"] / 1000, dt.timezone.utc)) for r in live[s] if r.get("startedAt")]
-        return max([known[s].get("at", ""), *started[:1]])
+        return max(known[s].get("at", ""), _opened(live[s]))
     seats = sorted(windows & live.keys(), key=since)
     return Board(machine, entries, [e for e in tb.open_entries(entries) if e["id"] not in fixed], fixed, live,
                  bool(open_now(rounds_dir)), reading.unreadable, main, tickets, windows, seats, running)
@@ -586,8 +610,8 @@ def list_lines(b: Board, *, kind: str, board: str = "") -> list[str]:
     elif b.left and kind != tb.REPAIR:
         if new := unoffered(b) if kind == tb.DESK else []:
             out.append(f"还没问过他修不修的 {len(new)} 条（{' '.join(e['id'] for e in new)}）：先查原因、写进记录，再跑 {BUG} offer 一次摆给他（他在聊别的，等聊完）")
-        if b.loose:
-            out.append(f"没人在修的，现在就交过去（各回原来的窗口）：{OPEN} {' '.join(e['id'] for e in b.loose)}")
+        if idle := b.free() if b.running is None else b.loose:       # 没查到开着哪些窗口的:归过谁的说不准
+            out.append(f"没人在修的，现在就交过去（各回原来的窗口）：{OPEN} {' '.join(e['id'] for e in idle)}")
         if pile := [e for e in piled(b) if e not in new]:
             out.append(f"攒着的，他说修、一起修：{OPEN} {' '.join(e['id'] for e in pile)}（他只要其中几件的，只写那几件）")
         if any("aside" in e and e not in pile and e not in new for e in b.left):
@@ -626,7 +650,7 @@ class Place:
 
 def place(b: Board, e: dict) -> Place:
     """这一件现在轮到谁动(模块说明)。b.left 里的每一件恰好有一种;不在里面的当已经换上。"""
-    s, w, on, since = b.state(e), waits(e), owner(e), e.get("window", {}).get("since")
+    s, w, on, since = b.state(e), waits(e), owner(e), b.began(e)
     if e not in b.left:
         return Place("landed", f"{_when(b.landed(e))}换上，刷新标注页面就是新的")
     here = f"「{b.called(on)}」" if on else ""
@@ -638,16 +662,16 @@ def place(b: Board, e: dict) -> Place:
     if "aside" in e:
         if e in piled(b):
             return Place("piled", f"{_when(e['aside'].split()[0], day=True)}起先攒着", tb.DESK)
-        return Place("later", aside_why(e) or "你说过先不修", tb.DESK)
+        return Place("later", f"因为{why}" if (why := aside_why(e)) else "你说过先不修", tb.DESK)
     if s == SPLIT:
         return _place_big(b, e)
     if w in (tb.LOOK, tb.ANSWER) and not nobody:
         kind, plain = ("review", "改好了，等你看图") if w == tb.LOOK else ("decide", "有几种改法，等你选")
-        return Place(kind, _for("等了", since) or plain, on)
+        return Place(kind, (_for("等了", since) or plain) + (f"，在 {e['window']['machine']} 上" if s == ELSEWHERE else ""), on)
     if s == ELSEWHERE:
         return Place("away", f"在 {e['window']['machine']} 上{'，你点过头了' if w == tb.OK else ''}")
     if nobody:
-        return Place("stalled", f"{f'{here}关了' if s == CLOSED else f'{here}停住了' if on else '还没交到维修窗口'}，去「{b.called(tb.DESK)}」说一声接着修", tb.DESK)
+        return Place("stalled", f"{'原来修它的窗口关了' if s == CLOSED else f'{here}停住了' if on else '还没交到维修窗口'}，去「{b.called(tb.DESK)}」说一声接着修", tb.DESK)
     if w == tb.OK:
         rest = "等这轮新版 app 交给你" if b.in_round and e["window"].get("beyond") else "在等测试"
         return Place("agreed", f"{_when(since) if since else ''}你点过头，{rest}", on)
@@ -658,7 +682,7 @@ def place(b: Board, e: dict) -> Place:
     if b.in_talk(e):
         return Place("reply", "停在那个对话里，你回一句才接着做", on)
     if being_fixed(e):
-        return Place("fixing", _for("修了", since), on)
+        return Place("fixing", _for("修了", since) or "那个窗口关掉又开过，没记这次修了多久", on)
     if e["id"] in b._changed:
         return Place("fixing", "改过了，还没给你看", on)
     if now := [x for x in b.hands(on) if being_fixed(x)]:
@@ -702,6 +726,7 @@ def _noted_how(e: dict) -> str:
 
 
 def _local(iso: str) -> dt.datetime:
+    """记录里的时刻换成这台的钟。"""
     return dt.datetime.fromisoformat(iso).astimezone()
 
 

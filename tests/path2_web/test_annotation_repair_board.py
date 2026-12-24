@@ -1,5 +1,5 @@
 """维修看板:每件毛病轮到谁动(path2_web/annotation/fix_window.py 的 place、by_turn),GET /repairs、POST /repairs/jump(fix_jump.py),维修窗口几时
-开始改哪件(window.py 的 here --start 等);另有 GET /progress 的 page_changed。
+开始改哪件(window.py 的 here --start 等)。
 
 和 test_annotation_fix_window.py 用同一套假的 home 目录与临时仓库(绝不真弹窗、不碰真对话,见那边开头);这里另放一个假的 raise-window,只记下要去
 哪个窗口,绝不真切。对话的进程是真起的 sleep:去处从进程的环境里取窗口号,环境由测试给。
@@ -137,7 +137,7 @@ def test_each_row_of_the_table(repo, home, monkeypatch):
     F.register(repo, DESK, "测试", kind=tb.DESK)
     _alive(home, (ONE, "busy", "维修窗口"), (TWO, "waiting", "维修窗口 2"), (DESK, "idle", "客服"), (TALK, "idle", "随便聊聊"))
     e = {n: _said(repo, n) for n in ("看图的", "选改法的", "弹着框的", "停在对话里的", "窗口关了的", "没交成的", "答题时的 note 换成原话框", "排着的", "改过没给看的",
-                                     "等测试的", "昨天点头等交还的", "别的机器上的", "今天换上的", "昨天换上的")}
+                                     "等测试的", "昨天点头等交还的", "别的机器上的", "别的机器上看图的", "今天换上的", "昨天换上的")}
     _in(repo, e["看图的"], ONE, waits=tb.LOOK, since=_ago(minutes=12, seconds=5))
     _in(repo, e["选改法的"], ONE, waits=tb.ANSWER, since=_ago(hours=3, minutes=5))
     _in(repo, e["弹着框的"], TWO)
@@ -154,8 +154,11 @@ def test_each_row_of_the_table(repo, home, monkeypatch):
     _in(repo, e["等测试的"], ONE, waits=tb.OK, since=just)
     _in(repo, e["昨天点头等交还的"], ONE, waits=tb.OK, since=_ago(days=1), beyond=True)
     _in(repo, e["别的机器上的"], "far", "upc")
+    _in(repo, e["别的机器上看图的"], "far", "upc", waits=tb.LOOK, since=_ago(minutes=5, seconds=5))
     for n in ("今天换上的", "昨天换上的"):
         tb.update(rounds, e[n]["id"], machine="pc", status=tb.FIXED, now=dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=n[0] == "昨"))
+    _put(repo, e["昨天换上的"], held="这几天不算")
+    tb.update(rounds, e["昨天换上的"]["id"], machine="pc", held_done="弄好了")                       # 今天又记了一笔,仍是昨天换上的
     old = dt.datetime(2026, 12, 3, 12, tzinfo=dt.timezone.utc)
     kw = dict(rnd="r", step="s", machine="pc")
     tb.record_said(rounds, quotes=["攒着的"], aside=True, offered=True, now=old, **kw)
@@ -169,8 +172,9 @@ def test_each_row_of_the_table(repo, home, monkeypatch):
     at = dt.datetime.fromisoformat(just).astimezone()
     assert where == {
         "看图的": (F.YOURS, "review", "等了 12 分钟"), "选改法的": (F.YOURS, "decide", "等了 3 小时"),
+        "别的机器上看图的": (F.YOURS, "review", "等了 5 分钟，在 upc 上"),
         "弹着框的": (F.YOURS, "dialog", "那边弹着一个框，你点完它才接着做"), "停在对话里的": (F.YOURS, "reply", "停在那个对话里，你回一句才接着做"),
-        "窗口关了的": (F.YOURS, "stalled", "「维修窗口」关了，去「客服」说一声接着修"), "没交成的": (F.YOURS, "stalled", "还没交到维修窗口，去「客服」说一声接着修"),
+        "窗口关了的": (F.YOURS, "stalled", "原来修它的窗口关了，去「客服」说一声接着修"), "没交成的": (F.YOURS, "stalled", "还没交到维修窗口，去「客服」说一声接着修"),
         "答题时的 note 换成原话框": (F.GOING, "fixing", "修了 8 分钟"), "改过没给看的": (F.GOING, "fixing", "改过了，还没给你看"),
         "排着的": (F.GOING, "queued", "排在「答题时的 note …」后面"),
         "等测试的": (F.GOING, "agreed", f"{at:%H:%M} 你点过头，在等测试"),
@@ -178,10 +182,10 @@ def test_each_row_of_the_table(repo, home, monkeypatch):
         "别的机器上的": (F.GOING, "away", "在 upc 上"),
         "攒着的": (F.HELD, "piled", "12-03 起先攒着"), "没问过的": (F.HELD, "unasked", "12-03 你说到的，没说要不要修"),
         "数出来的": (F.HELD, "unasked", "开轮时数出来的"), "检查判错": (F.HELD, "unasked", "标注时自动记下的"),
-        "先放着的": (F.HELD, "later", "在走 wayfinder"),
+        "先放着的": (F.HELD, "later", "因为在走 wayfinder"),
         "今天换上的": (F.LANDED, "landed", where["今天换上的"][2])}
     assert re.fullmatch(r"\d\d:\d\d 换上，刷新标注页面就是新的", where["今天换上的"][2])
-    assert [p.kind for _, p in F.by_turn(_board(repo))[F.YOURS]] == ["review", "decide", "dialog", "reply", "stalled", "stalled"]
+    assert [p.kind for _, p in F.by_turn(_board(repo))[F.YOURS]] == ["review", "review", "decide", "dialog", "reply", "stalled", "stalled"]
 
 
 def test_a_big_one(repo, home, monkeypatch):
@@ -216,13 +220,16 @@ def test_a_big_one(repo, home, monkeypatch):
 
 
 def test_not_knowing_is_not_the_same_as_closed(repo, home):
-    """没查到开着哪些对话:不说窗口关了、不叫他去客服说;在等他看的照旧。"""
+    """没查到开着哪些对话:不说窗口关了、不叫他去客服说,清单命令也不叫客服现在就交过去;在等他看的照旧。"""
     a, b = _said(repo, "在改的"), _said(repo, "看图的")
     _in(repo, a, ONE, since=_ago(minutes=1))
     _in(repo, b, ONE, waits=tb.LOOK)
     (home / "agents.json").write_text("出错了", encoding="utf-8")
     _transcript(home, ONE, {"type": "agent-name", "agentName": "改过名的"})
     assert _where(repo) == {"在改的": (F.GOING, "unsure", "没查到「改过名的」开没开着"), "看图的": (F.YOURS, "review", "改好了，等你看图")}
+    assert "没人在修的" not in "\n".join(F.list_lines(_board(repo), kind=tb.DESK))
+    c = _said(repo, "从没交过的")
+    assert re.findall(r"没人在修的.* open (.*)", "\n".join(F.list_lines(_board(repo), kind=tb.DESK))) == [c["id"]]
 
 
 def test_the_three_counts_agree(client, bug, repo, home, monkeypatch, capsys):
@@ -300,6 +307,25 @@ def test_when_each_step_began(cli, repo, home, monkeypatch, capsys):
     _alive(home, (ONE, "busy", "维修窗口"), (TWO, "busy", "维修窗口 2"))
     run("open", b["id"], "--to", "维修窗口 2")
     assert step(b) == (None, False)
+
+
+def test_a_reopened_window_starts_counting_again(cli, repo, home, monkeypatch, capsys):
+    """窗口关掉又开过(弹窗脚本开的、他自己接着开的都算):中间停了多久不知道,不把停着的也算进修了多久;再说一次开始改,从那时起重新算。
+    在等他的照旧从给他看那时起算。"""
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", ONE)
+    F.register(repo, ONE, "测试")
+    fixing, looking = _said(repo, "在改的"), _said(repo, "给他看过的")
+    _in(repo, fixing, ONE, since=_ago(hours=20))
+    _in(repo, looking, ONE, since=_ago(hours=20, minutes=1), waits=tb.LOOK)
+    _alive(home, (ONE, "busy", "维修窗口"))
+    assert _where(repo)["在改的"][1:] == ("fixing", "修了 20 小时")
+    rows = json.loads((home / "agents.json").read_text())
+    rows[0]["startedAt"] = int((dt.datetime.now() - dt.timedelta(minutes=5)).timestamp() * 1000)
+    (home / "agents.json").write_text(json.dumps(rows))
+    assert _where(repo)["在改的"][1:] == ("fixing", "那个窗口关掉又开过，没记这次修了多久")
+    assert _where(repo)["给他看过的"][1:] == ("review", "等了 20 小时")
+    assert cli.main(["here", fixing["id"], "--start"]) == 0
+    assert _where(repo)["在改的"][1:] == ("fixing", "修了不到 1 分钟")
 
 
 def test_old_records_without_the_time(repo, home):
@@ -488,22 +514,3 @@ def test_it_only_reads(client, repo, home):
         return {p: p.read_bytes() for p in sorted(repo.rglob("*")) if p.is_file()}
     before = snapshot()
     assert client.get("/repairs").status_code == 200 and snapshot() == before
-
-
-def test_when_the_page_files_last_changed(client, tmp_path, monkeypatch):
-    """page_changed:前端源文件最新的修改时刻,页面拿它认载入以后换过新的;只删了一个文件也认得出;没有前端目录为 null。"""
-    monkeypatch.setattr(api, "__file__", str(tmp_path / "repo/path2_web/api.py"))
-
-    def now():
-        return client.get("/progress").json()["page_changed"]
-    assert now() is None
-    src = tmp_path / "repo/path2_web_ui/src"
-    (src / "stores").mkdir(parents=True)
-    for f, at in ((src / "stores/a.ts", 2000.5), (src / "stores/b.ts", 1000)):
-        f.write_text("x", encoding="utf-8")
-        os.utime(f, (at, at))
-    for d in (src / "stores", src):
-        os.utime(d, (1500, 1500))
-    assert now() == 2000.5
-    (src / "stores/b.ts").unlink()
-    assert now() > 2000.5

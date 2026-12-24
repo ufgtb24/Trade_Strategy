@@ -471,7 +471,7 @@ def _here(a, main: Path, rounds: Path, machine: str) -> int:
         L.own(rounds, [e for e in named if e not in big and e not in taken] + found, me, machine)
         if a.start:
             before = [e for e in b.hands(me) if F.being_fixed(e)]
-            _mark(rounds, [e["id"] for e in before if e["id"] not in a.id], since=None)
+            _mark(rounds, [e["id"] for e in before if e["id"] not in a.id or not b.began(e)], since=None)
             _mark(rounds, [e["id"] for e in named if e not in big and e not in taken])
     if big:
         print(f"拆成票在做的，不认领：{'；'.join(F.what(e) for e in big)}")

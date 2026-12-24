@@ -20,15 +20,18 @@ EVERY_DESKTOP = 0xFFFFFFFF                  # 窗口在每个工作区都显示�
 
 
 class _Message(ctypes.Structure):
+    """Xlib 的 XClientMessageEvent。"""
     _fields_ = [("type", ctypes.c_int), ("serial", ctypes.c_ulong), ("send_event", ctypes.c_int), ("display", ctypes.c_void_p),
                 ("window", ctypes.c_ulong), ("message_type", ctypes.c_ulong), ("format", ctypes.c_int), ("data", ctypes.c_long * 5)]
 
 
 class _Event(ctypes.Union):
+    """Xlib 的 XEvent:照它的大小垫满。"""
     _fields_ = [("message", _Message), ("pad", ctypes.c_long * 24)]
 
 
 def _load() -> ctypes.CDLL:
+    """libX11,用到的几个函数写好参数类型:不写的话 64 位的指针会被截掉一半。"""
     x = ctypes.CDLL("libX11.so.6")
     x.XOpenDisplay.restype, x.XOpenDisplay.argtypes = ctypes.c_void_p, [ctypes.c_char_p]
     x.XDefaultRootWindow.restype, x.XDefaultRootWindow.argtypes = ctypes.c_ulong, [ctypes.c_void_p]

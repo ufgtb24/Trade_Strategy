@@ -92,7 +92,7 @@ onBeforeUnmount(() => { for (const off of offs) off() })
   font-family: var(--mono); font-size: 12px; line-height: 16px; padding: 1px 7px; border: 1px solid var(--line-strong); border-radius: 3px;
   background: #fff; color: var(--ink); text-decoration: none; white-space: nowrap; cursor: pointer;
 }
-.needs { font-weight: 700; color: #fff; background: rgb(26, 128, 186); border-color: rgb(26, 128, 186); }
+.needs { font-weight: 700; color: #fff; background: var(--blue); border-color: var(--blue); }
 .needs:focus:not(:focus-visible) { outline: none; }
 .pop {
   position: absolute; top: calc(100% + 7px); z-index: 10000005; width: max-content; min-width: 480px; max-width: min(720px, calc(100vw - 20px));

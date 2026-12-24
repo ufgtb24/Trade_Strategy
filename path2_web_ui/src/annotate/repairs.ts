@@ -3,7 +3,7 @@
  * (components/RepairBoard.vue)和标注页头的 needs you N(components/RepairsNav.vue)读同一份,件数不会两样。归哪一组、写什么话由后端定,
  * 这里只有形状、页头用的词和几个小算法。
  */
-import { bi, type Bi } from '../i18n/tipText'
+import { bi, biJoin, type Bi } from '../i18n/tipText'
 
 /** 轮到谁动:yours 等他 / going 不用他管 / held 他说了才修 / landed 今天换上的 */
 export type RepairGroupKey = 'yours' | 'going' | 'held' | 'landed'
@@ -55,7 +55,7 @@ export const YOURS_WORD: Record<string, { word: string; tip: Bi }> = {
 }
 /** 还没更新的页面遇到新的状态:照后端的叫法写 */
 export const yoursWord = (r: RepairRow): { word: string; tip: Bi } =>
-  YOURS_WORD[r.kind] ?? { word: r.word, tip: bi(r.why, r.why) }
+  YOURS_WORD[r.kind] ?? { word: r.word, tip: bi('the board says what it is waiting for', '在等什么，看板上写着') }
 
 export const rowsOf = (groups: readonly RepairGroup[], key: RepairGroupKey): RepairRow[] =>
   groups.find(g => g.group === key)?.rows ?? []
@@ -72,5 +72,8 @@ export const canGo = (s: Seat): boolean => s.session !== null && (s.how === 'jum
 
 /** 点了去,后端说看板上已经没有哪一件在它那里(同时重取,单子随即换成新的) */
 export const MOVED_ON = bi('not switched: this one has just changed; the list below is up to date', '没切过去：这一件刚变了，下面已经是新的')
+/** 问后端没问成的缘由:它答了的照它说的写(后端的报错,只有一版),没应答的(why 为 null)写没应答 */
+export const whyFailed = (why: string | null): Bi =>
+  bi(why ?? 'the backend of the annotation tool did not answer', why ?? '标注工具的后端没应答')
 /** 点了去,没问成后端 */
-export const NOT_REACHED = bi('not switched: the backend of the annotation tool did not answer', '没切过去：标注工具的后端没应答')
+export const notReached = (why: string | null): Bi => biJoin([bi('not switched: ', '没切过去：'), whyFailed(why)])

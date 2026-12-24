@@ -122,11 +122,12 @@ describe('页头 · board 与 needs you', () => {
     expect(usePopoverStore().current).toBeNull()
   })
 
-  it('点了去、那件刚变了(404)或后端没应答:各写一句,并重取', async () => {
+  it('点了去、那件刚变了(404)、后端答了却没做成、没应答:各写一句,并重取', async () => {
     answer({ yours: [row('甲', seat('s-1')), row('乙', seat('s-2'))] })
     const w = await mounted(RepairsNav)
     await click(get(w, 'needs-you'))
     for (const [err, say] of [[new HttpError('x', 404), 'not switched: this one has just changed; the list below is up to date'],
+                              [new HttpError('x', 503, 'git 出错了'), 'not switched: git 出错了'],
                               [new Error('断了'), 'not switched: the backend of the annotation tool did not answer']] as const) {
       vi.mocked(api.postRepairJump).mockRejectedValueOnce(err)
       const before = vi.mocked(api.getRepairs).mock.calls.length
@@ -215,8 +216,13 @@ describe('维修看板', () => {
     await flushPromises()
     expect(get(w, 'board-failed').text()).toBe('读不到：标注工具的后端没应答，下面是上一次读到的')
     expect(has(w, 'board-landed')).toBe(true)
+    vi.mocked(api.getRepairs).mockRejectedValue(new HttpError('x', 503, 'git 出错了'))
+    window.dispatchEvent(new Event('focus'))
+    await flushPromises()
+    expect(get(w, 'board-failed').text()).toBe('读不到：git 出错了，下面是上一次读到的')
     w.unmount()
     setActivePinia(createPinia())
+    vi.mocked(api.getRepairs).mockRejectedValue(new Error('断了'))
     const w2 = await mounted(RepairBoard)
     expect(get(w2, 'board-failed').text()).toBe('读不到：标注工具的后端没应答')
     expect(has(w2, 'board-none')).toBe(false)

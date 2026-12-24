@@ -17,12 +17,23 @@ const BASE = (import.meta as any).env?.VITE_API_BASE ?? 'http://localhost:8000'
 
 /** GET 失败时抛的错误带上 HTTP 状态码(调用方据此区分「不存在」与其他失败)。 */
 export class HttpError extends Error {
-  constructor(message: string, readonly status: number) { super(message) }
+  /** detail 是后端说的缘由;它没写成一句话的为 null */
+  constructor(message: string, readonly status: number, readonly detail: string | null = null) { super(message) }
+}
+/** 没成的回应里后端说的那一句(FastAPI 的 detail);不是一句话的(如 422 的逐条错误)为 null */
+function detailOf(body: string): string | null {
+  try {
+    const { detail } = JSON.parse(body)
+    return typeof detail === 'string' && detail ? detail : null
+  } catch { return null }
 }
 
 async function getJson<T>(path: string): Promise<T> {
   const r = await fetch(`${BASE}${path}`)
-  if (!r.ok) throw new HttpError(`GET ${path} → ${r.status}: ${await r.text()}`, r.status)
+  if (!r.ok) {
+    const body = await r.text()
+    throw new HttpError(`GET ${path} → ${r.status}: ${body}`, r.status, detailOf(body))
+  }
   return r.json() as Promise<T>
 }
 
@@ -86,7 +97,7 @@ export async function postRepairJump(session: string): Promise<Seat> {
   const r = await fetch(`${BASE}/repairs/jump`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ session }),
   })
-  if (!r.ok) throw new HttpError(`POST /repairs/jump → ${r.status}`, r.status)
+  if (!r.ok) throw new HttpError(`POST /repairs/jump → ${r.status}`, r.status, detailOf(await r.text()))
   return (await r.json()).to
 }
 /** annotation-round 贴在页面上的说明(还贴着的;后端 path2_web/annotation/remarks.py,只读投影)。 */

@@ -9,7 +9,7 @@
   个数 + 1;一轮的数按开着的那一轮或最后一轮算;改了几处只在那一轮由交还记录走完时读(0 和没存分开),读不出带原因;记录
   不碰认 round 文件、开着的轮的读法(还没更新代码的那台机器也只按这几样认)。交还时存它见
   test_annotation_backlog.py。
-- GET /progress 只读投影每个 pattern 的步、第几轮与改了几处。
+- GET /progress 只读投影每个 pattern 的步、第几轮与改了几处,和前端源文件几时改过。
 - 开轮前问一次、答题完核一次:他因为工具毛病放下的事(path2_web/annotation/fix_window.py)。
 """
 from __future__ import annotations
@@ -516,7 +516,7 @@ def test_opening_does_not_ask_about_what_he_put_aside_himself(ask, rounds, repo)
     """他说了先放着的(写了缘由,如去走 wayfinder 了)开轮不问;他因此放下了事的才问,照实说工具这处先放着。"""
     e = _noted(rounds, "要先定方向的")
     tb.put_aside(rounds, e["id"], "在走 wayfinder")
-    assert "（先放着：在走 wayfinder）" in "\n".join(F.list_lines(F.look(rounds, lambda: repo, "pc", {}), kind=tb.MARKING))
+    assert "（先放着：因为在走 wayfinder）" in "\n".join(F.list_lines(F.look(rounds, lambda: repo, "pc", {}), kind=tb.MARKING))
     assert ask().startswith("记下：")
     tb.put(rounds, [e["id"]], held="CBUS 要拨到 01-31")
     S.clear_opened(rounds / P)
@@ -764,6 +764,29 @@ def test_progress_route_gives_round_numbers_and_changed(tmp_path, rounds):
     got = client.get("/progress").json()["patterns"][P]
     assert got["changed"] is None and got["problems"] == [p["zh"] for p in got["problems_bi"]]
     assert got["problems_bi"][0]["en"].startswith("the record 2026-12-14-1.changed.yaml cannot be read")
+
+
+def test_when_the_page_files_last_changed(rounds, tmp_path, monkeypatch):
+    """page_changed:前端源文件最新的修改时刻,页面拿它认载入以后换过新的;只删了一个文件也认得出;没有前端目录为 null。"""
+    import path2_web.api as api
+    from path2_web.app import create_app
+    cfg = {**data_cfg(tmp_path), "annotation_dir": str(rounds.parent / "annotations"), "machine": "pc", "rounds_dir": str(rounds)}
+    client = TestClient(create_app(config_override=cfg, outputs_root=str(tmp_path / "outputs")))
+    monkeypatch.setattr(api, "__file__", str(tmp_path / "repo/path2_web/api.py"))
+
+    def now():
+        return client.get("/progress").json()["page_changed"]
+    assert now() is None
+    src = tmp_path / "repo/path2_web_ui/src"
+    (src / "stores").mkdir(parents=True)
+    for f, at in ((src / "stores/a.ts", 2000.5), (src / "stores/b.ts", 1000)):
+        f.write_text("x", encoding="utf-8")
+        os.utime(f, (at, at))
+    for d in (src / "stores", src):
+        os.utime(d, (1500, 1500))
+    assert now() == 2000.5
+    (src / "stores/b.ts").unlink()
+    assert now() > 2000.5
 
 
 # ───────────────────────── 给他的消息开头怎么写 ─────────────────────────

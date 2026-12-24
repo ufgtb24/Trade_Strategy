@@ -6,11 +6,10 @@
 窗口。先倒数 5 秒。跳用的就是产品里的那段(path2_web/annotation/fix_jump.py 的 _window_of、_raise);成没成另外问一遍窗口管理器,不听它自己说。
 结果打印出来,也写进同目录的 real-jump.json。
 
---pop-with 是换一条命令来弹(在不显示的屏幕上预先核这个脚本用),--out 是结果写到哪。
+main 的 pop_with 是换一条命令来弹(在不显示的屏幕上预先核这个脚本用),out 是结果写到哪,wait 是倒数几秒。
 """
 from __future__ import annotations
 
-import argparse
 import ctypes
 import json
 import os
@@ -82,15 +81,10 @@ def until(true, seconds: float = 3.0) -> bool:
     return bool(true())
 
 
-def main() -> int:
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--pop-with", help="弹窗用的命令,脚本的路径接在末尾;缺省同维修窗口")
-    ap.add_argument("--out", default=str(Path(__file__).with_name("real-jump.json")))
-    ap.add_argument("--wait", type=int, default=5, help="倒数几秒")
-    a = ap.parse_args()
+def main(pop_with: str = "", out: Path = Path(__file__).with_name("real-jump.json"), wait: int = 5) -> int:
     os.environ.pop(L.BIN_ENV, None)                       # 这里就是要真的
     s = Screen()
-    for n in range(a.wait, 0, -1):
+    for n in range(wait, 0, -1):
         print(f"\r{n} 秒后开始，约 15 秒，这期间别碰键盘鼠标 ", end="", flush=True)
         time.sleep(1)
     print()
@@ -100,7 +94,7 @@ def main() -> int:
         note, script = Path(tmp) / "pid", Path(tmp) / "script.sh"
         script.write_text(f'echo $$ > {shlex.quote(str(note))}\necho "试跳用的窗口，几秒后自己关掉"\nexec sleep 120\n', encoding="utf-8")
         try:
-            subprocess.run([*shlex.split(a.pop_with), str(script)] if a.pop_with else L._command(REPO, str(script)), capture_output=True, timeout=10)
+            subprocess.run([*shlex.split(pop_with), str(script)] if pop_with else L._command(REPO, str(script)), capture_output=True, timeout=10)
             if not until(lambda: note.exists() and note.read_text().strip(), 10):
                 print("试跳用的窗口没弹出来")
                 return 1
@@ -144,7 +138,7 @@ def main() -> int:
                 os.kill(pid, signal.SIGTERM)
     for name, r in results.items():
         print(f"{name}：{'跳过去了' if r['ok'] else r.get('why') or '没跳过去'}{f'（{r['ms']} 毫秒）' if 'ms' in r else ''}")
-    Path(a.out).write_text(json.dumps(results, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    out.write_text(json.dumps(results, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     return 0 if results and all(r["ok"] for r in results.values()) else 1
 
 

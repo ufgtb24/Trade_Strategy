@@ -9,6 +9,7 @@
                 隔行灰条上的名字底深一档,用同一文件的 CHIP_BG_ON_STRIPE(在灰条上和在白底上一样看得出)
    --hover-bg   清单行悬停的底:比 --chip-bg 深一档,行里名字的浅灰底照样看得出
    --name-max   页头上 pattern 名的最长宽度(pattern 下拉按钮、通知区 other 小块),超出截成省略号
+   --blue       要他动手的(维修看板「等你」那组、页头 needs you)的底色:中蓝,上面的字用白
    --edge-bg    左右栏栏边开着时的底(一大条浅灰面,不是名字的底,比 --chip-bg 浅一档,见 ColumnEdge.vue) */
 :root {
   --mono: ui-monospace, "JetBrains Mono", "DejaVu Sans Mono", Consolas, monospace;
@@ -21,6 +22,7 @@
   --bar-bg: #fafafa;
   --chip-bg: #e4e4e7;
   --hover-bg: #d1d5db;
+  --blue: rgb(26, 128, 186);
   --edge-bg: #f4f4f5;
   --name-max: 140px;
 }

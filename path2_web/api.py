@@ -159,7 +159,7 @@ def _repairs(cfg: dict) -> annotation_fix_window.Board:
     try:
         return annotation_fix_window.look(rounds_dir(cfg), _main_checkout, machine_name(cfg), annotation_fix_window.agents())
     except (annotation_tool_bugs.NotInRepo, RuntimeError, ValueError, OSError, subprocess.SubprocessError) as e:
-        raise HTTPException(503, f"读不出标注工具的毛病: {e}") from None
+        raise HTTPException(503, str(e)) from None
 
 
 def _validate_scan_name(name: str) -> None:

@@ -1404,7 +1404,7 @@ def test_board_sorts_the_list_by_commits_and_by_window(repo, home, monkeypatch):
     text = "\n".join(F.list_lines(b, kind=tb.OTHER))
     assert text.startswith("没修的 7 条\n")
     for row in ("没归过（没人在修：还没交到维修窗口，去「客服」说一声接着修）", "在做（在修或排队，在「维修窗口」：那个窗口在忙，没记是哪件在修）",
-                "等他看（看改好的图，在「维修窗口」：改好了，等你看图）", "关了（没人在修：「维修窗口」关了，去「客服」说一声接着修）",
+                "等他看（看改好的图，在「维修窗口」：改好了，等你看图）", "关了（没人在修：原来修它的窗口关了，去「客服」说一声接着修）",
                 "别处（另一台在修：在 upc 上）", "不急的（攒着："):
         assert f"| {row}" in text, row
     assert "告诉他这件早记着、现在到哪了" in text and "刷新了还是旧的，多半是这台没更新代码" in text and "存好" not in text

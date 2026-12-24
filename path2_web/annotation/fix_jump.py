@@ -45,7 +45,7 @@ def seat_of(b: F.Board, e: dict, p: F.Place) -> Optional[Seat]:
     at = e.get("window", {}).get("machine")
     if p.to == F.owner(e) and at != b.machine:
         return Seat(None, name, ELSEWHERE, bi(f"it is on the other machine, {at}: go to 「{name}」 there", f"在另一台机器 {at} 上，到那边的「{name}」去"))
-    session = {tb.DESK: b.desk, F.BIG: b.dispatcher}.get(p.to, p.to)
+    session = b.session_of(p.to)
     if b.running is None or p.to == F.BIG and not session:
         return Seat(session, name, UNKNOWN, _lost(name))
     if session not in running:
@@ -83,6 +83,7 @@ def jump(b: F.Board, session: str) -> Optional[Seat]:
 
 
 def _lost(name: str) -> dict:
+    """查不到窗口、没切成的那一句。"""
     return bi(f"cannot find which window 「{name}」 is in; switch to it yourself", f"查不到「{name}」在哪个窗口，请自己切过去")
 
 
