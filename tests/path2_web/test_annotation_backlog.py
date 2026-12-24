@@ -169,7 +169,7 @@ def test_a_rewritten_question_replaces_the_old_one_when_it_quotes_the_same_words
     def swap(old, by):
         return B.replace(_rounds(env), P, old["id"], by["id"], machine="pc")
     old = put(0, said, topic="你标的「先涨后跌」改过 app 还在买")
-    two = put(1, said, {"ref": "f-pc-2"}, topic="两处放在一起")
+    two = put(1, said, {"ref": "f-pc-2"}, topic="你标的「先涨后跌」和另一处")
     for by in (put(2, {"ref": "f-pc-2"}), put(3, {"ref": "f-pc-1", "quote": "才经历大阴线"})):
         with pytest.raises(Q.Refused, match="问的要是同一件事"):
             swap(old, by)
@@ -178,6 +178,15 @@ def test_a_rewritten_question_replaces_the_old_one_when_it_quotes_the_same_words
         swap(two, new)
     assert swap(old, new)["by"] == new["id"]
     assert old["id"] not in [q["id"] for q in Q.read(_rounds(env), P).questions]
+    # 引的是整条(没写 quote):一条里写着两个毛病,靠「关于哪件事」里引的字认;没引字的认不出,接替不上
+    first = put(5, {"ref": "f-pc-1"}, topic="你标的「先涨后跌」改过 app 还在买")
+    vague = put(6, {"ref": "f-pc-1"}, topic="这一处改过 app 还在买")
+    second = put(7, {"ref": "f-pc-1"}, topic="你标的「才经历大阴线」")
+    same = put(8, {"ref": "f-pc-1"}, topic="你标的「先涨后跌」")
+    for q, by in ((first, second), (vague, same)):
+        with pytest.raises(Q.Refused, match="问的要是同一件事"):
+            swap(q, by)
+    assert swap(first, same)["by"] == same["id"]
 
 
 def test_replacing_an_unanswered_question_does_not_let_the_change_through(env, monkeypatch):
@@ -398,7 +407,8 @@ def test_a_question_still_saying_it_buys_is_named_when_the_next_round_opens(env,
     _setup(env)
     _save(env, _fb("f-pc-1", "AAA", DAY), _fb("f-pc-2", "AAA", D[21]))
     q = _place(env, **{**_items_q(env, {"ref": "f-pc-1"}), "app": "没有哪条看这个", **says})
-    _place(env, **{**_items_q(env, {"ref": "f-pc-1"}), "topic": "你标的「放量」", "app": "{asked} 不买，别的都买"})
+    for app in ("{asked} 不买，别的都买", "{asked} 上一版还在买，这一版已经不买了"):
+        _place(env, **{**_items_q(env, {"ref": "f-pc-1"}), "topic": "你标的「放量」", "app": app})
     _place(env, **{**_items_q(env, {"ref": "f-pc-2"}), "app": "没有哪条看这个", **says})
     env.app.buys["AAA"] = _buys({D[18]: [D[21]]})
     R, msg = _freeze(env, "2026-12-14-1")

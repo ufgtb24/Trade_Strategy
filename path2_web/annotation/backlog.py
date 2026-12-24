@@ -978,7 +978,8 @@ def _days_in(fb: Mapping, buys: Optional[Mapping]) -> Optional[tuple]:
 
 
 REWRITE = "。新题照样引他那几句原话,题面里写着旧版买不买的(关于哪件事、app 现状、选项)照这一版改写"
-_SAYS_BUYS = {"topic": re.compile(r"还在买"), "app": re.compile(r"\{asked\}[^。；，：,;:]*?(还在|都|又)买")}
+_NOW = r"(?:(?!上一版|改之前)[^。；，：,;:])*?"           # 同一句里没说是以前的事
+_SAYS_BUYS = {"topic": re.compile(r"^(?!.*(?:上一版|改之前)).*还在买"), "app": re.compile(rf"\{{asked\}}{_NOW}(?:还在|都|又)买")}
 
 
 def _chart_changes(f: Facts, live: Sequence[Mapping], touches: Mapping) -> list[str]:
