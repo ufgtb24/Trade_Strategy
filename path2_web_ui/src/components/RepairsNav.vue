@@ -13,7 +13,7 @@
             <span class="text"><span class="chip">{{ r.text }}</span></span>
             <span v-if="r.to" class="to">go to <span class="chip">{{ r.to.name }}</span> ↗</span>
           </button>
-          <SeatNote v-if="told && told.key === keyOf(r)" class="note" :seat="told.seat" />
+          <SeatNote v-if="told && told.key === keyOf(r)" class="note" :say="tipText(told.seat.say)" :paste="told.seat.paste" />
         </template>
       </div>
     </div>

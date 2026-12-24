@@ -1,7 +1,7 @@
 import { test, expect, type Page, type TestInfo } from '@playwright/test'
 import { copyFileSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { REPO, drag, routeTo, startBackend, stopBackend, type Backend } from './annotateHelpers'
+import { REPO, drag, routeTo, startBackend, stopBackend, waitingFor, type Backend } from './annotateHelpers'
 import { apiBase } from './ports'
 import { NEW_STEP_SEED, openSeedChart, smallScanName, useSeedScan } from './smallScan'
 import { CHART_ONE_ROW_MIN, PAGE_ONE_ROW_MIN, chartHeaderFit, type ChartFold } from '../src/components/headerFit'
@@ -18,14 +18,14 @@ import { CHART_ONE_ROW_MIN, PAGE_ONE_ROW_MIN, chartHeaderFit, type ChartFold } f
  * 3. 收窄:页头到 PAGE_ONE_ROW_MIN 以下整条两行、第二行是通知区和 tip;图那一列(左右栏收起,宽度就是图头的宽度)跨过
  *    各条界线时依次收起 app 名、mode / tool 键名、改两行;同一宽度下三种看法收起的一样多、图头一样高;两条头一起按宽度
  *    变,K 线那一块的上沿随之移动;
- * 4. 最长的内容(很长的 pattern 名、round 两位数、questions 三位数、tool_noted、tool_needs_you 两位数、四种通知;最宽的五个字母的
+ * 4. 最长的内容(很长的 pattern 名、round 两位数、questions 三位数、needs you 两位数、四种通知;最宽的五个字母的
  *    股票代码、12 个字符的 app 名、运行状态和 peaks 都是 load_failed)在界线上刚好排成一行,不叠、不出界,undo、ok 露着;
  * 5. 三种看法的图那一列不一样宽(标注侧栏开着、诊断侧栏收着):compare 那一列跨过界线时 app 那一列还宽,三种看法仍收起
  *    一样多、一样高,都按最窄的 compare 那一列算;
  * 6. 诊断侧栏开着且比标注侧栏宽:app 那一列最窄,三种看法都按它收起(只按 compare 那一列算会把 app 判成一行全露、
  *    放不下),app 下图头各组不叠、不出界;换到没有 app 的 pattern(compare、app 都点不了),诊断侧栏不算,annotate
  *    按标注侧栏那一列收起,换回有 app 的又按最窄的那一列。
- * 通知用 __e2e.ann() 直接放进标注 store,长内容用接口转发改写 /progress、/questions、/mappings,让 /preview、/peaks 失败。
+ * 通知用 __e2e.ann() 直接放进标注 store,长内容用接口转发改写 /progress、/repairs、/questions、/mappings,让 /preview、/peaks 失败。
  * 截图挂在测试结果里(heights-*.png);PATH2_E2E_SHOTS 给了目录时另复制一份。
  *
  * 后端是 e2e/annotationBackend.py 起的测试后端(标注在临时目录,用 tests/path2_web/fixtures/annotation_grouping_v1
@@ -413,7 +413,8 @@ test.describe('两条头的高度只看宽度(标注块)', () => {
     const row = (no: number) => ({ step: no, round: no > 1 ? '2026-12-14-1' : null, last: no > 1 ? 'asked' : null, ordinal: 12,
       numbers_round: '2026-12-14-1', numbers_ordinal: 12, changed: null, problems: [], problems_bi: [] })
     await page.route(u => u.href === `${apiBase}/progress`,
-                     r => r.fulfill({ json: { patterns: { [LONG]: row(1), 'W底': row(3) }, fixes: { fixing: 12, waiting: 12 } } }))
+                     r => r.fulfill({ json: { patterns: { [LONG]: row(1), 'W底': row(3) } } }))
+    await page.route(u => u.href === `${apiBase}/repairs`, r => r.fulfill({ json: waitingFor(12) }))
     const questions = Array.from({ length: 120 }, (_, i) => ({
       schema: 1, id: `q-e2e-${i}`, pattern: LONG, created: '20261214T010203.000Z', machine: 'pc', rank: 1,
       round: '2026-12-14-1', type: 'cap', topic: `第 ${i} 题`, text: '算不算？', options: ['算', '不算'], recommendation: 'a' }))
@@ -424,7 +425,7 @@ test.describe('两条头的高度只看宽度(标注块)', () => {
     await page.route(u => u.href.startsWith(`${apiBase}/preview?`), r => r.fulfill({ status: 500, body: 'e2e' }))
     await page.route(u => u.href.startsWith(`${apiBase}/peaks?`), r => r.fulfill({ status: 500, body: 'e2e' }))
 
-    // 页头:很长的 pattern 名、next round 12、questions 120、tool_noted 12、tool_needs_you 12、四种通知,宽度正好是界线
+    // 页头:很长的 pattern 名、next round 12、questions 120、needs you 12、四种通知,宽度正好是界线
     await page.setViewportSize({ width: PAGE_ONE_ROW_MIN, height: 850 })
     await page.goto('/')
     await page.waitForFunction(() => !!(window as any).__e2e)
@@ -432,8 +433,7 @@ test.describe('两条头的高度只看宽度(标注块)', () => {
     await waitChart(page, WIDE)
     await page.evaluate(n => (window as any).__e2e.ann().setCurrentPattern(n), LONG)
     await expect(page.getByTestId('next-open')).toHaveText('questions 120')
-    await expect(page.getByTestId('flow-noted')).toBeVisible()
-    await expect(page.getByTestId('flow-waiting')).toBeVisible()
+    await expect(page.getByTestId('needs-you')).toHaveText('needs you 12')
     await putNotices(page)
     await page.keyboard.press('Escape')
     await expect(page.getByTestId('notice-merged-chip')).toBeVisible()

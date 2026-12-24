@@ -20,7 +20,7 @@
                           @click="repairs.go(keyOf(g, r), r.to)">去「{{ r.to.name }}」 ↗</button></span>
             <span class="why">{{ r.why }}</span>
           </div>
-          <SeatNote v-if="told && told.key === keyOf(g, r)" class="note" :seat="told.seat" />
+          <SeatNote v-if="told && told.key === keyOf(g, r)" class="note" :say="told.seat.say?.zh ?? ''" :paste="told.seat.paste" />
         </div>
       </template>
     </section>

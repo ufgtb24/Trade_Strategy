@@ -1,7 +1,7 @@
 import { test, expect, type Page, type TestInfo } from '@playwright/test'
 import { copyFileSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { REPO, routeTo, startBackend, stopBackend, type Backend } from './annotateHelpers'
+import { REPO, routeTo, startBackend, stopBackend, waitingFor, type Backend } from './annotateHelpers'
 import { openDisplay } from './displayPopover'
 import { openNotice } from './noticeArea'
 import { apiBase } from './ports'
@@ -9,8 +9,8 @@ import { PAGE_ONE_ROW_MIN } from '../src/components/headerFit'
 
 /**
  * 页头的通知区:
- * 1. 来了 same_name、conflict、save rejected、撤销那一行,K 线区上沿与高度、页头高度都不变(量 DOM;1920、用户的 1640、
- *    页头还排得成一行的最窄宽度(headerFit.ts 的 PAGE_ONE_ROW_MIN)三种宽度下各比一次);页头够宽(1920)时各自一块,
+ * 1. 来了 same_name、conflict、save rejected、撤销那一行,K 线区上沿与高度、页头高度都不变(量 DOM;2000、用户的 1640、
+ *    页头还排得成一行的最窄宽度(headerFit.ts 的 PAGE_ONE_ROW_MIN)三种宽度下各比一次);页头够宽(2000)时各自一块,
  *    撤销那一行在通知区最右、tip 左边;页头窄了(一行的最窄宽度):小块合成 notices N,撤销那一行截短,undo、ok 还在,
  *    页头高度仍不随通知变;
  * 2. save rejected 自己展开、不抢焦点:作答面板的 note 里打字不断;点外面收回成小块,这一下照常落到下面(点到 tip zh);
@@ -154,10 +154,10 @@ test.describe('页头的通知区', () => {
 
   test('来了 same_name、conflict、save rejected、撤销那一行:K 线区上沿与高度、页头高度不变;窄了先合小块、再截撤销那一行', async ({ page }, testInfo) => {
     await openAnnotate(page, backend!)
-    // 导航带上 tool_needs_you:一行的最窄宽度是按导航最长时定的,导航短了通知区放得下、不截
-    await page.route(u => u.href === `${apiBase}/progress`, r => r.fulfill({ json: { patterns: {}, fixes: { fixing: 0, waiting: 12 } } }))
+    // 导航带上 needs you:一行的最窄宽度是按导航最长时定的,导航短了通知区放得下、不截
+    await page.route(u => u.href === `${apiBase}/repairs`, r => r.fulfill({ json: waitingFor(12) }))
     await page.evaluate(() => window.dispatchEvent(new Event('focus')))
-    await expect(page.getByTestId('flow-waiting')).toBeVisible()
+    await expect(page.getByTestId('needs-you')).toBeVisible()
     const before = await layout(page)
     await page.setViewportSize({ width: PAGE_ONE_ROW_MIN, height: 850 })
     await page.waitForTimeout(300)
@@ -166,7 +166,7 @@ test.describe('页头的通知区', () => {
     await page.waitForTimeout(300)
     expect(await layout(page)).toEqual(before)
     // 页头够宽时四种通知各自一块(1640 下页头左边有流程导航,四种一起来时已先合小块)
-    await page.setViewportSize({ width: 1920, height: 850 })
+    await page.setViewportSize({ width: 2000, height: 850 })
     await page.waitForTimeout(300)
     const wideBefore = await layout(page)
 
@@ -188,7 +188,7 @@ test.describe('页头的通知区', () => {
     for (const id of ['notice-save-chip', 'notice-conflict-chip', 'notice-same-name-chip']) {
       expect((await page.getByTestId(id).boundingBox())!.x).toBeLessThan(undo.x)
     }
-    await shot(page, testInfo, 'notices-header-1920.png')
+    await shot(page, testInfo, 'notices-header-2000.png')
 
     // 用户的宽度:页头高度、K 线区上沿与高度和没有通知时一样
     await page.keyboard.press('Escape')                                       // 收起被拒的下拉

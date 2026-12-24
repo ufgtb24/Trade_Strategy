@@ -1,26 +1,25 @@
 <template>
   <div class="seat-note" data-testid="seat-note">
-    <span v-if="seat.say" class="say">{{ tipText(seat.say) }}</span>
-    <span v-if="seat.paste" class="line">
-      <code data-testid="seat-paste">{{ seat.paste }}</code>
+    <span>{{ say }}</span>
+    <span v-if="paste" class="line">
+      <code data-testid="seat-paste">{{ paste }}</code>
       <button type="button" class="copy" data-testid="seat-copy" @click="copy">{{ state }}</button>
     </span>
   </div>
 </template>
 
 <script setup lang="ts">
-/** 去不成那个窗口时要他做的一句,和给他粘贴的一行(维修看板、页头单子共用;形状见 annotate/repairs.ts 的 Seat)。 */
+/** 去不成那个窗口时要他做的一句,和给他粘贴的一行(annotate/repairs.ts 的 Seat;维修看板、页头单子共用)。用哪种语言由用它的一处定:
+ *  页头随 tip 切换,看板通篇中文。 */
 import { ref, watch } from 'vue'
-import type { Seat } from '../annotate/repairs'
-import { tipText } from '../i18n/tipText'
 
-const props = defineProps<{ seat: Seat }>()
+const props = defineProps<{ say: string; paste: string | null }>()
 
 const state = ref('copy')
-watch(() => props.seat.paste, () => { state.value = 'copy' })
+watch(() => props.paste, () => { state.value = 'copy' })
 async function copy() {
   try {
-    await navigator.clipboard.writeText(props.seat.paste ?? '')
+    await navigator.clipboard.writeText(props.paste ?? '')
     state.value = 'copied'
   } catch {
     state.value = 'copy failed'
