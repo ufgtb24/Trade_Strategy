@@ -313,7 +313,7 @@ def test_held_is_closed_with_what_he_wanted_kept(tmp_path):
 
 
 @pytest.mark.parametrize("field, value", [("session", ""), ("held", 3), ("aside", True), ("window", {"session": "s"}), (
-    "window", {"session": "s", "machine": "pc", "at": "x", "waits": "别的"}), ("tickets", ".scratch/x-implementation")])
+    "window", {"session": "s", "machine": "pc", "at": "x", "waits": "别的"}), ("tickets", ".scratch/x-implementation"), ("to_desk", {"at": "x"})])
 def test_malformed_window_fields_are_unreadable(tmp_path, field, value):
     e = _said(tmp_path)
     tb.put(tmp_path, [e["id"]], **{field: value})
@@ -366,6 +366,7 @@ def test_cli_said_hands_it_over_and_prints_the_line_for_him(tmp_path, repo, caps
         handed.append([(tb.get(rounds, i)["summary"], main) for i in ids])
         return sent
     monkeypatch.setattr(fix_launch, "deliver", deliver)
+    monkeypatch.setattr(fix_launch.F, "agents", dict)                              # 客服没开着
     assert cli.main(["said", *base, "--round", "r", "--step", "s", "--quote", "为题号增加点击复制", "--summary",
                      "题号想点一下就复制。", "--context", "他在看 questions 页；题号旁没写能点", "--held", "CBUS 拨到 01-31", "--fix"]) == 0
     out = capsys.readouterr().out

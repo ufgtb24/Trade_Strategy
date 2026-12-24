@@ -12,7 +12,7 @@
     uv run python $P merge <分支>                 # land 测过了、他后来才点头的:核过就合进来,把合进来的几条标成修好
     uv run python $P dispatch <编号>… [<实施目录>]  # 拆成票的大件:弹一个调度窗口去做;停着的接着做也是它(哪个对话都能跑)
 
-open:--to 归哪个开着的维修窗口(它现在的名字,或对话编号的开头),--new 另开一个(已经开着两个、「做大件」窗口开着时拒绝);都不写的归先开的,一个
+open:标注对话里点名几条、客服开着的,先转给客服安排,由它分好再交(fix_launch.ask_desk),写明了归谁的除外。--to 归哪个开着的维修窗口(它现在的名字,或对话编号的开头),--new 另开一个(已经开着两个、「做大件」窗口开着时拒绝);都不写的归先开的,一个
 都没开就弹一个。写明了归谁的,在维修窗口手上正在改的也转得走;维修窗口转走自己的,分支上那件的提交要先退掉,不然两份副本里各有一半。断了的不管写没写
 都各回原来的窗口(fix_launch.py)。拆成票的大件不在这里交,停着的用 dispatch 接着做。--dry-run 给改这几份代码的人在真弹窗之前核对,只打印会怎么开。
 here:登记过的维修窗口,顺手认下他说了修、又从没归过谁的;没问过他的、别的窗口关掉后留下的不认(后一种由 open 交回原来的对话)。没登记的对话只认带的编号。
@@ -425,11 +425,23 @@ def _open(a, main: Path, rounds: Path, machine: str) -> int:
     small = [i for i in small if i not in held]
     if held and not small:
         return 0
+    kind = F.kind_of(me, main)
+    if small and not (a.to or a.new) and kind == tb.MARKING and (
+            went := L.ask_desk(rounds, main, machine, small, dry_run=a.dry_run)):
+        many = f"{len(went.es)} 件一起，" if len(went.es) > 1 else ""
+        print(f"跟他说一句：{many}转给「{went.to}」了，{F.routed_words(went.to, went.boxed)}。你接着标" if not a.dry_run else
+              f"「{went.to}」开着：转给它安排 {len(went.es)} 件")
+        if len(went.es) < len(small):
+            print("其余的不用交：已经修好，或者已经在改了")
+        if not a.dry_run:
+            print("\n".join(went.lines))
+        return 0
     sent = L.deliver(rounds, main, machine, small, to=a.to, new=a.new, read_through=not a.id, dry_run=a.dry_run)
     if sent.lines or small and not sent.manual:
         print("\n".join(sent.lines or ["不用交：这几条已经修好，或者已经在改了"]))
     if sent.given:
-        print(f"是他刚应了的，跟他说一句：{_given_words(sent.given, bool(a.id))}")
+        print(f"是他刚应了的，跟他说一句：{_given_words(sent.given, bool(a.id))}"
+              + (f"。{F.lands_words(b, [e for g in sent.given for e in g.es])}" if kind == tb.DESK and a.id else ""))
     if sent.manual:
         print(f"没交过去。把这句告诉他：{sent.manual}")
         return 1
@@ -479,7 +491,7 @@ def _here(a, main: Path, rounds: Path, machine: str) -> int:
         print(f"在别的对话手上，没认到，不要改：{'；'.join(f'{F.what(e)}（「{b.where(e)}」）' for e in taken)}。请他去那边说；他要拿到这里来做，"
               f"先跑 {F.BUG} update <编号> --aside --note \"单独谈\"，照它打印的叫那边停手，再带编号跑这条")
     b = F.look(rounds, lambda: main, machine, running)
-    mine = [e for e in b.left if F.owner(e) == me and "aside" not in e]
+    mine = b.hands(me)
     if not window and mine:
         print("这个对话没登记成维修窗口，只做他在这里点名的，别的不收。" + (
             "告诉他：「这件在这里改；你标注时说的别的毛病不会转到这里」" if {e["id"] for e in mine} & {e["id"] for e in named} else ""))
@@ -550,7 +562,7 @@ def _mark(rounds: Path, ids, **new) -> None:
         if w := tb.get(rounds, i).get("window"):
             since = w.get("since") if w.get("waits") == new.get("waits") else None
             step = {k: v for k, v in {"since": since or now, **new}.items() if v is not None}
-            tb.put(rounds, [i], window={**{k: w[k] for k in ("session", "machine", "at")}, **step})
+            tb.put(rounds, [i], window={**{k: w[k] for k in ("session", "machine", "at")}, **step}, to_desk=None)
 
 
 def _dropped(entries: list[dict]) -> list[str]:

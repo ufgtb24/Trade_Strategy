@@ -13,8 +13,8 @@
 
 - said:记他说的,照字面、不核原话。存成什么、打印什么,看在哪种对话里跑(fix_window.py 的 kind_of),记进 by。修不修由他定(2026-12-23 他定的),
   没说的先存成攒着的。标注对话:打印给他看的一行 📝(客服会去查原因、问他修不修),客服开着的,连同发给它的那句。客服:打印 📝 开头的三选一
-  (现在修、先攒着、撤销),原样贴进给他的回话,他不回就是攒着。「现在修」那一项写着改好了能不能马上换上,照 --context 里写的
-  要动哪些文件估。--fix:他已经说了要修——存好就自己交给维修窗口
+  (现在修、先攒着、撤销),原样贴进给他的回话,他不回就是攒着。「现在修」那一项(带 --fix 的在 📝 那行)写着改好了能不能马上换上,照 --context 里写的
+  要动哪些文件估。--fix:他已经说了要修——在标注对话里、客服开着的,转给客服安排(fix_launch.ask_desk),打印一行 📝 和发给它的那句;别的存好就自己交给维修窗口
   (path2_web/annotation/fix_launch.py:弹一个、重开、或转给开着的那个,最多花 30 秒),打印一行 📝;窗口没弹成的,那行照实写,带一条
   他能粘贴的命令。看见 📝,就是真的存进去了。没带 --summary 的,📝 那行写他的原话。--context 写他当时在看什么,给修的人当线索,不打印给他。--held 写他因为这处毛病放下、要回来做
   的事,写明他要的是什么、现在存的是什么:记答题完时、开轮前会先提这件;--session 缺省是跑命令的这段对话,补记别的对话里的事时另给。在维修窗口、普通对话里记的直接归
@@ -104,19 +104,20 @@ def run(a, tb, rounds: Path, repo, machine: str) -> int:
     if a.cmd == "said":
         return _said(a, tb, rounds, repo, machine)
     if a.cmd == "update":
+        was = tb.get(rounds, a.id)
         if a.aside:
             if a.status or a.held_done or a.summary or a.category or a.context:          # 同一条命令里给的别的也存
                 tb.update(rounds, a.id, machine=machine, status=a.status, note=a.note if a.status else None, summary=a.summary,
                           category=a.category, held_done="弄好了" if a.held_done else None, context=a.context)
-            e = tb.put_aside(rounds, a.id, a.note)
-            print(f"先不修了：{e['id']}。他应了再交：{_open_cmd()} {e['id']}")
-            return _stop(e, "他说先不修", tb, rounds, repo, machine)
+            tb.put_aside(rounds, a.id, a.note)
+            print(f"先不修了：{a.id}。他应了再交：{_open_cmd()} {a.id}")
+            return _stop(was, "他说先不修", tb, rounds, repo, machine)
         e = tb.update(rounds, a.id, machine=machine, status=a.status, note=a.note, summary=a.summary,
                       category=a.category, held_done="弄好了" if a.held_done else None, context=a.context)
         print(f"改好：{e['id']} 状态 {e['status']}")
         if a.held_done:
             print(f"{e['history'][-1]['note']}。读那一处时照这句:用绕法存下的,记录本身看不出他的本意")
-        return _stop(e, a.note or "他不要了", tb, rounds, repo, machine) if a.status in (tb.UNFOUNDED, tb.DECLINED) else 0
+        return _stop(was, a.note or "他不要了", tb, rounds, repo, machine) if a.status in (tb.UNFOUNDED, tb.DECLINED) else 0
     if a.cmd == "list":
         return _list(a, tb, rounds, repo, machine)
     if a.cmd == "desk":
@@ -155,12 +156,14 @@ def _said(a, tb, rounds: Path, repo, machine: str) -> int:
         if ask or (a.fix and not mine):
             b = F.look(rounds, repo, machine)
             pile = [x for x in F.piled(b) if x["id"] != e["id"] and "offered" in x]
-            swap = F.swap_words(b, [e], pile) if ask else ""
+            swap = F.swap_words(b, [e], pile) if ask else F.lands_words(b, [e]) if kind == tb.DESK else ""
     except (OSError, RuntimeError, ValueError, subprocess.SubprocessError):                  # 已经存下了,别报成没记
         pass
     if mine:
         L.own(rounds, [e], me, machine)
         print("归这个窗口了" if kind == tb.REPAIR else f"归这个对话了，在这里改。不在这里改的，交给维修窗口：先 {undo} --aside，再 {F.OPEN} {e['id']}")
+    elif a.fix and kind == tb.MARKING and not (a.to or a.new) and (went := L.ask_desk(rounds, repo(), machine, [e["id"]])):
+        print("\n".join([PASTE, F.routed_line(e, went.to, went.boxed), *went.lines]))
     elif a.fix:
         try:
             sent = L.deliver(rounds, repo(), machine, [e["id"]], to=a.to, new=a.new)
@@ -169,7 +172,7 @@ def _said(a, tb, rounds: Path, repo, machine: str) -> int:
             return 1
         # 没经这次交的:存好到轮到它之间,已经被一个维修窗口认走了
         to = sent.to if sent.given or sent.manual else F.look(rounds, repo, machine).where(tb.get(rounds, e["id"]))
-        print("\n".join([PASTE, F.noted_line(e, sent.manual, to=to, new=sent.new, boxed=sent.boxed, pile=len(pile)), *sent.lines]))
+        print("\n".join([PASTE, F.noted_line(e, sent.manual, to=to, new=sent.new, boxed=sent.boxed, pile=len(pile), swap=swap), *sent.lines]))
     elif ask:
         _ask([e], pile, swap, "原样贴在回话末尾", "；一次记了几件的，只贴最后这份")
     else:
@@ -235,12 +238,15 @@ def _offer(tb, rounds: Path, repo, machine: str) -> int:
 
 
 def _stop(e: dict, why: str, tb, rounds: Path, repo, machine: str) -> int:
-    """这一条正在维修窗口手上的:打印叫它停手的话;拆成票在做的,请他去那边停。"""
+    """他改口以前(e)正在维修窗口手上的:打印叫它停手的话;等客服安排的,告诉客服不用交了;拆成票在做的,请他去那边停。"""
     from path2_web.annotation import fix_launch as L
     from path2_web.annotation import fix_window as F
-    b = F.look(rounds, repo, machine)
+    b = F.look(rounds, repo, machine, F.agents() if "to_desk" in e else None)
     session = F.owner(e)
-    if session in b.live and session != os.environ.get("CLAUDE_CODE_SESSION_ID") and F.kind_of(session, repo()) != tb.MARKING:      # 标注对话从不收消息
+    if b.arranging(e):
+        if b.desk not in (None, os.environ.get("CLAUDE_CODE_SESSION_ID")):
+            print("\n".join(L.desk_message(b.running, b.desk, repo(), f"这件不用安排了：{e['id']} {F.what(e)}（{why}）。")))
+    elif session in b.live and session != os.environ.get("CLAUDE_CODE_SESSION_ID") and F.kind_of(session, repo()) != tb.MARKING:      # 标注对话从不收消息
         print("\n".join(L.message(b, session, f"这件停手：{e['id']} {F.what(e)}（{why}）。已经提交的，每个提交逐个 `git revert`；别的照常改。")))
     elif session and session == os.environ.get("CLAUDE_CODE_SESSION_ID"):
         print("它在你手上：停手。已经提交的，每个提交逐个 `git revert`，不然那一批合不进")

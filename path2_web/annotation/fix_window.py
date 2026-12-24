@@ -4,7 +4,7 @@
 - 客服:登记过的(desks.json,和维修窗口的名单分开放:读那份的都当维修窗口)。他在那里说工具的事,它答、查原因、问修不修、交给维修窗口,不改工具。
   一台机器最多开一个(desk_of);关掉的不占名额,他接着开那段对话,仍是客服。
 - 标注对话:正在走 annotation-round 的对话(找不到记录的也算)。它只走流程:他说到毛病,记一条(tool_bug.py said)、告诉客服一声,不查原因、不问
-  修不修、不改工具;他说了修的才由它交出去。照他想干什么分:想接着标的它答,想让工具变的记给
+  修不修、不改工具;他说了修的,客服开着就转给它安排(下面「等客服安排」),没开着才由它直接交给维修窗口。照他想干什么分:想接着标的它答,想让工具变的记给
   客服;原因在哪边,说话那一刻往往还不知道,分不清的也记。信息只往客服那边走,什么都不往回递:不发消息,清单命令也不叫它接没有人在改的、停着的大件。
 - 维修窗口:收新毛病的对话,一台机器最多开 MOST 个(用户 2026-12-23 定),各用各的副本同时修。登记过的才算(registered):fix_launch.py 弹出来的,
   和他明确同意的(window.py here --agreed;关掉以后就不算了,所以登记时连进程号一起记,他改天接着开那段对话也不会又收起毛病来)。打过
@@ -16,6 +16,10 @@
 标注对话记的、脚本数出来的、挪出这一轮的都在内,问过以后和他说的一样算(_he_knows)。
 记下还是现在修,和标注走到哪一步无关;有关的只有改好了能不能马上换上(他 2026-12-24 定):没有开着的轮、或只动页面的能,动到页面以外的等交还。
 问他时照要动的文件先估一句(Board.lands),真合的时候 window.py 的 merge 照改到的文件再核。
+
+等客服安排(Board.arranging):他在标注对话里说了修、客服开着的,记成 to_desk、发给客服一句,它查完原因、分好归哪个窗口就直接交,不再问他。没交出去以前
+维修窗口不顺手认(两边会同修);客服关了、交之前就不在了的,照断了的算,here 认得走;那句话没送到的,客服自己的清单命令和 fix_waiting.py 都会再递。转给的是
+另一台上的客服的,这台不碰。没查到客服开没开着的,不当成断了的往外交。
 
 哪件归哪个维修窗口,由客服看 window_lines 打印的来判(怎么分写在 annotation-support 的说明里)。脚本只拦两样(Board.why_full),都是他定的:已经开着
 MOST 个;调度窗口活着时只留一个。调度窗口弹出来时已经开着两个的,后开的不关,只是不再收新的(Board.taking)。没指明的归先开的。
@@ -35,7 +39,7 @@ Board(look):清单命令、开轮、改工具前跑的 open、开窗的脚本、
   一张;它的提交里误写了编号也不算。
 - loose 断了的:他要修(他说的、或问过他的,没有 aside)、还没修好、又没有人在做——不在活着的窗口手上,或在那里停住了:窗口没在忙,这一件也没
   在等他(waits 为 look、answer),也不是在等开着的那一轮交还(waits 为 ok、那一批动到页面以外)。只看这一件自己在等什么:同一个窗口里别的
-  在等他看,碍不着这件往下做。归着它的是没登记的对话时,开着就算在它手上(停着是在等他回话),关了才算断。大件不算。.claude/hooks/fix_waiting.py 只能用标准库,照抄了这几条、还没问过的(unoffered)和客服的认法:改了这里,那边一起改。
+  在等他看,碍不着这件往下做。归着它的是没登记的对话时,开着就算在它手上(停着是在等他回话),关了才算断。大件不算。.claude/hooks/fix_waiting.py 只能用标准库,照抄了这几条、还没问过的(unoffered)、等客服安排的和客服的认法:改了这里,那边一起改。
 
 每件现在轮到谁动,只由 place 认(by_turn 按组排好):归哪一组、什么状态、去哪个窗口、为什么停在这一步。维修看板、标注页头的「等你」几件、清单命令
 里每条后面那句,用的都是它;状态有哪几种、各归哪组、叫什么,在 PLACES 一处。写给他看,所以「你」指他。不知道的照实写:窗口在忙、却没记正在改的是
@@ -89,7 +93,7 @@ GROUPS = {YOURS: "等你", GOING: "不用你管", HELD: "你说了才修", LANDE
 PLACES = {                                # 一件的状态:归哪组、叫什么;先后就是同一组里的先后(place)
     "review": (YOURS, "看改好的图"), "decide": (YOURS, "选改法"), "dialog": (YOURS, "点选择框"), "big_asks": (YOURS, "大件问你"),
     "reply": (YOURS, "等你回话"), "stalled": (YOURS, "没人在修"),
-    "fixing": (GOING, "正在修"), "unnoted": (GOING, "在修或排队"), "queued": (GOING, "排队"), "agreed": (GOING, "等换上"),
+    "arranging": (GOING, "客服在安排"), "fixing": (GOING, "正在修"), "unnoted": (GOING, "在修或排队"), "queued": (GOING, "排队"), "agreed": (GOING, "等换上"),
     "big": (GOING, "大件在做"), "away": (GOING, "另一台在修"), "unsure": (GOING, "说不准"),
     "piled": (HELD, "攒着"), "unasked": (HELD, "还没问你"), "later": (HELD, "先放着"), "paused": (HELD, "大件停着"),
     "landed": (LANDED, "换上了")}
@@ -223,10 +227,10 @@ class Board:
         if "tickets" in e:
             return SPLIT
         w = e.get("window")
+        if _at(e) not in (None, self.machine):
+            return ELSEWHERE
         if not w:
             return None
-        if w["machine"] != self.machine:
-            return ELSEWHERE
         rows = self.live.get(w["session"])
         if not rows:
             return CLOSED
@@ -259,7 +263,7 @@ class Board:
 
     def in_talk(self, e: dict) -> bool:
         """在一个没登记的对话手上、那边停着(没标在等他看、等他定,也不是先放着的):他不回那边,就没有人动它。"""
-        return "aside" not in e and self.state(e) == WAITING and owner(e) not in self.windows and not waits(e)
+        return not {"aside", "to_desk"} & e.keys() and self.state(e) == WAITING and owner(e) not in self.windows and not waits(e)
 
     def boxed(self, session: str) -> bool:
         """这个对话正弹着选择框:发过去的话要等他点完才读得到。"""
@@ -273,11 +277,17 @@ class Board:
         """几时换上的:标成修好的时刻;还没标、只看得到带编号的提交的,是提交的时刻。没换上为空。"""
         return _marked_fixed(e) or self.fixed.get(e["id"], "")
 
+    def arranging(self, e: dict) -> bool:
+        """等客服安排、还没有人在做(模块说明):归着一个窗口也算,那是先放下以前归的,谁接手就把 to_desk 去掉。没查到客服开没开着的也算:这时谁都不该
+        把它交出去。"""
+        return ("to_desk" in e and "aside" not in e and self.state(e) not in (ELSEWHERE, SPLIT)
+                and (self.running is None or self.desk is not None))
+
     @property
     def loose(self) -> list[dict]:
         """断了的(模块说明)。"""
         return [e for e in self.left if _he_knows(e) and "aside" not in e
-                and self.state(e) in (None, CLOSED, STOPPED)]
+                and self.state(e) in (None, CLOSED, STOPPED) and not self.arranging(e)]
 
     def free(self) -> list[dict]:
         """维修窗口该顺手认下的(模块说明):他说了修、又从没归过谁的(比如上次没弹成的)。"""
@@ -292,6 +302,11 @@ class Board:
     def desk(self) -> Optional[str]:
         """这台开着的客服(desk_of)。"""
         return desk_of(self.main, self.running) if self.main and self.running else None
+
+    @property
+    def desk_boxed(self) -> bool:
+        """开着的客服正弹着选择框:发过去的话要等他点完才读得到。"""
+        return bool(self.desk) and _boxed(self.running[self.desk])
 
     @cached_property
     def dispatcher(self) -> Optional[str]:
@@ -331,8 +346,9 @@ class Board:
         return f"维修窗口已经开着 {len(self.seats)} 个，最多 {MOST} 个" if self.doing is None else f"「{BIG}」窗口开着（{self.doing_words}），这时维修窗口只留一个"
 
     def hands(self, session: str) -> list[dict]:
-        """这个窗口手上还没修完的,他说先不修的不算。"""
-        return [e for e in self.left if owner(e) == session and e["window"]["machine"] == self.machine and "aside" not in e]
+        """这个窗口手上还没修完的,他说先不修的、等客服重新安排的不算。"""
+        return [e for e in self.left if owner(e) == session and e["window"]["machine"] == self.machine and "aside" not in e
+                and not self.arranging(e)]
 
     def busy(self, session: str) -> bool:
         """再给这个窗口一件,要不要排队:手上有还没改好的(改好了等他看、等他定、等着合的不算),它正弹着选择框,或者手上没有、却在忙别的(和他说话、从头看对话)。"""
@@ -413,6 +429,11 @@ def owner(e: dict) -> Optional[str]:
     return e.get("window", {}).get("session")
 
 
+def _at(e: dict) -> Optional[str]:
+    """这一条在哪台机器上:转给了那台的客服,或归那台的窗口;都没有为 None。"""
+    return e.get("to_desk", e.get("window", {})).get("machine")
+
+
 def waits(e: dict) -> Optional[str]:
     """这一条在窗口里等什么(tool_bugs.WAITS);在改、没归过为 None。"""
     return e.get("window", {}).get("waits")
@@ -435,11 +456,11 @@ def _he_knows(e: dict) -> bool:
 
 def look(rounds_dir: Path, repo: Callable[[], Path], machine: str, running: Optional[dict] = None) -> Board:
     """现在的 Board。repo 给认生效看的仓库(主目录),清单空着时不问。running 是现在活着的对话(agents 的结果),不给就自己查:
-    没有哪条归过这台的窗口时不查,没查成当成一个都没开——只读的打印照常;要据此开窗、认领的,先查好再给。"""
+    没有哪条归过这台的窗口、转给过客服时不查,没查成当成一个都没开——只读的打印照常;要据此开窗、认领的,先查好再给。"""
     reading = tb.read(rounds_dir)
     entries, main, fixed, tickets = reading.entries, None, {}, {}
     mine = {e["window"]["session"] for e in entries if e.get("window", {}).get("machine") == machine}
-    if running is None and mine:
+    if running is None and (mine or any("to_desk" in e for e in entries)):
         running = agents()
     if entries or running:                            # 清单空着也要认得出开着的窗口,不然会弹第二个
         main = repo()
@@ -555,6 +576,16 @@ def swap_words(b: Board, es: list[dict], pile: list[dict]) -> str:
     return "；".join(f"{who(*groups[k])}{LANDS[k]}" for k in LANDS if k in groups)
 
 
+def lands_words(b: Board, es: list[dict]) -> str:
+    """客服交出去以后告诉他的那半句:这几件改好了能不能马上换上(Board.lands)。都一样的只写一句,不一样的各带名字。"""
+    groups: dict[Optional[bool], list[str]] = {}
+    for e in es:
+        groups.setdefault(b.lands(e), []).append(named(e))
+    if len(groups) == 1:
+        return LANDS[next(iter(groups))]
+    return "；".join(f"{''.join(groups[k])}{LANDS[k]}" for k in LANDS if k in groups)
+
+
 def choice_lines(es: list[dict], pile: list[dict], swap: str = "") -> str:
     """记下之后问他的三选一(模块说明):es 是要问的,几件时各带一个字母,他能只点其中几件;pile 是早先攒着、问过的几件;swap 是改好了能不能马上
     换上(swap_words),没查成的不写。"""
@@ -569,9 +600,9 @@ def choice_lines(es: list[dict], pile: list[dict], swap: str = "") -> str:
     return (f"{head}\n1. {first}：{fix}\n2. **先攒着**：等你说「一起修」才修（不回就是攒着）\n3. **撤销**：不记了{drop}")
 
 
-def noted_line(e: dict, manual: Optional[str] = None, *, to: str = NAME, new: bool = False, boxed: bool = False, pile: int = 0) -> str:
+def noted_line(e: dict, manual: Optional[str] = None, *, to: str = NAME, new: bool = False, boxed: bool = False, pile: int = 0, swap: str = "") -> str:
     """记下之后给他看的那一行。manual 是没交成时要他做的一句(fix_launch.deliver);None 就是交过去了:to 是那个窗口的名字,new 是刚弹出来
-    的,boxed 是它正弹着选择框;pile 是另外攒着、没一起交的几件。"""
+    的,boxed 是它正弹着选择框;pile 是另外攒着、没一起交的几件;swap 是改好了能不能马上换上(lands_words),客服交的才写。"""
     text = what(e)
     text += "" if text[-1] in "？！?!" else "。"
     if manual is None:
@@ -579,7 +610,7 @@ def noted_line(e: dict, manual: Optional[str] = None, *, to: str = NAME, new: bo
             return f"📝 **记下了，已经交给「{to}」，但它正弹着一个框等你**：{text}去那边点完，它马上开始这件。记错了说一声。"
         given = f"新开了「{to}」，已经交给它" if new else f"已经交给「{to}」"
         others = f"攒着的 {pile} 件没一起交，要修就说「一起修」。" if pile else ""
-        return f"📝 **记下了，{given}**：{text}你接着标，改好了{LATER}。{others}记错了说一声。"
+        return f"📝 **记下了，{given}**：{text}你接着标，改好了{LATER}。{f'{swap}。' if swap else ''}{others}记错了说一声。"
     return f"📝 **记下了，但窗口没弹出来**：{text}{manual}"
 
 
@@ -590,6 +621,17 @@ def kept_line(e: dict, desk: Optional[str], *, unsure: bool = False) -> str:
              f"「{DESK_NAME}」没开着，有空时在这里打 `/{DESK_SKILL}` 就弹出来，它会查出原因、问你修不修。") + "你接着标；想现在就修，在这里说「修」。")
     text = what(e)
     return f"📝 **记下了，还没修**：{text}{'' if text[-1] in '？！?!' else '。'}{asks}"
+
+
+def routed_words(desk: str, boxed: bool) -> str:
+    """标注对话里说了修、转给客服(desk 是它现在叫什么)以后会怎样,给他看的一句;boxed 是它正弹着选择框。"""
+    return ("它查出原因就安排去修，不用再说一遍「修」" + (f"（「{desk}」正弹着一个框等你，点完它才看得到这件）" if boxed else ""))
+
+
+def routed_line(e: dict, desk: str, boxed: bool) -> str:
+    """标注对话记下、他说了修的,转给客服以后给他看的那一行;参数同 routed_words。"""
+    text = what(e)
+    return f"📝 **记下了，已经转给「{desk}」**：{text}{'' if text[-1] in '？！?!' else '。'}{routed_words(desk, boxed)}。你接着标。记错了说一声。"
 
 
 def _listed(texts: list[str]) -> str:
@@ -607,7 +649,7 @@ def _split_words(b: Board, e: dict) -> str:
 
 def _on(b: Board, e: dict) -> str:
     """在另一台机器的窗口手上的,写明是哪台:不写,他会在这台上找那个窗口。"""
-    return f"（在 {e['window']['machine']} 上）" if b.state(e) == ELSEWHERE else ""
+    return f"（在 {_at(e)} 上）" if b.state(e) == ELSEWHERE else ""
 
 
 def resume_lines(b: Board) -> list[str]:
@@ -664,6 +706,8 @@ def list_lines(b: Board, *, kind: str, board: str = "") -> list[str]:
     elif b.left and kind != tb.REPAIR:
         if new := unoffered(b) if kind == tb.DESK else []:
             out.append(f"还没问过他修不修的 {len(new)} 条（{' '.join(e['id'] for e in new)}）：先查原因、写进记录，再跑 {BUG} offer 一次摆给他（他在聊别的，等聊完）")
+        if kind == tb.DESK and (told_fix := [e for e in b.left if b.arranging(e)]):
+            out.append(f"他在标注对话里说了修、等你安排的 {len(told_fix)} 条：照说明「标注对话发来消息」查完、分好就交，不问他：{OPEN} {' '.join(e['id'] for e in told_fix)}")
         if idle := b.free() if b.running is None else b.loose:       # 没查到开着哪些窗口的:归过谁的说不准
             out.append(f"没人在修的，现在就交过去（各回原来的窗口）：{OPEN} {' '.join(e['id'] for e in idle)}")
         if pile := [e for e in piled(b) if e not in new]:
@@ -719,6 +763,15 @@ def place(b: Board, e: dict) -> Place:
         return Place("later", f"因为{why}" if (why := aside_why(e)) else "你说过先不修", tb.DESK)
     if s == SPLIT:
         return _place_big(b, e)
+    if s == ELSEWHERE and "to_desk" in e:
+        return Place("away", f"转给了 {_at(e)} 上的客服，等它安排")
+    if b.arranging(e):
+        desk = f"「{b.called(tb.DESK)}」"
+        if b.running is None:
+            return Place("unsure", f"你说了修，转给了{desk}；没查到它开没开着", tb.DESK)
+        if b.desk_boxed:
+            return Place("dialog", f"{desk}弹着一个框，你点完它才安排这件", tb.DESK)
+        return Place("arranging", f"你说了修，{_when(e['to_desk']['at'])}转给了它，它查出原因就交给维修窗口", tb.DESK)
     if w in (tb.LOOK, tb.ANSWER) and not nobody:
         kind, plain = ("review", "改好了，等你看图") if w == tb.LOOK else ("decide", "有几种改法，等你选")
         return Place(kind, (_for("等了", since) or plain) + (f"，在 {e['window']['machine']} 上" if s == ELSEWHERE else ""), on)

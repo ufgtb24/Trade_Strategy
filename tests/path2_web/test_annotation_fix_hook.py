@@ -212,6 +212,29 @@ def test_the_desk_hears_about_all_of_them(main, tmp_path, live):
     assert ("「维修窗口」有 2 处改好了，等你看图，有 1 处要你定。" in out) == bool(live)
 
 
+@pytest.mark.parametrize("live", [{"s_desk": "idle", "s_fix": "busy"}, {"s_desk": "busy", "s_fix": "idle"}, {"s_fix": "idle"}, {}])
+def test_what_the_desk_still_has_to_arrange_is_the_same_as_on_the_board(main, tmp_path, live):
+    """他在标注对话里说了修、转给客服的:客服开着,只递给客服、叫它安排,别处不叫人接;客服关了,照断了的递。和 fix_window.py 的 Board.arranging、loose 逐条
+    对上(没归过的、归着一个窗口的、转给另一台的、他又说先不修的)。"""
+    rounds = tb.rounds_dir_of(main)
+    F.register(main, DESK, "测试", kind=tb.DESK)
+    F.register(main, FIX, "测试")
+    for what, window, machine in (("没归过", {}, "pc"), ("归了窗口", {"machine": "pc"}, "pc"), ("转给另一台", {}, "upc"), ("改口先不修", {}, "pc")):
+        e = _said(main, what, **window)
+        tb.put_to_desk(rounds, [e], machine)
+    tb.put_aside(rounds, e)
+    plain = _said(main, "没转过的")
+    _live(tmp_path, **live)
+    board = F.look(rounds, lambda: main, "pc", {s.replace("_", "-"): [{"status": st}] for s, st in live.items()})
+    arranging, loose = ([e["id"] for e in es] for es in (filter(board.arranging, board.left), board.loose))
+    assert len(arranging) == 2 * ("s_desk" in live) and plain in loose
+    assert f"有 {len(loose)} 处没有人在改了。答完他就跑 `{F.OPEN} {' '.join(loose)}`" in _run(main) and "等你安排的" not in _run(main)
+    if "s_desk" in live:
+        out = _run(main, DESK)
+        assert f"他在标注对话里说了修、等你安排的有 {len(arranging)} 处：{' '.join(arranging)}。答完他就照说明「标注对话发来消息」" in out
+        assert f"没有人在改了。答完他就跑 `{F.OPEN} {' '.join(loose)}`" in out
+
+
 def test_an_ordinary_talk_hears_only_its_own(main, tmp_path):
     """普通对话只听到自己记的那几件,一个字不多;维修窗口什么也不听。登记过客服也一样。"""
     ids = _all_kinds(main)
