@@ -2,7 +2,7 @@
 模块说明里;弹窗与转交在 path2_web/annotation/fix_launch.py。
 
     P=.claude/skills/annotation-fix/scripts/window.py
-    uv run python $P open [<编号>…] [--to <窗口名> | --new] [--dry-run]    # 把这几条和断了的交给维修窗口;不带编号另叫它从头看一遍标注时的对话
+    uv run python $P open [<编号>…] [--to <窗口名> | --new | --to-desk] [--dry-run]    # 把这几条和断了的交给维修窗口;不带编号另叫它从头看一遍标注时的对话
     uv run python $P here [<编号>…] [--start]      # 维修窗口跑:认领,打印每件到哪了、副本在哪、有没有开着的轮
     uv run python $P here --agreed "<他的原话>"     # 他明确说要这个对话收工具毛病:登记成维修窗口
     uv run python $P show <分支>…                  # 给他看之前跑:标成在等他看、发桌面提醒,打印那条消息的开头
@@ -12,7 +12,7 @@
     uv run python $P merge <分支>                 # land 测过了、他后来才点头的:核过就合进来,把合进来的几条标成修好
     uv run python $P dispatch <编号>… [<实施目录>]  # 拆成票的大件:弹一个调度窗口去做;停着的接着做也是它(哪个对话都能跑)
 
-open:标注对话里点名几条、客服开着的,先转给客服安排,由它分好再交(fix_launch.ask_desk),写明了归谁的除外。--to 归哪个开着的维修窗口(它现在的名字,或对话编号的开头),--new 另开一个(已经开着两个、「做大件」窗口开着时拒绝);都不写的归先开的,一个
+open:标注对话里点名几条(普通对话带 --to-desk 也是)、客服开着的,先转给客服安排,由它分好再交(fix_launch.ask_desk),写明了归谁的除外。--to 归哪个开着的维修窗口(它现在的名字,或对话编号的开头),--new 另开一个(已经开着两个、「做大件」窗口开着时拒绝);都不写的归先开的,一个
 都没开就弹一个。写明了归谁的,在维修窗口手上正在改的也转得走;维修窗口转走自己的,分支上那件的提交要先退掉,不然两份副本里各有一半。断了的不管写没写
 都各回原来的窗口(fix_launch.py)。拆成票的大件不在这里交,停着的用 dispatch 接着做。--dry-run 给改这几份代码的人在真弹窗之前核对,只打印会怎么开。
 here:登记过的维修窗口,顺手认下他说了修、又从没归过谁的;没问过他的、别的窗口关掉后留下的不认(后一种由 open 交回原来的对话)。没登记的对话只认带的编号。
@@ -426,10 +426,10 @@ def _open(a, main: Path, rounds: Path, machine: str) -> int:
     if held and not small:
         return 0
     kind = F.kind_of(me, main)
-    if small and not (a.to or a.new) and kind == tb.MARKING and (
+    if small and not (a.to or a.new) and (kind == tb.MARKING or a.to_desk) and (
             went := L.ask_desk(rounds, main, machine, small, dry_run=a.dry_run)):
         many = f"{len(went.es)} 件一起，" if len(went.es) > 1 else ""
-        print(f"跟他说一句：{many}转给「{went.to}」了，{F.routed_words(went.to, went.boxed)}。你接着标" if not a.dry_run else
+        print(f"跟他说一句：{many}转给「{went.to}」了，{F.routed_words(went.to, went.boxed)}{'。你接着标' if kind == tb.MARKING else ''}" if not a.dry_run else
               f"「{went.to}」开着：转给它安排 {len(went.es)} 件")
         if len(went.es) < len(small):
             print("其余的不用交：已经修好，或者已经在改了")
@@ -858,6 +858,7 @@ def main(argv=None) -> int:
     who = p.add_mutually_exclusive_group()
     who.add_argument("--to", metavar="窗口名", help="归哪个开着的维修窗口:它现在的名字,或对话编号的开头")
     who.add_argument("--new", action="store_true", help="另开一个维修窗口;开不了的拒绝,写明为什么")
+    who.add_argument("--to-desk", action="store_true", help="普通对话转给客服的那几件,他随后说了修:由开着的客服安排;没开着就照旧直接交")
     p.add_argument("--dry-run", action="store_true", help="只打印会怎么开,不弹窗、什么也不写")
     h = sub.add_parser("here", help="维修窗口跑:认领,打印每件到哪了")
     h.add_argument("--agreed", help="他明确要这个对话收工具毛病:他的原话。登记成维修窗口")
