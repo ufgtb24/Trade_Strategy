@@ -555,7 +555,8 @@ def what(e: dict) -> str:
 
 def named(e: dict) -> str:
     """给他看的话里点到一件毛病:加引号。记的多是坏样子(「拨不到 1-31」),直接接在「换上了」「在改」后面会读成现在的样子、或在问他。"""
-    return f"「{what(e).translate({ord('「'): '『', ord('」'): '』'})}」" if e["summary"] else what(e)
+    text = what(e) if e["summary"] else what(e)[1:-1]                  # 没写那句话的是原话,已经带着引号
+    return f"「{text.translate({ord('「'): '『', ord('」'): '』'})}」"
 
 
 def piled(b: Board) -> list[dict]:
@@ -658,7 +659,7 @@ def routed_line(e: dict, desk: str, boxed: bool) -> str:
 
 def carried_line(es: list[dict], desk: str, boxed: bool) -> str:
     """普通对话里聊出来的几件转给客服(desk 是它现在叫什么)以后,给他看的一段;boxed 是它正弹着选择框。"""
-    each = "\n".join(f"- {what(e)}：{'你说了修，它查出原因就安排去修，不再问你' if 'to_desk' in e else '它查出原因，在那边问你修不修'}" for e in es)
+    each = "\n".join(f"- {named(e)}：{'你说了修，它查出原因就安排去修，不再问你' if 'to_desk' in e else '它查出原因，在那边问你修不修'}" for e in es)
     return (f"📝 **转给「{desk}」了**：\n{each}\n它会先读这段对话（关掉了也读得到），不用重说。接下来在「{desk}」窗口说，这个对话可以关掉。"
             + ("那边正弹着一个框等你，点完它才看得到。" if boxed else ""))
 

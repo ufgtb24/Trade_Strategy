@@ -597,7 +597,7 @@ def test_what_an_ordinary_talk_found_goes_to_the_open_desk(bug, cli, repo, four,
     assert F.kind_of(TALK, repo) == "other"
     a, out = _say(bug, capsys, "拨不到 1-31", "--to-desk", "--context", "他在看行首")
     assert a["by"] == "other" and a["session"] == TALK and a["aside"] and not {"window", "offered", "to_desk"} & a.keys()
-    assert ("\n📝 **转给「我的客服」了**：\n- 拨不到 1-31：它查出原因，在那边问你修不修\n"
+    assert ("\n📝 **转给「我的客服」了**：\n- 「拨不到 1-31」：它查出原因，在那边问你修不修\n"
             "它会先读这段对话（关掉了也读得到），不用重说。接下来在「我的客服」窗口说，这个对话可以关掉。\n用 SendMessage") in out
     assert "（没送到也不要紧，清单里已经有了）" in out and SOCK.findall(out) == [str(PIDS[DESK])] and f"\n他随后说修：{F.OPEN} {a['id']} --to-desk\n" in out and "归这个对话" not in out and "你接着标" not in out
     assert F.place(_board(repo), a).kind == "unasked" and a in F.unoffered(_board(repo))
@@ -605,7 +605,7 @@ def test_what_an_ordinary_talk_found_goes_to_the_open_desk(bug, cli, repo, four,
     b = _now(repo, b)
     assert b["by"] == "other" and b["to_desk"] and not {"window", "aside"} & b.keys() and _arranging(repo) == ["没有 undo"]
     assert "\n还有别的要转的，先接着记，这一段先不贴、不发；" in out
-    assert "**：\n- 没有 undo：你说了修，它查出原因就安排去修，不再问你\n- 拨不到 1-31：它查出原因，在那边问你修不修\n它会先读" in out
+    assert "**：\n- 「没有 undo」：你说了修，它查出原因就安排去修，不再问你\n- 「拨不到 1-31」：它查出原因，在那边问你修不修\n它会先读" in out
     assert (f"：\n他在别的对话里说了要修：{b['id']} 没有 undo。查原因、写进记录，分好归哪个窗口就直接交，不再问他修不修：{F.OPEN} {b['id']} --arranged。"
             f"他在别的对话里聊到、没说要不要修的：{a['id']} 拨不到 1-31。查原因、写进记录，再问他修不修。请照说明「别的对话发来消息」做。不用回这条消息。\n") in out and "（没送到也不要紧，清单里已经有了；他说了修的，它几分钟没动静，看板会叫他去说一声）" in out
     monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", FIX)
@@ -629,6 +629,14 @@ def test_only_what_this_talk_found_is_in_what_it_sends(bug, repo, four, home, mo
         _, out = _say(bug, capsys, "这里聊到的", "--to-desk", *more)
         assert "这里聊到的" in out and "标注那边" not in out
         assert "，这个对话可以关掉。那边正弹着一个框等你，点完它才看得到。\n" in out
+
+
+def test_the_names_he_is_shown_are_quoted_once(bug, repo, four, monkeypatch, capsys):
+    """贴给他的那段里,每件的名字用「」括起来,和后面的说明分得开;名字、原话里自己带「」的换成『』,不叠成两层。"""
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", TALK)
+    _say(bug, capsys, "点「存」没反应。", "--to-desk")
+    out = _run(bug, capsys, "said", "--to-desk", "--round", "r", "--step", "s", "--quote", "那个「撤销」呢")          # 没写哪件事的写原话
+    assert "\n- 「点『存』没反应」：它查出原因" in out and "\n- 「那个『撤销』呢」：它查出原因" in out
 
 
 def test_an_old_desk_hands_over_to_the_open_one(bug, repo, four, home, monkeypatch, capsys):
