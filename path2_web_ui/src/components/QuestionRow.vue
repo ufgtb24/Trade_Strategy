@@ -352,11 +352,12 @@ const spanOf = (a: string, b: string) => (a === b ? a : `${a} … ${b}`)
 const stretchOf = (s: NonNullable<DayLine['stretch']>) => (s.to_day ? `${s.start} …` : spanOf(s.start, s.end ?? s.start))
 const replacedTip = (by: string) => bi(
   `replaced_by: while you were writing, annotation-round replaced this question with ${by}, which asks about the same thing. Answer either one: `
-  + 'what you save here counts. If you close this one instead, what you wrote is dropped (you are asked first)',
-  `replaced_by：你写着的时候，annotation-round 把这道题换成了 ${by}，问的是同一件事。两道答一道就行：在这里存的照样算数。不存、收起这道题，写的字就不要了（会先问你一声）`)
+  + `what you save here counts, and you can leave ${by} alone; annotation-round deals with it when it reads your answer. `
+  + 'If you click the row head to close this one without saving, what you wrote is dropped (you are asked first)',
+  `replaced_by：你写着的时候，annotation-round 把这道题换成了 ${by}，问的是同一件事。两道答一道就行：在这里存的照样算数，${by} 先不用管，annotation-round 读到你的回答时会处理。不存、点题头收起这道题，写的字就不要了（会先问你一声）`)
 const ENDED_TIP = bi('ended: while you were writing, annotation-round took this question down: it no longer needs an answer. If you still save it, '
-                     + 'annotation-round reads it. If you close it instead, what you wrote is dropped (you are asked first)',
-                     'ended：你写着的时候，annotation-round 撤下了这道题：不用再答了。你还是存了的话，annotation-round 照样读得到。不存、收起这道题，写的字就不要了（会先问你一声）')
+                     + 'annotation-round reads it. If you click the row head to close it without saving, what you wrote is dropped (you are asked first)',
+                     'ended：你写着的时候，annotation-round 撤下了这道题：不用再答了。你还是存了的话，annotation-round 照样读得到。不存、点题头收起这道题，写的字就不要了（会先问你一声）')
 const OUTDATED_TIP = bi('outdated: after this question was put here you changed some of the feedback or samples it asks about; they are crossed '
                         + 'out below, and your answer is used only for the rest. 1/2: it asks about 2, 1 of them is outdated',
                         'outdated：这道题摆出来以后，你改过它问的 feedback 或 sample；改过的在下面划掉了，你的回答只用在其余的上。1/2：问到 2 条，'
