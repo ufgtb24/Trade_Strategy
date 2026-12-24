@@ -28,7 +28,7 @@
 - desk:这个对话在走标注流程、是维修窗口、手上还有在改的,当不了客服,另弹一个客服窗口(fix_launch.py 的 pop_desk);这台已经有一个开着的客服,不开
   第二个。都打印怎么告诉他。压缩过、说明旧了再跑一次不碍事。
 - offer:还没问过的(fix_window.py 的 unoffered)各写上 offered,从此算他攒着的,第二次跑不再列;所以查完原因、马上要贴给他时才跑。
-- show:一条的全部字段,外加它在主目录检出的分支(或 --branch)上生效没有。
+- show:一条的全部字段,外加出自哪份对话记录(查原因的先去读他那时说了什么、贴了什么图;这台找不到的照实说)、它在主目录检出的分支(或 --branch)上生效没有。
 - --rounds-dir(试跑用):轮次目录,缺省是主目录的 outputs/annotation_rounds。--repo(试跑用):认生效看的仓库,
   缺省是主目录。
 
@@ -85,7 +85,7 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("--place", help="只列这一处的")
     sub.add_parser("desk", parents=[common], help="把这个对话登记成客服,接着列还没修的;有别的活的对话里另弹一个客服窗口")
     sub.add_parser("offer", parents=[common], help="还没问过他修不修的几件,连同三个选项打印成一段")
-    p = sub.add_parser("show", parents=[common], help="一条的全部字段,和它生效没有")
+    p = sub.add_parser("show", parents=[common], help="一条的全部字段,出自哪份对话记录,和它生效没有")
     p.add_argument("id")
     p.add_argument("--branch", help="认生效看的分支(缺省是主目录当前检出的分支)")
     return ap
@@ -129,8 +129,21 @@ def run(a, tb, rounds: Path, repo, machine: str) -> int:
     branch = a.branch or tb.checked_out_branch(repo())
     on = e["id"] in tb.effective_ids(repo(), branch)
     print(json.dumps(e, ensure_ascii=False, indent=1))
+    if where := _said_where(e):
+        print(where)
     print(f"{'生效' if on else '没生效'}：{e['id']}(分支 {branch})")
     return 0
+
+
+def _said_where(e: dict) -> str:
+    """这一条出自哪份对话记录;没记是哪段对话的(脚本数出来的、旧条目)为空。"""
+    from path2_web.annotation.fix_window import transcript_of
+    if not (session := e.get("session")):
+        return ""
+    if session == os.environ.get("CLAUDE_CODE_SESSION_ID"):
+        return "就是在这个对话里说的"
+    f = transcript_of(session)
+    return f"出自对话记录：{f}" if f else "出自别的对话，这台找不到它的记录：只有上面的原话和 context 可看，别猜他那时在看什么"
 
 
 def _open_cmd() -> str:

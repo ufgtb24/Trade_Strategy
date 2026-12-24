@@ -250,6 +250,24 @@ def test_he_says_fix_all_together_in_the_marking_talk(bug, cli, repo, four, home
     assert F.place(_board(repo), _now(repo, a)) == F.Place("dialog", "「我的客服」弹着一个框，你点完它才安排这件", tb.DESK)
 
 
+def test_show_says_which_talk_it_came_from(bug, repo, four, home, monkeypatch, capsys):
+    """看一条时打印它出自哪份对话记录,记录搬过项目目录的也找得到;这台没有的照实说;在自己这里说的、没记是哪段对话的,不叫人去翻。"""
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", MARK)
+    e, _ = _say(bug, capsys)
+    assert "\n就是在这个对话里说的\n" in _run(bug, capsys, "show", e["id"])
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", DESK)
+    f = home / ".claude/projects/-some-dir" / f"{MARK}.jsonl"
+    assert f"\n出自对话记录：{f}\n" in _run(bug, capsys, "show", e["id"])
+    moved = home / ".claude/projects/-other-dir" / f.name
+    moved.parent.mkdir()
+    f.rename(moved)
+    assert f"\n出自对话记录：{moved}\n" in _run(bug, capsys, "show", e["id"])
+    moved.unlink()
+    assert "\n出自别的对话，这台找不到它的记录：" in _run(bug, capsys, "show", e["id"])
+    counted = tb.record_counted(tb.rounds_dir_of(repo), rnd="r", step="s", place="k", text="数出来的", machine="pc")
+    assert "对话" not in _run(bug, capsys, "show", counted["id"])
+
+
 @pytest.mark.parametrize("held_by", [FIX, TALK])
 def test_he_put_it_down_then_says_fix_in_the_marking_talk(bug, cli, repo, four, home, monkeypatch, capsys, held_by):
     """在一个开着的窗口、普通对话手上放下的那件,他又在标注对话里说修:等客服安排,不当成那边在改;客服交得出去,归维修窗口,发得到话。"""
