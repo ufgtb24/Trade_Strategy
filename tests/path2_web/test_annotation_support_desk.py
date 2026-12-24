@@ -163,10 +163,10 @@ def test_the_marking_talk_is_not_told_to_pick_up_the_rest(bug, repo, four, monke
     monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", MARK)
     out = _run(bug, capsys, "list", "--open")
     assert f"他说了修的才交：{F.OPEN} <编号>；说「一起修」的是攒着的：{kept['id']}。没说的不问，由客服问他\n" in out
-    assert out.count(F.OPEN) == 1 and f"\n都不是、没记过的，这样记：{F.SAY}\n" in out and "现在就交过去" not in out and "offer" not in out
+    assert out.count(F.OPEN) == 1 and f"\n都不是、没记过的，现在就记（原因由客服去代码里查）：{F.SAY}\n" in out and "现在就交过去" not in out and "offer" not in out
     monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", DESK)
     out = _run(bug, capsys, "list", "--open")
-    assert "这样记" not in out and f"没有人在改的，现在就交过去：{F.OPEN} {loose['id']}\n" in out and "offer 一次摆给他" in out
+    assert "现在就记" not in out and f"没有人在改的，现在就交过去：{F.OPEN} {loose['id']}\n" in out and "offer 一次摆给他" in out
 
 
 def test_what_he_put_down_is_still_asked_about_before_a_round(bug, repo, four, monkeypatch, capsys):

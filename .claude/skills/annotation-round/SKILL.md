@@ -193,5 +193,5 @@ description: 照用户在标注工具里的标注、反馈和答的题，一轮�
 
 - **问该怎么标**：照答。
 - **问工具为什么这样**：一两句答得出就答；要翻代码的，请他去客服问（没开着就给他 `cd <主目录> && claude --name 客服 "/annotation-support"`），不记。
-- **说哪里不对、想让它变**（分不清的也算）：先跑 `uv run python .claude/skills/annotation-round/scripts/tool_bug.py list --open` 看记过没有。没有就告诉他眼下怎么绕过去，用它打印的 `said` 记一条，照 `said` 打印的贴、发，接着标。不查原因、不问修不修：客服会做。他说了「修」「改掉」的带 `--fix`。
+- **说哪里不对、想让它变**（分不清的也算）：先跑 `uv run python .claude/skills/annotation-round/scripts/tool_bug.py list --open` 看记过没有。没有就用它打印的 `said` 记一条，照 `said` 打印的贴、发，带一句眼下怎么绕过去，接着标。绕法在 `path2_web/GLOSSARY.md` 和 README.md 里找，没写就直说没有，不进代码里找：客服收到就去代码里查原因、问他修不修，你再查就是做两遍。他说了「修」「改掉」的带 `--fix`。
 - **毛病让他存不成他要的**（先存了别的也算）：自己带 `--held`，写他要的是什么、现在存的是什么。

@@ -460,7 +460,7 @@ def list_lines(b: Board, *, kind: str) -> list[str]:
     if done:
         out.append(f"{RECENT_DAYS} 天内修好的 {len(done)} 条（他还看到旧样子，就请他刷新页面；刷新了还是旧的，多半是这台没更新代码）")
     out += [f"- {e['id']} | {tb.clip(what(e), 60)}" for e in done]
-    return out + ([f"都不是、没记过的，这样记：{SAY}"] if kind == tb.MARKING else [])
+    return out + ([f"都不是、没记过的，现在就记（原因由客服去代码里查）：{SAY}"] if kind == tb.MARKING else [])
 
 
 def repair_lines(b: Board) -> list[str]:
