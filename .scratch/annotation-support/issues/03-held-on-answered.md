@@ -63,7 +63,7 @@ Blocked by: none
 - 规则总量：动手前 62158，合进 02 以后调度分支上是 62142，合回时 62130。加的一句，抵掉的是 `references/tool-bugs.md` 里三处命令自己会说或别处写着的字，和 `--held` 后面的占位说明。
 - 全量 2978 条，只有登记过的已知失败；页面测试挑中全部 72 份，都过。都在合进 02 之后跑的。
 - 改动文件里没有 `docs/research`。
-- 代码审查：`.scratch/annotation-support/evidence/03/review.md`，指出的除三条判断题和两条边角外都改了，改完没再审。
+- 代码审查：`.scratch/annotation-support/evidence/03/review.md`，指出的除两条判断题和两条边角外都改了，改完没再审。
 
 票面之外多做的一处（审查指出）：改到一半对话断了、压缩了再续跑，会话手上已没有那几行，会照存错的补改。所以续跑的结论（`round_checks.py`）在有这种事时先叫它重跑 `answered` 核一遍，没有时一字不变。
 
