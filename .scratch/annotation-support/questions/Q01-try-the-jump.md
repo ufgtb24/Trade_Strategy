@@ -1,6 +1,6 @@
 # 看板的「去那个窗口」要在你的桌面上试一次，会抢键盘约 15 秒
 
-Status: open
+Status: resolved
 Blocks: 08
 Raised: 2026-12-24 ticket-08
 Recommended: 挑个空跑一次
@@ -49,3 +49,4 @@ Recommended: 挑个空跑一次
 ## Comments
 
 - 2026-12-24 ticket-08 提出。看板、页头、跳转的代码和审查都做完了，在分支 `impl/08-repair-board`。
+- 2026-12-24 调度会话：试跳三种都成，结了；08 接着合回。
