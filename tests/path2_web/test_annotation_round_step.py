@@ -619,7 +619,7 @@ def test_answered_lists_what_the_tool_stored_wrong_this_round(ask, rounds, capsy
         f"    {new['id']} CBUS 要的是 01-31,现在存的是 02-01",
         f"    {fixed['id']} GOVX 要补一段,现在没存上",
         f"    {piled['id']} YYAI 要两段,现在存成一段",
-        f"- 已经是了：跑 {F.BUG} update <编号> --held-done，照现在存的改",
+        f"- 已经是了：跑 {F.BUG} update <编号> --held-done，照它打印的读那一处，照常改",
         "- 还不是：跟它有关的地方这一轮不改，照上一版；别处照改",
         S.heading(rounds, P), cli.REREAD]
 

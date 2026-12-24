@@ -33,8 +33,8 @@
   恒为 null(没有这个键,还没更新代码的那台机器读不出这一条);
 - context:可有可无,记他说的那条时会话写的当时的情况——他在看什么、答案当时写没写、写在哪:事后从对话记录里看不出他
   眼前是什么。只给修的人当线索,不给他看;
-- session、held、aside、window、raised:可有可无,转给维修窗口、开轮前问一次时用(path2_web/annotation/fix_window.py)。session
-  是在哪个对话里记的(对话编号,修的人从那段记录里读来龙去脉);held 是他因为这处毛病放下、要回来做的事,写明他要的是什么,
+- session、held、aside、window、raised:可有可无,转给维修窗口、开轮前问一次、答题完核一次时用(path2_web/annotation/fix_window.py)。session
+  是在哪个对话里记的(对话编号,修的人从那段记录里读来龙去脉);held 是他因为这处毛病放下、要回来做的事,写明他要的是什么、现在存的是什么,
   了结了就去掉(update 的 held_done,原话留在 history 的说明里);aside 是先不修的时刻:他攒着的(记下时没说要修),或他说不急,
   有它就不自动交给维修窗口,他应了就去掉。时刻后面空一格可以跟缘由(如「在走 wayfinder」):有缘由的不算攒着的;window 是 {session, machine, at, waits?, beyond?, tip?}:归哪台机器上的哪个维修窗口
   (对话编号)、几时交给它的,waits 取 WAITS——look 改好了等他看,answer 等他定一处,ok 他点过头、等测试或等开着的那一轮交还才合,没有这一格

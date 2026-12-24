@@ -101,7 +101,7 @@ def run(a, tb, rounds: Path, repo, machine: str) -> int:
                       category=a.category, held_done="弄好了" if a.held_done else None, context=a.context)
         print(f"改好：{e['id']} 状态 {e['status']}")
         if a.held_done:
-            print(f"{e['history'][-1]['note']}。开轮读齐输入时照这句读那一处:用绕法存下的,记录本身看不出他的本意")
+            print(f"{e['history'][-1]['note']}。读那一处时照这句:用绕法存下的,记录本身看不出他的本意")
         return _stop(e, a.note or "他不要了", tb, rounds, repo, machine) if a.status in (tb.UNFOUNDED, tb.DECLINED) else 0
     if a.cmd == "list":
         return _list(a, tb, rounds, repo, machine)
