@@ -482,8 +482,9 @@ def _here(a, main: Path, rounds: Path, machine: str) -> int:
         print(f"{b.full()}：这个窗口不再收新的，把手上的修完就行，不用关")
     if window and (busy := [s for s in b.seats if s != me and b.hands(s)]):
         print("别的维修窗口手上的：", *(ln for s in busy for ln in F.seat_lines(b, s)), sep="\n")
-        print("你手上有哪件和它们的动同一处、或一处怎么改要看另一处的，转过去放在一起想：你分支上那件的提交先逐个 `git revert`，再跑 "
-              f"{F.OPEN} <编号> --to \"<窗口名>\"")
+        if mine:
+            print("你手上有哪件和它们的动同一处、或一处怎么改要看另一处的，转过去放在一起想：你分支上那件的提交先逐个 `git revert`，再跑 "
+                  f"{F.OPEN} <编号> --to \"<窗口名>\"")
     everywhere = _copies(main)
     copies = {br: d for br, d in everywhere.items() if d.name.startswith(f"fix-{me[:8]}")}
     # 转来的,那边开着的窗口正在退掉它的提交:不算改过,也不接着那个分支改
