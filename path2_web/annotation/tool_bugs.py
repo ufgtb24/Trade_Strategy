@@ -40,7 +40,7 @@
   (对话编号)、几时交给它的,waits 取 WAITS——look 改好了等他看,answer 等他定一处,ok 他点过头、等测试或等开着的那一轮交还才合,没有这一格
   就是在改;beyond 随 look、ok 写,为真是那一批动到页面以外(开着轮时合不进来,等着是正常的);tip 随 ok 写,是他点头时那个分支末尾的提交;raised 是跟他提过一次的时刻。还没更新代码的那台机器读得出,只是不认。旧条目里的 files 不再用;
 - by、offered:可有可无。by 是在哪种对话里记的(KINDS;认法在 fix_window.py 的 kind_of),没有的(旧条目、不是他说的那几种来源)按 marking 算;offered 是
-  三个选项(现在修、先攒着、撤销)摆给他的时刻,他说了修又改口先不修的也写上。和 raised 是两件事:raised 只说开轮前提过没有,合用一个,
+  三个选项(现在修、先攒着、撤销)摆给他的时刻,他说了修又改口先不修的也写上(put_aside)。和 raised 是两件事:raised 只说开轮前提过没有,合用一个,
   问过修不修以后,他放下的事开轮前就不会再问;
 - tickets:可有可无,{dir, machine}:一个对话做不完、拆成了实施票的(fix_window.py「大件」),dir 是主目录里的实施目录(.scratch/<名字>-implementation,
   相对主目录),machine 是在哪台上做。写上它时去掉 window;重新归维修窗口时去掉它;
@@ -227,11 +227,19 @@ def update(rounds_dir: Path, bug_id: str, *, machine: str, status: str | None = 
 
 
 def put_aside(rounds_dir: Path, bug_id: str, why: str | None = None) -> dict:
-    """他说这一条先不修:记成 aside(why 是缘由,模块说明),也算问过他修不修了(offered),在窗口里等什么不再算数。返回改后的条目。"""
-    window = {k: v for k, v in get(rounds_dir, bug_id).get("window", {}).items() if k in ("session", "machine", "at")}
-    at = _iso(_now(None))
-    put(rounds_dir, [bug_id], aside=" ".join([at, *(why or "").split()]), offered=at, window=window or None)
+    """这一条先不修:记成 aside(why 是缘由,模块说明),在窗口里等什么不再算数。也算问过他修不修了(offered);只有数出来的、挪出去的里没归过
+    谁的不算:那是会话自己先放下的,他还不知道。返回改后的条目。"""
+    e, at = get(rounds_dir, bug_id), _iso(_now(None))
+    window = {k: v for k, v in e.get("window", {}).items() if k in ("session", "machine", "at")}
+    asked = {"offered": at} if e["source"] == SAID or {"offered", "window"} & e.keys() else {}
+    put(rounds_dir, [bug_id], aside=" ".join([at, *(why or "").split()]), window=window or None, **asked)
     return get(rounds_dir, bug_id)
+
+
+def put_offered(rounds_dir: Path, bug_ids: Iterable[str]) -> None:
+    """三个选项把这几条摆给他了:从此算他攒着的,原来写的缘由不留。"""
+    at = _iso(_now(None))
+    put(rounds_dir, bug_ids, offered=at, aside=at)
 
 
 def put(rounds_dir: Path, bug_ids: Iterable[str], **fields) -> None:

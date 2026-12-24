@@ -11,7 +11,7 @@
 
 修不修由他定(2026-12-23):他说了要修的记下就交过去;没说的先攒着(piled),问他现在修、先攒着、还是撤销,不回就是攒着。攒着的他说修才一次交
 过去,好让有关联的几件放在一起想做法。三个选项摆没摆给过他,看那一条的 offered:还没问过的(unoffered)由客服一次摆出来(tool_bug.py offer),
-脚本数出来的、挪出这一轮的也在内,问过以后和他说的一样算(_his)。
+脚本数出来的、挪出这一轮的也在内,问过以后和他说的一样算(_he_knows)。
 
 - 哪条归哪个对话,记在那一条的 window 字段(tool_bugs.py),按对话编号认:关了再重开,进程号、收信地址都变,编号不变。归着一件的不一定是维修
   窗口:他在普通对话里说「做」,就在那里只做那一件。活没活、在不在忙、叫什么名字(name_of),每次现查;别的机器上的查不到,只报机器和时刻。
@@ -224,7 +224,7 @@ class Board:
     @property
     def loose(self) -> list[dict]:
         """断了的(模块说明)。"""
-        return [e for e in self.left if _his(e) and "aside" not in e
+        return [e for e in self.left if _he_knows(e) and "aside" not in e
                 and self.state(e) in (None, CLOSED, STOPPED)]
 
     def free(self) -> list[dict]:
@@ -258,8 +258,8 @@ def aside_why(e: dict) -> str:
     return e.get("aside", "").partition(" ")[2]
 
 
-def _his(e: dict) -> bool:
-    """修不修已经轮到他说了算的:他说的,和别的来源里三个选项摆给过他的。"""
+def _he_knows(e: dict) -> bool:
+    """他知道的:他说的,和别的来源里三个选项摆给过他的;先不修、断了只对这些说得上。"""
     return e["source"] == tb.SAID or "offered" in e
 
 
@@ -339,7 +339,7 @@ def named(e: dict) -> str:
 
 def piled(b: Board) -> list[dict]:
     """他攒着的(模块说明):没说要修,或说了修又改口先攒着;写了缘由的(去单独谈了、等别的)、拆过票的不算。"""
-    return [e for e in b.left if _his(e) and "aside" in e and not (aside_why(e) or "tickets" in e)]
+    return [e for e in b.left if _he_knows(e) and "aside" in e and not (aside_why(e) or "tickets" in e)]
 
 
 def unoffered(b: Board) -> list[dict]:
@@ -434,7 +434,7 @@ def list_lines(b: Board, *, kind: str) -> list[str]:
     if b.left and kind != tb.REPAIR:
         out.append("他说的就是其中哪条的：不另记，也不贴「📝 记下了」，告诉他这件早记着、现在到哪了")
         if new := unoffered(b) if kind == tb.DESK else []:
-            out.append(f"还没问过他修不修的 {len(new)} 条（{' '.join(e['id'] for e in new)}）：先查原因、写进记录，再跑 {BUG} offer 一次摆给他")
+            out.append(f"还没问过他修不修的 {len(new)} 条（{' '.join(e['id'] for e in new)}）：先查原因、写进记录，再跑 {BUG} offer 一次摆给他（他在聊别的，等聊完）")
         if b.loose:
             out.append(f"没有人在改的，现在就交过去：{OPEN} {' '.join(e['id'] for e in b.loose)}")
         if pile := [e for e in piled(b) if e not in new]:

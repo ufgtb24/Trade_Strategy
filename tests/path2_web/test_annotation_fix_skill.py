@@ -44,9 +44,8 @@ def _help(script: Path, sub: str | None) -> str:
 
 def test_only_the_user_can_start_it():
     """只有用户亲手打才调得起(会话自己、别的 skill 都不行),annotation-fix 的正文开头写明不是打命令进来的不照做。"""
-    for path in (DESK, SKILL):
-        _, head, body = path.read_text(encoding="utf-8").split("---\n", 2)
-        assert yaml.safe_load(head)["disable-model-invocation"] is True
+    (_, desk, _), (_, fix, body) = (path.read_text(encoding="utf-8").split("---\n", 2) for path in (DESK, SKILL))
+    assert yaml.safe_load(desk)["disable-model-invocation"] is yaml.safe_load(fix)["disable-model-invocation"] is True
     assert body.strip().split("\n\n")[1].startswith("不是用户打 `/annotation-fix` 进来的")
 
 

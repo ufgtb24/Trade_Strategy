@@ -1,5 +1,5 @@
-"""每次收到用户的话时跑(UserPromptSubmit):标注工具的毛病有改好了在等他看的、没有人在改的,递一行给会话。在客服里递全部的,另递还没问过
-他修不修的(标注对话发来的消息没送到,也不会漏);在别的对话里只递在那里记下的。
+"""每次收到用户的话时跑(UserPromptSubmit):标注工具的毛病有改好了在等他看的、没有人在改的,递一行给会话。在客服里递全部的,不管在哪记下,
+另递还没问过他修不修的;在别的对话里只递在那里记下的。
 
 只用标准库(导入 path2_web 要一秒多,他每说一句都得等),所以毛病记录怎么读、什么算断了、什么算还没问过,照抄 path2_web/annotation/fix_window.py
 模块说明里的认法:那边改了,这里一起改,tests/path2_web/test_annotation_fix_hook.py 拿两边对。同样因为要快,是不是客服只看登记,不读对话
@@ -47,8 +47,8 @@ def listed(main: Path, name: str) -> dict:
         return {}
 
 
-def his(e: dict) -> bool:
-    """fix_window.py 的 _his。"""
+def he_knows(e: dict) -> bool:
+    """fix_window.py 的 _he_knows。"""
     return e.get("source") == "said" or "offered" in e
 
 
@@ -97,7 +97,7 @@ def lines(main: Path, me: str) -> list:
             return False                                  # 没登记的对话:开着就在它手上
         now = {r.get("status") for r in rows}
         return not now or not (now & {"busy", "waiting"} or w.get("waits") in ("look", "answer") or in_round and w.get("beyond"))
-    broken = [e for e, w in mine if his(e) and loose(w)]
+    broken = [e for e, w in mine if he_knows(e) and loose(w)]
     look, answer = ([e for e, w in mine if w.get("waits") == k and e not in broken] for k in ("look", "answer"))
     if not (broken or look or answer or new):
         return []

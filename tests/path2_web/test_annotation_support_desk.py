@@ -157,22 +157,21 @@ def test_what_was_noted_while_the_desk_was_closed_is_all_put_to_him(bug, cli, re
     assert ("📝 **记下了 2 件，还没修**：\n- **A** 拨不到 1-31\n- **B** 存过了 save 还能点\n\n"
             "1. **现在修**：都交给维修窗口去改，你接着标；只修其中几件，回「修 A」这样\n2. **先攒着**：等你说「一起修」才修（不回就是攒着）\n"
             "3. **撤销**：不记了；只撤其中几件，回「撤 A」这样\n") in out
-    assert f"他选 1、说修：{F.OPEN} {a['id']} {b['id']}（他只要其中几件的，只写那几件）" in out and f"B 是 {b['id']}" in out
+    assert f"他选 1、说修：{F.OPEN} {a['id']} {b['id']}（他只要其中几件的，只写那几件）\n" in out and f"；B 是 {b['id']}\n" in out
     assert _run(bug, capsys, "offer") == "没有还没问过他的\n" and "还没问过他修不修的" not in _run(bug, capsys, "list", "--open")
     assert cli.main(["open", b["id"]]) == 0 and _now(repo, b)["window"]["session"] == FIX and [e["id"] for e in F.piled(_board(repo))] == [a["id"]]
 
 
 def test_which_ones_have_not_been_put_to_him(bug, cli, repo, four, monkeypatch, capsys):
-    """脚本数出来的、挪出这一轮的,没归过谁就算没问过(写着缘由也算);写了缘由的攒着的、归过窗口的、拆成票的、修好了的不算。问过以后和
-    他说的一样:不回就是攒着,维修窗口不顺手认走;他说「一起修」都带上;说了修、窗口又关了,算断了的。"""
+    """脚本数出来的、挪出这一轮的,没归过谁就算没问过(会话自己先放下、写了缘由的也算);写了缘由的攒着的、归过窗口的、拆成票的、修好了的不算。问过以后和
+    他说的一样:早先攒着、问过的一起带上;不回就是攒着,维修窗口不顺手认走;他说「一起修」都带上;说了修、窗口又关了,算断了的。"""
     rounds, where = tb.rounds_dir_of(repo), dict(rnd="p/2026-12-18-1", step="第 4 步", machine="pc")
     counted = tb.record_counted(rounds, place="p 计数 open_questions", text="连着两轮涨", **where)
     moved, taken = (tb.record_moved_out(rounds, place=f"question:q-{i}", reason="检查判错了", errors=["报错"], **where) for i in (1, 2))
-    tb.put(rounds, [moved["id"]], aside=f"{moved['created']} 先问他修不修")
+    _run(bug, capsys, "update", moved["id"], "--aside", "--note", "先问他修不修")
     _own(repo, taken, FIX)
     old = _said(repo, "早先攒着、问过的", aside=True, offered=True)
-    _said(repo, "在走 wayfinder 的")
-    tb.put(rounds, [tb.read(rounds).entries[-1]["id"]], aside=f"{old['created']} 在走 wayfinder")
+    tb.put(rounds, [_said(repo, "在走 wayfinder 的")["id"]], aside=f"{old['created']} 在走 wayfinder")
     tb.put(rounds, [_said(repo, "拆成票的")["id"]], tickets={"dir": ".scratch/x-implementation", "machine": "pc"})
     tb.update(rounds, _said(repo, "修好了的", aside=True)["id"], machine="pc", status=tb.FIXED)
     mine = _said(repo, "标注那边记的", aside=True)
@@ -180,8 +179,8 @@ def test_which_ones_have_not_been_put_to_him(bug, cli, repo, four, monkeypatch, 
     assert {e["id"] for e in F.unoffered(_board(repo))} == new
     monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", DESK)
     out = _run(bug, capsys, "offer")
-    together = next(ln for ln in out.splitlines() if ln.startswith("他说「一起修」，早先攒着的也算："))
-    assert set(together.split(" open ")[1].split()) == new | {old["id"]}
+    assert "**现在修，攒着的 1 件也一起**（「早先攒着、问过的」）：都交给维修窗口去改" in out and out.count("\n- **") == 3
+    assert set(re.search(r" open (.*)（", out)[1].split()) == new | {old["id"]}
     assert {e["id"] for e in F.piled(_board(repo))} == new | {old["id"]}
     monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", FIX)
     _run(cli, capsys, "here")
@@ -215,12 +214,19 @@ def test_only_one_desk_at_a_time(bug, repo, home, monkeypatch, capsys):
 
 
 def test_the_other_kinds_do_not_become_the_desk(bug, repo, four, home, monkeypatch, capsys):
-    """标注对话、维修窗口里打了命令:不登记,请他另开一个。"""
-    _alive(home, (MARK, "busy"), (FIX, "busy"))
-    for me, why in ((MARK, "在走标注流程"), (FIX, "是维修窗口")):
+    """标注对话、维修窗口、手上还有在改的普通对话里打了命令:不登记,请他另开一个(当了客服,手上那件就没有人改、也交不出去)。只是找不到
+    对话记录的,登记得上。"""
+    _alive(home, (MARK, "busy"), (FIX, "busy"), (TALK, "busy"))
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", TALK)
+    e, _ = _say(bug, capsys)
+    for me, why in ((MARK, "在走标注流程"), (FIX, "是维修窗口"), (TALK, "手上还有在改的毛病")):
         monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", me)
         assert f"没登记：这个对话{why}，当不了客服。告诉他：请另开一个对话打 `/annotation-support`" in _run(bug, capsys, "desk", code=1)
-    assert (F.registered_as(repo, MARK), F.registered_as(repo, FIX)) == (None, "repair")
+    assert [F.registered_as(repo, s) for s in (MARK, FIX, TALK)] == [None, "repair", None]
+    tb.update(tb.rounds_dir_of(repo), e["id"], machine="pc", status=tb.FIXED)
+    (home / ".claude/projects/-some-dir" / f"{TALK}.jsonl").unlink()
+    _run(bug, capsys, "desk")
+    assert F.registered_as(repo, TALK) == "desk"
 
 
 @pytest.mark.parametrize("kind, name", [(tb.DESK, F.DESK_NAME), (tb.REPAIR, F.NAME), (tb.REPAIR, "另起的名字"), (None, F.BIG)])
@@ -251,16 +257,13 @@ def test_the_desk_is_told_when_its_rules_are_old(bug, repo, home, monkeypatch, c
 
 @pytest.mark.parametrize("me", [MARK, DESK])
 def test_nothing_is_ever_sent_to_the_marking_talk(bug, cli, repo, four, monkeypatch, capsys, me):
-    """各条命令打印的收信地址只有维修窗口的;标注对话、客服认领不了,所以也不会有哪件归着它、要叫它停手。"""
+    """各条命令打印的收信地址只有维修窗口的。"""
     rules = repo / ".claude/skills/annotation-round/SKILL.md"
     rules.parent.mkdir(parents=True)
     rules.write_text("---\nname: x\n---\n\n正文\n", encoding="utf-8")
     monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", me)
     out = [_say(bug, capsys, "一")[1], _say(bug, capsys, "二", "--fix")[1]]
     one, two = tb.read(tb.rounds_dir_of(repo)).entries
-    for args in ((), (one["id"],), ("--agreed", "就在这里收吧")):
-        assert "不改工具" in _run(cli, capsys, "here", *args, code=1)
-    assert "window" not in _now(repo, one)
     _said(repo, "没问过的", aside=True)
     out += [_run(cli, capsys, "open", one["id"]), _run(bug, capsys, "update", one["id"], "--aside"),
             _run(bug, capsys, "update", two["id"], "--status", "unfounded", "--note", "说错了"),
@@ -268,3 +271,22 @@ def test_nothing_is_ever_sent_to_the_marking_talk(bug, cli, repo, four, monkeypa
     sent = [x for o in out for x in SOCK.findall(o)]
     assert len(sent) == 4 and set(sent) == {str(PIDS[FIX])}
     assert json.loads((repo / ".git" / F.WINDOWS).read_text(encoding="utf-8")).keys() == {FIX}
+
+
+def test_a_talk_that_went_on_to_mark_is_not_told_to_stop(bug, repo, home, four, monkeypatch, capsys):
+    """普通对话手上有一件,后来走起了标注流程:撤销、放下那件时,不给它发叫停的话。"""
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", TALK)
+    e, _ = _say(bug, capsys)
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", DESK)
+    assert SOCK.findall(_run(bug, capsys, "update", e["id"], "--aside")) == [str(PIDS[TALK])]
+    _transcript(home, TALK, _skill("a", None, "正文", name="annotation-round"))
+    assert not SOCK.search(_run(bug, capsys, "update", e["id"], "--aside"))
+
+
+@pytest.mark.parametrize("me, why", [(MARK, "在走标注流程，只记毛病、不改工具"), (DESK, "是客服，只查只问、不改工具")])
+def test_those_who_do_not_repair_cannot_become_the_window(cli, repo, home, four, monkeypatch, capsys, me, why):
+    """没有开着的维修窗口时,他在标注对话、客服里说「以后都收在这里」:登记不上,请他另开一个。"""
+    _alive(home, (me, "busy"))
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", me)
+    assert f"这个对话{why}，当不了维修窗口" in _run(cli, capsys, "here", "--agreed", "就在这里收吧", code=1)
+    assert F.registered(repo) == {FIX}

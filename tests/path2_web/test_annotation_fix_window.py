@@ -1085,7 +1085,6 @@ def test_one_can_be_taken_away_to_talk_about(window, repo, home, monkeypatch, ca
     a, b, _ = window.three
     talk = "55555555-aaaa-bbbb-cccc-000000000005"
     _alive(home, (ME, "idle"), (talk, "busy"))
-    _transcript(home, talk)
     tb.put_aside(tb.rounds_dir_of(repo), a["id"], "单独谈")
     monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", talk)
     window.main(["here", a["id"]])
@@ -1107,7 +1106,6 @@ def test_the_one_taken_away_is_not_merged_here(window, repo, home, monkeypatch, 
     (of_a,) = tb.live_fix_commits(repo, ["fix-1", "^work"])
     _fix(repo, window.copy, "fix-1", b, path="path2_web_ui/src/b.ts")
     _alive(home, (ME, "idle"), (talk, "idle", "谈那一件"))
-    _transcript(home, talk)
     tb.put_aside(tb.rounds_dir_of(repo), a["id"], "单独谈")
     monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", talk)
     assert window.main(["here", a["id"]]) == 0
@@ -1126,7 +1124,6 @@ def test_here_in_an_ordinary_talk_says_what_is_true(window, repo, home, monkeypa
     """没登记的对话:认到了才说在这里改;没认到的说清在谁手上、怎么拿过来;手上有件时再跑,不当成他在问用法。开轮那句、open 都说得出它停在哪。"""
     a, talk = window.three[0], "55555555-aaaa-bbbb-cccc-000000000005"
     _alive(home, (ME, "busy", "修改修改工具"), (talk, "busy", "随便聊聊"))
-    _transcript(home, talk)
     monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", talk)
     capsys.readouterr()
     assert window.main(["here", a["id"]]) == 0
@@ -1168,7 +1165,6 @@ def test_an_ordinary_talk_keeps_its_one(window, repo, home, monkeypatch, capsys,
     if taken_out:
         tb.put_aside(rounds, a["id"], "单独谈")
     _alive(home, (ME, "idle"), (talk, "busy"))
-    _transcript(home, talk)
     monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", talk)
     assert window.main(["here", a["id"]]) == 0
     assert "没登记成维修窗口" in capsys.readouterr().out and _owner_of(repo, a) == talk

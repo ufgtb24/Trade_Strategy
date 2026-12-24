@@ -23,7 +23,7 @@
 - list:默认列全部;--status 可给几次。单给 --open 是另一种列法,他说到标注工具时先跑它:还没修的(没修完、这台的代码里也没有
   修它的提交;他说的排前面)各到哪了、刚修好的,各一段,另报这段对话手上的 annotation-round 是不是旧的。读不出的
   文件在末尾逐个报出。
-- desk:这台已经有一个开着的客服、或这个对话在走标注流程、是维修窗口的,登记不上,打印怎么告诉他。压缩过、说明旧了再跑一次不碍事。
+- desk:这台已经有一个开着的客服、或这个对话在走标注流程、是维修窗口、手上还有在改的,登记不上,打印怎么告诉他。压缩过、说明旧了再跑一次不碍事。
 - offer:还没问过的(fix_window.py 的 unoffered)各写上 offered,从此算他攒着的,第二次跑不再列;所以查完原因、马上要贴给他时才跑。
 - show:一条的全部字段,外加它在主目录检出的分支(或 --branch)上生效没有。
 - --rounds-dir(试跑用):轮次目录,缺省是主目录的 outputs/annotation_rounds。--repo(试跑用):认生效看的仓库,
@@ -112,7 +112,7 @@ def run(a, tb, rounds: Path, repo, machine: str) -> int:
     if a.cmd == "list":
         return _list(a, tb, rounds, repo, machine)
     if a.cmd == "desk":
-        _seat(tb, repo())
+        _seat(tb, rounds, repo())
         return _overview(tb.read(rounds), rounds, repo, machine)
     if a.cmd == "offer":
         return _offer(tb, rounds, repo, machine)
@@ -155,16 +155,22 @@ def _said(a, tb, rounds: Path, repo, machine: str) -> int:
     else:
         if kind == tb.MARKING and "held" not in e:            # 开轮时不再提一遍;放下了事的,开轮前另问
             tb.put(rounds, [e["id"]], raised=e["created"])
-        print(f"原样贴在{'回话末尾' if kind == tb.DESK else '「现在要你做的」那一段前面'}（只问这一次；一次记了几件的，只贴最后这份。他不回、选 2、说不急，就是攒着，什么都不用跑）：\n"
-              f"{F.choice_lines([e], pile)}\n他选 1、说修：{F.OPEN} {' '.join(x['id'] for x in [*pile, e])}"
-              + ("（他只要其中几件的，只写那几件）" if pile else ""))
+        _ask([e], pile, f"原样贴在{'回话末尾' if kind == tb.DESK else '「现在要你做的」那一段前面'}", "；一次记了几件的，只贴最后这份")
     print(f"他{'说记错了' if mine or a.fix else '选 3、说记错了（记了几件、没说哪件的，问一句）'}：{undo} --status unfounded --note \"<他的话>\""
           f"；说了修又改口先攒着：{undo} --aside（他说了要等什么的，加 --note \"<等什么>\"）")
     return 0
 
 
+def _ask(es: list, pile: list, where: str, once: str = "") -> None:
+    """印出三个选项(fix_window.choice_lines):贴在哪、他选 1 跑什么。"""
+    from path2_web.annotation import fix_window as F
+    ids = [e["id"] for e in [*pile, *es]]
+    print(f"{where}（只问这一次{once}。他不回、选 2、说不急，就是攒着，什么都不用跑）：\n{F.choice_lines(es, pile)}\n"
+          f"他选 1、说修：{F.OPEN} {' '.join(ids)}" + ("（他只要其中几件的，只写那几件）" if len(ids) > 1 else ""))
+
+
 # check: none — 客服只能有一个,登记不上是已经有了,不是规矩
-def _seat(tb, main: Path) -> None:
+def _seat(tb, rounds: Path, main: Path) -> None:
     """desk:把跑命令的这段对话登记成客服(模块说明);登记不上 → Refused,写着怎么告诉他。"""
     from path2_web.annotation import fix_launch as L
     from path2_web.annotation import fix_window as F
@@ -177,7 +183,10 @@ def _seat(tb, main: Path) -> None:
             raise tb.Refused(["查不到现在开着哪些对话（`claude agents --json` 没跑成），怕开着两个客服。再跑一次"])
         if (other := F.desk_of(main, running)) not in (None, me):
             raise tb.Refused([f"客服已经开着一个（「{F.name_of(other, running, F.DESK_NAME)}」窗口）。告诉他：请到那边说，这个对话可以关掉。别的都不做"])
-        if no := {tb.MARKING: "在走标注流程", tb.REPAIR: "是维修窗口"}.get(F.kind_of(me, main, running)):
+        kind = F.kind_of(me, main, running)
+        busy = any(F.owner(e) == me for e in tb.open_entries(tb.read(rounds).entries))               # 当了客服就没人改它了
+        if no := (None if kind == tb.DESK else "是维修窗口" if kind == tb.REPAIR else "手上还有在改的毛病" if busy else
+                  "在走标注流程" if kind == tb.MARKING and F.transcript_of(me) else None):
             raise tb.Refused([f"这个对话{no}，当不了客服。告诉他：请另开一个对话打 `/annotation-support`。别的都不做"])
         F.register(main, me, "他自己开的", kind=tb.DESK)
     print("登记了：这个对话是客服。")
@@ -190,16 +199,12 @@ def _offer(tb, rounds: Path, repo, machine: str) -> int:
     if not (new := F.unoffered(b)):
         print("没有还没问过他的")
         return 0
-    pile = [e["id"] for e in F.piled(b) if e not in new]
-    ids, at = [e["id"] for e in new], tb._iso(tb._now(None))
-    tb.put(rounds, ids, offered=at, aside=at)
-    print("\n".join([
-        "贴在回话末尾，每件后面补一句查到的原因，用他看到的说（只问这一次；他不回、选 2、说不急，就是攒着，什么都不用跑）：",
-        F.choice_lines(new, []),
-        f"他选 1、说修：{F.OPEN} {' '.join(ids)}" + ("（他只要其中几件的，只写那几件）" if len(ids) > 1 else ""),
-        *([f"他说「一起修」，早先攒着的也算：{F.OPEN} {' '.join([*pile, *ids])}"] if pile else []),
-        f"他选 3、说记错了{'（没说哪件的，问一句）' if len(ids) > 1 else ''}：uv run python {SELF} update <编号> --status unfounded --note \"<他的话>\"",
-        *(f"{chr(65 + i)} 是 {x}" for i, x in enumerate(ids) if len(ids) > 1)]))
+    pile = [e for e in F.piled(b) if e not in new]
+    tb.put_offered(rounds, [e["id"] for e in new])
+    _ask(new, pile, "贴在回话末尾，每件后面补上查到的原因")
+    print(f"他选 3、说记错了{'（没说哪件的，问一句）' if len(new) > 1 else ''}：uv run python {SELF} update <编号> --status unfounded --note \"<他的话>\"")
+    if len(new) > 1:
+        print("；".join(f"{chr(65 + i)} 是 {e['id']}" for i, e in enumerate(new)))
     return 0
 
 
@@ -209,7 +214,7 @@ def _stop(e: dict, why: str, tb, rounds: Path, repo, machine: str) -> int:
     from path2_web.annotation import fix_window as F
     b = F.look(rounds, repo, machine)
     session = F.owner(e)
-    if session in b.live and session != os.environ.get("CLAUDE_CODE_SESSION_ID"):
+    if session in b.live and session != os.environ.get("CLAUDE_CODE_SESSION_ID") and F.kind_of(session, repo()) != tb.MARKING:      # 标注对话从不收消息
         print("\n".join(L.message(b, session, f"这件停手：{e['id']} {F.what(e)}（{why}）。已经提交的，每个提交逐个 `git revert`；别的照常改。")))
     elif session and session == os.environ.get("CLAUDE_CODE_SESSION_ID"):
         print("它在你手上：停手。已经提交的，每个提交逐个 `git revert`，不然那一批合不进")
