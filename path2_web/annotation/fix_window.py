@@ -18,8 +18,8 @@
 问他时照要动的文件先估一句(Board.lands),真合的时候 window.py 的 merge 照改到的文件再核。
 
 等客服安排(Board.arranging):他在标注对话里说了修、客服开着的,记成 to_desk、发给客服一句,它查完原因、分好归哪个窗口就直接交,不再问他。没交出去以前
-维修窗口不顺手认(两边会同修);客服关了、交之前就不在了的,照断了的算,here 认得走;那句话没送到的,客服自己的清单命令和 fix_waiting.py 都会再递。转给的是
-另一台上的客服的,这台不碰。没查到客服开没开着的,不当成断了的往外交。
+维修窗口不顺手认(两边会同修);客服关了、交之前就不在了的,照断了的算,here 认得走;那句话没送到、它查到一半被打断的,要等他去客服说句话,客服自己的清单命令
+和 fix_waiting.py 才会再递,所以客服闲着、过了 DESK_QUIET 还没安排的,看板归到「等你」。转给的是另一台上的客服的,这台不碰。没查到客服开没开着的,不当成断了的往外交。
 
 哪件归哪个维修窗口,由客服看 window_lines 打印的来判(怎么分写在 annotation-support 的说明里)。脚本只拦两样(Board.why_full),都是他定的:已经开着
 MOST 个;调度窗口活着时只留一个。调度窗口弹出来时已经开着两个的,后开的不关,只是不再收新的(Board.taking)。没指明的归先开的。
@@ -101,6 +101,7 @@ PAGE_DIR = "path2_web_ui/"                # 页面的代码与测试都在它下
 PAGE_TESTS = ".test-suite-e2e"            # 页面测试的清单,随页面测试生成,也算页面的
 AFTER_ROUND = "等这一轮的新版 app 交给你以后"                 # 给他看的一律这么写:「等这一轮交还」会读成等他把题答完交回去
 LANDS = {True: "马上换上", False: f"要{AFTER_ROUND}才换上", None: "还说不准能不能马上换上"}        # Board.lands 写给他看的(_after_his_ok)
+DESK_QUIET = dt.timedelta(minutes=3)       # 转给客服安排的,客服闲着、过了这么久还没安排,就请他去说一声(待验证)
 RECENT_DAYS = 14                          # 「刚修好的」列多少天内的(待验证)
 MAX_COMMITS, MAX_SAID = 10, 30            # 开轮前给会话核的提交、像漏记的话各最多几行(待验证)
 _TOOL_PATHS = ("path2_web_ui/src", "path2_web", _ROUND)
@@ -263,7 +264,7 @@ class Board:
 
     def in_talk(self, e: dict) -> bool:
         """在一个没登记的对话手上、那边停着(没标在等他看、等他定,也不是先放着的):他不回那边,就没有人动它。"""
-        return not {"aside", "to_desk"} & e.keys() and self.state(e) == WAITING and owner(e) not in self.windows and not waits(e)
+        return "aside" not in e and self.state(e) == WAITING and owner(e) not in self.windows and not waits(e)
 
     def boxed(self, session: str) -> bool:
         """这个对话正弹着选择框:发过去的话要等他点完才读得到。"""
@@ -725,7 +726,7 @@ def list_lines(b: Board, *, kind: str, board: str = "") -> list[str]:
         if new := unoffered(b) if kind == tb.DESK else []:
             out.append(f"还没问过他修不修的 {len(new)} 条（{' '.join(e['id'] for e in new)}）：先查原因、写进记录，再跑 {BUG} offer 一次摆给他（他在聊别的，等聊完）")
         if kind == tb.DESK and (told_fix := [e for e in b.left if b.arranging(e)]):
-            out.append(f"他在标注对话里说了修、等你安排的 {len(told_fix)} 条：照说明「标注对话发来消息」查完、分好就交，不问他：{OPEN} {' '.join(e['id'] for e in told_fix)}")
+            out.append(f"他在标注对话里说了修、等你安排的 {len(told_fix)} 条：照说明「标注对话发来消息」查完、分好就交，不问他：{OPEN} {' '.join(e['id'] for e in told_fix)} --arranged")
         if idle := b.free() if b.running is None else b.loose:       # 没查到开着哪些窗口的:归过谁的说不准
             out.append(f"没人在修的，现在就交过去（各回原来的窗口）：{OPEN} {' '.join(e['id'] for e in idle)}")
         if pile := [e for e in piled(b) if e not in new]:
@@ -789,6 +790,9 @@ def place(b: Board, e: dict) -> Place:
             return Place("unsure", f"你说了修，转给了{desk}；没查到它开没开着", tb.DESK)
         if b.desk_boxed:
             return Place("dialog", f"{desk}弹着一个框，你点完它才安排这件", tb.DESK)
+        if (not any(r.get("status") == "busy" for r in b.running[b.desk])
+                and dt.datetime.now(dt.timezone.utc) - dt.datetime.fromisoformat(e["to_desk"]["at"]) > DESK_QUIET):
+            return Place("stalled", f"转给{desk}后没动静，去那边随便说一句，它就接着安排", tb.DESK)
         return Place("arranging", f"你说了修，{_when(e['to_desk']['at'])}转给了它，它查出原因就交给维修窗口", tb.DESK)
     if w in (tb.LOOK, tb.ANSWER) and not nobody:
         kind, plain = ("review", "改好了，等你看图") if w == tb.LOOK else ("decide", "有几种改法，等你选")

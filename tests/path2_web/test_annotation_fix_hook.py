@@ -232,7 +232,19 @@ def test_what_the_desk_still_has_to_arrange_is_the_same_as_on_the_board(main, tm
     if "s_desk" in live:
         out = _run(main, DESK)
         assert f"他在标注对话里说了修、等你安排的有 {len(arranging)} 处：{' '.join(arranging)}。答完他就照说明「标注对话发来消息」" in out
+        assert f"分好窗口直接交（`{F.OPEN} <编号> --arranged`）" in out
         assert f"没有人在改了。答完他就跑 `{F.OPEN} {' '.join(loose)}`" in out
+
+
+def test_an_ordinary_talk_is_not_told_to_hand_over_what_the_desk_is_arranging(main, tmp_path):
+    """普通对话记的、手上只有等客服安排的那一件:客服开着,一个字也不递;关了才叫它交。"""
+    e = _said(main, "转给客服的")
+    tb.put_to_desk(tb.rounds_dir_of(main), [e], "pc")
+    F.register(main, DESK, "测试", kind=tb.DESK)
+    _live(tmp_path, s_desk="idle")
+    assert _run(main) == ""
+    _live(tmp_path)
+    assert f"答完他就跑 `{F.OPEN} {e}`" in _run(main)
 
 
 def test_an_ordinary_talk_hears_only_its_own(main, tmp_path):
