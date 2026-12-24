@@ -45,6 +45,7 @@ from pathlib import Path
 from typing import Optional
 
 SELF = ".claude/skills/annotation-round/scripts/tool_bug.py"
+READ = ".claude/skills/annotation-round/scripts/transcript.py"
 PASTE = "这一行原样贴进给他的回话，单独成行："
 AS_BEFORE = "这个对话接着做原来的事：annotation-support 的说明是给那个窗口的，这里别的都不照做"
 
@@ -143,7 +144,7 @@ def _said_where(e: dict) -> str:
     if session == os.environ.get("CLAUDE_CODE_SESSION_ID"):
         return "就是在这个对话里说的"
     f = transcript_of(session)
-    return f"出自对话记录：{f}" if f else "出自别的对话，这台找不到它的记录：只有上面的原话和 context 可看，别猜他那时在看什么"
+    return f"出自别的对话，查原因之前先读（贴的图在原文件里）：uv run python {READ} {f}" if f else "出自别的对话，这台找不到它的记录：只有上面的原话和 context 可看，别猜他那时在看什么"
 
 
 def _open_cmd() -> str:

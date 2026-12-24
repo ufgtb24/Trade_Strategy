@@ -259,14 +259,14 @@ def test_show_says_which_talk_it_came_from(bug, repo, four, home, monkeypatch, c
     """看一条时打印它出自哪份对话记录,记录搬过项目目录的也找得到;这台没有的照实说;在自己这里说的、没记是哪段对话的,不叫人去翻。"""
     monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", MARK)
     e, _ = _say(bug, capsys)
-    assert "\n就是在这个对话里说的\n" in _run(bug, capsys, "show", e["id"])
+    assert (REPO / bug.READ).is_file() and "\n就是在这个对话里说的\n" in _run(bug, capsys, "show", e["id"])
     monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", DESK)
     f = home / ".claude/projects/-some-dir" / f"{MARK}.jsonl"
-    assert f"\n出自对话记录：{f}\n" in _run(bug, capsys, "show", e["id"])
+    assert f"\n出自别的对话，查原因之前先读（贴的图在原文件里）：uv run python {bug.READ} {f}\n" in _run(bug, capsys, "show", e["id"])
     moved = home / ".claude/projects/-other-dir" / f.name
     moved.parent.mkdir()
     f.rename(moved)
-    assert f"\n出自对话记录：{moved}\n" in _run(bug, capsys, "show", e["id"])
+    assert f"{bug.READ} {moved}\n" in _run(bug, capsys, "show", e["id"])
     moved.unlink()
     assert "\n出自别的对话，这台找不到它的记录：" in _run(bug, capsys, "show", e["id"])
     counted = tb.record_counted(tb.rounds_dir_of(repo), rnd="r", step="s", place="k", text="数出来的", machine="pc")
