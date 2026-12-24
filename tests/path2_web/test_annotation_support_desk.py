@@ -425,6 +425,70 @@ def test_changing_his_mind_counts_as_asked(bug, repo, four, monkeypatch, capsys)
 
 # ---------------------------------------------------------------- 客服开场
 
+# 他 2026-12-24 看过的原文,逐字对:改一个字都要先给他看
+INTRO = """**工具的事在这里说**：怎么用、为什么这样、哪里不对，都行。说不出具体哪里不顺，就说「从头看一遍」，会有维修窗口去翻你标注时的对话来找。
+
+**在别处也能报：**
+- **标注对话里顺口说**：它记下，转到这里。
+- **维修窗口里看图时想起的**：直接说，它记下就改。
+- **别的对话里聊着发现的**：在那里打 `/annotation-support`，就带过来，不用重说。
+
+**修不修**：想修就说「修」。同一处还有话没说完、或还没想清楚要改成什么样，才先攒着。改好了弹提醒，去「维修窗口」看图，你回「好」才换上。
+
+**不在这里说的：**
+- 股票走势（这天该不该买、平台到哪天结束），和这一轮怎么标（反馈挂哪个 node、题还要不要答）：回标注对话，app 是它改的。
+- 报修这套办法本身不好用：另开一个普通对话谈。"""
+OPENED = ("登记了：这个对话是客服。第一条消息的开头，原样贴两条横线之间的，一个字不改，前面不加话；现在就有的（停着的大件、要问他的、攒着几件）接在它后面：\n"
+          f"----\n{INTRO}\n----\n")
+AGAIN = "登记了：这个对话是客服。开场那段说明这次打开时贴过了，不再贴。\n"
+
+
+def _started(home, session, minutes: float) -> None:
+    """这段对话开着,是 minutes 分钟以前开起来的。"""
+    at = dt.datetime.now(dt.timezone.utc) - dt.timedelta(minutes=minutes)
+    (home / "agents.json").write_text(json.dumps([{"pid": 41, "sessionId": session, "status": "busy", "startedAt": int(at.timestamp() * 1000)}]), encoding="utf-8")
+
+
+def _posted(minutes: float, text=INTRO, who="assistant") -> dict:
+    """对话记录里 minutes 分钟以前的一条。"""
+    return {"type": who, "timestamp": tb._iso(dt.datetime.now(dt.timezone.utc) - dt.timedelta(minutes=minutes)), "message": {"content": [{"type": "text", "text": text}]}}
+
+
+def test_he_is_told_once_each_time_the_desk_opens(bug, repo, home, monkeypatch, capsys):
+    """每次打开客服,叫它第一条消息开头贴一段说明:脚本弹出来的(先登记过)、普通对话自己变成的都一样。压缩过、重读了说明再跑,贴过的不再贴;关了又接着开的
+    再贴一次。只在工具结果里、还没说给他的不算贴过;查不到几时开的,宁可多贴。"""
+    desk = lambda: _run(bug, capsys, "desk")                                       # noqa: E731
+    F.register(repo, DESK, "脚本弹出来的", kind=tb.DESK)
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", DESK)
+    _started(home, DESK, 30)
+    _transcript(home, DESK, _posted(29, OPENED, "user"))
+    assert desk().startswith(OPENED)
+    _transcript(home, DESK, _posted(29, OPENED, "user"), _posted(28, INTRO + "\n\n现在没有攒着的"), _posted(5, "压缩以后说的"))
+    assert desk().startswith(AGAIN)
+    _started(home, DESK, 1)
+    assert desk().startswith(OPENED)
+    _alive(home, (DESK, "busy"))
+    assert desk().startswith(OPENED)
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", TALK)
+    _started(home, TALK, 30)
+    _transcript(home, TALK, _posted(20, "en、zh 切的是悬停说明"))
+    assert desk().startswith(OPENED) and F.kind_of(TALK, repo) == "desk"
+
+
+def test_those_who_are_not_the_desk_do_not_post_it(bug, repo, four, home, monkeypatch, capsys):
+    """没登记上的不给:客服开着的(转过去的、请他去那边的),另弹一个的。"""
+    monkeypatch.setattr(L, "STILL", 0.0)
+    outs = []
+    for alive in ([(DESK, "idle", "我的客服")], []):
+        for me in (MARK, FIX, *([TALK] if alive else [])):
+            _alive(home, *((s, "busy") for s in (MARK, FIX, TALK)), *alive)
+            monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", me)
+            capsys.readouterr()
+            bug.main(["desk"])
+            outs.append(capsys.readouterr().out)
+    assert len(outs) == 5 and all(o.startswith("没登记：") and "工具的事在这里说" not in o and "----" not in o for o in outs)
+
+
 def test_what_was_noted_while_the_desk_was_closed_is_all_put_to_him(bug, cli, repo, home, monkeypatch, capsys):
     """客服关着时标注对话记了两件:再开客服,登记、列出来,一次摆出两件,各能单点。他只要一件,另一件攒着。"""
     a, b = _said(repo, "拨不到 1-31", aside=True), _said(repo, "存过了 save 还能点", aside=True)
@@ -433,7 +497,7 @@ def test_what_was_noted_while_the_desk_was_closed_is_all_put_to_him(bug, cli, re
     _alive(home, (DESK, "busy"), (FIX, "idle"))
     monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", DESK)
     out = _run(bug, capsys, "desk")
-    assert out.startswith("登记了：这个对话是客服。\n没修的 2 条，按轮到谁动分：\n你说了才修 2 件：\n")
+    assert out.startswith(f"{OPENED}没修的 2 条，按轮到谁动分：\n你说了才修 2 件：\n")
     assert f"还没问过他修不修的 2 条（{a['id']} {b['id']}）：先查原因、写进记录，再跑 {F.BUG} offer 一次摆给他" in out
     assert "攒着的，他说修" not in out
     out = _run(bug, capsys, "offer")
@@ -535,7 +599,7 @@ def test_only_one_desk_at_a_time(bug, repo, home, monkeypatch, capsys):
     monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", DESK)
     _alive(home, (DESK, "busy", "我的客服"))
     assert [_run(bug, capsys, "desk") for _ in range(2)] == [
-        f"登记了：这个对话是客服。\n没修的 0 条\n维修窗口一个也没开：要修就跑 {F.OPEN} <编号>…，它自己弹一个。「做大件」窗口没开\n"] * 2
+        f"{OPENED}没修的 0 条\n维修窗口一个也没开：要修就跑 {F.OPEN} <编号>…，它自己弹一个。「做大件」窗口没开\n"] * 2
     monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", second)
     _alive(home, (DESK, "idle", "我的客服"), (second, "busy"))
     assert _run(bug, capsys, "desk").startswith("没登记：客服已经开着一个（「我的客服」窗口），这个对话不当客服。")
@@ -825,7 +889,7 @@ def test_a_talk_without_a_record_becomes_the_desk(bug, repo, four, home, monkeyp
     e, _ = _say(bug, capsys)
     tb.update(tb.rounds_dir_of(repo), e["id"], machine="pc", status=tb.FIXED)
     (home / ".claude/projects/-some-dir" / f"{TALK}.jsonl").unlink()
-    assert _run(bug, capsys, "desk").startswith("登记了：这个对话是客服。\n")
+    assert _run(bug, capsys, "desk").startswith(OPENED)
     assert F.registered_as(repo, TALK) == "desk" and not (home / "ghostty.args").exists()
 
 
