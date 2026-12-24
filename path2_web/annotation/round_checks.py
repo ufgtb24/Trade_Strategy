@@ -43,7 +43,7 @@ import yaml
 
 from path2_web import mapping as mapping_mod
 from path2_web.annotation import ledger as L
-from path2_web.annotation import revision, round_step, store
+from path2_web.annotation import fix_window, revision, round_step, store, tool_bugs
 from path2_web.annotation.feature_checks import unmapped_features
 from path2_web.annotation.ledger import before_path, snapshot_problem
 from path2_web.annotation.tool_bugs import DIR_NAME as BUGS_DIR
@@ -382,13 +382,15 @@ def _step_conclusion(R: Path, st: "round_step.Status", waiting: Optional[list], 
     what = (f"{only},从断处接着把这件事做完;答了的题和他自己标的改动留到下一轮(问这件事本身的题除外)" if task else
             "照他的样本、定义和答了的题接着建第一版 app" if no_app else
             "从读回回答接着改,对照这一轮答了的题和他自己标的改动逐条看 app 改完没有")
-    return f"续跑第 4 步（改版中）：{what};改完、记完账、贴完说明记 round_step.py revised {r}" + app_note
+    held = fix_window.held_lines(tool_bugs.read(R.resolve().parent.parent).entries)      # 答题完时打印过,续跑的会话手上没有了
+    first = f"先重跑 round_step.py answered {r},照它打印的核他没存成要的那几处;再" if held else ""
+    return f"续跑第 4 步（改版中）：{first}{what};改完、记完账、贴完说明记 round_step.py revised {r}" + app_note
 
 
 def resume(round_path, *, cfg=None, registry=None, disk=None) -> Opening:
     """开着的一轮从哪一步接着做,或先修哪一处 / 停下告诉用户什么。步照磁盘上记的认(path2_web/annotation/round_step.py:
     定格了没记过是第 2 步出题中,记了 asked 是第 3 步答题,记了 answered / revised 是第 4 步改版中)。依次看:交还了没有、mapping 读不读得出、app 注册上没有、pattern 名对不对得上、会话段、写不写得进
-    快照、快照写没写;都没事就照步给结论,后面接 app 现在的样子(定格时有没有 app、版本指纹变没变)。app 只在改版中
+    快照、快照写没写;都没事就照步给结论,后面接 app 现在的样子(定格时有没有 app、版本指纹变没变)。改版中、他有因为工具毛病没存成的事没了结的,结论先叫它重跑 answered 再核一次。app 只在改版中
     改:还没到改版、app 却已改过或建出来,结论末尾点出来。答题那一块(questions.py)的道数进判断依据。只读。"""
     cfg, registry = _defaults(cfg, registry)
     R = Path(round_path)
