@@ -615,16 +615,16 @@ def lands_words(b: Board, es: list[dict]) -> str:
 
 def choice_lines(es: list[dict], pile: list[dict], swap: str = "") -> str:
     """记下之后问他的三选一(模块说明):es 是要问的,几件时各带一个字母,他能只点其中几件;pile 是早先攒着、问过的几件;swap 是改好了能不能马上
-    换上(swap_words),没查成的不写。"""
+    换上(swap_words),没查成的不写。两个选项里写着选的依据,字句是他 2026-12-24 看过原文定的:不分走到哪一步,想修就修。"""
     more = _short(pile)
-    first = f"**现在修，攒着的 {len(pile)} 件也一起**（{more}）" if pile else "**现在修**"
+    first = f"**现在修（一般选这个），攒着的 {len(pile)} 件也一起**（{more}）" if pile else "**现在修（一般选这个）**"
     if len(es) == 1:
         head, fix, drop = f"📝 **记下了，还没修**：{what(es[0])}", "交给维修窗口去改，你接着标" + ("；只修这件，回「只修这件」" if pile else ""), ""
     else:
         head = "\n".join([f"📝 **记下了 {len(es)} 件，还没修**：", *(f"- **{chr(65 + i)}** {what(e)}" for i, e in enumerate(es)), ""])
         fix, drop = "都交给维修窗口去改，你接着标；只修其中几件，回「修 A」这样", "；只撤其中几件，回「撤 A」这样"
     fix += f"。{swap}" if swap else ""
-    return (f"{head}\n1. {first}：{fix}\n2. **先攒着**：等你说「一起修」才修（不回就是攒着）\n3. **撤销**：不记了{drop}")
+    return (f"{head}\n1. {first}：{fix}\n2. **先攒着**：同一处还有话没说完，或还没想清楚要改成什么样时选它；等你说「一起修」才修（不回就是攒着）\n3. **撤销**：不记了{drop}")
 
 
 def noted_line(e: dict, manual: Optional[str] = None, *, to: str = NAME, new: bool = False, boxed: bool = False, pile: int = 0, later: str = LATER) -> str:

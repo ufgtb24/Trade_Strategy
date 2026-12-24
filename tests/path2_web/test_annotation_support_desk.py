@@ -26,7 +26,7 @@ from tests.path2_web.test_annotation_fix_window import (  # noqa: F401  home、r
 MARK, DESK, FIX, TALK = (f"{n}0000000-aaaa-bbbb-cccc-000000000000" for n in "1234")
 OTHER_PC = "50000000-aaaa-bbbb-cccc-000000000000"               # 另一台机器上的一段对话
 PIDS = {MARK: 40, DESK: 41, FIX: 42, TALK: 43}                    # _alive 从 40 起按次序给
-OPTIONS = ("1. **现在修**：交给维修窗口去改，你接着标。改好了请你看图，你回「好」后，马上换上\n2. **先攒着**：等你说「一起修」才修（不回就是攒着）\n3. **撤销**：不记了\n")
+OPTIONS = ("1. **现在修（一般选这个）**：交给维修窗口去改，你接着标。改好了请你看图，你回「好」后，马上换上\n2. **先攒着**：同一处还有话没说完，或还没想清楚要改成什么样时选它；等你说「一起修」才修（不回就是攒着）\n3. **撤销**：不记了\n")
 SOCK = re.compile(r"cc-socks/(\d+)\.sock")
 
 
@@ -106,7 +106,7 @@ def test_what_the_desk_records(bug, repo, four, monkeypatch, capsys):
     assert "原样贴在回话末尾（" in out and f"📝 **记下了，还没修**：拨不到 1-31\n{OPTIONS}他选 1、说修：{F.OPEN} {e['id']}\n" in out
     assert not SOCK.search(out)
     second, out = _say(bug, capsys, "没有 undo")
-    assert "**现在修，攒着的 1 件也一起**（「拨不到 1-31」）" in out and f"{F.OPEN} {e['id']} {second['id']}（" in out
+    assert "**现在修（一般选这个），攒着的 1 件也一起**（「拨不到 1-31」）" in out and f"{F.OPEN} {e['id']} {second['id']}（" in out
 
 
 def test_he_says_fix_at_the_desk(bug, repo, four, monkeypatch, capsys):
@@ -438,7 +438,7 @@ def test_what_was_noted_while_the_desk_was_closed_is_all_put_to_him(bug, cli, re
     assert "攒着的，他说修" not in out
     out = _run(bug, capsys, "offer")
     assert ("📝 **记下了 2 件，还没修**：\n- **A** 拨不到 1-31\n- **B** 存过了 save 还能点\n\n"
-            "1. **现在修**：都交给维修窗口去改，你接着标；只修其中几件，回「修 A」这样。改好了请你看图，你回「好」后，马上换上\n2. **先攒着**：等你说「一起修」才修（不回就是攒着）\n"
+            "1. **现在修（一般选这个）**：都交给维修窗口去改，你接着标；只修其中几件，回「修 A」这样。改好了请你看图，你回「好」后，马上换上\n2. **先攒着**：同一处还有话没说完，或还没想清楚要改成什么样时选它；等你说「一起修」才修（不回就是攒着）\n"
             "3. **撤销**：不记了；只撤其中几件，回「撤 A」这样\n") in out
     assert f"他选 1、说修：{F.OPEN} {a['id']} {b['id']}（他只要其中几件的，只写那几件）\n" in out and f"；B 是 {b['id']}\n" in out
     assert _run(bug, capsys, "offer") == "没有还没问过他的\n" and "还没问过他修不修的" not in _run(bug, capsys, "list", "--open")
@@ -462,7 +462,7 @@ def test_which_ones_have_not_been_put_to_him(bug, cli, repo, four, monkeypatch, 
     assert {e["id"] for e in F.unoffered(_board(repo))} == new
     monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", DESK)
     out = _run(bug, capsys, "offer")
-    assert "**现在修，攒着的 1 件也一起**（「早先攒着、问过的」）：都交给维修窗口去改" in out and out.count("\n- **") == 3
+    assert "**现在修（一般选这个），攒着的 1 件也一起**（「早先攒着、问过的」）：都交给维修窗口去改" in out and out.count("\n- **") == 3
     assert set(re.search(r" open (.*)（", out)[1].split()) == new | {old["id"]}
     assert {e["id"] for e in F.piled(_board(repo))} == new | {old["id"]}
     monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", FIX)
@@ -491,10 +491,21 @@ def test_he_is_told_whether_the_fix_can_go_in_right_away(bug, repo, four, monkey
     def told(context) -> str:
         e, out = _say(bug, capsys, "拨不到 1-31", "--context", context)
         tb.update(tb.rounds_dir_of(repo), e["id"], machine="pc", status=tb.UNFOUNDED, note="只看打印")
-        return re.search(r"1\. \*\*现在修\*\*：交给维修窗口去改，你接着标。(.*)\n", out)[1]
+        return re.search(r"1\. \*\*现在修（一般选这个）\*\*：交给维修窗口去改，你接着标。(.*)\n", out)[1]
     assert {told(c) for c, _ in cases} == {now}
     _open_round(repo)
     assert [told(c) for c, _ in cases] == [want for _, want in cases]
+
+
+def test_the_options_say_when_to_pick_which(repo):
+    """「现在修」一般选、「先攒着」什么时候选,写在选项里:一件、带着攒着的、几件一起问都有。开轮前翻对话找漏记的,不把这几行当成漏记。"""
+    a, b, old = (_said(repo, what) for what in ("拨不到 1-31", "没有 undo", "题面太长"))
+    for es, pile, first in (([a], [], "1. **现在修（一般选这个）**：交给维修窗口去改，你接着标\n"),
+                            ([a], [old], "1. **现在修（一般选这个），攒着的 1 件也一起**（「题面太长」）：交给维修窗口去改，你接着标；只修这件，回「只修这件」\n"),
+                            ([a, b], [], "1. **现在修（一般选这个）**：都交给维修窗口去改，你接着标；只修其中几件，回「修 A」这样\n")):
+        text = F.choice_lines(es, pile)
+        assert f"\n{first}2. **先攒着**：同一处还有话没说完，或还没想清楚要改成什么样时选它；等你说「一起修」才修（不回就是攒着）\n3. **撤销**：不记了" in text
+        assert not [ln for ln in text.splitlines() if F._ABOUT_TOOL.search(ln) and not F._RECORDED.search(ln)]
 
 
 def test_each_says_its_own_when_they_differ(bug, cli, repo, four, monkeypatch, capsys):
@@ -763,7 +774,7 @@ def test_the_desk_itself_carries_nothing(bug, cli, repo, four, monkeypatch, caps
     """普通对话后来自己当了客服,还照旧话带 --to-desk:当成没带,不给自己发消息。"""
     monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", DESK)
     e, out = _say(bug, capsys, "拨不到 1-31", "--to-desk")
-    assert e["offered"] and "1. **现在修**" in out and not SOCK.search(out)
+    assert e["offered"] and "1. **现在修（一般选这个）**" in out and not SOCK.search(out)
     for out in (_run(cli, capsys, "open", e["id"], "--to-desk"), _say(bug, capsys, "没有 undo", "--to-desk", "--fix")[1]):
         assert SOCK.findall(out) == [str(PIDS[FIX])]
     assert _arranging(repo) == []
