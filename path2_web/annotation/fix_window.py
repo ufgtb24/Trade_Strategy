@@ -33,6 +33,9 @@ Board(look):清单命令、开轮、改工具前跑的 open、开窗的脚本、
 跑它,记了就算开着轮,动到页面以外的修改要等到交还才能合。放下的事问过一次(raised)不再问,工具改好以后再问一次。其余没修好的开轮、
 交还都不提,归客服。另打印两样只给会话核、不给他看的:没写编号的提交(可能就是修好了哪条的)、这段对话里像在说工具毛病的话(可能漏记了)。
 
+一轮里新放下的事(还没有 raised)等不到下次开轮:记「答题完」时打印给会话,对着标注核过再改 app(held_lines),改到一半续跑的叫它再核一次
+(round_checks.py),免得照着存错的改。
+
 手上的规矩旧没旧(stale_rules):对话开着时 skill 的正文不会自己换新。对话记录里存着它调到的整份正文,拿来和主目录现在的
 SKILL.md 比。取现在这条线上最近的一次(从最后一条顺着 parentUuid 往上找):他回退掉的那次也留在文件里,不能算。
 """
@@ -62,6 +65,8 @@ _ROUND = ".claude/skills/annotation-round"
 _WINDOW = "uv run python .claude/skills/annotation-fix/scripts/window.py"
 OPEN, DISPATCH = f"{_WINDOW} open", f"{_WINDOW} dispatch"
 BUG = f"uv run python {_ROUND}/scripts/tool_bug.py"
+SAY = (f'{BUG} said --round <P>/<R 去掉 .json> --step "<第几步，或两轮之间>" --quote "<他的原话>" --summary "<哪件事，用他看到的说，一句话>" '
+       '--context "<他当时在看什么>" [--fix] [--held "<…>"]')              # 标注对话记一条
 STEP = f"uv run python {_ROUND}/scripts/round_step.py"
 TICKET_LOCK = "~/.claude/skills/parallel-tickets/scripts/ticket_lock.py"        # 谁在调度、谁拿着合并锁
 WORKING, WAITING, STOPPED, CLOSED, ELSEWHERE, SPLIT = "working", "waiting", "stopped", "closed", "elsewhere", "split"
@@ -432,7 +437,7 @@ def _rows(b: Board, entries: Iterable[dict]) -> list[str]:
 
 
 def list_lines(b: Board, *, kind: str) -> list[str]:
-    """`tool_bug.py list --open` 打印的几段:没修的各到哪了、刚修好的。kind 是跑它的对话是哪一种(kind_of)。"""
+    """`tool_bug.py list --open` 打印的几段:没修的各到哪了、刚修好的。kind 是跑它的对话是哪一种(kind_of);标注对话的另给记一条的那行命令。"""
     out = [f"没修的 {len(b.left)} 条", *_rows(b, b.left)]
     if b.left and kind != tb.REPAIR:
         out.append("他说的就是其中哪条的：不另记，也不贴「📝 记下了」，告诉他这件早记着、现在到哪了")
@@ -454,7 +459,8 @@ def list_lines(b: Board, *, kind: str) -> list[str]:
     done = [e for e in b.entries if b.done(e) > since]
     if done:
         out.append(f"{RECENT_DAYS} 天内修好的 {len(done)} 条（他还看到旧样子，就请他刷新页面；刷新了还是旧的，多半是这台没更新代码）")
-    return out + [f"- {e['id']} | {tb.clip(what(e), 60)}" for e in done]
+    out += [f"- {e['id']} | {tb.clip(what(e), 60)}" for e in done]
+    return out + ([f"都不是、没记过的，这样记：{SAY}"] if kind == tb.MARKING else [])
 
 
 def repair_lines(b: Board) -> list[str]:
@@ -515,6 +521,16 @@ def _to_settle(b: Board) -> tuple[list[dict], list[dict]]:
         elif e["id"] in left and waits(e) == tb.LOOK:
             look.append(e)
     return held, look
+
+
+def held_lines(entries: Iterable[dict]) -> list[str]:
+    """记「答题完」之后给会话看的:这一轮里他新放下、还没了结的事,改 app 之前怎么核、核完怎么办;没有为空。只看有没有 raised:有的开轮前问过,
+    他选了照现在存的走。工具那处修没修好不管,他存的可能还是错的。"""
+    held = [e for e in entries if "held" in e and "raised" not in e and e["status"] not in (tb.UNFOUNDED, tb.DECLINED)]
+    return ["这一轮里工具的毛病让他没存成要的（只给你看，写的是记的时候的样子）。改 app 之前逐条从标注里重新读出现在存的，看是不是他要的，不去问他：",
+            *(f"    {e['id']} {e['held']}" for e in held),
+            f"- 已经是了：跑 {BUG} update <编号> --held-done，照它打印的读那一处，照常改",
+            "- 还不是：跟它有关的地方这一轮不改，照上一版；别处照改"] if held else []
 
 
 def settle_on_opening(b: Board) -> tuple[list[str], list[str]]:

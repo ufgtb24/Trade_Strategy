@@ -10,6 +10,7 @@
   不碰认 round 文件、开着的轮的读法(还没更新代码的那台机器也只按这几样认)。交还时存它见
   test_annotation_backlog.py。
 - GET /progress 只读投影每个 pattern 的步、第几轮与改了几处。
+- 开轮前问一次、答题完核一次:他因为工具毛病放下的事(path2_web/annotation/fix_window.py)。
 """
 from __future__ import annotations
 
@@ -569,6 +570,50 @@ def test_opening_digs_up_what_was_never_written_down(ask, rounds, tmp_path, monk
     assert ask("--rounds-dir", str(rounds)).startswith("记下：")           # 试跑不翻记录:页面测试就这样跑它
     S.clear_opened(rounds / P)
     assert ask("--go").startswith("记下：")
+
+
+# ───────────────────────── 答完了时核放下的事 ─────────────────────────
+
+def _answered(cli, capsys, R) -> list[str]:
+    """记一笔答题完,返回打印的各行。"""
+    assert cli.main(["answered", str(R)]) == 0
+    return capsys.readouterr().out.splitlines()
+
+
+def test_answered_lists_what_the_tool_stored_wrong_this_round(ask, rounds, capsys):
+    """答题完:这一轮里新放下、还没了结的事列出来,写怎么核、核完怎么办;工具已经修好、先攒着的也列(他存的可能还是错的)。开轮前问过的、
+    弄好了的、他说记错了的、不要修的、没放下事的都不列。再记一次照样打印。没有要发给谁的话。"""
+    asked = _noted(rounds, "开轮前问过的", held="CAPR 要拨到 11-20")
+    ask("--go")
+    assert "raised" in tb.get(rounds, asked["id"])
+    new = _noted(rounds, "拨到某一天变回 …", held="CBUS 要的是 01-31,现在存的是 02-01")
+    fixed = _noted(rounds, "工具修好了的", held="GOVX 要补一段,现在没存上")
+    tb.update(rounds, fixed["id"], machine="pc", status=tb.FIXED)
+    piled = _noted(rounds, "攒着的", held="YYAI 要两段,现在存成一段", aside=True)
+    tb.update(rounds, _noted(rounds, "弄好了的", held="不列一")["id"], machine="pc", held_done="弄好了")
+    tb.update(rounds, _noted(rounds, "记错了的", held="不列二")["id"], machine="pc", status=tb.UNFOUNDED, note="记错了")
+    tb.update(rounds, _noted(rounds, "不要修的", held="不列三")["id"], machine="pc", status=tb.DECLINED)
+    _noted(rounds, "没放下事的")
+    R, cli = _round(rounds, "2026-12-14-1"), _script()
+    first, again = _answered(cli, capsys, R), _answered(cli, capsys, R)
+    assert first[0].startswith("记下：2026-12-14-1 answered") and again[0].startswith("已经记过：2026-12-14-1 answered")
+    assert first[1:] == again[1:] == [
+        "这一轮里工具的毛病让他没存成要的（只给你看，写的是记的时候的样子）。改 app 之前逐条从标注里重新读出现在存的，看是不是他要的，不去问他：",
+        f"    {new['id']} CBUS 要的是 01-31,现在存的是 02-01",
+        f"    {fixed['id']} GOVX 要补一段,现在没存上",
+        f"    {piled['id']} YYAI 要两段,现在存成一段",
+        f"- 已经是了：跑 {F.BUG} update <编号> --held-done，照它打印的读那一处，照常改",
+        "- 还不是：跟它有关的地方这一轮不改，照上一版；别处照改",
+        S.heading(rounds, P), cli.REREAD]
+
+
+def test_answered_without_anything_put_down_prints_nothing_more(ask, rounds, capsys):
+    """这一轮没有新放下的事:还是原来那三行,一个字不多。"""
+    _noted(rounds, "开轮前问过的", held="CAPR 要拨到 11-20")
+    ask("--go")
+    _noted(rounds, "没放下事的")
+    R, cli = _round(rounds, "2026-12-14-1"), _script()
+    assert _answered(cli, capsys, R) == ["记下：2026-12-14-1 answered,第 4 步,共 4 步(改版中,该你)", S.heading(rounds, P), cli.REREAD]
 
 
 def test_open_also_lists_what_is_not_fixed(rounds, monkeypatch, repo, capsys):

@@ -1413,7 +1413,7 @@ def test_nothing_is_looked_up_for_an_empty_list(tmp_path):
     def never():
         raise AssertionError("清单空着,不该问仓库")
     b = F.look(tmp_path, never, "pc")
-    assert F.list_lines(b, kind=tb.MARKING) == ["没修的 0 条"] and F.repair_lines(b) == []
+    assert F.list_lines(b, kind=tb.OTHER) == ["没修的 0 条"] and F.repair_lines(b) == []
 
 
 # ---------------------------------------------------------------- 手上的规矩旧没旧

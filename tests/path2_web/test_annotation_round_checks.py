@@ -26,7 +26,7 @@ import yaml
 import path2_apps.bo_only.dag_spec as bo_only
 import path2_apps.new_step.dag_spec as new_step
 from path2_web import mapping as mapping_mod
-from path2_web.annotation import note_lines, revision, round_step, store
+from path2_web.annotation import note_lines, revision, round_step, store, tool_bugs
 from path2_web.annotation import round_checks as rc
 from path2_web.annotation.ledger import before_path, say, snapshot_problem
 from tests.path2_web.factcheck_helpers import placed
@@ -565,6 +565,11 @@ def test_resume_follows_recorded_step(frozen):
     assert c.startswith("续跑第 4 步（改版中）：从读回回答接着改") and c.endswith(";app 还没改过(指纹没变)")
     env.app.ver = "bbbbbbbbbbbbbbbb"
     assert _resume(env, R).conclusion.endswith(";app 已经改过(指纹变了)")
+    e = tool_bugs.record_said(rounds, rnd=f"p/{R.stem}", step="第 3 步", quotes=["存不成"], machine="pc", held="AAA 要的是 01-30,现在存的是 01-31")
+    assert _resume(env, R).conclusion.startswith(      # 因工具毛病没存成的事没了结:改到一半续跑,也先核再改
+        f"续跑第 4 步（改版中）：先重跑 round_step.py answered {R},照它打印的核他没存成要的那几处;再从读回回答接着改")
+    tool_bugs.update(rounds, e["id"], machine="pc", held_done="弄好了")
+    assert _resume(env, R).conclusion.startswith("续跑第 4 步（改版中）：从读回回答接着改")
     round_step.record(R, round_step.REVISED, machine="pc")
     assert _resume(env, R).conclusion.startswith(f"续跑第 4 步末尾（改版中）：app 已改完、账已记、说明已贴,跑交还前的检查(check.py handback {R})")
 
