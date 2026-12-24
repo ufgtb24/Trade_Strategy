@@ -18,6 +18,7 @@ import sys
 import tempfile
 import time
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -990,7 +991,8 @@ def test_what_changed_while_waiting_for_the_lock(window, repo, home, suite, monk
         subprocess.run([*lock, "release", "06"], check=True, capture_output=True)
         {"他改口": lambda: window.main(["here", a["id"], "--start"]), "又加提交": lambda: _fix(repo, window.copy, "fix-1", a, path=RULE),
          "又开一轮": lambda: _open_round(repo), "又合进来": lambda: _commit(repo, "x.py", "x")}[change]()
-    monkeypatch.setattr(window.time, "sleep", meanwhile)
+    # 只换这个脚本眼里的 time:换掉全局的,subprocess 等命令退出时也会叫到 meanwhile,它跑 here 时手上还拿着的锁就等死了
+    monkeypatch.setattr(window, "time", SimpleNamespace(monotonic=time.monotonic, sleep=meanwhile))
     capsys.readouterr()
     assert window.main(["land", "fix-1", "--reviewed", "没有要改的"]) == 1 and len(suite()) == 1
     assert why in capsys.readouterr().out and _now(repo, a)["status"] == tb.RECORDED and not (repo / RULE).exists()
