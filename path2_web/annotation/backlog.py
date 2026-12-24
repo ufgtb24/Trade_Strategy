@@ -113,7 +113,7 @@ annotation/skill_days.py 的 count:这一版还在买、他没亲口改过的,�
                列回来的),
      counts: {open_questions, oldest_question_rounds, todos, oldest_todo_rounds, handback_chars, notes, moved_out,
               stuck_feedback}}
-- open_questions / oldest_question_rounds:还摆着没答的题几道、最老一道等了几轮(它摆出之后定格了几轮,含这一轮);
+- open_questions / oldest_question_rounds:还摆着没答的题几道(照页面的数法,Q.on_page)、最老一道等了几轮(它摆出之后定格了几轮,含这一轮);
 - todos / oldest_todo_rounds:待办几条、最老一条记下之后定格了几轮;
 - handback_chars:上一轮交还那几句的字数(上一轮存下的 .handback.md;没有为 null);
 - notes:上一轮贴在页面上的说明条数(说明的 round 是上一轮的那几条,后来撤回的也算:交还时它贴着;挪出去的旁注不算,
@@ -726,12 +726,22 @@ def _question_problems(f: Facts) -> list[str]:
 
 # check: verdict
 def _later_problems(f: Facts, moved: set) -> list[str]:
-    """第 2 项:点了「先放着」的题进了待办(挪出去的那道不拦)。"""
-    linked = {t.get("question") for t in f.todos} | moved
-    return [f"题 {q['id']}（{_label(q)}）他点了「先放着」,还没进待办:记一条带 --question {q['id']} 的待办"
-            f"（原话是他附的那句,没附写「先放着」）"
-            for q in f.every_question if getattr(f.answer(q["id"]), "value", None) == "later"
-            and q["id"] not in linked]
+    """第 2 项:点了「先放着」的题进了待办(挪出去的那道不拦)。页面上一起答的几天逐天题记一条就够,合成一行报。"""
+    linked = {t.get("question") for t in f.todos}
+    together: dict[tuple, list] = {}
+    for q in f.every_question:
+        if (v := f.answer(q["id"])) is not None and v.value == "later":
+            together.setdefault((Q.page_key(q), v.at, v.quote), []).append(q)
+    out = []
+    for qs in together.values():
+        left = [q for q in qs if q["id"] not in moved]
+        if not left or any(q["id"] in linked for q in qs):
+            continue
+        days = "、".join(q["date"] for q in left) if len(left) > 1 else ""
+        out.append(f"题 {left[0]['id']}（{_label(left[0])}）" + (f"和同一条反馈的另 {len(left) - 1} 天" if days else "")
+                   + f"他{'一起' if days else ''}点了「先放着」,还没进待办:记一条带 --question {left[0]['id']} 的待办"
+                   "（原话是他附的那句,没附写「先放着」" + (f";--what 里写全这 {len(left)} 天:{days}" if days else "") + "）")
+    return out
 
 
 # check: verdict
@@ -1021,7 +1031,7 @@ def _numbers(f: Facts, live: Sequence[Mapping], closed: Sequence) -> dict:
     before_todos = {t["id"]: t for t in (f.before.user.get("todos") if f.before else None) or ()}
     done = None if start_todos is None else [
         {"id": tid, "what": before_todos.get(tid, {}).get("what")} for tid in start_todos if tid not in now_todos]
-    return {"unanswered": len(shown), "waiting_feedback": waiting,
+    return {"unanswered": Q.on_page(shown), "waiting_feedback": waiting,
             "unbought_days": [{"question": qid, "symbol": s, "date": d} for qid, s, d in closed],
             "todos_done": done, "caps": session_caps(f.before, f.ledger),
             "moved_out": len(MO.places_moved(f.bugs, f.pattern, f.stem)),
@@ -1063,7 +1073,7 @@ def opening(pattern: str, round_path, rnd: Mapping, *, cfg: Optional[dict] = Non
         if late >= OVERDUE_ROUNDS:
             overdue.append([todo["id"], late])
     counts = {
-        "open_questions": len(live),
+        "open_questions": Q.on_page(live),
         "oldest_question_rounds": max((rounds_since(rounds, q["created"]) for q in live), default=0),
         "todos": len(todos),
         "oldest_todo_rounds": max((rounds_since(rounds, t["at"] or "") for t in todos), default=0),

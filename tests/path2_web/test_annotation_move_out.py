@@ -29,7 +29,7 @@ from path2_web.annotation import move_out as MO
 from path2_web.annotation import remarks as RA
 from path2_web.annotation import store, tool_bugs
 from tests.path2_web.factcheck_helpers import written
-from tests.path2_web.test_annotation_backlog import (DAY, P, UTC, _check, _done, _freeze, _has, _mfile, _place,
+from tests.path2_web.test_annotation_backlog import (DAY, P, UTC, _check, _day_q, _done, _freeze, _has, _mfile, _place,
                                                      _reading_q, _rounds, _setup)
 from tests.path2_web.test_annotation_revision import D, _buys, _fb, _sample, _save, env  # noqa: F401  env 是 fixture
 
@@ -238,6 +238,18 @@ def test_a_moved_out_later_question_needs_no_todo(env):
     assert _has(_check(env, R).problems, q["id"], "先放着")
     _move(env, R, {"question": q["id"]})
     assert not _has(_check(env, R).problems, "先放着")
+
+
+def test_moving_one_day_out_keeps_the_other_days_checked(env):
+    """几天逐天题一起点了「先放着」,只挪出去其中一天:别的几天照样要待办。"""
+    _setup(env)
+    a, b = (_place(env, **_day_q(d)) for d in (D[21], D[22]))
+    R, _ = _freeze(env, "2026-12-14-1")
+    _save(env, *({"kind": "reply", "id": f"r-pc-{i}", "base": None,
+                  "value": {"id": f"r-pc-{i}", "pattern": P, "question": q["id"], "value": "later"}} for i, q in enumerate((a, b), 1)))
+    _move(env, R, {"question": a["id"]})
+    problems = _check(env, R).problems
+    assert _has(problems, b["id"], "没进待办") and not _has(problems, a["id"], "没进待办")
 
 
 def test_a_worked_around_problem_is_recorded_without_moving(env):

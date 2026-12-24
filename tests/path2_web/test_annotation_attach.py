@@ -29,7 +29,7 @@ from path2_web.annotation import ledger as L
 from path2_web.annotation import store
 from path2_web.annotation import tool_bugs as T
 from tests.path2_web.draft_helpers import transcript
-from tests.path2_web.test_annotation_store import _delete, _feature, _feedback, _op, _rev
+from tests.path2_web.test_annotation_store import _delete, _feature, _feedback, _op, _reply, _rev
 
 UTC = dt.timezone.utc
 DEF_DIST = ("机构拉升后在高位卖出离场。\n  出处：f-pc-9「拉升完就会套现离场」\n都要有：\n1. 必须伴随下跌迹象。\n"
@@ -313,6 +313,31 @@ def test_cli_reads_a_record_line(setup, capsys):
     assert _cli().main([*base, "--record", "f-pc-5", "--line", "1"], cfg=cfg) == 0
     out = capsys.readouterr().out
     assert "原话：机构已经派发获利" in out and "- 「派发」（w-pc-3）" in out
+
+
+def test_cli_reads_a_line_of_an_answer_note(setup, capsys):
+    """答题附的话能写几行:--line 只取那一行;写着旧名的只告知,不当点名(没标的字只认现在的名字)。"""
+    cfg, base, _ = setup
+    store.append_batch(cfg, [_reply("r-pc-20", note="没有派发\n放量那天不算"),
+                             _feature("w-pc-1", "平台放大量", base=_rev(cfg, "feature", "w-pc-1"))], now=_at(11))
+    assert _cli().main([*base, "--record", "r-pc-20", "--line", "2"], cfg=cfg) == 0
+    out = capsys.readouterr().out
+    assert "原话：放量那天不算\n" in out and "- 「派发」（w-pc-3）" not in out
+    assert "- 附话里的「放量」是「平台放大量」以前的名字：" in out
+    assert _cli().main([*base, "--record", "r-pc-20"], cfg=cfg) == 0
+    assert "- 「派发」（w-pc-3）" in capsys.readouterr().out
+    assert _cli().main([*base, "--record", "r-pc-20", "--line", "3"], cfg=cfg) == 1
+    assert "没有第 3 行" in capsys.readouterr().out
+
+
+def test_former_names_are_only_told_where_they_really_stand():
+    """旧名的提示:认出来的名字里的字不算、长的旧名先占、一个字的不提;几条同名一起改成同一个新名的照提。"""
+    fs = [{"id": "w-1", "name": "高位派发"}, {"id": "w-2", "name": "机构派发"}, {"id": "w-3", "name": "放量"},
+          {"id": "w-4", "name": "平台放大量"}, {"id": "w-5", "name": "平台放大量"}]
+    old = {"派发": ["w-1"], "量": ["w-3"], "大量": ["w-4", "w-5"], "放量": ["w-4"]}
+    say = lambda text: _cli()._renamed(text, fs, old)
+    assert say("高位派发了") == say("机构派发了") == say("放量那天") == say("质量不行") == []
+    assert say("派发那天有大量") == [("派发", "高位派发"), ("大量", "平台放大量")]
 
 
 def test_cli_warns_after_a_misjudged_supersede(setup, capsys):
