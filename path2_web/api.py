@@ -10,6 +10,7 @@ import dataclasses
 import json
 import os
 import re
+import subprocess
 import threading
 import time
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
@@ -29,7 +30,7 @@ from path2_web import scan as scan_mod
 from path2_web.app_run import (BarsUnavailable, NoDataDir, NoSymbol, app_buys, load_bars,
                                require_eval_meta, run_app)
 from path2_web.app_version import app_ver
-from path2_web.config import finder_settings, machine_name, rounds_dir, train_segment
+from path2_web.config import finder_settings, machine_name, page_origins, rounds_dir, train_segment
 from path2_web.data import TRAIN_END, list_symbols, serialize_ohlc, slice_window
 from path2_web.diagnose import diagnose_symbol, derive_response, Query
 from path2_web.finder import Finder, random_window
@@ -48,6 +49,7 @@ from path2_web.annotation import question_refs as annotation_question_refs
 from path2_web.annotation import questions as annotation_questions
 from path2_web.annotation import remarks as annotation_remarks
 from path2_web.annotation import round_step as annotation_round_step
+from path2_web.annotation import fix_jump as annotation_fix_jump
 from path2_web.annotation import fix_window as annotation_fix_window
 from path2_web.annotation import tool_bugs as annotation_tool_bugs
 from path2_web.annotation import ledger as annotation_ledger
@@ -74,6 +76,11 @@ class WcMirrorRequest(BaseModel):
     end_date: str
     wc: dict          # WC.currentDict(完整 Params dict,容忍探索改坏,不走 strict 校验)
     enabled: bool     # WC.enabled(终端据此判断探索态:enabled=false 忽略 wc.json)
+
+
+class RepairJumpRequest(BaseModel):
+    """去一段对话所在的终端窗口:只给对话编号(path2_web/annotation/fix_jump.py)。"""
+    session: str
 
 
 class WcClearRequest(BaseModel):
@@ -147,20 +154,12 @@ def _page_changed() -> Optional[float]:
     return max(f.stat().st_mtime for f in (src, *src.rglob("*"))) if src.is_dir() else None
 
 
-def _tool_fix_counts(cfg: dict) -> dict:
-    """GET /progress 顶层修工具的两个数、各是哪几条(fix_items)与读不出的毛病记录(path2_web/annotation/fix_window.py 的 look、
-    page_items;不查活着的对话)。认不出主目录、git 出错或跑不起来、机器名不合格、读不了文件:两个数当作 0、清单为空,原因进
-    fixes_problems,不连累各 pattern 的步。"""
-    items: dict = {"fixing": [], "waiting": []}
+def _repairs(cfg: dict) -> annotation_fix_window.Board:
+    """标注工具的毛病现在的样子,连同这台机器上开着的对话。认不出主目录、git 出错或跑不起来、机器名不合格、读不了文件 → 503。"""
     try:
-        b = annotation_fix_window.look(rounds_dir(cfg), _main_checkout, machine_name(cfg), {})
-    except (annotation_tool_bugs.NotInRepo, RuntimeError, ValueError, OSError) as e:
-        problems = [bi(f"fixes: cannot be counted, shown as 0: {e}", f"fixes：数不出，当作 0：{e}")]
-    else:
-        items = annotation_fix_window.page_items(b)
-        problems = [bi(f"{where}: {why}", f"{where}：{why}") for where, why in b.unreadable]
-    return {"fixes": {k: len(v) for k, v in items.items()}, "fix_items": items,
-            "fixes_problems": [p["zh"] for p in problems], "fixes_problems_bi": problems}
+        return annotation_fix_window.look(rounds_dir(cfg), _main_checkout, machine_name(cfg), annotation_fix_window.agents())
+    except (annotation_tool_bugs.NotInRepo, RuntimeError, ValueError, OSError, subprocess.SubprocessError) as e:
+        raise HTTPException(503, f"读不出标注工具的毛病: {e}") from None
 
 
 def _validate_scan_name(name: str) -> None:
@@ -965,11 +964,7 @@ def build_router(*, registry, config_path, get_config, set_config,
         第几轮;changed 是那一轮交还时存下的改了几处(交还那几句里说的那个数,会话侧存、这里只读;还没交还、旧流程的轮、
         没存的为 null)。改了几处的记录读不出时同样进 problems。
 
-        顶层另给修工具的两个数(毛病记录各 pattern 共用一份):fixes {fixing, waiting},fixing 是记下、还没修好的条数,waiting 是
-        其中在维修窗口里等他看图、等他定一处的,两个数不重叠;fix_items {fixing: [...], waiting: [...]} 是各是哪几条,一条
-        {source, text, quote, cost},waiting 的另带 waits(look / answer)和 window(在哪个窗口等他,它现在的名字),fixing 里先不修的另带 aside: true、停着的大件另带 paused: true(形状见 fix_window.page_items);fixes_problems 是读不出的
-        毛病记录「文件名：原因」(不计数),fixes_problems_bi 是同一条的悬停两版(写法同 /questions 的 problems_bi)。见 _tool_fix_counts。
-        page_changed 是前端源文件最新的修改时刻(_page_changed)。"""
+        顶层的 page_changed 是前端源文件最新的修改时刻(_page_changed)。"""
         cfg = get_config()
         rd = rounds_dir(cfg)
         out = {}
@@ -979,7 +974,26 @@ def build_router(*, registry, config_path, get_config, set_config,
                          "ordinal": n.ordinal, "numbers_round": n.round, "numbers_ordinal": n.round_ordinal,
                          "changed": n.changed,
                          "problems": st.problems + n.problems, "problems_bi": st.problems_bi + n.problems_bi}
-        return {"patterns": out, "page_changed": _page_changed(), **_tool_fix_counts(cfg)}
+        return {"patterns": out, "page_changed": _page_changed()}
+
+    @router.get("/repairs")
+    def repairs_read():
+        """维修看板(页面 board.html)与标注页头「等你」几件:{groups: [{group, name, rows}], problems}。groups 是按轮到谁动分的四组,
+        每件恰好在一组(path2_web/annotation/fix_window.py 的 place),形状见 fix_jump.page;problems 是读不出的毛病记录「文件名：原因」,
+        它们不在任何一组里。只读。"""
+        b = _repairs(get_config())
+        return {"groups": annotation_fix_jump.page(b), "problems": [f"{where}：{why}" for where, why in b.unreadable]}
+
+    @router.post("/repairs/jump")
+    def repairs_jump(req: RepairJumpRequest, request: Request):
+        """去一段对话所在的终端窗口(path2_web/annotation/fix_jump.py):{to: 去处},没去成的写着怎么办。后端只投影、不动手,这是唯一的例外:
+        看图、回话只能在那个窗口里做,页面替他把它调到最前。只理标注页面自己发来的(CORS 对别的网站也开着),别处来的 → 403;不是看板现在
+        哪一行的去处 → 404。"""
+        if request.headers.get("origin") not in page_origins(get_config()):
+            raise HTTPException(403, "只理标注页面自己发来的")
+        if not (seat := annotation_fix_jump.jump(_repairs(get_config()), req.session)):
+            raise HTTPException(404, "看板上没有哪一件在这个对话里")
+        return {"to": seat}
 
     # ---- 反馈状态、自上次以来的变化(spec 6.13「状态判法」、6.14 第 2 条)----
     # 两个都是只读路由:状态接口跑 app(行情只经 app_run.load_bars,截到训练段末日),变化接口不读行情。

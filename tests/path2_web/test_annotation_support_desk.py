@@ -182,7 +182,7 @@ def test_the_marking_talk_is_not_told_to_pick_up_the_rest(bug, repo, four, monke
     assert out.count(F.OPEN) == 1 and f"\n都不是、没记过的，现在就记（原因由客服去代码里查）：{F.SAY}\n" in out and "现在就交过去" not in out and "offer" not in out
     monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", DESK)
     out = _run(bug, capsys, "list", "--open")
-    assert "现在就记" not in out and f"没有人在改的，现在就交过去（各回原来的窗口）：{F.OPEN} {loose['id']}\n" in out and "offer 一次摆给他" in out
+    assert "现在就记" not in out and f"没人在修的，现在就交过去（各回原来的窗口）：{F.OPEN} {loose['id']}\n" in out and "offer 一次摆给他" in out
 
 
 def test_what_he_put_down_is_still_asked_about_before_a_round(bug, repo, four, monkeypatch, capsys):
@@ -215,7 +215,7 @@ def test_what_was_noted_while_the_desk_was_closed_is_all_put_to_him(bug, cli, re
     _alive(home, (DESK, "busy"), (FIX, "idle"))
     monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", DESK)
     out = _run(bug, capsys, "desk")
-    assert out.startswith("登记了：这个对话是客服。\n没修的 2 条\n")
+    assert out.startswith("登记了：这个对话是客服。\n没修的 2 条，按轮到谁动分：\n你说了才修 2 件：\n")
     assert f"还没问过他修不修的 2 条（{a['id']} {b['id']}）：先查原因、写进记录，再跑 {F.BUG} offer 一次摆给他" in out
     assert "攒着的，他说修" not in out
     out = _run(bug, capsys, "offer")

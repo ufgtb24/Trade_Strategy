@@ -166,6 +166,16 @@ def machine_name(cfg: dict) -> str:
 _DATE_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
 
 
+def page_origins(cfg: dict) -> tuple[str, str]:
+    """标注页面自己的来源(浏览器请求头 Origin 的写法):本机、配置的前端端口。"""
+    return tuple(f"http://{host}:{cfg['frontend_port']}" for host in ("localhost", "127.0.0.1"))
+
+
+def board_url(cfg: dict) -> str:
+    """维修看板的地址。"""
+    return f"{page_origins(cfg)[0]}/board.html"
+
+
 def train_segment(cfg: dict) -> tuple[str, str]:
     """训练段设置 (起点, 终点),YYYY-MM-DD。配置缺项补默认。
     日期格式不对、起点晚于终点、终点晚于训练段末日 TRAIN_END → ValueError。"""
