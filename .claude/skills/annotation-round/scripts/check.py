@@ -105,7 +105,7 @@ def _print_handback(out, tool: str = "", own=None) -> int:
     n = out.numbers
     problems = [*(own.problems if own is not None else ()), *out.problems]
     if out.closed:
-        print(f"这一版不再买、题自然没了的逐天题 {len(out.closed)} 道：" + "、".join(f"{s} {d}（{q}）" for q, s, d in out.closed))
+        print(f"这一版不再买、题自然没了的逐天题 {len(out.closed)} 天：" + "、".join(f"{s} {d}（{q}）" for q, s, d in out.closed))
     print(f"{NAMES['handback']}：" + ("通过" if not problems else f"没通过，{len(problems)} 项"))
     for x in problems:
         print(f"- {x}")
