@@ -33,6 +33,9 @@ Board(look):清单命令、开轮、交还、改工具前跑的 open、开窗的
 开轮那条消息里报一句(standing_line),先不修的(aside)只报这一次;攒着的每次交还再提一次(handback_line)。另打印两样只给会话核、不给他看的:没写编号的提交(可能就是修好
 了哪条的)、这段对话里像在说工具毛病的话(可能漏记了)。
 
+一轮里新放下的事(还没有 raised)等不到下次开轮:记「答题完」时打印给会话,对着标注核过再改 app(held_lines),改到一半续跑的叫它再核一次
+(round_checks.py),免得照着存错的改。
+
 手上的规矩旧没旧(stale_rules):对话开着时 skill 的正文不会自己换新。对话记录里存着它调到的整份正文,拿来和主目录现在的
 SKILL.md 比。取现在这条线上最近的一次(从最后一条顺着 parentUuid 往上找):他回退掉的那次也留在文件里,不能算。
 """
@@ -507,6 +510,16 @@ def _to_settle(b: Board) -> tuple[list[dict], list[dict]]:
         elif e["id"] in left and waits(e) == tb.LOOK:
             look.append(e)
     return held, look
+
+
+def held_lines(entries: Iterable[dict]) -> list[str]:
+    """记「答题完」之后给会话看的:这一轮里他新放下、还没了结的事,改 app 之前怎么核、核完怎么办;没有为空。只看有没有 raised:有的开轮前问过,
+    他选了照现在存的走。工具那处修没修好不管,他存的可能还是错的。"""
+    held = [e for e in entries if "held" in e and "raised" not in e and e["status"] not in (tb.UNFOUNDED, tb.DECLINED)]
+    return ["这一轮里工具的毛病让他没存成要的（只给你看，写的是记的时候的样子）。改 app 之前逐条从标注里重新读出现在存的，看是不是他要的，不去问他：",
+            *(f"    {e['id']} {e['held']}" for e in held),
+            f"- 已经是了：跑 {BUG} update <编号> --held-done，照它打印的读那一处，照常改",
+            "- 还不是：跟它有关的地方这一轮不改，照上一版；别处照改"] if held else []
 
 
 def settle_on_opening(b: Board) -> tuple[list[str], list[str]]:

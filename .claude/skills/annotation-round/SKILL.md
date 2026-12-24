@@ -193,9 +193,10 @@ description: 照用户在标注工具里的标注、反馈和答的题，一轮�
 
 - **问句先答**：能不能、为什么、大概多久。
 - **有要改的**，用 `tool_bug.py said` 记，它打印三选一（现在修、先攒着、撤销），照它说的贴：修不修由他定（他 2026-12-23 定）。他已经说了「修」「改掉」的带 `--fix`，不问。
+- **毛病让他存不成他要的**（先存了别的也算）：自己带 `--held`，写他要的是什么、现在存的是什么。
 
 记错了、不急，照打印的命令办。说的是记录和维修本身的，不记，请他开普通对话谈。
 
 ```bash
-uv run python .claude/skills/annotation-round/scripts/tool_bug.py said --round <P>/<R 去掉 .json> --step "<第几步，或两轮之间>" --quote "<他的原话>" --summary "<记的是哪件事，用他看到的说，一句话>" --context "<当时的情况：他在看什么>" [--fix] [--held "<他因此放下、要回来做的事>"]
+uv run python .claude/skills/annotation-round/scripts/tool_bug.py said --round <P>/<R 去掉 .json> --step "<第几步，或两轮之间>" --quote "<他的原话>" --summary "<记的是哪件事，用他看到的说，一句话>" --context "<当时的情况：他在看什么>" [--fix] [--held "<…>"]
 ```

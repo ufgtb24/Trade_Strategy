@@ -23,7 +23,8 @@ path2_web/annotation/fix_window.py 的 before_opening):有就不记,打印怎么
 交还那几句就是交还(回到第 1 步),不用这条命令记;定格没做成、这一轮提前结束时,挪出去的命令自己去掉开轮记号。
 
 记下打印「记下：…」,已经记过打印「已经记过：…」,都以 0 退出(asked 之后该他,另打印页面上一共摆着几道、大约多久,
-和一行提醒:发给他的那条消息结尾写他该做什么——没有要他先答的题时改说不用等他;opened 第一次记时另打印一行:先重新调一次 annotation-round);不记(round 文件不在、已交还、往回记、有开着的轮等)打印「没记：」加每条原因,以 1 退出,什么也不写。opened、cancel、show 另有 --rounds-dir(轮次目录,试跑用;缺省是本仓库的
+和一行提醒:发给他的那条消息结尾写他该做什么——没有要他先答的题时改说不用等他;opened 第一次记时另打印一行:先重新调一次 annotation-round;
+answered 另打印这一轮里他因为工具毛病放下、还没了结的事,叫会话先对着标注核再改 app(fix_window.held_lines),没有就不打印);不记(round 文件不在、已交还、往回记、有开着的轮等)打印「没记：」加每条原因,以 1 退出,什么也不写。opened、cancel、show 另有 --rounds-dir(轮次目录,试跑用;缺省是本仓库的
 outputs/annotation_rounds),open 也有(缺省是主目录的)。除 open 外,末行固定一句「规则:重读……」。
 """
 from __future__ import annotations
@@ -191,6 +192,11 @@ def main(argv=None) -> int:
             if when is not None:
                 print(when + S.HIS_TURN)
                 print(S.FIRST_READ)      # 开轮那条消息:他照它决定先答哪些题
+        if a.cmd == "answered":
+            from path2_web.annotation import fix_window as F
+            from path2_web.annotation import tool_bugs
+            for line in F.held_lines(tool_bugs.read(R.resolve().parent.parent).entries):
+                print(line)
         return 0
     except S.Refused as e:
         print("没记：")
