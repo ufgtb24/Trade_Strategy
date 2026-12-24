@@ -179,6 +179,35 @@ def test_a_rewritten_question_replaces_the_old_one_when_it_quotes_the_same_words
     assert swap(old, new)["by"] == new["id"]
     assert old["id"] not in [q["id"] for q in Q.read(_rounds(env), P).questions]
 
+
+def test_replacing_an_unanswered_question_does_not_let_the_change_through(env, monkeypatch):
+    """题摆着没答就拿掉它问的那一条,再照这一版另摆一道接替它 → 仍拦(他还没答);先拿掉、再出题、再换图 → 放,而且
+    记完账才摆的题不再叫换图(换一道又列一道,没有尽头)。"""
+    _setup(env)
+    _save(env, _fb("f-pc-1", "AAA", DAY, note="涨幅过大"))
+    _cond(where="bo.a")
+    _cond(where="bo.b")
+    now = dt.datetime.now(UTC)
+
+    def remove(where, minutes):
+        monkeypatch.setattr(L, "_now", lambda: (now + dt.timedelta(minutes=minutes)).strftime("%Y-%m-%dT%H:%M:%SZ"))
+        L.remove_condition(_mfile(), where)
+
+    def put(minutes):
+        return _place(env, now=now + dt.timedelta(minutes=minutes), **_items_q(env, {"ref": "f-pc-1", "quote": "涨幅过大"}))
+    R, _msg = _freeze(env, "2026-12-14-1")
+    remove("bo.a", 1)
+    env.app.buys["AAA"] = _buys({D[18]: [D[21]]})
+    first, second = put(2), put(3)
+    B.replace(_rounds(env), P, first["id"], second["id"], machine="pc")
+    out = _check(env, R)
+    assert not _has(out.problems, "这一轮不改") and not _has(out.todo, "举的图")
+    remove("bo.b", 4)
+    third = put(5)
+    B.replace(_rounds(env), P, second["id"], third["id"], machine="pc")
+    held = [x for x in _check(env, R).problems if "这一轮不改" in x]
+    assert len(held) == 1 and third["id"] in held[0] and "bo.b" in held[0] and "bo.a" not in held[0]
+
 # ───────────────────────── 交还前的检查 ─────────────────────────
 def test_lost_questions_from_the_opening_are_stopped(env):
     """开轮时还摆着的题,交还时既不在页面上也没有结束方式 → 拦(第 2 轮报告末 4 道方向题那种丢法);读不出的题文件

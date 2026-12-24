@@ -56,7 +56,8 @@ annotation-round 的会话侧命令 check.py handback(交还前的检查)、ques
    那天的 collision 题(还摆着,或这一轮摆的)。挡掉它的是会话定的数值上限还是别的新条件,都成题(§4.7、SKILL.md
    「新条件挡掉他的正样本，成一道题」)。
 6. 没答的题牵涉的那一处这一轮不改:还摆着没答的题(逐天题除外,hold_exempt)牵涉的反馈,账本里引它的条件或读法在
-   这道题摆出之后改了的拦;改完才就后果摆的题不拦(拿掉的照账本 removed 记的时刻比,没记下时刻的当作在那之后)。只按账本认:没答的题牵涉的反馈的买点因为别的改动跟着变了,不拦,列进「要做的」。
+   这道题摆出之后改了的拦;改完才就后果摆的题不拦(拿掉的照账本 removed 记的时刻比,没记下时刻的当作在那之后)。换过图的照最早那道的摆出时刻比
+   (asked_since):另摆一道接替它,不等于他答了。只按账本认:没答的题牵涉的反馈的买点因为别的改动跟着变了,不拦,列进「要做的」。
 7. 每处挪出去的进了下一轮要做的事:下一轮开轮按毛病记录里 round 为「<pattern>/<round 名>」(move_out.bug_round)把这一轮
    挪出去的列回来(carried)。记着这一轮的 round 名、写法却不是这个的(只写 round 名、带 .json、带路径)拦:下一轮
    认不出它。别的 pattern 同名的一轮(<另一个 pattern>/<同一个 round 名>)不算。
@@ -83,7 +84,7 @@ annotation-round 的会话侧命令 check.py handback(交还前的检查)、ques
 挪出去的改不得(第 11 项),不必另放;第 1 项那道题不见了挪不出去(挪出去要那道题在)。其余照查。
 
 要做的(不拦,会话照着做或在交还时说):
-- 题举的图这一版变了(还摆着没答、不是逐天题,贴着的那天或引的某一条改之前买、现在不买,或反过来):换成看得出差别的图另摆一道、
+- 题举的图这一版变了(还摆着没答、不是逐天题、不是这一轮记完账才摆的,贴着的那天或引的某一条改之前买、现在不买,或反过来):换成看得出差别的图另摆一道、
   写 replaced(该不该买的题:同一次形状挪到别的那天买的,换成那天);处处看不出差别的,照旧那张图另摆一道并在题干
   注明「这一版这里已不买，你这句以后碰到时按哪种」,同样写 replaced。没标过的买点带不了题干(题面不讲 app 怎么认),
   没挪到别的那天的,题照留。
@@ -423,6 +424,11 @@ class Facts:
         """提过的每道题:还摆着的,加上已结束的。"""
         return self.reading.questions + [q for q, _e in self.reading.ended]
 
+    def asked_since(self, fid: str, q: Mapping) -> str:
+        """题 q 就反馈 fid 问他,是从什么时候问起的:q 接替的那一串题(换图)里牵涉 fid 的,取最早一道的摆出时刻。"""
+        return min([q["created"]] + [self.asked_since(fid, old) for old, e in self.reading.ended
+                                     if e["kind"] == Q.REPLACED and e["by"] == q["id"] and self.covers(fid, old)])
+
     @property
     def todos(self) -> list:
         """现在的待办。"""
@@ -670,7 +676,7 @@ def check(pattern: str, round_path, *, cfg: Optional[dict] = None, registry=None
     out.problems += _moved_but_changed(f, moved, touches)
     holds, side = _hold(f, live, touches)
     out.problems += holds
-    out.todo += _chart_changes(f, live) + side + _due_left(f) + _tag_mismatch(f)
+    out.todo += _chart_changes(f, live, touches) + side + _due_left(f) + _tag_mismatch(f)
     out.numbers = _numbers(f, live, out.closed)
     if handback is not None:
         out.problems += _words_problems(f, handback)
@@ -955,7 +961,8 @@ def _hold(f: Facts, live: Sequence[Mapping], touches: Mapping) -> tuple[list[str
         for fid, fb in sorted(f.feedback.items()):
             if not f.covers(fid, q):
                 continue
-            after = [t.what for t in touches.get(fid, ()) if t.at is None or not _earlier(t.at, q["created"])]
+            since = f.asked_since(fid, q)
+            after = [t.what for t in touches.get(fid, ()) if t.at is None or not _earlier(t.at, since)]
             if after:
                 holds.append(f"题 {q['id']}（{_label(q)}）还没答,它牵涉的反馈 {fid}（{_fb_label(fb)}）这一轮改了"
                              f"（{'、'.join(after)}）:没答的那一处这一轮不改,照上一版;改动挪到他答了之后")
@@ -974,11 +981,12 @@ REWRITE = "。新题照样引他那几句原话,题面里写着旧版买不买�
 _SAYS_BUYS = {"topic": re.compile(r"还在买"), "app": re.compile(r"\{asked\}[^。；，：,;:]*?(还在|都|又)买")}
 
 
-def _chart_changes(f: Facts, live: Sequence[Mapping]) -> list[str]:
-    """要做的:题举的图这一版变了(不是问某一天的题)。"""
+def _chart_changes(f: Facts, live: Sequence[Mapping], touches: Mapping) -> list[str]:
+    """要做的:题举的图这一版变了(不是问某一天的题)。这一轮的账都记完才摆的,题面照这一版写的,不列。"""
     out = []
+    ats = [t.at for ts in touches.values() for t in ts]
     for q in live:
-        if q["type"] in Q.DAY_TYPES or "symbol" not in q:
+        if q["type"] in Q.DAY_TYPES or "symbol" not in q or (ats and all(at and _earlier(at, q["created"]) for at in ats)):
             continue
         chart = {"symbol": q["symbol"], "start": q["date"], "end": q["date"]}
         diff = []

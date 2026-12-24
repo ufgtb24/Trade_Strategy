@@ -48,7 +48,7 @@
   不是记账的时刻);从旧账本转来的值只到天(`YYYY-MM-DD`,比先后时当那天 0 点),找不到哪天的为空(比先后时当最早);
 - 他的原话必有;只有从旧账本转来、当时没存原话的值(时刻只到天或为空的)可以为空,迁移时补;
 - removed 只记拿掉的时刻、不记原来的值:交还前的检查要分得出「先拿掉、后就后果出题」和「题摆着没答就拿掉」
-  (backlog.touched)。同一处又记上时去掉;写新一轮的快照时整块清掉。node 改名不记进来(不留改名链);
+  (backlog.touched)。同一处又记上时去掉;定格新一轮时整块清掉。node 改名不记进来(不留改名链);
 - 待办可另带两项,说明它管的是哪里(交还时「每条还在买的反馈都有去处」「点了先放着的题进了待办」照它们认,
   path2_web/annotation/backlog.py):question 是它从哪道题来(他在那道题上点了「先放着」),feedback 是它管哪几条
   反馈(编号的数组);另可带 single_task(cut):它是要单独一轮做的改切法(他在切法题里选了改切法),
@@ -1987,9 +1987,9 @@ def write_session(path, session: Mapping, *, replace_legacy: bool = False, mod=N
 
 # ───────────────────────── 快照与定格 ─────────────────────────
 # check: verdict
-def write_snapshot(path, snapshot: Mapping, *, mod=None) -> str:
+def write_snapshot(path, snapshot: Mapping, *, mod=None, new_round: bool = False) -> str:
     """写快照(定格用)。快照那一块两种格式形状一样:旧格式的账本只换 snapshot 那一块(ledger_legacy.write_snapshot,
-    其余逐字不动,不转格式);新格式、还没有会话段的照新格式整段写,顺带清掉上一轮的 removed。snapshot = {seen, samples, at?}。"""
+    其余逐字不动,不转格式);新格式、还没有会话段的照新格式整段写;new_round(定格新一轮)时清掉上一轮的 removed,补写这一轮的快照时留着。snapshot = {seen, samples, at?}。"""
     snap = {k: snapshot[k] for k in ("seen", "samples", "at") if k in snapshot}
     if set(snapshot) - set(snap):
         raise LedgerError(f"快照只能有 seen、samples、at: {sorted(snapshot)}")
@@ -2003,7 +2003,7 @@ def write_snapshot(path, snapshot: Mapping, *, mod=None) -> str:
     if _same(cur.get("snapshot"), snap):
         return "快照已经是这一份,没写"
     new = {**cur, "snapshot": snap}
-    if new.get("by_session"):
+    if new_round and new.get("by_session"):
         new["by_session"] = {k: v for k, v in new["by_session"].items() if k != "removed"}
     return _commit(doc, new, f"快照已写进 {path}(会话段里只换了快照)", mod)
 
@@ -2016,7 +2016,7 @@ def before_path(round_path) -> Path:
 
 def _outside_snapshot(data: bytes) -> object:
     """去掉快照之后剩下的部分(核对「除快照外没变」用):旧格式照 ledger_legacy 按行去掉快照那一块;新格式、没有会话段
-    的是 (会话段之前的文本, 去掉快照、format 与 removed(写快照时清掉)的会话段)。"""
+    的是 (会话段之前的文本, 去掉快照、format 与 removed(定格时清掉)的会话段)。"""
     text = data.decode("utf-8")
     raw = yaml.safe_load(text)
     sess = raw.get("session") if isinstance(raw, dict) else None
@@ -2083,7 +2083,7 @@ def write_round_snapshot(round_path, path, *, mod=None, save_before: bool = Fals
                                   "快照没写;把情况告诉用户") from None
     if same:
         return "快照已经是这一份,没写" + (f";写之前的原样存在 {before}" if save_before and before.exists() else "")
-    msg = write_snapshot(path, rnd["snapshot"], mod=mod)
+    msg = write_snapshot(path, rnd["snapshot"], mod=mod, new_round=save_before)
     after = path.read_bytes()
     problems = []
     try:
