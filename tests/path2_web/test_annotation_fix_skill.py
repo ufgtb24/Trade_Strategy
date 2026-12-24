@@ -49,6 +49,13 @@ def test_only_the_user_can_start_it():
     assert body.strip().split("\n\n")[1].startswith("不是用户打 `/annotation-fix` 进来的")
 
 
+def test_what_he_says_at_the_desk_does_not_start_a_round():
+    """annotation-round 的描述里,引他会说的话没有一句说的是标注工具:他在客服里正是那么说的,写了会在那边误调起它。"""
+    _, head, _ = (ROOT / ".claude/skills/annotation-round/SKILL.md").read_text(encoding="utf-8").split("---\n", 2)
+    said = re.findall("「(.+?)」", yaml.safe_load(head)["description"])
+    assert len(said) >= 10 and not [x for x in said if re.search("工具|skill|页面|按钮", x)], said
+
+
 @pytest.mark.parametrize("path, least", [(SKILL, 6), (DESK, 6), (ROOT / "CLAUDE.md", 1)], ids=["SKILL", "DESK", "CLAUDE"])
 def test_every_script_it_names_is_still_there(path, least):
     """least 是至少认出几处:认法失灵、一处都没认出时也要不过。CLAUDE.md 里只看标注的脚本(别的脚本不归这里管)。"""
