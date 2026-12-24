@@ -1,6 +1,8 @@
 """每次收到用户的话时跑(UserPromptSubmit):标注工具的毛病有改好了在等他看的、没有人在改的,递一行给会话。在客服里递全部的,不管在哪记下,
 另递还没问过他修不修的、他说了修等客服安排的;在普通对话里只递它自己记下的;在标注对话里什么也不递(它只走流程,工具的事归客服)。
 
+他打的就是 /annotation-support 时也什么都不递:那条命令自己列全,在它前面抢着叫会话去查、去交,打开客服先贴的说明就出得晚了。
+
 只用标准库(导入 path2_web 要一秒多,他每说一句都得等),所以毛病记录怎么读、什么算断了、什么算还没问过、什么算等客服安排,照抄 path2_web/annotation/fix_window.py
 模块说明里的认法:那边改了,这里一起改,tests/path2_web/test_annotation_fix_hook.py 拿两边对。同样因为要快,是哪种对话只看登记和
 那一条的 by(在哪种对话里记的),不读对话记录。维修窗口自己不递。出错、超时一律什么也不打印、以 0 退出:不能因为它挡住他说话。
@@ -14,6 +16,7 @@ from pathlib import Path
 
 NAME = "维修窗口"                         # 查不到窗口现在的名字时用它(fix_window.py 的 NAME)
 OPEN = "uv run python .claude/skills/annotation-fix/scripts/window.py open"
+DESK = "/annotation-support"               # 他打它开客服、把毛病转给客服
 
 
 def main_checkout() -> Path:
@@ -133,6 +136,8 @@ def lines(main: Path, me: str) -> list:
 
 if __name__ == "__main__":
     try:
-        print("\n".join(lines(main_checkout(), json.load(sys.stdin)["session_id"])), end="")
+        said = json.load(sys.stdin)
+        if not said.get("prompt", "").lstrip().startswith(DESK):
+            print("\n".join(lines(main_checkout(), said["session_id"])), end="")
     except Exception:                            # noqa: BLE001  见模块说明:宁可不说
         pass
