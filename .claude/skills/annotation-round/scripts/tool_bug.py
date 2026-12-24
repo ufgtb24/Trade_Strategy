@@ -164,12 +164,12 @@ def _said(a, tb, rounds: Path, repo, machine: str) -> int:
                        summary=a.summary, context=a.context, held=a.held, aside=hold, offered=ask, by=kind, session=a.session or me)
     undo = f"uv run python {SELF} update {e['id']}"
     print(f"记下：{e['id']}")
-    pile, swap = [], ""
+    pile, swap, later = [], "", F.LATER
     try:
         if ask or (a.fix and not mine):
             b = F.look(rounds, repo, machine)
             pile = [x for x in F.piled(b) if x["id"] != e["id"] and "offered" in x]
-            swap = F.swap_words(b, [e], pile) if ask else F.lands_words(b, [e]) if kind == tb.DESK else ""
+            swap, later = F.swap_words(b, [e], pile), F.lands_words(b, [e]) if kind == tb.DESK else later
     except (OSError, RuntimeError, ValueError, subprocess.SubprocessError):                  # 已经存下了,别报成没记
         pass
     if mine:
@@ -185,7 +185,7 @@ def _said(a, tb, rounds: Path, repo, machine: str) -> int:
             return 1
         # 没经这次交的:存好到轮到它之间,已经被一个维修窗口认走了
         to = sent.to if sent.given or sent.manual else F.look(rounds, repo, machine).where(tb.get(rounds, e["id"]))
-        print("\n".join([PASTE, F.noted_line(e, sent.manual, to=to, new=sent.new, boxed=sent.boxed, pile=len(pile), swap=swap), *sent.lines]))
+        print("\n".join([PASTE, F.noted_line(e, sent.manual, to=to, new=sent.new, boxed=sent.boxed, pile=len(pile), later=later), *sent.lines]))
     elif ask:
         _ask([e], pile, swap, "原样贴在回话末尾", "；一次记了几件的，只贴最后这份")
     else:
@@ -229,7 +229,7 @@ def _desk(tb, rounds: Path, main: Path) -> Optional[int]:
             return None
         failed = L.pop_desk(rounds, main)
     print(f"没登记：这个对话{no}，当不了客服，{'另弹一个没弹成' if failed else '另弹了一个'}。\n"
-          f"告诉他：{failed or f'「{F.DESK_NAME}」窗口弹出来了，工具的事到那边说。'}\n{AS_BEFORE}")
+          f"告诉他：{failed or f'「{F.DESK_NAME}」窗口弹出来了，工具的事到那边说；在这里说过、记下的，不用再说一遍。'}\n{AS_BEFORE}")
     return 1 if failed else 0
 
 

@@ -535,10 +535,10 @@ def test_opening_points_at_what_is_ready_for_him(ask, rounds):
     S.clear_opened(rounds / P)
     _in_window(rounds, e, waits=tb.LOOK, beyond=True, machine="upc")
     out = ask()
-    assert "等你看图：「没改动也能点 save」（在 upc 上）。\n" in out and "- 直接开——它改到出题的规矩，要等这一轮交完才换得上 → " in out
+    assert "等你看图：「没改动也能点 save」（在 upc 上）。\n" in out and "- 直接开——它改到出题的规矩，要等这一轮的新版 app 交给你以后才换得上 → " in out
     other = _noted(rounds, "拨不到 1-31")
     _in_window(rounds, other, waits=tb.LOOK)
-    assert "- 直接开——其中改到出题规矩的，要等这一轮交完才换得上 → " in ask()
+    assert "- 直接开——其中改到出题规矩的，要等这一轮的新版 app 交给你以后才换得上 → " in ask()
     tb.update(rounds, other["id"], machine="pc", status=tb.FIXED)
     _in_window(rounds, e, waits=tb.OK)
     assert ask().startswith("记下：")

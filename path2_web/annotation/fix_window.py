@@ -99,8 +99,8 @@ PLACES = {                                # 一件的状态:归哪组、叫什�
     "landed": (LANDED, "换上了")}
 PAGE_DIR = "path2_web_ui/"                # 页面的代码与测试都在它下面:只动它的,开着轮也合得进
 PAGE_TESTS = ".test-suite-e2e"            # 页面测试的清单,随页面测试生成,也算页面的
-LANDS = {True: "改好就能换上", False: "改好后等这一轮交还，自动换上",             # Board.lands 写给他看的
-         None: "能不能马上换上还说不准：只动页面的改好就能换上，动到出题规矩这类的等这一轮交还，自动换上"}
+AFTER_ROUND = "等这一轮的新版 app 交给你以后"                 # 给他看的一律这么写:「等这一轮交还」会读成等他把题答完交回去
+LANDS = {True: "马上换上", False: f"要{AFTER_ROUND}才换上", None: "还说不准能不能马上换上"}        # Board.lands 写给他看的(_after_his_ok)
 RECENT_DAYS = 14                          # 「刚修好的」列多少天内的(待验证)
 MAX_COMMITS, MAX_SAID = 10, 30            # 开轮前给会话核的提交、像漏记的话各最多几行(待验证)
 _TOOL_PATHS = ("path2_web_ui/src", "path2_web", _ROUND)
@@ -561,29 +561,36 @@ def _short(pile: list[dict]) -> str:
 
 
 def swap_words(b: Board, es: list[dict], pile: list[dict]) -> str:
-    """「现在修」那一项末尾:改好了能不能马上换上(Board.lands)。都一样的只写一句,不一样的各写各的;es、pile 同 choice_lines。"""
+    """「现在修」那一项末尾:改好、他看图点过头以后,能不能马上换上(Board.lands)。都一样的只写一句,不一样的各写各的;都说不准的只说这个。es、pile 同
+    choice_lines。"""
     groups: dict[Optional[bool], tuple[list[str], list[dict]]] = {}
     for i, e in enumerate(es):
         groups.setdefault(b.lands(e), ([], []))[0].append(chr(65 + i))
     for e in pile:
         groups.setdefault(b.lands(e), ([], []))[1].append(e)
-    if len(groups) == 1:
-        return LANDS[next(iter(groups))]
+    if groups.keys() == {None}:
+        return LANDS[None]
 
     def who(letters: list[str], old: list[dict]) -> str:
         new = "、".join(letters) + " " if len(es) > 1 else "这件"
         return "和".join([new] * bool(letters) + [f"攒着的{_short(old)}"] * bool(old))
-    return "；".join(f"{who(*groups[k])}{LANDS[k]}" for k in LANDS if k in groups)
+    return _after_his_ok("改好了请你看图", {k: who(*g) for k, g in groups.items()})
+
+
+def _after_his_ok(look_at: str, who: dict[Optional[bool], str]) -> str:
+    """请他看图以后会怎样:who 是 Board.lands 的每一种各是哪几件。少了「你回「好」后」,会读成改好它自己就换了。"""
+    if who.keys() == {None}:
+        return f"{look_at}；{LANDS[None]}"
+    each = "；".join(f"{who[k] if len(who) > 1 else ''}{LANDS[k]}" for k in LANDS if k in who)
+    return f"{look_at}，你回「好」后，{each}"
 
 
 def lands_words(b: Board, es: list[dict]) -> str:
-    """客服交出去以后告诉他的那半句:这几件改好了能不能马上换上(Board.lands)。都一样的只写一句,不一样的各带名字。"""
+    """客服交出去以后告诉他的那半句,代替 LATER:这几件改好了会怎样、能不能马上换上(Board.lands)。都一样的只写一句,不一样的各带名字。"""
     groups: dict[Optional[bool], list[str]] = {}
     for e in es:
         groups.setdefault(b.lands(e), []).append(named(e))
-    if len(groups) == 1:
-        return LANDS[next(iter(groups))]
-    return "；".join(f"{''.join(groups[k])}{LANDS[k]}" for k in LANDS if k in groups)
+    return _after_his_ok(LATER.partition("，你回")[0], {k: "".join(names) for k, names in groups.items()})
 
 
 def choice_lines(es: list[dict], pile: list[dict], swap: str = "") -> str:
@@ -600,9 +607,9 @@ def choice_lines(es: list[dict], pile: list[dict], swap: str = "") -> str:
     return (f"{head}\n1. {first}：{fix}\n2. **先攒着**：等你说「一起修」才修（不回就是攒着）\n3. **撤销**：不记了{drop}")
 
 
-def noted_line(e: dict, manual: Optional[str] = None, *, to: str = NAME, new: bool = False, boxed: bool = False, pile: int = 0, swap: str = "") -> str:
+def noted_line(e: dict, manual: Optional[str] = None, *, to: str = NAME, new: bool = False, boxed: bool = False, pile: int = 0, later: str = LATER) -> str:
     """记下之后给他看的那一行。manual 是没交成时要他做的一句(fix_launch.deliver);None 就是交过去了:to 是那个窗口的名字,new 是刚弹出来
-    的,boxed 是它正弹着选择框;pile 是另外攒着、没一起交的几件;swap 是改好了能不能马上换上(lands_words),客服交的才写。"""
+    的,boxed 是它正弹着选择框;pile 是另外攒着、没一起交的几件;later 是改好了会怎样,客服交的换成 lands_words。"""
     text = what(e)
     text += "" if text[-1] in "？！?!" else "。"
     if manual is None:
@@ -610,7 +617,7 @@ def noted_line(e: dict, manual: Optional[str] = None, *, to: str = NAME, new: bo
             return f"📝 **记下了，已经交给「{to}」，但它正弹着一个框等你**：{text}去那边点完，它马上开始这件。记错了说一声。"
         given = f"新开了「{to}」，已经交给它" if new else f"已经交给「{to}」"
         others = f"攒着的 {pile} 件没一起交，要修就说「一起修」。" if pile else ""
-        return f"📝 **记下了，{given}**：{text}你接着标，改好了{LATER}。{f'{swap}。' if swap else ''}{others}记错了说一声。"
+        return f"📝 **记下了，{given}**：{text}你接着标，改好了{later}。{others}记错了说一声。"
     return f"📝 **记下了，但窗口没弹出来**：{text}{manual}"
 
 
@@ -780,7 +787,7 @@ def place(b: Board, e: dict) -> Place:
     if nobody:
         return Place("stalled", f"{'原来修它的窗口关了' if s == CLOSED else f'{here}停住了' if on else '还没交到维修窗口'}，去「{b.called(tb.DESK)}」说一声接着修", tb.DESK)
     if w == tb.OK:
-        rest = "等这轮新版 app 交给你" if b.in_round and e["window"].get("beyond") else "在等测试"
+        rest = f"{AFTER_ROUND}换上" if b.in_round and e["window"].get("beyond") else "在等测试"
         return Place("agreed", f"{_when(since) if since else ''}你点过头，{rest}", on)
     if unsure:
         return Place("unsure", f"没查到{here}开没开着", on)
@@ -949,7 +956,7 @@ def before_opening(b: Board, pattern: str, *, repo: Callable[[], Path], transcri
             rules = sum("beyond" in e["window"] for e in look)
             first = "先看再开（推荐）——去那边看图、回「好」，等它说换上了，再回来说「新一轮」，这一轮就用新的"
             which = "其中改到出题规矩的" if rules < len(look) else f"{'它' if rules == 1 else '都'}改到出题的规矩"
-            second = (f"直接开——{which}，要等这一轮交完才换得上" if rules else
+            second = (f"直接开——{which}，要{AFTER_ROUND}才换得上" if rules else
                       "直接开——这一轮里你看过、说了好，它照样换上") + f" → {go}"
     return out + [f"{f'核完有变的，{again}，照新打印的来。没变的，' if check else ''}用选择框问他这一次（→ 后面是他选了你跑什么，不写给他）：",
                   f"题面（太长的缩成半句）：开下一轮之前，{''.join(asked)}", f"- {first}", f"- {second}"]

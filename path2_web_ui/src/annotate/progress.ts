@@ -104,15 +104,17 @@ export const OTHER_WAYS = bi(
   + 'the app does not buy where you think it should → place a positive sample. They are read in when the next round '
   + 'starts.\n'
   + 'In the annotation session: you disagree with a day the skill judged → say so to change it.\n'
-  + 'In the 「客服」 window (open it at any step, from any session: type /annotation-support; typed in the annotation '
-  + 'session, it pops up as a separate window): the tool or the skill gets in your way, or you want to know why it works '
-  + 'this way → say so; it finds the cause and asks you: fix now, hold and fix several together, or drop it. Said in the '
-  + 'annotation session, it is noted down and passed on too.',
+  + 'In the 「客服」 window: the tool or the skill gets in your way, or you want to know why it works this way → say so; it '
+  + 'finds the cause and asks you: fix now, hold and fix several together, or drop it. To open it, type /annotation-support, '
+  + 'whatever step you are at and in any session (typed in the annotation session, it pops up as a separate window). You can '
+  + 'say these in the annotation session too: they are passed on to 「客服」 if it is open; if not, they are kept until it is '
+  + 'open and then brought to you. If you said "fix it", you are not asked again: it is arranged for repair directly.',
   '任何时候都能做：app 哪里不对、skill 没问到 → 自己在图上写 feedback；app 没买、你觉得该买 → 放 positive sample。'
   + '下次开轮时读进去。\n'
   + '在标注对话里说：skill 判的某天你不同意 → 说一句改掉。\n'
-  + '在「客服」窗口说（哪一步、在哪个对话里都能开：打 /annotation-support；在标注对话里打，它另弹一个窗口）：工具或 skill 不顺手、想问为什么'
-  + '这样 → 直接说，它查出原因，问你现在修、先攒着，还是撤销。在标注对话里说了，也会记下、转给它。')
+  + '在「客服」窗口说：工具或 skill 不顺手、想问为什么这样 → 直接说，它查出原因，问你现在修、先攒着，还是撤销。要打开它，打 '
+  + '/annotation-support，走到哪一步、在哪个对话里打都行（在标注对话里打，另弹一个窗口）。这些在标注对话里说了也行：「客服」开着就转给它；'
+  + '没开着先存着，等它开了再拿给你。说了「修」的不再问你，直接安排去修。')
 
 /** 后端 GET /progress 的整份(形状见后端 api.py 的 progress_read)。 */
 export interface ProgressRead {

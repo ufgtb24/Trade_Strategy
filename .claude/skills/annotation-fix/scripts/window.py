@@ -440,17 +440,17 @@ def _open(a, main: Path, rounds: Path, machine: str) -> int:
     if sent.lines or small and not sent.manual:
         print("\n".join(sent.lines or ["不用交：这几条已经修好，或者已经在改了"]))
     if sent.given:
-        print(f"是他刚应了的，跟他说一句：{_given_words(sent.given, bool(a.id))}"
-              + (f"。{F.lands_words(b, [e for g in sent.given for e in g.es])}" if kind == tb.DESK and a.id else ""))
+        later = F.lands_words(b, [e for g in sent.given for e in g.es]) if kind == tb.DESK and a.id else F.LATER
+        print(f"是他刚应了的，跟他说一句：{_given_words(sent.given, bool(a.id), later)}")
     if sent.manual:
         print(f"没交过去。把这句告诉他：{sent.manual}")
         return 1
     return 0
 
 
-def _given_words(given: list[L.Given], named: bool) -> str:
-    """点名的交到了哪儿、接下来会怎样,给他看的一句。named 为假是叫它从头看一遍对话。"""
-    later = f"改好了{F.LATER}" if named else "找到的会在那边列给你挑"
+def _given_words(given: list[L.Given], named: bool, later: str) -> str:
+    """点名的交到了哪儿、接下来会怎样(later:改好以后),给他看的一句。named 为假是叫它从头看一遍对话。"""
+    later = f"改好了{later}" if named else "找到的会在那边列给你挑"
     if len(given) > 1:
         each = "；".join(f"{''.join(map(F.named, g.es))}{'新开了' if g.new else '交给'}「{g.to}」{'，交给它' if g.new else '了'}" for g in given)
         boxed = "".join(f"。「{g.to}」正弹着一个框等你，点完它才开始" for g in given if g.boxed)
@@ -620,7 +620,7 @@ def _show(a, main: Path, rounds: Path, machine: str) -> int:
         print(f"{n}. {name}。换上后，<现在是什么样>。<它那张图的链接，或消息原文>")
     later = [i for br, xs in on.items() if open_now(rounds) and _beyond_page(main, br) for i in xs if i in ids]
     if later:
-        print(f"第 {'、'.join(str(ids.index(i) + 1) for i in later)} 处还改了出题的规矩，要等这一轮的新版 app 交给你以后才换；"
+        print(f"第 {'、'.join(str(ids.index(i) + 1) for i in later)} 处还改了出题的规矩，要{F.AFTER_ROUND}才换；"
               "别的测试过了就换。")
     print("审查和测试大约还要 <几> 分钟。中间可能再补旁边的小处：样子和用法不变，就不再叫你，换上时列给你。")
     print("（不写给他）先在后台派一个没参与的代理审（说明第 4 节第 2 条），派出去就把上面这条发给他，不用等结果。它指出的都补完、提交了，再在后台跑 "
@@ -825,7 +825,7 @@ def _merge_in(main: Path, rounds: Path, machine: str, branch: str, reviewed: str
             (None, "还没给他看："), (tb.ANSWER, "等他定："), (tb.LOOK, "等他看了点头：")) if (some := [e for e in es if F.waits(e) == waits])]
         if not left and now and "beyond" in es[0]["window"]:
             print(f"{other} 在等交还：现在就在后台跑 {_land_cmd(main, other)}，它把 {work} 并进去、重测，交还后直接能合。跟他说一句："
-                  f"{''.join(map(F.named, es))}等这一轮交完，我自己换")
+                  f"{''.join(map(F.named, es))}{F.AFTER_ROUND}，我自己换")
         else:
             print(f"{other} 还没合，还差：{'；'.join([*left, f'审完、补完，在后台跑 {_land_cmd(main, other)}'])}（{work} 刚变了，以前测的不算）")
     if held := [e["held"] for e in entries if e.get("held")]:

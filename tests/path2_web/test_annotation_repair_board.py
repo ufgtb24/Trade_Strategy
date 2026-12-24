@@ -178,7 +178,7 @@ def test_each_row_of_the_table(repo, home, monkeypatch):
         "答题时的 note 换成原话框": (F.GOING, "fixing", "修了 8 分钟"), "改过没给看的": (F.GOING, "fixing", "改过了，还没给你看"),
         "排着的": (F.GOING, "queued", "排在「答题时的 note …」后面"),
         "等测试的": (F.GOING, "agreed", f"{at:%H:%M} 你点过头，在等测试"),
-        "昨天点头等交还的": (F.GOING, "agreed", "昨天你点过头，等这轮新版 app 交给你"),
+        "昨天点头等交还的": (F.GOING, "agreed", "昨天你点过头，等这一轮的新版 app 交给你以后换上"),
         "别的机器上的": (F.GOING, "away", "在 upc 上"),
         "攒着的": (F.HELD, "piled", "12-03 起先攒着"), "没问过的": (F.HELD, "unasked", "12-03 你说到的，没说要不要修"),
         "数出来的": (F.HELD, "unasked", "开轮时数出来的"), "检查判错": (F.HELD, "unasked", "标注时自动记下的"),
