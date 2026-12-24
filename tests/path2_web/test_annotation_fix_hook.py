@@ -171,3 +171,64 @@ def test_it_says_the_name_the_window_has_now(main, tmp_path):
     tb.put(tb.rounds_dir_of(main), [e], window={"session": "s-named", "machine": "pc", "at": "2026-12-20T10:00:00.000Z", "waits": "look"})
     _live(tmp_path, s_named="idle")
     assert "（不急：「改过名的」窗口有 1 处改好了，等你看图。）" in _run(main)
+
+
+DESK = "s-desk"
+HEAD = "（自动看到的，不是用户说的）"
+
+
+def _all_kinds(main) -> dict:
+    """清单里各种情形各一条,都不是在客服里记的 {名: 编号}。"""
+    rounds = tb.rounds_dir_of(main)
+    ids = {"没问过": _said(main, "没问过", session="s-other"), "问过": _said(main, "问过"), "等看": _said(main, "等看", session="s-other", waits="look"),
+           "等定": _said(main, "等定", waits="answer"), "断了": _said(main, "断了", session="s-other"), "拆成票": _said(main, "拆成票"),
+           "先放着": _said(main, "先放着"), "修好了": _said(main, "修好了")}
+    at = "2026-12-20T10:00:00.000Z"
+    tb.put(rounds, [ids["没问过"]], aside=at)
+    tb.put(rounds, [ids["问过"]], aside=at, offered=at)
+    tb.put(rounds, [ids["拆成票"]], aside=at, tickets={"dir": ".scratch/x-implementation", "machine": "pc"})
+    tb.put(rounds, [ids["先放着"]], aside=f"{at} 在走 wayfinder")
+    tb.put(rounds, [ids["修好了"]], aside=at)
+    _git(main, "commit", "-q", "--allow-empty", "-m", "修", "-m", tb.trailer_line(ids["修好了"]))
+    where = dict(rnd="p/2026-12-18-1", step="第 4 步", machine="pc")
+    ids["数出来的"] = tb.record_counted(rounds, place="p 计数", text="连着两轮涨", **where)["id"]
+    ids["挪出去的"], ids["挪出去、归了窗口的"] = (
+        tb.record_moved_out(rounds, place=f"question:q-{i}", reason="检查判错了", errors=["报错"], **where)["id"] for i in (1, 2))
+    tb.put(rounds, [ids["挪出去、归了窗口的"]], window={"session": FIX, "machine": "pc", "at": at, "waits": "look"})
+    return ids
+
+
+@pytest.mark.parametrize("live", [{"s_fix": "busy"}, {"s_fix": "idle"}, {}])
+def test_the_desk_hears_about_all_of_them(main, tmp_path, live):
+    """客服里递三种,不管在哪记的:还没问过他的、改好了等他看(要他定)的、没有人在改的;和 fix_window.py 的认法逐条对上。"""
+    _all_kinds(main)
+    F.register(main, DESK, "测试", kind=tb.DESK)
+    _live(tmp_path, s_desk="busy", **live)
+    board = F.look(tb.rounds_dir_of(main), lambda: main, "pc", {s.replace("_", "-"): [{"status": st}] for s, st in live.items()})
+    out, new, loose = _run(main, DESK), [e["id"] for e in F.unoffered(board)], [e["id"] for e in board.loose]
+    assert len(new) == 3 and f"{HEAD}还没问过他修不修的有 3 处：" in out and "末尾加一行「标注那边又记了 3 件，聊完这件再看」" in out
+    assert set(out.split("3 处：")[1].split("。")[0].split()) == set(new)
+    assert loose and f"有 {len(loose)} 处没有人在改了。答完他就跑 `{F.OPEN} {' '.join(loose)}`" in out
+    assert ("窗口有 2 处改好了，等你看图，有 1 处要你定。" in out) == bool(live)
+
+
+def test_the_other_three_hear_what_they_did_before(main, tmp_path):
+    """标注对话、普通对话只听到自己记的那几件,一个字不多;维修窗口什么也不听。登记过客服也一样。"""
+    ids = _all_kinds(main)
+    F.register(main, DESK, "测试", kind=tb.DESK)
+    _live(tmp_path, s_fix="busy", s_desk="busy")
+    assert _run(main) == f"{HEAD}这条回话的结尾带半句：（不急：「修标注工具」窗口有 1 处要你定。）"
+    assert _run(main, "s-other") == (
+        f"{HEAD}这条回话的结尾带半句：（不急：「修标注工具」窗口有 1 处改好了，等你看图。）\n"
+        f"{HEAD}他说过的标注工具毛病有 1 处没有人在改了。答完他就跑 `{F.OPEN} {ids['断了']}`，照打印的做，不用跟他提")
+    assert _run(main, FIX) == _run(main, "s-new") == ""
+
+
+@pytest.mark.parametrize("text", ["{半截", "3", "[]"])
+def test_a_desk_list_it_cannot_read_stays_quiet(main, tmp_path, text):
+    _all_kinds(main)
+    f = main / ".git" / F.LISTS[tb.DESK]
+    f.parent.mkdir(exist_ok=True)
+    f.write_text(text, encoding="utf-8")
+    _live(tmp_path, s_fix="busy", s_desk="busy")
+    assert _run(main, DESK) == ""
