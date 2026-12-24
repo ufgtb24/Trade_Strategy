@@ -17,7 +17,7 @@ command vue-tsc path2_web_ui/src,path2_web_ui/tests,path2_web_ui/tsconfig.json,p
 
 # 标注的规则文字：只改 .md 时按 import 关系挑不到这几个测试（规则总量的上限、说明之间的指向、交还那几句教的写法），单列
 # 一个单元盯着它们；约 6 秒，全量里会再跑一遍
-command annotation-text .claude/skills/annotation-round,.claude/skills/annotation-fix,.claude/agents .venv/bin/python -m pytest -q -p no:cacheprovider tests/path2_web/test_annotation_check_kinds.py tests/path2_web/test_annotation_fix_skill.py tests/path2_web/test_annotation_backlog.py
+command annotation-text .claude/skills/annotation-round,.claude/skills/annotation-fix,.claude/skills/annotation-support,.claude/agents .venv/bin/python -m pytest -q -p no:cacheprovider tests/path2_web/test_annotation_check_kinds.py tests/path2_web/test_annotation_fix_skill.py tests/path2_web/test_annotation_backlog.py
 
 # 测试不读的路径：只改这些不算改动，挑测试与合回时比代码都按这里（2026-11-26 核过没有测试读它们）。
 # *.md 只指根目录的：tests/path2/test_self_contained.py 读 path2/ 下的 Markdown，那些算改动。哪天有测试读了这里的路径，删掉对应的行

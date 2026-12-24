@@ -1,4 +1,4 @@
-"""/annotation-fix 的说明(.claude/skills/annotation-fix/SKILL.md)靠 annotation-round 的脚本干活,却不抄它们的内容:
+"""/annotation-fix、/annotation-support 的说明(.claude/skills/ 下各自的 SKILL.md)靠 annotation-round 的脚本干活,却不抄它们的内容:
 说明和 CLAUDE.md 里写到的脚本、子命令、选项、指过去的那一节都还在。哪一样改了名,这里不过,照着改说明。
 意思变了、名字没变的,这里看不出来。
 """
@@ -14,6 +14,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 SKILL = ROOT / ".claude/skills/annotation-fix/SKILL.md"
+DESK = ROOT / ".claude/skills/annotation-support/SKILL.md"
 DIRS = [ROOT / ".claude/skills" / s / "scripts" for s in ("annotation-round", "annotation-fix")]
 _CODE = re.compile(r"`([^`]*?([\w]+)\.py\b([^`]*))`")
 
@@ -42,17 +43,18 @@ def _help(script: Path, sub: str | None) -> str:
 
 
 def test_only_the_user_can_start_it():
-    """只有用户亲手打才调得起(会话自己、别的 skill 都不行),正文开头写明不是打命令进来的不照做。"""
-    _, head, body = SKILL.read_text(encoding="utf-8").split("---\n", 2)
-    assert yaml.safe_load(head)["disable-model-invocation"] is True
+    """只有用户亲手打才调得起(会话自己、别的 skill 都不行),annotation-fix 的正文开头写明不是打命令进来的不照做。"""
+    for path in (DESK, SKILL):
+        _, head, body = path.read_text(encoding="utf-8").split("---\n", 2)
+        assert yaml.safe_load(head)["disable-model-invocation"] is True
     assert body.strip().split("\n\n")[1].startswith("不是用户打 `/annotation-fix` 进来的")
 
 
-@pytest.mark.parametrize("path, least", [(SKILL, 6), (ROOT / "CLAUDE.md", 1)], ids=["SKILL", "CLAUDE"])
+@pytest.mark.parametrize("path, least", [(SKILL, 6), (DESK, 6), (ROOT / "CLAUDE.md", 1)], ids=["SKILL", "DESK", "CLAUDE"])
 def test_every_script_it_names_is_still_there(path, least):
     """least 是至少认出几处:认法失灵、一处都没认出时也要不过。CLAUDE.md 里只看标注的脚本(别的脚本不归这里管)。"""
     text = path.read_text(encoding="utf-8")
-    seen = [c for c in _commands(text) if path == SKILL or "skills/annotation-round/scripts/" in c[0]]
+    seen = [c for c in _commands(text) if path in (SKILL, DESK) or "skills/annotation-round/scripts/" in c[0]]
     assert len(seen) >= least, seen
     for whole, name, sub, options in seen:
         script = _script(name)
@@ -69,6 +71,15 @@ def test_words_it_leans_on_are_still_there():
     assert "`show` 看原话" in text and _help(_script("tool_bug"), "show")
     rounds = ROOT / ".claude/skills/annotation-round/SKILL.md"
     assert "「他说到标注工具」" in text and "\n## 他说到标注工具\n" in rounds.read_text(encoding="utf-8")
+
+
+def test_words_the_desk_leans_on_are_still_there():
+    """客服的说明里省了脚本名的选项、指过去的那一节那一句,也都还在。"""
+    text = DESK.read_text(encoding="utf-8")
+    for sub, option in (("said", "--fix"), ("said", "--context"), ("update", "--context"), ("update", "--summary")):
+        assert option in text and option in _help(_script("tool_bug"), sub)
+    section = SKILL.read_text(encoding="utf-8").split("\n## 2. ")[1].split("\n## ")[0]
+    assert "annotation-fix/SKILL.md` 第 2 节查，到「要问他的只有两种」为止" in text and "\n**要问他的只有两种**" in section
 
 
 def test_section_numbers_in_annotation_round_point_at_something():

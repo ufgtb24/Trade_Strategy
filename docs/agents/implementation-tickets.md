@@ -545,7 +545,8 @@ remote PR handling or orchestration across executors.
 ## Project extension: annotation tool tickets
 
 Applies to every ticket that changes the annotation tool (`.claude/skills/annotation-round/`,
-`.claude/skills/annotation-fix/`, `path2_web/`, `path2_web_ui/`).
+`.claude/skills/annotation-fix/`, `.claude/skills/annotation-support/`, `path2_web/`,
+`path2_web_ui/`).
 
 - **Drafting.** The user keeps annotating while the batch lands and may refresh after
   any single ticket, so each ticket merged alone must leave the tool fully usable: old
