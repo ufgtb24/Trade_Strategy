@@ -61,12 +61,12 @@ path2_web/annotation/questions.py 的模块说明里;这里只是外壳。
     写成稿时另打印几句提醒(引了哪几条、他改掉一条之后题会不会读不通),不拦。
 - open:列这个 pattern 还没答的题(页面上摆着的就是它们),按页面上的先后。他改过的那几条在下面写改前改后;末尾写收走了
   几道、没分条的旧题怎么换。
-- answers:列这个 pattern 已答的题与现在的作答:是 / 不是(这一天 / 这一族 / 拖成的一段、别的毛病)、选了哪个选项
+- answers:列这个 pattern 已答的题(连同撤下以后他才答的)与现在的作答:是 / 不是(这一天 / 这一族 / 拖成的一段、别的毛病)、选了哪个选项
   (连同选项原文)、起草题的好 / 不好、逐天题的还带 / 不带、不问了、先放着,附的话,时刻(到秒)与机器名。答「不是」的那条在页面侧栏里是一条反馈,他可能
   改过,这里读的是现在的样子。他在页面上改过答案的(答过的题随时能改),下面另起一行写先前答的是什么、什么时候答的;
   再下面写这个回答用在哪几条上、哪几条他已改过不用。
 - --json:打印成 JSON(open 是题的数组;answers 是 [{question: 题, answer: 作答, items: 题引的几条
-  (outdated 为真的,答的时候已经过时,答案不用在它上;只有 outdated_now 为真的是答之后才改的), earlier?: 先前答的几次}])。
+  (outdated 为真的,答的时候已经过时,答案不用在它上;只有 outdated_now 为真的是答之后才改的), ended?: 撤下以后才答的那道的结束记录, earlier?: 先前答的几次}])。
 - 试跑用:--rounds-dir(轮次目录,缺省是本仓库的 outputs/annotation_rounds,与页面后端同一份)、--annotation-dir
   (标注目录,缺省是配置里的;读回回答读它)。
 
@@ -281,6 +281,17 @@ def _place_draft(a, cfg: dict, rounds: Path, Q) -> int:
         return 1
     print(f"摆好了：{_show(made)}")
     return 0
+
+
+def _late(qid: str, by: str | None, done: bool) -> str:
+    """撤下以后他才答的一道(qid),怎么用:by 是接替它、还摆着的那道,done 是那道他也答了。"""
+    out = "这道题撤下时他正写着，撤下以后才答的，照样算数"
+    if by is None:
+        return out
+    if done:
+        return out + f"。接替它的 {by} 问的是同一件事，他也答了：两处对不上的取时刻晚的，跟他说一句"
+    return out + (f"。接替它的 {by} 问的是同一件事、还没答：他这个回答在 {by} 里有意思一样的选项，就照它记成 {by} 的回答（ledger.py say answer "
+                  f"{by}，--quote 用他附的话，没附的写「点在 {qid} 上，没附话」）；没有的，{by} 照旧摆着，跟他说一句还要他定什么")
 
 
 def _open_help(pattern: str, rows: list, gone: list, looks: dict) -> list[str]:
@@ -554,14 +565,20 @@ def main(argv=None) -> int:
             for line in _open_help(a.pattern, rows, gone, looks):
                 print(line)
     else:
+        # 撤下的时候他正写着的那道,页面留着让他存(stores/questions.ts 的 ended):撤下以后才答的照样是他的回答
+        typed = Q.answers(read_annotations(cfg), [q for q, _e in reading.ended])
+        late = {q["id"]: e for q, e in reading.ended
+                if (q["pattern"], q["id"]) in typed and typed[(q["pattern"], q["id"])].at >= e["at"]}
         rows = [(q, answered[(q["pattern"], q["id"])]) for q in reading.questions
                 if (q["pattern"], q["id"]) in answered]
+        rows += [(q, typed[(q["pattern"], q["id"])]) for q, _e in reading.ended if q["id"] in late]
         was = Q.earlier_answers(answer_writes(cfg), session, a.pattern, reading.questions, answered)
         if a.json:
             print(json.dumps([{"question": q, "answer": x.to_dict(),
                                "items": [{**{k: y[k] for k in ("role", "symbol", "start", "end", "ref", "outdated") if k in y},
                                           "outdated_now": z["outdated"]}
                                          for y, z in zip(R.look(q, history, until=x.at or None)["items"], R.look(q, history)["items"])],
+                               **({"ended": late[q["id"]]} if q["id"] in late else {}),
                                **({"earlier": [w.to_dict() for w in was[(q["pattern"], q["id"])]]}
                                   if (q["pattern"], q["id"]) in was else {})} for q, x in rows],
                              ensure_ascii=False, indent=1))
@@ -572,6 +589,9 @@ def main(argv=None) -> int:
                 key = (Q.page_key(q), x.at, x.note)
                 print("  " + _show_answer(q, x, was.get((q["pattern"], q["id"]), ()), listed.get(key)))
                 listed.setdefault(key, q["id"])
+                if q["id"] in late:
+                    by = Q.successor(reading, q["id"])
+                    print("      " + _late(q["id"], by, (a.pattern, by) in answered))
                 for line in _answer_use(q, x, history):
                     print(f"      {line}")
     for p in reading.problems:

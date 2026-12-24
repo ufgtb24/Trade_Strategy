@@ -14,6 +14,8 @@
       <PatternNames :patterns="[q.pattern]" />
       <span v-if="!(isLaid(q) && isCurrent(q))" class="key" data-testid="question-type" :title="tipText(TYPE_TIP[q.type])">{{ q.type }}</span>
       <span v-if="outdatedMark" class="key need" data-testid="question-outdated" :title="tipText(allOutdated ? OUTDATED_ALL_TIP : OUTDATED_TIP)">{{ outdatedMark }}</span>
+      <span v-if="ending" class="key need" data-testid="question-ended"
+            :title="tipText(ending.by ? replacedTip(ending.by) : ENDED_TIP)">{{ ending.by ? `replaced_by ${ending.by}` : 'ended' }}</span>
       <span v-if="'topic' in q && !isCurrent(q)" class="ann-biz clip" data-testid="question-head-topic">{{ q.topic }}</span>
       <span v-if="saved && !isCurrent(q)" :class="['picked', 'clip', { key: !optionSaid }]" data-testid="question-head-answer"
             :title="tipText(HEAD_ANSWER_TIP)">{{ optionSaid ?? saved.choice }}</span>
@@ -130,6 +132,7 @@
             <button type="button" class="back num" data-testid="question-day-date" :title="tipText(DAY_TIP)" @click="lineTo(d)">{{ d.date }}</button>
             <button v-for="v in DAY_CHOICES" :key="v" type="button" :class="['ann-btn', { on: qs.answers.get(d.id) === v }]"
                     :data-testid="`question-day-${v}`" :title="tipText(CHOICE_TIP[v])" @click="qs.markDay(d, v)">{{ v }}</button>
+            <span v-if="!ending && qs.endedOf(d)" class="key need" data-testid="question-day-ended" :title="tipText(DAY_ENDED_TIP)">ended</span>
             <ChartRefText v-if="d.text" class="ann-biz say" data-testid="question-text" :text="d.text" :pattern="d.pattern" :context="wordsOf(d)" />
           </div>
         </div>
@@ -287,6 +290,11 @@ const props = withDefaults(defineProps<{ question: Question; days?: DayQuestion[
 const q = toRef(props, 'question')
 const days = computed(() => props.days ?? [])
 const many = computed(() => days.value.length > 1)
+/** 整行撤下了:接替它的是哪道;并成一行的几天只撤了其中几天的,标在那几天上。 */
+const ending = computed(() => {
+  const all = (days.value.length ? days.value : [q.value]).map(qs.endedOf)
+  return all.every(Boolean) ? all.find(e => e?.by) ?? all[0] : null
+})
 const qs = useQuestionsStore()
 const ann = useAnnotationStore()
 const rs = useRemarksStore()
@@ -314,8 +322,8 @@ const TYPE_TIP: Record<Question['type'], Bi> = {
                 'collision：新条件或 annotation-round 定的上限挡掉了你的一个 positive sample'),
   orphan: bi('orphan: a feedback still bought with nothing done about it this round (no change, no question, no plan you set for it, not put off)',
              'orphan：还在买的 feedback，这一轮什么都没做（没改、没题、你没定过它以后怎么办、没挪到下一轮）'),
-  escalation: bi('escalation: a feedback still bought after two rounds of changes: what is still off?',
-                 'escalation：改了两轮还在买的 feedback：还差在哪？'),
+  escalation: bi('escalation: a feedback the app was changed for in two rounds: what is still off?',
+                 'escalation：为它改过两轮 app 的 feedback：还差在哪？'),
   deferral: bi('deferral: this place was put off to the next round twice; instead of a third time, you decide',
                'deferral：这一处已经两次挪到下一轮，不再挪第三次，请你定'),
   chat: bi('chat: asked in the conversation and not answered there', 'chat：会话里问过你、你没答的'),
@@ -347,6 +355,16 @@ const FEATURE_TIP = bi('a 特征 your words refer to; its 定义 as it was when 
 const spanOf = (a: string, b: string) => (a === b ? a : `${a} … ${b}`)
 /** 现象时段写成一段:标到买点当天的结尾留空。 */
 const stretchOf = (s: NonNullable<DayLine['stretch']>) => (s.to_day ? `${s.start} …` : spanOf(s.start, s.end ?? s.start))
+const replacedTip = (by: string) => bi(
+  `replaced_by: while you were writing, annotation-round replaced this question with ${by}, which asks about the same thing. `
+  + `What you save here counts, so leave ${by} alone for now: once annotation-round has read your answer, it only asks again what your answer does not settle. `
+  + 'If you click the row head to close this one without saving, what you wrote is dropped (you are asked first)',
+  `replaced_by：你写着的时候，annotation-round 把这道题换成了 ${by}，问的是同一件事。在这里存的照样算数，${by} 先不用答：annotation-round 读到你的回答以后，还定不下来的才再问你。不存、点题头收起这道题，写的字就不要了（会先问你一声）`)
+const DAY_ENDED_TIP = bi('ended: this day no longer needs an answer. What you clicked or wrote stays until you save or close; if you save it, annotation-round still reads it',
+                         'ended：这一天不用再答了。你点的、写的留到你存或收起为止；存了的话，annotation-round 照样读得到')
+const ENDED_TIP = bi('ended: while you were writing, annotation-round took this question down: it no longer needs an answer. If you still save it, '
+                     + 'annotation-round reads it. If you click the row head to close it without saving, what you wrote is dropped (you are asked first)',
+                     'ended：你写着的时候，annotation-round 撤下了这道题：不用再答了。你还是存了的话，annotation-round 照样读得到。不存、点题头收起这道题，写的字就不要了（会先问你一声）')
 const OUTDATED_TIP = bi('outdated: after this question was put here you changed some of the feedback or samples it asks about; they are crossed '
                         + 'out below, and your answer is used only for the rest. 1/2: it asks about 2, 1 of them is outdated',
                         'outdated：这道题摆出来以后，你改过它问的 feedback 或 sample；改过的在下面划掉了，你的回答只用在其余的上。1/2：问到 2 条，'

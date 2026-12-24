@@ -4,7 +4,7 @@
       <button v-for="t in FINDER_TABS" :key="t" type="button" role="tab"
               :class="['tab', { on: finder.tab === t }]" :aria-selected="finder.tab === t"
               :data-testid="`finder-tab-${t}`" :title="tipText(TAB_HINT[t])" @click="finder.setTab(t)">{{ t }}<span
-              v-if="t === 'questions' && qs.rows.length" class="count" data-testid="questions-count">{{ qs.rows.length }}</span></button>
+              v-if="t === 'questions' && qs.waiting.length" class="count" data-testid="questions-count">{{ qs.waiting.length }}</span></button>
     </nav>
 
     <!-- 四页各是一个滚动区,只显示当前页:左栏的内容全宽按当前页定(左栏抽屉见 LeftPanel.vue,换到内容更窄的页
@@ -287,10 +287,10 @@ const questionsEl = ref<HTMLElement | null>(null)
 watch(() => finder.questionsJump, async () => {
   const page = questionsEl.value
   if (!page) return
-  const i = qs.rows.findIndex(r => r.question.pattern === ann.currentPattern)
-  if (i < 0) { page.scrollTop = 0; return }
-  if (i >= qs.visible.length) { qs.unfolded = true; await nextTick() }
-  const row = page.querySelectorAll('.question-list > .q')[i] as HTMLElement | undefined   // QuestionList 按 visible 的先后排的行
+  const first = qs.rows.find(r => r.question.pattern === ann.currentPattern)
+  if (!first) { page.scrollTop = 0; return }
+  if (!qs.visible.includes(first)) { qs.unfolded = true; await nextTick() }
+  const row = page.querySelectorAll('.question-list > .q')[qs.visible.indexOf(first)] as HTMLElement | undefined   // QuestionList 按 visible 的先后排的行
   if (!row) return
   page.scrollTop += (row.getBoundingClientRect().top - page.getBoundingClientRect().top) / zoomOf(page)
 }, { flush: 'post' })

@@ -768,7 +768,7 @@ def test_questions_route_projects_question_files(snapshot, adir, tmp_path):
     rounds = tmp_path / "rounds"
     cfg = {**data_cfg(snapshot), "annotation_dir": str(adir), "machine": "pc", "rounds_dir": str(rounds)}
     client = TestClient(create_app(config_override=cfg, outputs_root=str(tmp_path / "outputs")))
-    assert client.get("/questions").json() == {"questions": [], "chat_answers": [], "outdated": [], "problems": [],
+    assert client.get("/questions").json() == {"questions": [], "chat_answers": [], "outdated": [], "ended": [], "problems": [],
                                                "problems_bi": []}
     b = placed(rounds, "p", {"symbol": "AAA", "date": "2025-12-03", "unannotated": True, "rank": 2}, machine="pc")
     a = placed(rounds, "p", {"symbol": "AAA", "date": "2025-12-04", "unannotated": False, "about": "放量够不够"},
@@ -781,6 +781,24 @@ def test_questions_route_projects_question_files(snapshot, adir, tmp_path):
     assert zh == pair["zh"] and zh.startswith("p/questions/2026-12-14-q-pc-9.json：读不出")
     assert pair["en"].startswith("p/questions/2026-12-14-q-pc-9.json: 读不出")
     assert sorted(p.name for p in (rounds / "p" / "questions").iterdir()) == before
+
+
+def test_questions_route_says_what_replaced_a_question(snapshot, adir, tmp_path):
+    """GET /questions 另带 ended:撤下的题不在 questions 里,换成新题的写明是哪道,接替的又换过的写现在还摆着的那道;别的只列题号。"""
+    rounds = tmp_path / "rounds"
+    cfg = {**data_cfg(snapshot), "annotation_dir": str(adir), "machine": "pc", "rounds_dir": str(rounds)}
+    client = TestClient(create_app(config_override=cfg, outputs_root=str(tmp_path / "outputs")))
+    old, mid, new, gone = (placed(rounds, "p", {"symbol": "AAA", "date": d, "unannotated": False}, machine="pc")
+                      for d in ("2025-12-02", "2025-12-03", "2025-12-04", "2025-12-05"))
+    from path2_web.annotation import questions as Q
+    Q.end_question(rounds, "p", old["id"], Q.REPLACED, {"by": mid["id"]}, machine="pc")
+    Q.end_question(rounds, "p", mid["id"], Q.REPLACED, {"by": new["id"]}, machine="pc")
+    Q.end_question(rounds, "p", gone["id"], Q.OUTDATED, {"refs": ["f-pc-1"]}, machine="pc")
+    body = client.get("/questions").json()
+    assert [q["id"] for q in body["questions"]] == [new["id"]]
+    assert sorted(body["ended"], key=lambda x: x["question"]) == [
+        {"pattern": "p", "question": old["id"], "by": new["id"]}, {"pattern": "p", "question": mid["id"], "by": new["id"]},
+        {"pattern": "p", "question": gone["id"]}]
 
 
 def test_questions_route_lists_outdated(snapshot, adir, tmp_path):

@@ -297,6 +297,38 @@ def test_cli_place_open_answers(tmp_path, capsys):
     assert "还没答的题 0 道" in capsys.readouterr().out
 
 
+def test_cli_answers_lists_what_he_answered_after_the_question_was_taken_down(tmp_path, capsys):
+    """他正写着的题被换掉,页面留着让他存:撤下以后才答的 answers 照样列,写明由哪道接替;撤下以前答的、撤下以后没答的不列。"""
+    rounds, adir = tmp_path / "rounds", tmp_path / "annotations"
+    adir.mkdir()
+    base = ["--rounds-dir", str(rounds), "--annotation-dir", str(adir)]
+    q = {"type": "reading", "topic": "支撑不稳", "text": "按哪段看？", "options": ["按阶跃", "按平台"], "recommendation": "a",
+         "symbol": "AAPL", "date": "2024-03-08"}
+    a, b, c, new = (placed(rounds, "new_step", q, machine="pc", now=_at(9, k)) for k in range(4))
+    cfg = {"annotation_dir": str(adir), "machine": "pc"}
+    store.append_batch(cfg, [_reply("r-pc-1", b["id"], "choice", option="a", note="早就答了")], now=_at(9, 30))
+    for old in (a, b, c):
+        Q.end_question(rounds, "new_step", old["id"], Q.REPLACED, {"by": new["id"]}, machine="pc", now=_at(10, 0))
+    store.append_batch(cfg, [_reply("r-pc-2", a["id"], "choice", option="b", note="写了一半")], now=_at(10, 5))
+    assert _cli().main(["answers", "new_step", *base]) == 0
+    out = capsys.readouterr().out
+    assert "已答的题 1 道" in out and "附话「写了一半」" in out and "早就答了" not in out
+    assert f"接替它的 {new['id']} 问的是同一件事、还没答" in out and f"点在 {a['id']} 上，没附话" in out
+    assert _cli().main(["answers", "new_step", "--json", *base]) == 0
+    got = json.loads(capsys.readouterr().out)
+    assert [(x["question"]["id"], x["ended"]["by"]) for x in got] == [(a["id"], new["id"])]
+    assert _cli().main(["open", "new_step", "--json", *base]) == 0
+    assert [x["id"] for x in json.loads(capsys.readouterr().out)] == [new["id"]]
+    # 接替的那道又换过:写现在还摆着的;那道他也答了的,不再叫会话去记
+    last = placed(rounds, "new_step", q, machine="pc", now=_at(10, 10))
+    Q.end_question(rounds, "new_step", new["id"], Q.REPLACED, {"by": last["id"]}, machine="pc", now=_at(10, 11))
+    assert _cli().main(["answers", "new_step", *base]) == 0
+    assert f"接替它的 {last['id']} 问的是同一件事、还没答" in capsys.readouterr().out
+    store.append_batch(cfg, [_reply("r-pc-3", last["id"], "choice", option="a")], now=_at(10, 12))
+    assert _cli().main(["answers", "new_step", *base]) == 0
+    assert f"接替它的 {last['id']} 问的是同一件事，他也答了" in capsys.readouterr().out
+
+
 def test_cli_days_of_one_feedback_read_as_one_question(tmp_path, capsys):
     """同一条反馈的两天逐天题:open 说页面上是 1 道、下面仍一天一行;一起答的附话只列一遍。"""
     cli = _cli()

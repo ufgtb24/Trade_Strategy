@@ -905,7 +905,7 @@ def build_router(*, registry, config_path, get_config, set_config,
     @router.get("/questions")
     def questions_read():
         """annotation-round 摆在轮次目录里的全部题(path2_web/annotation/questions.py,只读投影;题只经会话侧脚本写):
-        {questions: [题…], chat_answers: [对话里答过的…], outdated: [引的标注后来改过的…], problems: [读不出的
+        {questions: [题…], chat_answers: [对话里答过的…], outdated: [引的标注后来改过的…], ended: [撤下的…], problems: [读不出的
         文件「位置：原因」…], problems_bi: [同一条的悬停两版…]}。questions 按 pattern、rank、摆题时刻、题号排,这里不筛;
         答没答由页面判:标注里的作答(同
         questions.answers),加上 chat_answers。chat_answers 是会话在对话里替他记下作答的题(写在账本里、不在标注里):
@@ -916,6 +916,8 @@ def build_router(*, registry, config_path, get_config, set_config,
         {role, symbol, start, end, outdated, ref?, was?, now?}(was / now 是 {start, end, judgment?, lines},删掉的 now 为
         null),分了条的题先后同题里的 items;gone 为真的要他判的全过时了,页面没答就不摆(path2_web/annotation/
         question_refs.py 的 look;答过的题也在内);标注读不出时为空。
+        ended 是撤下的题(有结束记录的,不在 questions 里):[{pattern, question, by?}],by 是接替它、现在还摆着的题号(接替的也换过,顺到最后一道);页面拿它告诉他正写着的那道
+        换成了哪道。
         problems_bi 里原因是逐字段的形状原话,两版原样(同保存被拒里的形状校验原话,path2_web/tip_text.py),只有分隔
         换成各自那种语言的;外面那层说明由页面加。轮次目录取配置的 rounds_dir,不存在就是一道也没有。"""
         r = annotation_questions.read(rounds_dir(get_config()))
@@ -936,7 +938,9 @@ def build_router(*, registry, config_path, get_config, set_config,
         looks = [(q, annotation_question_refs.look(q, history)) for q in r.questions]
         outdated = [{"pattern": q["pattern"], "question": q["id"], **seen} for q, seen in looks
                     if any(x["outdated"] for x in seen["items"])]
-        return {"questions": r.questions, "chat_answers": chat, "outdated": outdated, "problems": r.problems,
+        ended = [{"pattern": q["pattern"], "question": q["id"], **({"by": by} if (by := annotation_questions.successor(r, q["id"])) else {})}
+                 for q, _e in r.ended]
+        return {"questions": r.questions, "chat_answers": chat, "outdated": outdated, "ended": ended, "problems": r.problems,
                 "problems_bi": [bi(f"{where}: {why}", f"{where}：{why}") for where, why in r.unreadable]}
 
     @router.get("/remarks")

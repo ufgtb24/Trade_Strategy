@@ -10,7 +10,7 @@ import { setActivePinia, createPinia } from 'pinia'
 import type { AnnOp, AnnRead } from '../src/annotate/model'
 import type { ChoiceQuestion, DraftQuestion } from '../src/annotate/questions'
 
-const fake = vi.hoisted(() => ({ read: null as any, batches: [] as any[], n: 0, questions: [] as any[], chat: [] as any[], outdated: [] as any[], fetched: 0, refuse: false }))
+const fake = vi.hoisted(() => ({ read: null as any, batches: [] as any[], n: 0, questions: [] as any[], chat: [] as any[], outdated: [] as any[], fetched: 0, refuse: false, ended: [] as any[] }))
 
 vi.mock('../src/api', async (orig) => {
   const m: Record<string, any> = await orig()
@@ -22,7 +22,7 @@ vi.mock('../src/api', async (orig) => {
     getAnnotations: async () => structuredClone(fake.read),
     getQuestions: async () => {
       fake.fetched += 1
-      return structuredClone({ questions: fake.questions, chat_answers: fake.chat, outdated: fake.outdated, problems: [], problems_bi: [] })
+      return structuredClone({ questions: fake.questions, chat_answers: fake.chat, outdated: fake.outdated, ended: fake.ended, problems: [], problems_bi: [] })
     },
     postAnnotationBatch: async (ops: AnnOp[]) => {
       if (fake.refuse) throw new Error('refused')
@@ -67,7 +67,7 @@ const rev = (hh: number) => `pc-20261219T${hh}0000.000Z-1#0`
 
 beforeEach(() => {
   setActivePinia(createPinia())
-  Object.assign(fake, { batches: [], n: 0, outdated: [], fetched: 0, refuse: false })
+  Object.assign(fake, { batches: [], n: 0, outdated: [], ended: [], fetched: 0, refuse: false })
 })
 
 describe('答过的题', () => {
@@ -452,5 +452,131 @@ describe('引的标注改过', () => {
     expect([ids(qs.shown), ids(qs.withdrawn), qs.withdrawnOpen]).toEqual([['q-pc-2', 'q-pc-3'], ['q-pc-1'], false])
     await qs.select(qs.withdrawn[0])
     expect([qs.current?.id, qs.withdrawnOpen]).toEqual(['q-pc-1', true])
+  })
+})
+
+describe('会话撤下的题(换成新题、不用再问):正写着没存的那道留着', () => {
+  const ids = (xs: { id: string }[]) => xs.map(q => q.id)
+  /** 第 1 道撤下、换成第 9 道,切回页面重取一次。 */
+  const swap = async (qs: ReturnType<typeof useQuestionsStore>) => { 
+    fake.questions = [choice(2), choice(3), choice(9)]
+    fake.ended = [{ pattern: P, question: 'q-pc-1', by: 'q-pc-9' }]
+    await qs.refresh()
+  }
+
+  it('点的、写的都在,写着换成了哪道,再重取也在;存得进去,存了就撤', async () => {
+    const { ann, qs } = await setup()
+    await qs.select(qs.shown[0])
+    qs.chooseOption('b')
+    qs.noteOps.setText(0, '写了一半', [], [])
+    await swap(qs)
+    await qs.refresh()
+    expect([qs.current?.id, qs.endedOf(qs.current!)?.by, qs.draft.note, qs.draft.option]).toEqual(['q-pc-1', 'q-pc-9', '写了一半', 'b'])
+    expect(qs.endedOf(qs.shown[1])).toBeNull()
+    expect(ids(qs.shown)).toEqual(['q-pc-1', 'q-pc-2', 'q-pc-3', 'q-pc-9'])
+    expect(qs.save()).toBe(true)
+    await ann.flushed()
+    expect(replies()).toEqual([{ id: expect.any(String), pattern: P, question: 'q-pc-1', value: 'choice', option: 'b', note: '写了一半' }])
+    expect([qs.current, ids(qs.shown), ids(qs.answered.map(a => a.question))]).toEqual([null, ['q-pc-2', 'q-pc-3', 'q-pc-9'], []])
+  })
+
+  it('收起或换一道:照旧先问,答应了才撤,不要就都留着', async () => {
+    const { qs } = await setup()
+    await qs.select(qs.shown[0])
+    qs.noteOps.setText(0, '写了一半', [], [])
+    await swap(qs)
+    const ask = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    await qs.select(qs.shown[1])
+    expect([qs.current?.id, qs.draft.note]).toEqual(['q-pc-1', '写了一半'])
+    ask.mockReturnValue(true)
+    await qs.select(qs.shown[1])
+    expect([ask.mock.calls.length, qs.current?.id, qs.draft.note, ids(qs.shown)]).toEqual([2, 'q-pc-2', '', ['q-pc-2', 'q-pc-3', 'q-pc-9']])
+    ask.mockRestore()
+  })
+
+  it('开着但什么都没点没写的、没开着的:当场就没了', async () => {
+    const { qs } = await setup()
+    await qs.select(qs.shown[0])
+    await swap(qs)
+    expect([qs.current, ids(qs.shown)]).toEqual([null, ['q-pc-2', 'q-pc-3', 'q-pc-9']])
+  })
+
+  it('没存成:题和点的、写的都放回来;这时已经开着别的题的,字留在页头的通知里', async () => {
+    const { ann, qs } = await setup()
+    await qs.select(qs.shown[0])
+    qs.chooseOption('b')
+    qs.noteOps.setText(0, '写了一半', [], [])
+    await swap(qs)
+    fake.refuse = true
+    qs.save()
+    await ann.flushed()
+    expect(replies()).toEqual([])
+    expect([qs.current?.id, qs.endedOf(qs.current!)?.by, qs.draft.option, qs.draft.note]).toEqual(['q-pc-1', 'q-pc-9', 'b', '写了一半'])
+    qs.save()
+    void qs.select(qs.shown[0])
+    await ann.flushed()
+    expect([qs.current?.id, ann.lostWords]).toEqual(['q-pc-2', [{ field: 'question', at: 'q-pc-1', text: '写了一半' }]])
+  })
+
+  it('存了又撤回:连同写的重新开着,再重取也在;开着的那道有没存的先问;存了以后点顶上那行不动', async () => {
+    const { ann, qs } = await setup()
+    await qs.select(qs.shown[0])
+    qs.chooseOption('b')
+    qs.noteOps.setText(0, '写了一半', [], [])
+    await swap(qs)
+    qs.save()
+    await ann.flushed()
+    await qs.refresh()
+    await qs.select(qs.shown[0])
+    await qs.openAnswered(qs.lastAnswer!.question)
+    expect([qs.known(qs.lastAnswer!.question), qs.current?.id, qs.answeredOpen]).toEqual([false, 'q-pc-2', false])
+    qs.noteOps.setText(0, '另一道', [], [])
+    const ask = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    qs.undo()
+    expect([qs.current?.id, qs.draft.note, replies().length, !!qs.lastAnswer]).toEqual(['q-pc-2', '另一道', 1, true])
+    ask.mockReturnValue(true)
+    qs.undo()
+    ask.mockRestore()
+    await ann.flushed()
+    await qs.refresh()
+    expect(replies()).toEqual([])
+    expect([qs.current?.id, qs.endedOf(qs.current!)?.by, qs.draft.option, qs.draft.note]).toEqual(['q-pc-1', 'q-pc-9', 'b', '写了一半'])
+  })
+
+  it('留着的不算进题数;新题排到前面时,开着的那行不被折起来', async () => {
+    const { qs } = await setup({ questions: [2, 3, 4, 5, 6].map(choice) })
+    await qs.select(qs.shown[4])
+    qs.noteOps.setText(0, '写了一半', [], [])
+    fake.questions = [1, 2, 3, 4, 5, 9].map(choice)
+    await qs.refresh()
+    expect([ids(qs.visible.map(r => r.question)), qs.folded, qs.waiting.length]).toEqual(
+      [['q-pc-1', 'q-pc-2', 'q-pc-3', 'q-pc-4', 'q-pc-5', 'q-pc-6'], 1, 6])
+  })
+
+  it('并成一行的几天撤下其中一天:写了附话、或只逐天点过的,整行照旧;收起前先问', async () => {
+    const day = (n: number, date: string) => ({
+      schema: 1, id: `q-pc-${n}`, pattern: P, type: 'day', created: '2026-12-14T10:00:00Z', machine: 'pc', rank: 5, symbol: 'AAA', date,
+      feedback: 'f-pc-9', marked: ['2025-03-18', '2025-03-25'], lines: [{ body: '量不够' }] })
+    const both = [day(11, '2025-05-08'), day(12, '2025-05-09')]
+    const { qs } = await setup({ questions: both })
+    void qs.select(qs.rows[0].question)
+    qs.noteOps.setText(0, '看着像', [], [])
+    fake.questions = [both[1]]
+    await qs.refresh()
+    expect([ids(qs.days).sort(), qs.draft.note]).toEqual([['q-pc-11', 'q-pc-12'], '看着像'])
+    const ask = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    void qs.select(qs.rows[0].question)
+    expect([ids(qs.rows[0].days!)]).toEqual([['q-pc-12']])
+    fake.questions = both
+    await qs.refresh()
+    void qs.select(qs.rows[0].question)
+    qs.markDay(qs.days.find(d => d.id === 'q-pc-11')!, 'upheld')
+    fake.questions = [both[1]]
+    await qs.refresh()
+    expect([[...qs.answers], qs.days.map(d => !!qs.endedOf(d)).filter(Boolean).length, qs.dirty]).toEqual([[['q-pc-11', 'upheld']], 1, true])
+    ask.mockClear()
+    void qs.select(qs.rows[0].question)
+    expect([ask.mock.calls.length, ids(qs.rows[0].days!)]).toEqual([1, ['q-pc-12']])
+    ask.mockRestore()
   })
 })

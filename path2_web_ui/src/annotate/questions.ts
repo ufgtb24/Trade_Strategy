@@ -192,6 +192,8 @@ export interface ChatAnswer {
 
 /** 题的一条,连同它过没过时:outdated 是摆题以后他改过、删过引的标注,now 是现在的样子(删掉了为 null)。 */
 export interface ItemState extends QuestionItem { outdated: boolean; now?: RefSide | null }
+/** 会话撤下的一道题(GET /questions 的 ended):by 是接替它的题号,不用再问了的没有。 */
+export interface EndedQuestion { pattern: string; question: string; by?: string }
 /** 引的标注有过时的一道题(GET /questions 的 outdated;怎么算见后端 question_refs.py):items 是它引的几条——分了条的题
  *  先后同题里的 items,逐天题就是它问的那条反馈,别的旧题是照题面认出来的;gone 是问的事不在了(要他判的,或和它对不上的那边,
  *  全过时了),没答就不摆。 */
@@ -261,16 +263,17 @@ export function sidesOf(q: ChoiceQuestion, items: readonly ItemState[]): FactGro
   }).filter(side => side.length)
 }
 
-/** 选择题是哪类题:有两边的照两边算,只有一边的照题型(后端 CHOICE_TYPES)。 */
+/** 选择题是哪类题:有两边的照两边算,只有一边的照题型(后端 CHOICE_TYPES)。不写 app 现在买不买、分不分得开:那是 app 一格的事,
+ *  app 一改,换上的题还是这一类。 */
 const KIND_OF: Record<ChoiceType, string> = {
   reading: '这种情形该怎样',
   supersession: '新话盖不盖旧话',
   granularity: '说的是一个特征，还是整天',
   placement: '这句话挂在哪',
   cap: '过了上限还买不买',
-  collision: '你的正样本被挡掉了',
-  orphan: '标了不该买，还没处理',
-  escalation: '改了两轮还在买',
+  collision: '新条件和你的正样本相撞',
+  orphan: '标了不该买，该怎么处理',
+  escalation: '改过两轮，还差在哪',
   deferral: '两次挪到下一轮',
   chat: '这种情形该怎样',
 }
@@ -281,7 +284,7 @@ export function kindText(q: ChoiceQuestion): string {
   const marks = (role: ItemRole) => new Set((q.items ?? []).filter(x => x.role === role).map(markOf))
   const [a, b] = [marks('asked'), marks('compare')]
   return a.size === 1 && b.size === 1 && ![...a, ...b].includes(null) && ![...a].some(m => b.has(m))
-    ? '该买的和不该买的，app 分不开' : '放在一起比，差在哪'
+    ? '该买的和不该买的，差在哪' : '放在一起比，差在哪'
 }
 
 /** 对话里答过的题的键(questionKey):后端照账本对好(逐天题对他在对话里说过的那一天),页面不再判。 */
