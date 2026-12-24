@@ -42,7 +42,9 @@ Recommended: 挑个空跑一次
 
 ## 用户的答复
 
-（待答）
+2026-12-24，用户在选择框里选「挑个空跑一次 (推荐)」（选项写明：选了由调度会话马上替他跑）。
+
+随即在他的桌面上跑了一次：弹出来的 62 毫秒、最小化的 73 毫秒、别的工作区的 106 毫秒，三种都跳过去了。结果在 `impl/08-repair-board` 的 worktree 里 `.scratch/annotation-support/evidence/08/real-jump.json`。
 
 ## Comments
 
