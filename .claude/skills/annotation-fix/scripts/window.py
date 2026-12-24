@@ -2,7 +2,7 @@
 模块说明里;弹窗与转交在 path2_web/annotation/fix_launch.py。
 
     P=.claude/skills/annotation-fix/scripts/window.py
-    uv run python $P open [<编号>…] [--dry-run]    # 别的对话跑:把这几条和断了的交过去;不带编号另叫它从头看一遍标注时的对话
+    uv run python $P open [<编号>…] [--to <窗口名> | --new] [--dry-run]    # 把这几条和断了的交给维修窗口;不带编号另叫它从头看一遍标注时的对话
     uv run python $P here [<编号>…] [--redo]       # 维修窗口跑:认领,打印每件到哪了、副本在哪、有没有开着的轮
     uv run python $P here --agreed "<他的原话>"     # 他明确说要这个对话收工具毛病:登记成维修窗口
     uv run python $P show <分支>…                  # 给他看之前跑:标成在等他看、发桌面提醒,打印那条消息的开头
@@ -12,11 +12,14 @@
     uv run python $P merge <分支>                 # land 测过了、他后来才点头的:核过就合进来,把合进来的几条标成修好
     uv run python $P dispatch <编号>… [<实施目录>]  # 拆成票的大件:弹一个调度窗口去做;停着的接着做也是它(哪个对话都能跑)
 
-open:拆成票的大件不在这里交,停着的用 dispatch 接着做。--dry-run 给改这几份代码的人在真弹窗之前核对,只打印会怎么开。
-here:登记过的维修窗口,还没修、没在活着的窗口手上、也不是先不修的都认下(不是他说的那几种来源也算);没登记的对话只认带的编号。带编号的不管
-在不在里面都认,在别的活着的对话手上的除外(那边标了先放着的认得走:他要拿去单独谈);拆成票在做的除外,
+open:--to 归哪个开着的维修窗口(它现在的名字,或对话编号的开头),--new 另开一个(已经开着两个、「做大件」窗口开着时拒绝);都不写的归先开的,一个
+都没开就弹一个。写明了归谁的,在维修窗口手上正在改的也转得走;维修窗口转走自己的,分支上那件的提交要先退掉,不然两份副本里各有一半。断了的不管写没写
+都各回原来的窗口(fix_launch.py)。拆成票的大件不在这里交,停着的用 dispatch 接着做。--dry-run 给改这几份代码的人在真弹窗之前核对,只打印会怎么开。
+here:登记过的维修窗口,顺手认下他说了修、又从没归过谁的;没问过他的、别的窗口关掉后留下的不认(后一种由 open 交回原来的对话)。没登记的对话只认带的编号。
+带编号的不管在不在里面都认,在别的活着的对话手上的除外(那边标了先放着的认得走:他要拿去单独谈);拆成票在做的除外,
 要收回来自己改,先标成先不修(tool_bug.py update <编号> --aside)再带编号跑。平常带编号跑
 不动「在等他看」的标记(窗口压缩后会照开场白的编号再跑一次);他答了、他说不对要重改、他看过之后又改了那处的,带 --redo 才清掉。
+认领和 open 拿同一把锁:open 弹窗的几十秒里跑它,要等弹完。--agreed 只在开着的不到两个、「做大件」窗口也没开着时登记得上。
 show:几个分支一起给他看就一起写,提醒只发一条。已经在等他看的不再列(只有改过的那处要再看);全都已经在等的,全列。有没带编号的提交时
 提醒一句,不拦。
 ok:这一批里在等他看的几条记成点过头。前一批(这个分支从它的末尾长出来)的、还没给他看过的、他说先不修的不算在他那句「好」里,列出来。
@@ -123,13 +126,17 @@ def _since_ok(main: Path, branch: str, entries: list[dict], on: dict[str, list[s
     return list(out.values())
 
 
-def _where(main: Path) -> dict[str, str]:
-    """还没合的修改各在哪个分支 {编号: 分支}:后一批从前一批的末尾长出来,也带着前一批的,取带的件数最少的那个。件数一样(后一批刚长出来、
+def _where(main: Path, b: F.Board) -> dict[str, str]:
+    """还没合的修改各在哪个分支 {编号: 分支};转来的,别的开着的维修窗口正在退掉它的提交,那边副本检出的分支不看。后一批从前一批的末尾长出来,也带着前一批的,取带的件数最少的那个。件数一样(后一批刚长出来、
     还没改)取提交多的:审查以后补的都在前一批上。"""
     work = tb.checked_out_branch(main)
+    me = os.environ.get("CLAUDE_CODE_SESSION_ID")
+    theirs = {br for br, d in _copies(main).items() if any(d.name.startswith(f"fix-{s[:8]}") for s in b.seats if s != me)}
     refs = _git(main, "for-each-ref", "refs/heads", "--no-merged", work, f"--format=%(ahead-behind:{work}) %(refname:short)").stdout
     found = []
     for ahead, _, br in map(str.split, refs.splitlines()):
+        if br in theirs:
+            continue
         on = _on_branch(main, br)
         found.append((len(on), -int(ahead), br, on))
     return {i: br for _, _, br, on in sorted(found, key=lambda x: x[:3], reverse=True) for i in on}
@@ -179,7 +186,7 @@ def _locked(main: Path):
     while True:
         with _unstoppable():
             held = lock.exists()
-            if not held or not (r := run("acquire", "fix", "--who", F.NAME, "--op", "merge", "--wait", "0")).returncode:
+            if not held or not (r := run("acquire", "fix", "--who", _my_name(), "--op", "merge", "--wait", "0")).returncode:
                 def release() -> None:
                     nonlocal held
                     if held:
@@ -404,63 +411,68 @@ def _open(a, main: Path, rounds: Path, machine: str) -> int:
     if big:
         print(f"拆成票的大件不归维修窗口，没交：{''.join(map(F.named, big))}。停着的，他说接着做就跑 {F.DISPATCH} {' '.join(e['id'] for e in big)}")
     small = [i for i in a.id if i not in {e["id"] for e in big}]
+    me = os.environ.get("CLAUDE_CODE_SESSION_ID")
     b = F.look(rounds, lambda: main, machine)
+    if me and (a.to or a.new):
+        where = _where(main, b)
+        if mine := [e for i in small if i in where and F.owner(e := tb.get(rounds, i)) == me]:
+            raise tb.Refused([f"要转走的，提交还在你的分支上：{'；'.join(f'{F.what(e)}（{where[e["id"]]}）' for e in mine)}。"
+                              "它的每个提交先逐个 `git revert`，再跑这条"])
     held = {e["id"]: (F.what(e), b.where(e)) for e in b.left if e["id"] in small and b.in_talk(e)}
     for i, (what, name) in held.items():
         print(f"没交，还在「{name}」对话手上，那边停着等他回话：{what}。请他去那边回；他要改由维修窗口做，先跑 {F.BUG} update {i} --aside，再跑这条")
     small = [i for i in small if i not in held]
     if held and not small:
         return 0
-    sent = L.deliver(rounds, main, machine, small, read_through=not a.id, dry_run=a.dry_run)
+    sent = L.deliver(rounds, main, machine, small, to=a.to, new=a.new, read_through=not a.id, dry_run=a.dry_run)
+    if sent.lines or small and not sent.manual:
+        print("\n".join(sent.lines or ["不用交：这几条已经修好，或者已经在改了"]))
+    if sent.given:
+        print(f"是他刚应了的，跟他说一句：{_given_words(sent.given, bool(a.id))}")
     if sent.manual:
         print(f"没交过去。把这句告诉他：{sent.manual}")
         return 1
-    if not sent.lines and not small:
-        return 0
-    print("\n".join(sent.lines or ["不用交：这几条已经修好，或者已经在改了"]))
-    if sent.lines and not a.dry_run and sent.lines[0] != L.MINE:
-        print(f"是他刚应了的，跟他说一句：{f'{sent.count} 件一起，' if sent.count > 1 else ''}{'新开了' if sent.new else '交给'}维修窗口「{sent.to}」{'，交给它' if sent.new else ''}了，"
-              + ("它正弹着一个框等你，点完马上开始" if sent.boxed else f"改好了{F.LATER}" if a.id else "找到的会在那边列给你挑"))
     return 0
+
+
+def _given_words(given: list[L.Given], named: bool) -> str:
+    """点名的交到了哪儿、接下来会怎样,给他看的一句。named 为假是叫它从头看一遍对话。"""
+    later = f"改好了{F.LATER}" if named else "找到的会在那边列给你挑"
+    if len(given) > 1:
+        each = "；".join(f"{''.join(map(F.named, g.es))}{'新开了' if g.new else '交给'}「{g.to}」{'，交给它' if g.new else '了'}" for g in given)
+        boxed = "".join(f"。「{g.to}」正弹着一个框等你，点完它才开始" for g in given if g.boxed)
+        return f"{each}{boxed}。{later}"
+    g = given[0]
+    many = f"{len(g.es)} 件一起，" if len(g.es) > 1 else ""
+    return (f"{many}{f'新开了「{g.to}」，交给它了' if g.new else f'交给「{g.to}」了'}，"
+            + ("它正弹着一个框等你，点完马上开始" if g.boxed else later))
 
 
 def _here(a, main: Path, rounds: Path, machine: str) -> int:
     me = os.environ.get("CLAUDE_CODE_SESSION_ID")
     if not me:
         raise tb.Refused(["认不出这段对话的编号（环境里没有 CLAUDE_CODE_SESSION_ID）：在 Claude Code 的对话里跑"])
-    running = F.agents()
-    if running is None:
-        raise tb.Refused(["查不到现在开着哪些对话（`claude agents --json` 没跑成），怕抢了别的窗口手上的。再跑一次"])
-    b = F.look(rounds, lambda: main, machine, running)
-    others = [s for s in b.live if s != me]
-    open_window = next((s for s in others if s in b.windows), None)
-    if a.agreed and me not in b.windows:
-        if open_window:
-            raise tb.Refused([f"已经有一个维修窗口开着（「{F.name_of(open_window, running)}」），只留一个：请他去那边说，或先关掉它。他只想在这里改某一件的，"
-                              "不用登记，带编号跑 here"])
-        if no := {tb.MARKING: "在走标注流程，只记毛病", tb.DESK: "是客服，只查只问"}.get(F.kind_of(me, main, running)):
-            raise tb.Refused([f"这个对话{no}、不改工具，当不了维修窗口：请他另开一个对话说"])
-        if not (pid := next((r.get("pid") for r in running.get(me, ())), None)):
-            raise tb.Refused(["在开着的对话里没查到这一个，登记了也认不出它关没关。再跑一次"])
-        with L.one_at_a_time():
-            F.register(main, me, a.agreed, pid)
+    with L.one_at_a_time():                           # 和 open 同一把锁(模块说明)
+        running = F.agents()
+        if running is None:
+            raise tb.Refused(["查不到现在开着哪些对话（`claude agents --json` 没跑成），怕抢了别的窗口手上的。再跑一次"])
         b = F.look(rounds, lambda: main, machine, running)
-        print(f"登记了。回话的第一句就写：**这个对话（「{F.name_of(me, running)}」）从现在起是维修窗口**：你标注时说的工具毛病会转到这里；关掉它就不再收。\n"
-              "（不写给他）没打过 /annotation-fix 的，现在读 .claude/skills/annotation-fix/SKILL.md，全文照做；它开头「只照第 2 节」那句不管登记过的对话")
-    window = me in b.windows
-    if window and open_window:
-        names = "；".join(F.what(e) for e in b.left if F.owner(e) == open_window)
-        print(f"已经有一个维修窗口开着（「{F.name_of(open_window, running)}」，手上：{names or '没有没修完的'}）：先请他去那边说。他坚持就在这边做，各用各的副本")
-    named = [tb.get(rounds, i) for i in dict.fromkeys(a.id)]
-    big = [e for e in named if "tickets" in e and "aside" not in e]
+        if a.agreed and me not in b.windows:
+            _sign_up(b, me, a.agreed, main)
+            b = F.look(rounds, lambda: main, machine, running)
+        window, others = me in b.windows, [s for s in b.live if s != me]
+        named = [tb.get(rounds, i) for i in dict.fromkeys(a.id)]
+        big = [e for e in named if "tickets" in e and "aside" not in e]
+        taken = [e for e in named if F.owner(e) in others and "aside" not in e and e not in big]
+        found = [e for e in b.free() if e["id"] not in a.id] if window and me not in b.late else []
+        L.own(rounds, [e for e in named if e not in big and e not in taken] + found, me, machine)
+        if a.redo:
+            _mark(rounds, a.id)
     if big:
         print(f"拆成票在做的，不认领：{'；'.join(F.what(e) for e in big)}")
-    L.own(rounds, [e for e in named if (F.owner(e) not in others or "aside" in e) and e not in big] + [e for e in b.free() if window and e["id"] not in a.id], me, machine)
-    if taken := [e for e in named if F.owner(e) in others and "aside" not in e and e not in big]:
+    if taken:
         print(f"在别的对话手上，没认到，不要改：{'；'.join(f'{F.what(e)}（「{b.where(e)}」）' for e in taken)}。请他去那边说；他要拿到这里来做，"
               f"先跑 {F.BUG} update <编号> --aside --note \"单独谈\"，照它打印的叫那边停手，再带编号跑这条")
-    if a.redo:
-        _mark(rounds, a.id)
     b = F.look(rounds, lambda: main, machine, running)
     mine = [e for e in b.left if F.owner(e) == me and "aside" not in e]
     if not window and mine:
@@ -468,15 +480,25 @@ def _here(a, main: Path, rounds: Path, machine: str) -> int:
             "告诉他：「这件在这里改；你标注时说的别的毛病不会转到这里」" if {e["id"] for e in mine} & {e["id"] for e in named} else ""))
     elif not window and not named:
         print("这个对话没登记成维修窗口，手上也没有要修的。他在问用法的，只答；他想从头看一遍、找没说出口的不顺的，照说明第 5 节；说到一处要修的，"
-              + (f"请他去「{F.name_of(open_window, running)}」窗口说，或者就在这里做这一件" if open_window else "在这里做这一件")
+              + (f"请他去「{F.name_of(b.taking[0], running)}」说，或者就在这里做这一件" if b.taking else "在这里做这一件")
               + f"（先 `{F.BUG} said` 记下）；他明确说以后工具毛病都收在这个对话的，才跑 {SELF} here --agreed \"<他的原话>\"")
-    where = _where(main)
-    copies = {br: d for br, d in _copies(main).items() if d.name.startswith(f"fix-{me[:8]}")}
+    if me in b.late:
+        print(f"{b.why_full()}：这个窗口不再收新的，把手上的修完就行，不用关")
+    if window and (busy := [s for s in b.seats if s != me and b.hands(s)]):
+        print("别的维修窗口手上的：", *(ln for s in busy for ln in F.seat_lines(b, s)), sep="\n")
+        if mine:
+            print("你手上有哪件和它们的动同一处、或一处怎么改要看另一处的，转过去放在一起想：你分支上那件的提交先逐个 `git revert`，再跑 "
+                  f"{F.OPEN} <编号> --to \"<窗口名>\"")
+    everywhere = _copies(main)
+    copies = {br: d for br, d in everywhere.items() if d.name.startswith(f"fix-{me[:8]}")}
+    where = _where(main, b)
     print(f"归这个窗口的 {len(mine)} 条（`{F.BUG} show <编号>` 看原话和当时的情况）：")
     for e in mine:
         now = {tb.LOOK: "在等他看", tb.ANSWER: "在等他定", tb.OK: "他点过头，还没合"}.get(F.waits(e))
         now = now or ("改过了，还没给他看" if e["id"] in where else "还没动")
-        print(f"- {e['id']} {F.what(e)} | {now}" + (f" | 分支 {where[e['id']]}" if e["id"] in where else ""))
+        br = where.get(e["id"])
+        theirs = f"（关了的那个窗口留下的，接着用它的副本 {everywhere[br]}）" if br in everywhere and br not in copies else ""
+        print(f"- {e['id']} {F.what(e)} | {now}" + (f" | 分支 {br}{theirs}" if br else ""))
         if e.get("held"):
             print(f"  他因此放下的事：{e['held']}")
         if said_in := F.transcript_of(e.get("session")):
@@ -496,6 +518,21 @@ def _here(a, main: Path, rounds: Path, machine: str) -> int:
     print(f"有开着的轮（{'、'.join(now)}）：动到页面以外的，这一轮交还才合得进。和只改页面的各用一份副本，都从工作分支建"
           if now else "没有开着的轮")
     return 0
+
+
+# check: none — 维修窗口最多两个是用户定的开法,不是标注的规矩
+def _sign_up(b: F.Board, me: str, said: str, main: Path) -> None:
+    """他明确说(said 是原话)这个对话以后收工具毛病:登记成维修窗口,告诉他;登记不上 → Refused。"""
+    if no := f"「{F.BIG}」窗口开着（{b.doing_words}），这时不另加维修窗口" if b.doing is not None else b.why_full():
+        now = f"（开着的：{'、'.join(f'「{F.name_of(s, b.live)}」' for s in b.seats)}）" if b.seats else ""
+        raise tb.Refused([f"没登记，{no}{now}。请他去{'开着的那边' if b.seats else '客服'}说；他只想在这里改某一件的，不用登记，带编号跑 here"])
+    if no := {tb.MARKING: "在走标注流程，只记毛病", tb.DESK: "是客服，只查只问"}.get(F.kind_of(me, main, b.running)):
+        raise tb.Refused([f"这个对话{no}、不改工具，当不了维修窗口：请他另开一个对话说"])
+    if not (pid := next((r.get("pid") for r in b.running.get(me, ())), None)):
+        raise tb.Refused(["在开着的对话里没查到这一个，登记了也认不出它关没关。再跑一次"])
+    F.register(main, me, said, pid)
+    print(f"登记了。回话的第一句就写：**这个对话（「{F.name_of(me, b.running)}」）从现在起是维修窗口**：你标注时说的工具毛病会转到这里；关掉它就不再收。\n"
+          "（不写给他）没打过 /annotation-fix 的，现在读 .claude/skills/annotation-fix/SKILL.md，全文照做；它开头「只照第 2 节」那句不管登记过的对话")
 
 
 def _mark(rounds: Path, ids, **new) -> None:
@@ -545,7 +582,7 @@ def _show(a, main: Path, rounds: Path, machine: str) -> int:
     for br, xs in reversed(on.items()):
         _mark(rounds, [i for i in xs if i in ids], waits=tb.LOOK, **({"beyond": True} if _beyond_page(main, br) else {}))
     names = [F.what(entries[i]) for i in ids]
-    L.notify(f"{len(ids)} 处改好了，请到「{_my_name()}」窗口看图（网页还没换）：{''.join(F.named(entries[i]) for i in ids)}")
+    L.notify(f"{len(ids)} 处改好了，请到「{_my_name()}」看图（网页还没换）：{''.join(F.named(entries[i]) for i in ids)}")
     if bare := list(dict.fromkeys(ln for br in a.branch for ln in _bare(main, br))):
         print(f"分支上有没带编号的提交，合不进：{'；'.join(bare)}。{TAG}")
     print("标成在等他看了，桌面提醒也发了。这条消息照下面写（尖括号里的换成你的）：")
@@ -571,7 +608,7 @@ def _show(a, main: Path, rounds: Path, machine: str) -> int:
 def _ask(a, main: Path, rounds: Path, machine: str) -> int:
     entries = [tb.get(rounds, i) for i in a.id]
     _mark(rounds, a.id, waits=tb.ANSWER)
-    L.notify(f"有 {len(entries)} 处要你定，请到「{_my_name()}」窗口回一句：{''.join(map(F.named, entries))}")
+    L.notify(f"有 {len(entries)} 处要你定，请到「{_my_name()}」回一句：{''.join(map(F.named, entries))}")
     print(f"标成在等他定了，桌面提醒也发了。他答了就跑 {SELF} here {' '.join(a.id)} --redo。别的几件照常改")
     return 0
 
@@ -580,7 +617,7 @@ def _ok(a, main: Path, rounds: Path, machine: str) -> int:
     entries = [tb.get(rounds, i) for i in _on_branch(main, a.branch)]
     left = _dropped(entries)
     entries = [e for e in entries if not _dropped([e])]
-    where = _where(main)
+    where = _where(main, F.look(rounds, lambda: main, machine))
 
     def of_this_batch(e: dict) -> bool:
         """没有更早的分支带着它;刚长出下一批、还没改时,两个分支末尾是同一个提交,也算。"""
@@ -753,10 +790,10 @@ def _merge_in(main: Path, rounds: Path, machine: str, branch: str, reviewed: str
         gone = not dirty and _git(main, "worktree", "remove", "--force", str(copy), check=False).returncode == 0
         print(f"副本 {copy} " + ("删了" if gone else f"没删：{'里面还有没提交的改动' if dirty else 'git 删不掉'}"))
     print(f"告诉他，第一句就写换上了哪几处（他平时那个空闲提醒只显示开头）：\n**修好换上了，刷新页面就是新的：**{''.join(map(F.named, entries))}\n"
-          + "".join(f"你点头以后又补了（样子和用法没变，不用再看）：{x}\n" for x in later) + "还不对，在这里或标注对话里说都行。\n")
+          + "".join(f"你点头以后又补了（样子和用法没变，不用再看）：{x}\n" for x in later) + f"要是还不对，在「{_my_name()}」或标注对话里说都行。\n")
     # 这个窗口还没合的别的几批各差什么:工作分支刚变了,都得并一次、重测;只有开着轮、动到页面以外的才是在等交还
     rest: dict[str, list[dict]] = {}
-    where = _where(main)
+    where = _where(main, F.look(rounds, lambda: main, machine))
     for e in tb.open_entries(tb.read(rounds).entries):
         if e["id"] in where and "aside" not in e and F.owner(e) in {F.owner(x) for x in entries}:
             rest.setdefault(where[e["id"]], []).append(e)
@@ -794,7 +831,10 @@ def _dispatch(a, main: Path, rounds: Path, machine: str) -> int:
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="维修窗口:交给它、认领、给他看、问他、合")
     sub = ap.add_subparsers(dest="cmd", required=True)
-    p = sub.add_parser("open", help="别的对话跑:交给维修窗口;不带编号另叫它从头看一遍标注时的对话")
+    p = sub.add_parser("open", help="交给维修窗口;不带编号另叫它从头看一遍标注时的对话")
+    who = p.add_mutually_exclusive_group()
+    who.add_argument("--to", metavar="窗口名", help="归哪个开着的维修窗口:它现在的名字,或对话编号的开头")
+    who.add_argument("--new", action="store_true", help="另开一个维修窗口;开不了的拒绝,写明为什么")
     p.add_argument("--dry-run", action="store_true", help="只打印会怎么开,不弹窗、什么也不写")
     h = sub.add_parser("here", help="维修窗口跑:认领,打印每件到哪了")
     h.add_argument("--agreed", help="他明确要这个对话收工具毛病:他的原话。登记成维修窗口")

@@ -75,14 +75,14 @@ def test_it_says_what_is_waiting_for_him(main, tmp_path):
     _said(main, "别的对话记的", session="s-other", waits="look")
     _live(tmp_path, s_fix="busy")
     out = _run(main)
-    assert "结尾带半句：（不急：「修标注工具」窗口有 2 处改好了，等你看图，有 1 处要你定。）" in out and "没有人在改" not in out
+    assert "结尾带半句：（不急：「维修窗口」有 2 处改好了，等你看图，有 1 处要你定。）" in out and "没有人在改" not in out
     assert _run(main, FIX) == "" and "有 1 处改好了，等你看图。）" in _run(main, "s-other") and _run(main, "s-new") == ""
     _git(main, "add", str(HOOK))
     _git(main, "commit", "-q", "-m", "钩子")
     _git(main, "worktree", "add", "-q", str(tmp_path / "wt"), "-b", "x")
     assert _run(main, script=tmp_path / "wt" / HOOK) == out
     _said(main, "四", waits="look", machine="upc")
-    assert "（不急：「修标注工具」窗口有 2 处改好了，等你看图，有 1 处要你定；upc 上的「修标注工具」窗口有 1 处改好了，等你看图。）" in _run(main)
+    assert "（不急：「维修窗口」有 2 处改好了，等你看图，有 1 处要你定；upc 上的「维修窗口」有 1 处改好了，等你看图。）" in _run(main)
 
 
 @pytest.mark.parametrize("live", [{}, {"s_fix": "idle"}, {"s_fix": "busy"}, {"s_fix": "waiting"}])
@@ -170,7 +170,7 @@ def test_it_says_the_name_the_window_has_now(main, tmp_path):
     F.register(main, "s-named", "测试")
     tb.put(tb.rounds_dir_of(main), [e], window={"session": "s-named", "machine": "pc", "at": "2026-12-20T10:00:00.000Z", "waits": "look"})
     _live(tmp_path, s_named="idle")
-    assert "（不急：「改过名的」窗口有 1 处改好了，等你看图。）" in _run(main)
+    assert "（不急：「改过名的」有 1 处改好了，等你看图。）" in _run(main)
 
 
 DESK = "s-desk"
@@ -209,7 +209,7 @@ def test_the_desk_hears_about_all_of_them(main, tmp_path, live):
     assert len(new) == 3 and f"{HEAD}还没问过他修不修的有 3 处：" in out and "末尾加一行「标注那边又记了 3 件工具毛病，聊完这件我再拿给你看」" in out
     assert set(out.split("3 处：")[1].split("。")[0].split()) == set(new)
     assert loose and f"有 {len(loose)} 处没有人在改了。答完他就跑 `{F.OPEN} {' '.join(loose)}`" in out
-    assert ("窗口有 2 处改好了，等你看图，有 1 处要你定。" in out) == bool(live)
+    assert ("「维修窗口」有 2 处改好了，等你看图，有 1 处要你定。" in out) == bool(live)
 
 
 def test_the_other_three_hear_what_they_did_before(main, tmp_path):
@@ -217,9 +217,9 @@ def test_the_other_three_hear_what_they_did_before(main, tmp_path):
     ids = _all_kinds(main)
     F.register(main, DESK, "测试", kind=tb.DESK)
     _live(tmp_path, s_fix="busy", s_desk="busy")
-    assert _run(main) == f"{HEAD}这条回话的结尾带半句：（不急：「修标注工具」窗口有 1 处要你定。）"
+    assert _run(main) == f"{HEAD}这条回话的结尾带半句：（不急：「维修窗口」有 1 处要你定。）"
     assert _run(main, "s-other") == (
-        f"{HEAD}这条回话的结尾带半句：（不急：「修标注工具」窗口有 1 处改好了，等你看图。）\n"
+        f"{HEAD}这条回话的结尾带半句：（不急：「维修窗口」有 1 处改好了，等你看图。）\n"
         f"{HEAD}他说过的标注工具毛病有 1 处没有人在改了。答完他就跑 `{F.OPEN} {ids['断了']}`，照打印的做，不用跟他提")
     assert _run(main, FIX) == _run(main, "s-new") == ""
 
