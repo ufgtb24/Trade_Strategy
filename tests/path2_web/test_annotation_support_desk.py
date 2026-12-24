@@ -7,7 +7,11 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 import re
+import subprocess
+import sys
+import time
 
 import pytest
 
@@ -484,6 +488,41 @@ def test_the_other_kinds_pop_a_desk_and_stay_what_they_are(bug, repo, four, home
     (home / "ghostty.args").unlink()
     assert _run(bug, capsys, "desk", code=1) == f"没登记：客服已经开着一个（「客服」窗口）。告诉他：请到那边说\n{AS_BEFORE}"
     assert not (home / "ghostty.args").exists()
+
+
+# 另起的进程里跑 tool_bug.py desk:主目录、机器名、等他停手的秒数同这里的假桌面
+IN_ANOTHER_PROCESS = """
+import importlib.util, sys
+from pathlib import Path
+root, main = sys.argv[1:]
+sys.path.insert(0, root)
+import path2_web.config as config
+from path2_web.annotation import fix_launch as L, tool_bugs as tb
+tb.main_checkout, L.STILL = lambda start: Path(main), 0.0
+config.load_config = lambda: {**config.DEFAULT_CONFIG, "machine": "pc"}
+spec = importlib.util.spec_from_file_location("_tool_bug", Path(root) / ".claude/skills/annotation-round/scripts/tool_bug.py")
+mod = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(mod)
+sys.exit(mod.main(["desk"]))
+"""
+
+
+def test_two_talks_at_once_pop_one_desk(repo, home):
+    """两个对话几乎同时打命令,窗口又弹得慢:后一个等前一个弹完再查,只弹一个,自己说已经开着了。"""
+    for s in (MARK, TALK):
+        _transcript(home, s, _skill("a", None, "正文", name="annotation-round"))
+    _alive(home, (MARK, "busy"), (TALK, "busy"))
+    (home / "hold").touch()
+    both = [subprocess.Popen([sys.executable, "-c", IN_ANOTHER_PROCESS, str(REPO), str(repo)], env={**os.environ, "CLAUDE_CODE_SESSION_ID": me},
+                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) for me in (MARK, TALK)]
+    end = time.monotonic() + 20
+    while not (home / "popped").exists() and time.monotonic() < end:
+        time.sleep(0.05)
+    time.sleep(1.5)                                    # 没有锁的话,后一个这时已经查过、也去弹了
+    (home / "hold").unlink()
+    outs = sorted(p.communicate(timeout=60)[0] for p in both)
+    assert (home / "popped").read_text(encoding="utf-8").count("x") == 1, outs
+    assert "客服已经开着一个（「客服」窗口）" in outs[0] and "当不了客服，另弹了一个。" in outs[1], outs
 
 
 def test_a_talk_without_a_record_becomes_the_desk(bug, repo, four, home, monkeypatch, capsys):
