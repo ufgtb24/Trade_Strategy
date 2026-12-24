@@ -39,6 +39,9 @@
   有它就不自动交给维修窗口,他应了就去掉。时刻后面空一格可以跟缘由(如「在走 wayfinder」):有缘由的不算攒着的;window 是 {session, machine, at, waits?, beyond?, tip?}:归哪台机器上的哪个维修窗口
   (对话编号)、几时交给它的,waits 取 WAITS——look 改好了等他看,answer 等他定一处,ok 他点过头、等测试或等开着的那一轮交还才合,没有这一格
   就是在改;beyond 随 look、ok 写,为真是那一批动到页面以外(开着轮时合不进来,等着是正常的);tip 随 ok 写,是他点头时那个分支末尾的提交;raised 是跟他提过一次的时刻。还没更新代码的那台机器读得出,只是不认。旧条目里的 files 不再用;
+- by、offered:可有可无。by 是在哪种对话里记的(KINDS;认法在 fix_window.py 的 kind_of),没有的(旧条目、不是他说的那几种来源)按 marking 算;offered 是
+  三个选项(现在修、先攒着、撤销)摆给他的时刻,他说了修又改口先不修的也写上。和 raised 是两件事:raised 只说开轮前提过没有,合用一个,
+  问过修不修以后,他放下的事开轮前就不会再问;
 - tickets:可有可无,{dir, machine}:一个对话做不完、拆成了实施票的(fix_window.py「大件」),dir 是主目录里的实施目录(.scratch/<名字>-implementation,
   相对主目录),machine 是在哪台上做。写上它时去掉 window;重新归维修窗口时去掉它;
 - status 只取 STATUSES:recorded 记下、还没修完 → fixed 修好、合进来了 / declined 他说不要 / unfounded 不是毛病,必须带
@@ -82,6 +85,7 @@ SOURCES = (SAID, MOVED_OUT, SPOTTED, COUNTED)
 
 RECORDED, FIXED, DECLINED, UNFOUNDED = STATUSES = ("recorded", "fixed", "declined", "unfounded")
 LOOK, ANSWER, OK = WAITS = ("look", "answer", "ok")      # window.waits(模块说明)
+MARKING, DESK, REPAIR, OTHER = KINDS = ("marking", "desk", "repair", "other")      # by:标注对话、客服、维修窗口、普通对话
 
 BUG_ID = re.compile(rf"(?:{MACHINE_PATTERN})-\d{{8}}T\d{{6}}\.\d{{3}}Z")
 _TRAILER_RE = re.compile(rf"^{TRAILER_KEY}:[ \t]*(\S+)[ \t]*$", re.MULTILINE)
@@ -144,15 +148,16 @@ def bug_dir(rounds_dir: Path) -> Path:
 def record_said(rounds_dir: Path, *, rnd: str, step: str, quotes: Iterable[str], machine: str,
                 cost: str | None = None, category: str | None = None, summary: str | None = None,
                 context: str | None = None, session: str | None = None, held: str | None = None, aside: bool = False,
-                now: dt.datetime | None = None) -> dict:
-    """记一条他说的(照字面,不核原话);summary 是记的哪件事,一句话;context 是当时的情况,session、held 见模块说明;aside
-    为真时记成先不修(他没说要修,先攒着)。返回写下的条目;缺哪一轮哪一步、没有原话 → Refused。"""
+                by: str | None = None, offered: bool = False, now: dt.datetime | None = None) -> dict:
+    """记一条他说的(照字面,不核原话);summary 是记的哪件事,一句话;context 是当时的情况,session、held、by 见模块说明;aside
+    为真时记成先不修(他没说要修,先攒着),offered 为真时记成三个选项已经摆给他。返回写下的条目;缺哪一轮哪一步、没有原话 → Refused。"""
     qs = _quotes(quotes, ())
     _require(round=rnd, step=step, quotes=qs)
     return _write_new(rounds_dir, machine, now, source=SAID, round=rnd, step=step, quotes=qs, moved_out=False,
                       cost=cost, category=category, summary=(summary or "").strip() or None,
                       context=(context or "").strip() or None, session=session,
-                      held=(held or "").strip() or None, aside=aside and _iso(_now(now)))
+                      held=(held or "").strip() or None, aside=aside and _iso(_now(now)), by=by,
+                      offered=offered and _iso(_now(now)))
 
 
 # check: verdict
@@ -222,9 +227,10 @@ def update(rounds_dir: Path, bug_id: str, *, machine: str, status: str | None = 
 
 
 def put_aside(rounds_dir: Path, bug_id: str, why: str | None = None) -> dict:
-    """这一条先不修:记成 aside(why 是缘由,模块说明),在窗口里等什么不再算数。返回改后的条目。"""
+    """他说这一条先不修:记成 aside(why 是缘由,模块说明),也算问过他修不修了(offered),在窗口里等什么不再算数。返回改后的条目。"""
     window = {k: v for k, v in get(rounds_dir, bug_id).get("window", {}).items() if k in ("session", "machine", "at")}
-    put(rounds_dir, [bug_id], aside=" ".join([_iso(_now(None)), *(why or "").split()]), window=window or None)
+    at = _iso(_now(None))
+    put(rounds_dir, [bug_id], aside=" ".join([at, *(why or "").split()]), offered=at, window=window or None)
     return get(rounds_dir, bug_id)
 
 
@@ -375,7 +381,7 @@ def _write_new(rounds_dir: Path, machine: str, now: dt.datetime | None, **fields
                  "cost": fields.get("cost"), "category": fields.get("category"), "status": RECORDED,
                  "summary": fields.get("summary"), "tier": None,
                  "history": [{"at": at, "machine": machine, "status": RECORDED, "note": None}],
-                 **{k: fields[k] for k in ("deferral", "context", "session", "held", "aside") if fields.get(k)}}
+                 **{k: fields[k] for k in ("deferral", "context", "session", "held", "aside", "by", "offered") if fields.get(k)}}
         path = folder / f"{bug_id}{SUFFIX}"
         tmp = folder / f".{path.name}.{os.getpid()}.tmp"
         tmp.write_text(_dump(entry), encoding="utf-8")
@@ -450,9 +456,11 @@ def _shape_problems(e, stem: str) -> list[str]:
         out.append("挪出去的条目缺那一处或为什么挪")
     if "context" in e and not (isinstance(e["context"], str) and e["context"].strip()):
         out.append("context 要是一句非空的当时的情况")
-    for k in ("session", "held", "aside", "raised"):
+    for k in ("session", "held", "aside", "raised", "offered"):
         if k in e and not (isinstance(e[k], str) and e[k].strip()):
             out.append(f"{k} 要是非空字符串")
+    if e.get("by", MARKING) not in KINDS:
+        out.append(f"by 只取 {KINDS}:{e['by']!r}")
     w = e.get("window", {"session": "-", "machine": "-", "at": "-"})
     if not (isinstance(w, dict) and all(isinstance(w.get(k), str) and w[k] for k in ("session", "machine", "at"))
             and w.get("waits", LOOK) in WAITS):

@@ -12,7 +12,8 @@
     uv run python $P dispatch <编号>… [<实施目录>]  # 拆成票的大件:弹一个调度窗口去做;停着的接着做也是它(哪个对话都能跑)
 
 open:拆成票的大件不在这里交,停着的用 dispatch 接着做。--dry-run 给改这几份代码的人在真弹窗之前核对,只打印会怎么开。
-here:登记过的维修窗口,还没修、没在活着的窗口手上、也不是先不修的都认下(不是他说的那几种来源也算);没登记的对话只认带的编号。带编号的不管
+here:登记过的维修窗口,还没修、没在活着的窗口手上、也不是先不修的都认下(不是他说的那几种来源也算);普通对话只认带的编号;标注对话、客服不改工具,
+一件也不认。带编号的不管
 在不在里面都认,在别的活着的对话手上的除外(那边标了先放着的认得走:他要拿去单独谈);拆成票在做的除外,
 要收回来自己改,先标成先不修(tool_bug.py update <编号> --aside)再带编号跑。平常带编号跑
 不动「在等他看」的标记(窗口压缩后会照开场白的编号再跑一次);他答了、他说不对要重改、他看过之后又改了那处的,带 --redo 才清掉。
@@ -240,6 +241,8 @@ def _here(a, main: Path, rounds: Path, machine: str) -> int:
     running = F.agents()
     if running is None:
         raise tb.Refused(["查不到现在开着哪些对话（`claude agents --json` 没跑成），怕抢了别的窗口手上的。再跑一次"])
+    if no := {tb.MARKING: "这个对话在走标注流程，只记毛病、不改工具", tb.DESK: "这个对话是客服，只查只问、不改工具"}.get(F.kind_of(me, main, running)):
+        raise tb.Refused([f"{no}，不认领，也当不了维修窗口：他要改的跑 {F.OPEN} <编号> 交过去；他想自己开一个来改，请他另开一个对话说"])
     b = F.look(rounds, lambda: main, machine, running)
     others = [s for s in b.live if s != me]
     open_window = next((s for s in others if s in b.windows), None)
@@ -247,8 +250,6 @@ def _here(a, main: Path, rounds: Path, machine: str) -> int:
         if open_window:
             raise tb.Refused([f"已经有一个维修窗口开着（「{F.name_of(open_window, running)}」），只留一个：请他去那边说，或先关掉它。他只想在这里改某一件的，"
                               "不用登记，带编号跑 here"])
-        if F.is_marking(me):
-            raise tb.Refused(["这个对话在走标注流程，只记毛病、不改工具，当不了维修窗口：请他另开一个对话说"])
         if not (pid := next((r.get("pid") for r in running.get(me, ())), None)):
             raise tb.Refused(["在开着的对话里没查到这一个，登记了也认不出它关没关。再跑一次"])
         with L.one_at_a_time():
