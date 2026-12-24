@@ -1,6 +1,6 @@
 """四种对话(客服、维修窗口、标注对话、普通对话)各记一条存成什么、打印什么;客服的登记、一次摆出还没问过的几件。
 
-开轮时弹出客服也在这里。和 test_annotation_fix_window.py 用同一套假的 home 目录与临时仓库(绝不真弹窗、不碰真对话,见那边开头)。每次收到他的话时跑的钩子在
+弹出客服也在这里。和 test_annotation_fix_window.py 用同一套假的 home 目录与临时仓库(绝不真弹窗、不碰真对话,见那边开头)。每次收到他的话时跑的钩子在
 test_annotation_fix_hook.py。
 """
 from __future__ import annotations
@@ -134,11 +134,11 @@ def test_what_the_marking_talk_records(bug, repo, four, home, monkeypatch, capsy
     assert not SOCK.search(_say(bug, capsys)[1])
     _alive(home, (MARK, "busy"), (FIX, "busy"))
     _, out = _say(bug, capsys, "没有 undo？")
-    assert "\n📝 **记下了，还没修**：没有 undo？「客服」没开着，开轮时它会弹出来，查出原因、问你修不修。你接着标；想现在就修，在这里说「修」。\n" in out
+    assert "\n📝 **记下了，还没修**：没有 undo？「客服」没开着，有空时另开一个对话打 `/annotation-support`，它会查出原因、问你修不修。你接着标；想现在就修，在这里说「修」。\n" in out
     assert not SOCK.search(out) and "SendMessage" not in out
     (home / "agents.json").write_text("坏的", encoding="utf-8")                                      # 没查到开没开着:不说死
     _, out = _say(bug, capsys, "拨不到 1-31")
-    assert "没查到它现在开没开着，没开着的话，开轮时它会弹出来。你接着标；" in out and not SOCK.search(out)
+    assert "没查到它现在开没开着，没开着的话，有空时另开一个对话打 `/annotation-support`。你接着标；" in out and not SOCK.search(out)
 
 
 def test_the_message_tells_a_desk_with_old_instructions_to_reread(bug, repo, four, home, monkeypatch, capsys):
@@ -319,68 +319,55 @@ def test_the_desk_is_told_when_its_rules_are_old(bug, repo, home, monkeypatch, c
         assert ("你手上的说明旧了：先重读 .claude/skills/annotation-support/SKILL.md" in _run(bug, capsys, "list", "--open")) == old
 
 
-# ---------------------------------------------------------------- 开轮时弹出来
+# ---------------------------------------------------------------- 开轮不弹,弹的那套照旧
 
-@pytest.fixture
-def opened(bug, repo, monkeypatch, capsys):
-    """round_step.py 的 opened,轮次目录是临时主目录里的那一份;返回打印,核过照样开了轮。"""
+def test_a_round_does_not_pop_the_desk(bug, repo, home, monkeypatch, capsys):
+    """开轮不弹客服、不提它:要不要开由他定,和走到哪一步无关。"""
     import path2_web.config as config
     monkeypatch.setattr(config, "load_config", lambda: {**config.DEFAULT_CONFIG, "machine": "pc", "rounds_dir": str(tb.rounds_dir_of(repo))})
-    monkeypatch.setattr(L, "STILL", 0.0)
     spec = importlib.util.spec_from_file_location("_round_step", REPO / ".claude/skills/annotation-round/scripts/round_step.py")
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
-    return lambda *more: _run(mod, capsys, "opened", "p", *more)
-
-
-def test_a_round_pops_the_desk_once(opened, repo, home):
-    """记下开轮以后弹一个:登记成客服、叫「客服」、开场就是它的命令,那条消息里带一句。已经记过的再跑一次不弹。"""
-    out = opened()
-    assert out.startswith("记下：p 开轮") and "开轮那条消息里带一句：刚弹出来的「客服」窗口专管标注工具：" in out
-    script = (home / "ghostty.script").read_text(encoding="utf-8")
-    session = re.search(r"claude --session-id (\S+) --name '客服' /annotation-support\n", script)[1]
-    assert F.registered_as(repo, session) == "desk" and F.registered(repo) == set()
-    _alive(home)
-    (home / "ghostty.args").unlink()
-    out = opened()
-    assert out.startswith("已经记过：p 开轮") and "客服" not in out and not (home / "ghostty.args").exists()
-
-
-def test_a_round_leaves_the_open_desk_alone(opened, repo, home):
-    """客服开着(他自己开的也算):不弹、不提。"""
-    F.register(repo, DESK, "他自己开的", kind=tb.DESK)
-    _alive(home, (DESK, "idle"))
-    out = opened()
+    out = _run(mod, capsys, "opened", "p")
     assert out.startswith("记下：p 开轮") and "客服" not in out and not (home / "ghostty.args").exists()
 
 
-def test_a_round_opens_even_if_the_desk_does_not(opened, repo, home, monkeypatch):
-    """没弹出来、代理没开、查不到开着哪些对话、弹的时候出错:照样开了轮,给他一行能粘贴的命令;换了编号的仍登记成客服。"""
-    from path2_web.annotation import round_step as S
-    folder, by_hand = tb.rounds_dir_of(repo) / "p", f"`cd {repo} && claude --name 客服 \"/annotation-support\"`"
+@pytest.fixture
+def pop(repo, monkeypatch):
+    """直接弹客服,返回给他看的那一句。"""
+    monkeypatch.setattr(L, "STILL", 0.0)
+    return lambda: L.pop_desk(tb.rounds_dir_of(repo), repo)
+
+
+def test_the_desk_pops_up_once(pop, repo, home):
+    """弹出来的登记成客服、叫「客服」、开场就是它的命令;已经开着的(他自己开的也算)不再弹。"""
+    assert pop().startswith("刚弹出来的「客服」窗口专管标注工具：")
+    script = (home / "ghostty.script").read_text(encoding="utf-8")
+    session = re.search(r"claude --session-id (\S+) --name '客服' /annotation-support\n", script)[1]
+    assert F.registered_as(repo, session) == "desk" and F.registered(repo) == set()
+    (home / "ghostty.args").unlink()
+    assert pop() is None and not (home / "ghostty.args").exists()
+
+
+def test_the_desk_that_does_not_come_up_leaves_a_command(pop, repo, home, monkeypatch):
+    """没弹出来、代理没开、查不到开着哪些对话、弹的时候出错:给他一行能粘贴的命令;换了编号的仍登记成客服。"""
+    by_hand = f"`cd {repo} && claude --name 客服 \"/annotation-support\"`"
     (home / "up").unlink()
-    out = opened()
-    assert out.startswith("记下：p 开轮") and "它没弹出来，不急，要用时再开：" in out
-    new = re.search(rf"`cd {repo} && claude --session-id (\S+) --name '客服' /annotation-support`", out)[1]
+    line = pop()
+    assert "它没弹出来，不急，要用时再开：" in line
+    new = re.search(rf"`cd {repo} && claude --session-id (\S+) --name '客服' /annotation-support`", line)[1]
     assert F.registered_as(repo, new) == "desk" and new not in (home / "ghostty.script").read_text(encoding="utf-8")
     (home / ".bashrc").write_text("export https_proxy=http://127.0.0.1:1\n", encoding="utf-8")
-    S.clear_opened(folder)
-    assert f"代理没开（http://127.0.0.1:1）。请先把代理打开，再另开一个终端，粘贴这一行：{by_hand}\n" in opened()
+    assert pop().endswith(f"代理没开（http://127.0.0.1:1）。请先把代理打开，再另开一个终端，粘贴这一行：{by_hand}")
     (home / "agents.json").write_text("出错了", encoding="utf-8")
-    S.clear_opened(folder)
-    assert f"没查到它开没开着。没看到那个窗口的话，另开一个终端，粘贴这一行：{by_hand}\n" in opened()
+    assert pop().endswith(f"没查到它开没开着。没看到那个窗口的话，另开一个终端，粘贴这一行：{by_hand}")
     _alive(home)
     monkeypatch.setattr(F, "register", lambda *a, **kw: (_ for _ in ()).throw(OSError("盘满了")))
-    S.clear_opened(folder)
-    out = opened()
-    assert out.startswith("记下：p 开轮") and f"弹的时候出错了（盘满了）。另开一个终端，粘贴这一行：{by_hand}\n" in out
+    assert pop().endswith(f"弹的时候出错了（盘满了）。另开一个终端，粘贴这一行：{by_hand}")
 
 
-def test_a_trial_round_pops_nothing(opened, repo, home, tmp_path):
-    """带 --rounds-dir 的不弹,给的就是真目录也一样;别的目录直接问 pop_desk 也不弹。"""
-    for d in (tmp_path / "试跑", tb.rounds_dir_of(repo)):
-        out = opened("--rounds-dir", str(d))
-        assert out.startswith("记下：p 开轮") and "客服" not in out
+def test_a_trial_pops_nothing(repo, home, tmp_path):
+    """不是主目录的轮次目录(试跑)不弹。"""
     assert L.pop_desk(tmp_path / "试跑", repo) is None and not (home / "ghostty.args").exists()
 
 

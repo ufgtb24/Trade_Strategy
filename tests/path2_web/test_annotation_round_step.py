@@ -387,8 +387,7 @@ def _ask(cli, capsys, *more) -> str:
 
 @pytest.fixture
 def ask(rounds, tmp_path, monkeypatch, repo, capsys):
-    """在临时的轮次目录、临时的主目录上跑 opened;活着的对话是 ask.live(缺省没有)。开轮不交给维修窗口:真交了的记在 ask.handed。弹客服换成
-    什么也不做(它在 test_annotation_support_desk.py 里测)。"""
+    """在临时的轮次目录、临时的主目录上跑 opened;活着的对话是 ask.live(缺省没有)。开轮不交给维修窗口:真交了的记在 ask.handed。"""
     _cli_config(rounds, tmp_path, monkeypatch)
     monkeypatch.setattr(tb, "rounds_dir_of", lambda main: rounds)
     cli = _script()
@@ -399,7 +398,6 @@ def ask(rounds, tmp_path, monkeypatch, repo, capsys):
     go.live, go.handed = {}, []
     monkeypatch.setattr(F, "agents", lambda: go.live)
     monkeypatch.setattr(L, "deliver", lambda *a, **kw: go.handed.append(a) or L.Sent())
-    monkeypatch.setattr(L, "pop_desk", lambda *a: None)
     return go
 
 

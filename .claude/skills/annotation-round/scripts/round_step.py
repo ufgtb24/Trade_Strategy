@@ -15,9 +15,8 @@ open 看的是主目录的轮次目录(从哪个 worktree 跑都一样),记了�
 提交说明怎么写编号才算销了账。
 
 opened 先看有没有要停下来问他的(他放下的事没弄好、有改好的在等他看,path2_web/annotation/fix_window.py 的 before_opening):有就不记,
-打印怎么核、怎么问、他选了各跑什么,以 1 退出。核完、问完照旧要开的带 --go。真的记下以后,没有开着的客服就弹一个(fix_launch.py 的 pop_desk),打印一句
-写进开轮那条消息;没弹成也照样算开了轮。工具还有几件没修,这里不报,归客服。带 --rounds-dir(试跑)的不翻这段对话的记录、也不弹窗:跑测试的多半
-正是一段在说工具毛病的对话。
+打印怎么核、怎么问、他选了各跑什么,以 1 退出。核完、问完照旧要开的带 --go。工具还有几件没修,这里不报,归客服;
+客服要不要开由他定,和走到哪一步无关,开轮不弹它。带 --rounds-dir(试跑)的不翻这段对话的记录:跑测试的多半正是一段在说工具毛病的对话。
 
 <R> 是本轮的 round 文件。定格时开轮记号自动去掉(round 文件在,这一轮就开着、仍是第 2 步);交还前的检查带 --text 存下
 交还那几句就是交还(回到第 1 步),不用这条命令记;定格没做成、这一轮提前结束时,挪出去的命令自己去掉开轮记号。
@@ -121,7 +120,6 @@ def _open(a) -> int:
 # check: none — 问他一次,不是规矩:他说照旧开就开
 def _opened(a, rounds: Path, machine: str, words) -> int:
     """opened 子命令(见模块说明):有要核、要问的先不记,打印给会话;没有的、带 --go 的记开轮。"""
-    from path2_web.annotation import fix_launch as L
     from path2_web.annotation import fix_window as F
     from path2_web.annotation import round_step as S
     from path2_web.annotation import tool_bugs
@@ -143,8 +141,6 @@ def _opened(a, rounds: Path, machine: str, words) -> int:
         for bug_id in given_up:
             tool_bugs.update(rounds, bug_id, machine=machine, held_done="没弄,他说照现在存的走")
         tool_bugs.put(rounds, told, raised=doc["at"])
-        if not a.rounds_dir and (line := L.pop_desk(rounds, _main_checkout())):       # 放最后:弹窗要等上一阵,被打断了别的也已经记完
-            print(f"开轮那条消息里带一句：{line}")
     return 0
 
 
