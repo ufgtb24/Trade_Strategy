@@ -438,7 +438,8 @@ INTRO = """**工具的事在这里说**：怎么用、为什么这样、哪里�
 **不在这里说的：**
 - 股票走势（这天该不该买、平台到哪天结束），和这一轮怎么标（反馈挂哪个 node、题还要不要答）：回标注对话，app 是它改的。
 - 报修这套办法本身不好用：另开一个普通对话谈。"""
-OPENED = ("登记了：这个对话是客服。第一条消息的开头，原样贴两条横线之间的，一个字不改，前面不加话；现在就有的（停着的大件、要问他的、攒着几件）接在它后面：\n"
+OPENED = ("登记了：这个对话是客服。现在就把两条横线之间的贴给他，一个字不改，前面不加话。贴完不停：有要查、要交的，同一条消息里紧接着调下一个工具，往下做；"
+          "没有的，接着写现在就有的（停着的大件、攒着几件）：\n"
           f"----\n{INTRO}\n----\n")
 AGAIN = "登记了：这个对话是客服。开场那段说明这次打开时贴过了，不再贴。\n"
 
@@ -455,7 +456,7 @@ def _posted(minutes: float, text=INTRO, who="assistant") -> dict:
 
 
 def test_he_is_told_once_each_time_the_desk_opens(bug, repo, home, monkeypatch, capsys):
-    """每次打开客服,叫它第一条消息开头贴一段说明:脚本弹出来的(先登记过)、普通对话自己变成的都一样。压缩过、重读了说明再跑,贴过的不再贴;关了又接着开的
+    """每次打开客服,叫它当场贴一段说明,不等查完原因:脚本弹出来的(先登记过)、普通对话自己变成的都一样。压缩过、重读了说明再跑,贴过的(回合中途贴的也是)不再贴;关了又接着开的
     再贴一次。只在工具结果里、还没说给他的不算贴过;查不到几时开的,宁可多贴。"""
     desk = lambda: _run(bug, capsys, "desk")                                       # noqa: E731
     F.register(repo, DESK, "脚本弹出来的", kind=tb.DESK)
@@ -464,6 +465,10 @@ def test_he_is_told_once_each_time_the_desk_opens(bug, repo, home, monkeypatch, 
     _transcript(home, DESK, _posted(29, OPENED, "user"))
     assert desk().startswith(OPENED)
     _transcript(home, DESK, _posted(29, OPENED, "user"), _posted(28, INTRO + "\n\n现在没有攒着的"), _posted(5, "压缩以后说的"))
+    assert desk().startswith(AGAIN)
+    midway = _posted(28)                                                            # 中途贴的:同一条消息里后面还有工具调用
+    midway["message"]["content"].append({"type": "tool_use", "id": "t1", "name": "Bash", "input": {"command": "x"}})
+    _transcript(home, DESK, _posted(29, OPENED, "user"), midway, _posted(20, "查完了"))
     assert desk().startswith(AGAIN)
     _started(home, DESK, 1)
     assert desk().startswith(OPENED)

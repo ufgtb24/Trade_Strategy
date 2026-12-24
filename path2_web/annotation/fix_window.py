@@ -104,7 +104,7 @@ PAGE_DIR = "path2_web_ui/"                # 页面的代码与测试都在它下
 PAGE_TESTS = ".test-suite-e2e"            # 页面测试的清单,随页面测试生成,也算页面的
 AFTER_ROUND = "等这一轮的新版 app 交给你以后"                 # 给他看的一律这么写:「等这一轮交还」会读成等他把题答完交回去
 LANDS = {True: "马上换上", False: f"要{AFTER_ROUND}才换上", None: "还说不准能不能马上换上"}        # Board.lands 写给他看的(_after_his_ok)
-# 客服每次打开,第一条消息开头贴给他的(introduced);字句是他 2026-12-24 看过原文定的,annotation-support 说明「不归这里的」改了,这里跟着核
+# 客服每次打开,登记完当场贴给他的,不等查完原因(introduced);字句是他 2026-12-24 看过原文定的,annotation-support 说明「不归这里的」改了,这里跟着核
 INTRO = f"""**工具的事在这里说**：怎么用、为什么这样、哪里不对，都行。说不出具体哪里不顺，就说「从头看一遍」，会有{NAME}去翻你标注时的对话来找。
 
 **在别处也能报：**
@@ -161,7 +161,7 @@ def desk_of(main: Path, running: dict) -> Optional[str]:
 
 
 def introduced(session: str, running: dict) -> bool:
-    """这次打开以后,INTRO 已经贴给他了:压缩过、重读说明以后重跑 desk 的不再贴。看对话记录里会话这次开起来以后说过的话;查不到几时开的、找不到记录的,
+    """这次打开以后,INTRO 已经贴给他了:压缩过、重读说明以后重跑 desk 的不再贴。看对话记录里会话这次开起来以后说过的话,回合中途说的也在;查不到几时开的、找不到记录的,
     当成没贴——多贴一次不碍事,漏了他就不知道。"""
     since, head = _opened(running.get(session, ())), INTRO.partition("：")[0]
     return bool(since) and any(d.get("type") == "assistant" and d.get("timestamp", "") >= since and head in _text(d) for d in _records(transcript_of(session)))
