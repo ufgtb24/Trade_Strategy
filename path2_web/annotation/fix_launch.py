@@ -20,9 +20,9 @@
 调度窗口同一套弹法,只是同一个仓库至多一个:已经有活着的就不弹,票留着、记在清单里。大件的票都做完了,交的时候顺手把那条标成修好
 (以后票归了档、或在另一台上看,都不会又算成没修)。
 
-客服由他自己开(另开一个对话打 /annotation-support),一台机器至多一个。哪一步都能开,不按走到哪一步替他弹(他 2026-12-24 定)。标注对话不等
-客服:客服没开着,记下的也在清单里,它开场时自己会看到,所以不为一条毛病去弹它。pop_desk 是同一套弹法,现在没有命令调它;每次都起新的,不接着开关掉
-的那个:它要用的都在清单里。
+客服由他打 /annotation-support 开,哪一步、在哪个对话里都行,不按走到哪一步替他弹(他 2026-12-24 定);一台机器至多一个。打在新对话里,那个对话
+就是客服;打在手上有别的活、当不了客服的对话里(tool_bug.py desk 认),用这套弹法另弹一个。每次都起新的,不接着开关掉的那个:它要用的都在清单里。
+标注对话不等客服:客服没开着,记下的也在清单里,它开场时自己会看到,所以不为一条毛病去弹它。
 
 只认主目录的轮次目录:给的是别的目录(试跑、测试)时什么也不开、不写,只说一句。
 """
@@ -193,25 +193,17 @@ def _plan(b: F.Board, todo: list[dict], loose: list[dict], aim: Optional[str]) -
 
 
 def pop_desk(rounds: Path, main: Path) -> Optional[str]:
-    """没有开着的客服就弹一个(模块说明)。返回给他看的一句;已经开着、只是试跑的为 None。"""
+    """另弹一个客服窗口、登记成客服(模块说明)。弹成了为 None,没弹成、只是试跑的是给他看的一句。调它的已经拿着 one_at_a_time、核过没有开着的客服:
+    这里再拿那把锁会自己等死。"""
     if _trial(rounds, main):
-        return None
+        return "（试跑：不弹客服窗口）"
     paste = f"另开一个终端，粘贴这一行：`cd {shlex.quote(str(main))} && {DESK_CMD}`"
+    session = str(uuid.uuid4())
     try:
-        with one_at_a_time():
-            running = F.agents()
-            if running and F.desk_of(main, running):
-                return None
-            if running is None:                       # 当成没开着,会弹出第二个
-                failed = f"没查到它开没开着。没看到那个窗口的话，{paste}"
-            else:
-                session = str(uuid.uuid4())
-                F.register(main, session, "脚本弹出来的", kind=tb.DESK)
-                failed = _pop(main, ["--session-id", session, "--name", F.DESK_NAME, f"/{F.DESK_SKILL}"], session, then=f"再{paste}")
+        F.register(main, session, "脚本弹出来的", kind=tb.DESK)
+        return _pop(main, ["--session-id", session, "--name", F.DESK_NAME, f"/{F.DESK_SKILL}"], session, then=f"再{paste}")
     except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as e:
-        failed = f"弹的时候出错了（{e}）。{paste}"
-    say = "专管标注工具：工具或 skill 不顺手、想问为什么这样，到那边说；在这里说了，我也会记下、转给它。"
-    return f"「{F.DESK_NAME}」窗口{say}它没弹出来，不急，要用时再开：{failed}" if failed else f"刚弹出来的「{F.DESK_NAME}」窗口{say}"
+        return f"弹的时候出错了（{e}）。{paste}"
 
 
 def tell_desk(rounds: Path, main: Path, e: dict) -> list[str]:
