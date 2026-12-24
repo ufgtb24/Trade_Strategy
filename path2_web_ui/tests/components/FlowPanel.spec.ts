@@ -198,7 +198,7 @@ describe('页头 · 流程面板', () => {
     }
     expect(rowText(w, 'answer')).toBe('answer(you)在 questions 页答题，答多少你定。做完：在会话里说一句「答完了」；只答了一部分也可以说「先改吧」')
     expect(w.get('[data-testid="flow-panel-ways"]').text()).toMatch(
-      /^任何时候都能做：skill 没问到的毛病你看见了 → 自己在图上写 feedback.*下次开轮时读进去。\n在标注对话里说：/)
+      /^任何时候都能做：app 哪里不对、skill 没问到 → 自己在图上写 feedback.*下次开轮时读进去。\n在标注对话里说：/)
     setTipLang('en')
     await flushPromises()
     expect(rowText(w, 'look')).toBe('look(you)look at the new version of the app on the charts; questions still waiting can be '

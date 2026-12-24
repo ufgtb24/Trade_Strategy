@@ -574,7 +574,7 @@ def test_merge_only_what_he_has_seen(window, repo, home, capsys):
     _git(window.copy, "switch", "-q", "-c", "fix-2")                 # 等他看时副本已经换去改下一批:照样合得进
     assert window.main(["merge", "fix-1", "--reviewed", "没有要改的"]) == 0
     out = capsys.readouterr().out
-    assert "\n**修好换上了，刷新页面就是新的：**「拨不到 1-31」「存过了 save 还能点」\n还不对，在这里或客服说都行。\n" in out
+    assert "\n**修好换上了，刷新页面就是新的：**「拨不到 1-31」「存过了 save 还能点」\n要是还不对，在这里或客服说都行。\n" in out
     got = _now(repo, a)
     assert got["status"] == tb.FIXED and "waits" not in got["window"] and (repo / PAGE).is_file()
     assert "你放下的事现在能弄了：CBUS 要拨到 01-31" in (home / "notified").read_text(encoding="utf-8")
@@ -636,7 +636,7 @@ def test_without_a_round_nothing_is_said_to_wait_for_one(window, repo, home, cap
     assert window.main(["merge", "fix-more", "--reviewed", "没有要改的"]) == 0 and f"\nfix-rule 还没合，还差：{redo('fix-rule')}" in capsys.readouterr().out
     _git(window.copy, "merge", "-q", "--no-edit", "work")
     _ran(home, window.copy)
-    assert window.main(["merge", "fix-rule", "--reviewed", "没有要改的"]) == 0 and capsys.readouterr().out.endswith("还不对，在这里或客服说都行。\n\n")
+    assert window.main(["merge", "fix-rule", "--reviewed", "没有要改的"]) == 0 and capsys.readouterr().out.endswith("要是还不对，在这里或客服说都行。\n\n")
 
 
 def test_only_what_he_was_told_about_goes_in(window, repo, home, capsys):

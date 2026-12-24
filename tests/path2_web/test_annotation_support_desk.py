@@ -124,7 +124,7 @@ def test_what_the_marking_talk_records(bug, repo, four, home, monkeypatch, capsy
     monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", MARK)
     e, out = _say(bug, capsys)
     assert e["by"] == "marking" and e["aside"] and not {"offered", "raised", "window"} & e.keys()
-    assert "\n📝 **记下了，还没修**：拨不到 1-31。「我的客服」窗口会查出原因，在那边问你修不修。你接着标。\n" in out
+    assert "\n📝 **记下了，还没修**：拨不到 1-31。「我的客服」窗口会查出原因，在那边问你修不修，有空再过去看。你接着标。\n" in out
     assert SOCK.findall(out) == [str(PIDS[DESK])] and "归你修" not in out
     assert f"：\n清单里多了一条标注工具的毛病：{e['id']} 拨不到 1-31。请先查原因、写进记录，再问他修不修。不用回这条消息。\n" in out
     assert f"\n他随后说修：{F.OPEN} {e['id']}\n" in out and "先攒着**" not in out and "他选 " not in out
@@ -319,7 +319,7 @@ def opened(bug, repo, monkeypatch, capsys):
 def test_a_round_pops_the_desk_once(opened, repo, home):
     """记下开轮以后弹一个:登记成客服、叫「客服」、开场就是它的命令,那条消息里带一句。已经记过的再跑一次不弹。"""
     out = opened()
-    assert out.startswith("记下：p 开轮") and "开轮那条消息里带一句：刚弹出来的「客服」窗口是新的：" in out
+    assert out.startswith("记下：p 开轮") and "开轮那条消息里带一句：刚弹出来的「客服」窗口专管标注工具：" in out
     script = (home / "ghostty.script").read_text(encoding="utf-8")
     session = re.search(r"claude --session-id (\S+) --name '客服' /annotation-support\n", script)[1]
     assert F.registered_as(repo, session) == "desk" and F.registered(repo) == set()
@@ -343,7 +343,7 @@ def test_a_round_opens_even_if_the_desk_does_not(opened, repo, home, monkeypatch
     folder, by_hand = tb.rounds_dir_of(repo) / "p", f"`cd {repo} && claude --name 客服 \"/annotation-support\"`"
     (home / "up").unlink()
     out = opened()
-    assert out.startswith("记下：p 开轮") and "它没弹出来：" in out
+    assert out.startswith("记下：p 开轮") and "它没弹出来，不急，要用时再开：" in out
     new = re.search(rf"`cd {repo} && claude --session-id (\S+) --name '客服' /annotation-support`", out)[1]
     assert F.registered_as(repo, new) == "desk" and new not in (home / "ghostty.script").read_text(encoding="utf-8")
     (home / ".bashrc").write_text("export https_proxy=http://127.0.0.1:1\n", encoding="utf-8")

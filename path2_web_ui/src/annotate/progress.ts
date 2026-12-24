@@ -103,14 +103,15 @@ const CLICK_FOR_PANEL = bi('; click to see the whole description', '；点一下
 /** 几种别的做法与各适合什么情况(面板 steps 节末尾),分三行:在图上标的(下次开轮时读进去);在标注对话里说的、在客服说的(当场就办,
  *  不等开轮)。 */
 export const OTHER_WAYS = bi(
-  'At any time: you see a problem the skill did not ask about → write feedback on the chart yourself; the app does not '
-  + 'buy where you think it should → place a positive sample. They are read in when the next round starts.\n'
+  'At any time: the app gets something wrong and the skill did not ask about it → write feedback on the chart yourself; '
+  + 'the app does not buy where you think it should → place a positive sample. They are read in when the next round '
+  + 'starts.\n'
   + 'In the annotation session: you disagree with a day the skill judged → say so to change it.\n'
   + 'In the 「客服」 window (it pops up when a round starts; if you closed it, open a new session and type '
   + '/annotation-support): the tool or the skill gets in your way, or you want to know why it works this way → say so; '
   + 'it finds the cause and asks you: fix now, or hold and fix several together. Said in the annotation session, it is '
   + 'noted down and passed on too.',
-  '任何时候都能做：skill 没问到的毛病你看见了 → 自己在图上写 feedback；app 没买、你觉得该买 → 放 positive sample。'
+  '任何时候都能做：app 哪里不对、skill 没问到 → 自己在图上写 feedback；app 没买、你觉得该买 → 放 positive sample。'
   + '下次开轮时读进去。\n'
   + '在标注对话里说：skill 判的某天你不同意 → 说一句改掉。\n'
   + '在「客服」窗口说（开轮时它自己弹出来；关掉了的，另开一个对话打 /annotation-support）：工具或 skill 不顺手、想问为什么'
