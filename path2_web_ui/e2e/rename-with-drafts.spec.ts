@@ -20,6 +20,7 @@ import { REPO, routeTo, startBackend, stopBackend, type Backend } from './annota
  * 4. 样本 note 有没存的改动、反馈面板又开着:改名后两样都换(浏览器里摆得出的组合)。
  * 5. 正写着 pattern 定义时去 features 页点 rename 改名:焦点离开先存下的那一批和改名不打架,定义里最后只有新名字。
  * 6. 反馈面板开着时翻到 features 页(点页签面板不关),点 rename 改名:面板不关、草稿跟着换,焦点回到原话原来那一行。
+ * 7. 反馈写到一半去 features 页新建特征、写它的定义:面板不关,没存的字还在。
  */
 
 const SYMBOL = 'CRNC'
@@ -364,6 +365,41 @@ test.describe('写着草稿时改名(new_step + 手写 mapping,CRNC)', () => {
     expect(await focusAt(page)).toEqual({ tid: 'feedback-note', line: 0, s: X6.length, e: X6.length })
     await saved(page)
     expect(namesOf((await stored()).state)).toContain(X6)
+    await page.keyboard.press('Escape')
+    await expect(panel(page)).toHaveCount(0)
+  })
+
+  test('7. 面板开着、写到一半时去 features 页新建特征、写它的定义:面板不关,没存的字还在', async ({ page }) => {
+    const NEW = '高点出货'
+    await openCompare(page, plan.dates[plan.days[0]])
+    await feedbackTab(page)
+    await editIn(page, '阴跌', A)
+    await caret(page, 'feedback-note', 0, 0)
+    await page.keyboard.type('没存的字')
+    const typed = await draftBodies(page, 'fb')
+    expect(typed[0].text).toMatch(/^没存的字/)
+    await page.getByTestId('annotation-tab-features').click()
+    await page.getByTestId('feature-new-name').click()
+    await expect(panel(page)).toHaveAttribute('data-editing', A)
+    await page.keyboard.type(NEW)
+    await page.getByTestId('feature-new-create').click()
+    const def = page.getByTestId(`feature-${NEW}`).getByTestId('definition-input')
+    await expect(def).toBeFocused()
+    await def.click()
+    await page.keyboard.type('冲高之后放量下跌')
+    const side = (await page.getByTestId('annotation-sidebar').boundingBox())!
+    await page.mouse.click(side.x + side.width / 2, side.y + side.height - 8)           // 点栏里的空白:离开定义那一格就存
+    await saved(page)
+    await expect(panel(page)).toHaveAttribute('data-editing', A)
+    expect((await stored()).state.features.find((f: any) => f.name === NEW)).toMatchObject({ definition: '冲高之后放量下跌' })
+    await page.getByTestId(`feature-${NEW}`).getByTestId('feature-collapse').click()
+    await expect(panel(page)).toHaveAttribute('data-editing', A)
+    expect(await draftBodies(page, 'fb')).toEqual(typed)
+    // 别的页、图上也一样;不要了按 Esc
+    await page.getByTestId('annotation-tab-pattern').click()
+    await page.mouse.click(side.x + side.width / 2, side.y + side.height - 8)
+    await page.waitForTimeout(200)
+    await expect(panel(page)).toHaveAttribute('data-editing', A)
     await page.keyboard.press('Escape')
     await expect(panel(page)).toHaveCount(0)
   })

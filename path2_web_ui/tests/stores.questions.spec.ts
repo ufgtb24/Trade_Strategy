@@ -324,7 +324,7 @@ describe('逐天题并成一行:点过的不丢、不串', () => {
     expect(qs.save()).toBe(true)
     await ann.flushed()
     expect([replies(), qs.rows[1].days!.length]).toEqual([[], 3])
-    void qs.select(qs.rows[1].question)
+    expect(qs.isCurrent(qs.rows[1].question)).toBe(true)                // 那一行自己又开着
     expect([[...qs.answers], qs.draft.note]).toEqual([[['q-pc-11', 'cleared']], '看着像'])
     expect(qs.note.lines[0].atoms).toEqual([{ s: 2, e: 3 }])
   })
@@ -339,6 +339,49 @@ describe('逐天题并成一行:点过的不丢、不串', () => {
     qs.undo()
     await ann.flushed()
     expect([ids(qs.days), replies()]).toEqual([['q-pc-11', 'q-pc-12', 'q-pc-13'], []])
+  })
+})
+
+describe('开着的那道有没存的:收起、换一道之前先问一声(stores/leaveDraft.ts)', () => {
+  it('没点没写不问;写了一半:不要就还开着、字还在,要才收起、换过去;存了不问', async () => {
+    const { qs, ann } = await setup()
+    const ask = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    const [a, b] = qs.shown
+    await qs.select(a)
+    await qs.select(b)
+    await qs.select(a)
+    expect([ask.mock.calls.length, qs.current?.id, qs.dirty]).toEqual([0, a.id, false])
+    qs.noteOps.setText(0, '写了一半', [], [])
+    await qs.select(b)
+    await qs.select(a)                                          // 再点同一行 = 收起
+    expect([ask.mock.calls.length, qs.current?.id, qs.draft.note]).toEqual([2, a.id, '写了一半'])
+    ask.mockReturnValue(true)
+    await qs.select(b)
+    expect([ask.mock.calls.length, qs.current?.id, qs.draft.note]).toEqual([3, b.id, ''])
+    qs.chooseOption('a')
+    expect(qs.dirty).toBe(true)
+    expect(qs.save()).toBe(true)
+    await ann.flushed()
+    await qs.select(qs.shown[0])
+    expect(ask).toHaveBeenCalledTimes(3)
+    ask.mockRestore()
+  })
+
+  it('收起答过的题那一段:里面开着的那道改了没存,先问;不要就不收', async () => {
+    const { qs, ann } = await setup()
+    await qs.select(qs.shown[0])
+    qs.chooseOption('a')
+    qs.save()
+    await ann.flushed()
+    await qs.openAnswered(qs.all[0])
+    qs.noteOps.setText(0, '补一句', [], [])
+    const ask = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    qs.toggleAnswered()
+    expect([ask.mock.calls.length, qs.answeredOpen, qs.draft.note]).toEqual([1, true, '补一句'])
+    ask.mockReturnValue(true)
+    qs.toggleAnswered()
+    expect([ask.mock.calls.length, qs.answeredOpen, qs.current]).toEqual([2, false, null])
+    ask.mockRestore()
   })
 })
 
@@ -381,7 +424,10 @@ describe('引的标注改过', () => {
     await vi.waitFor(() => expect(ids(qs.withdrawn)).toEqual(['q-pc-2']))
     expect(ids(qs.shown)).toEqual(['q-pc-1', 'q-pc-3'])
     expect(qs.draft).toMatchObject({ choice: 'option', option: 'b', note: '写了一半' })
-    await qs.select(qs.shown[0])                                // 收起
+    const ask = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    await qs.select(qs.shown[0])                                // 收起:有没存的,先问一声
+    expect(ask).toHaveBeenCalledTimes(1)
+    ask.mockRestore()
     expect([ids(qs.shown), ids(qs.withdrawn)]).toEqual([['q-pc-3'], ['q-pc-1', 'q-pc-2']])
     await qs.select(qs.withdrawn[0])                            // 从收走的那一段里点开,不跳回上面
     await qs.refresh()

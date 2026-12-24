@@ -1,10 +1,10 @@
 <template>
-  <!-- 不挂 data-feedback-keep:点 pattern 下拉、questions N 都是换上下文,开着的作答面板照旧关。打开流程面板的部分与
+  <!-- 不挂 data-feedback-keep:点 pattern 下拉、questions N 都是换上下文,开着的作答面板照旧关(有没存的先问)。打开流程面板的部分与
        面板本身不关作答面板,由 keepPress 认领(见下面的说明) -->
   <div class="flow-nav" data-testid="flow-nav">
     <div class="grp" data-testid="pattern-group">
       <PatternPicker :value="ann.currentPattern" tid="top-pattern" :tip="pickerTip" clip
-                     @pick="ann.setCurrentPattern($event)" />
+                     @pick="pickPattern" />
     </div>
     <template v-if="prog.nav">
       <!-- 打开流程面板的部分:pattern 下拉之后、连同末尾 ▾ 的一整段;点它的任何地方(questions N 除外)开关面板 -->
@@ -63,7 +63,7 @@
  * - questions N(answer 那步里):当前 pattern 还没答的题数,字和左栏页签同名。在哪一步都显示、都能点:点它展开左栏、
  *   切到 questions 页、滚到这个 pattern 第一道没答的题(stores/finder.ts 的 jumpToQuestions);不自动切页签(走到这一步
  *   就自动翻页,会打断正在 rally 里翻图的人)。
- * - tool_needs_you N:在「修标注工具」窗口里等他看图、等他定的工具毛病几条(排在前面;悬停分开说);
+ * - tool_needs_you N:在维修窗口里等他看图、等他定的工具毛病几条(排在前面;悬停分开说);
  *   tool_noted N:记下、还没处理的几条。为 0 都不显示。
  * - 末尾 ▾:点 pattern 下拉之后的这一整段(questions N 除外)开关流程面板(FlowPanel.vue):从导航往下展开,非模态,
  *   照弹层共用的开关规矩(stores/popovers.ts,key flow):一个时刻只开一个(开它会关掉显示设置、通知下拉)、Esc 只关它、
@@ -86,6 +86,7 @@ import { notedTip, roundLabel, roundLabelTip, waitingTip } from '../annotate/pro
 import { bi, biJoin, tipText, type Bi } from '../i18n/tipText'
 import FlowPanel from './FlowPanel.vue'
 import PatternPicker from './PatternPicker.vue'
+import { mayClosePanel } from '../stores/leaveDraft'
 import { keepPress } from './pressKeep'
 
 const PATTERN_TIP = bi('the current pattern; it decides three things: new samples go to it, the round and steps next to it '
@@ -102,6 +103,8 @@ const CARET_TIP = bi('click anywhere from look to here to open a panel below: ea
 const KEY = 'flow'
 
 const ann = useAnnotationStore()
+/** 换当前 pattern;开着的面板里有没存的字先问一声(stores/leaveDraft.ts) */
+function pickPattern(name: string | null) { if (name === ann.currentPattern || mayClosePanel()) ann.setCurrentPattern(name) }
 const finder = useFinderStore()
 const prog = useProgressStore()
 const pop = usePopoverStore()

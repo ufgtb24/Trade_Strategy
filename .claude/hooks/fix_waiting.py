@@ -11,7 +11,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-NAME = "修标注工具"
+NAME = "修标注工具"                       # 查不到窗口现在的名字时用它
 OPEN = "uv run python .claude/skills/annotation-fix/scripts/window.py open"
 
 
@@ -30,11 +30,11 @@ def machine(main: Path) -> str:
 
 
 def alive() -> dict:
-    """活着的对话 {编号: 状态们};没查成抛出(静默放行)。"""
+    """活着的对话 {编号: agents 的几行};没查成抛出(静默放行)。"""
     r = subprocess.run(["claude", "agents", "--json"], capture_output=True, text=True, timeout=2)
     out: dict = {}
     for x in json.loads(r.stdout):
-        out.setdefault(x["sessionId"], set()).add(x.get("status"))
+        out.setdefault(x["sessionId"], []).append(x)
     return out
 
 
@@ -61,10 +61,19 @@ def lines(main: Path, me: str) -> list:
                    or re.fullmatch(r"\d{4}-\d{2}-\d{2}-\d+\.json", f.name)
                    and not any(f.with_name(f.stem + x).exists() for x in (".handback.md", ".report.md")))
 
+    try:                                                  # 登记过的维修窗口(fix_window.py 的 registered)
+        windows = json.loads((main / ".git/annotation-fix/windows.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        windows = {}
+
     def loose(w: dict) -> bool:
         if w and w.get("machine") != here:
             return False
-        now = live.get(w.get("session"), set())
+        rows = live.get(w.get("session"), [])
+        known = windows.get(w.get("session"))
+        if rows and (known is None or "pid" in known and known["pid"] not in [r.get("pid") for r in rows]):
+            return False                                  # 没登记的对话:开着就在它手上
+        now = {r.get("status") for r in rows}
         return not now or not (now & {"busy", "waiting"} or w.get("waits") in ("look", "answer") or in_round and w.get("beyond"))
     broken = [e for e, w in mine if loose(w)]
     look, answer = ([e for e, w in mine if w.get("waits") == k and e not in broken] for k in ("look", "answer"))
@@ -74,10 +83,13 @@ def lines(main: Path, me: str) -> list:
                           capture_output=True, text=True, timeout=2).stdout
     broken, look, answer = ([e for e in es if f"Tool-Bug: {e['id']}\n" not in done] for es in (broken, look, answer))
     what, out = [], []
-    for at in dict.fromkeys(e["window"].get("machine") for e in look + answer):          # 在另一台的,写明是哪台
-        n, m = (sum(e["window"].get("machine") == at for e in es) for es in (look, answer))
+    def seat(e: dict) -> tuple:                           # 在哪台、哪个窗口(它现在的名字;另一台的查不到)
+        w = e["window"]
+        return w.get("machine"), next((r["name"] for r in live.get(w.get("session"), []) if r.get("name")), NAME)
+    for at, name in dict.fromkeys(map(seat, look + answer)):                             # 在另一台的,写明是哪台
+        n, m = (sum(seat(e) == (at, name) for e in es) for es in (look, answer))
         parts = [f"有 {n} 处改好了，等你看图"] * bool(n) + [f"有 {m} 处要你定"] * bool(m)
-        what.append(f"{'' if at == here else f'{at} 上的'}「{NAME}」窗口{'，'.join(parts)}")
+        what.append(f"{'' if at == here else f'{at} 上的'}「{name}」窗口{'，'.join(parts)}")
     if what:
         out.append(f"（自动看到的，不是用户说的）这条回话的结尾带半句：（不急：{'；'.join(what)}。）")
     if broken:

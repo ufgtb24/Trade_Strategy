@@ -21,10 +21,12 @@ import { defineStore } from 'pinia'
 import { ref, watch } from 'vue'
 import { getSymbols } from '../api'
 import { TRAIN_END, chartLinkWindow, parseLink, type DirectLink } from '../annotate/directLinks'
+import { findSample } from '../annotate/model'
 import { resolveSymbolInput } from '../annotate/symbolInput'
 import { useAnnotationStore } from './annotation'
 import { useAppLinkStore } from './appLink'
 import { useLandingStore } from './landing'
+import { mayClosePanel, mayLeave } from './leaveDraft'
 import { useViewStore } from './view'
 import { bi, type Bi } from '../i18n/tipText'
 
@@ -66,6 +68,7 @@ export const useDirectLinkStore = defineStore('directLinks', () => {
     const r = resolveSymbolInput(link.symbol, await symbolSet())
     if (r.kind !== 'ok') return { code: 'not_found', kind: 'symbol', id: link.symbol }
     await annotationsSettled()
+    if (!mayLeave({ symbol: r.symbol, pattern: link.pattern })) return null      // 核完、动手之前问;他不换:什么都不动
     const ann = useAnnotationStore()
     if (ann.state && !ann.state.patterns.some(p => p.name === link.pattern)) {
       view.openSymbol(r.symbol, win)
@@ -84,19 +87,22 @@ export const useDirectLinkStore = defineStore('directLinks', () => {
     return { code: 'compare_unavailable', pattern: link.pattern, reason: bi('compare could not be entered', '进不了 compare') }
   }
 
-  /** 跟着链接打开图;没跟成返回原因(标注读不到时为 null,见模块说明)。 */
-  async function open(link: DirectLink): Promise<LinkProblem | null> {
+  /** 跟着链接打开图;没跟成返回原因(标注读不到时为 null,见模块说明);有没存的、他不换为 'stay'。 */
+  async function open(link: DirectLink): Promise<LinkProblem | null | 'stay'> {
     if (link.kind === 'bad') return { code: 'bad_url', raw: link.raw }
     if (link.kind === 'compare') return openCompare(link)
     if (link.kind === 'chart') {
       const r = resolveSymbolInput(link.symbol, await symbolSet())
       if (r.kind !== 'ok') return { code: 'not_found', kind: 'symbol', id: link.symbol }
+      if (!mayLeave()) return 'stay'
       useViewStore().openSymbol(r.symbol, chartLinkWindow(link.date))
       return null
     }
     await annotationsSettled()
     const ann = useAnnotationStore()
-    if (ann.status !== 'ready' || (await ann.openSample(link.id))) return null
+    if (ann.status !== 'ready') return null
+    if (findSample(ann.state!, link.id) && !mayLeave()) return 'stay'
+    if (await ann.openSample(link.id)) return null
     return { code: 'not_found', kind: 'sample', id: link.id }
   }
 
@@ -105,10 +111,12 @@ export const useDirectLinkStore = defineStore('directLinks', () => {
     if (!link) return
     history.replaceState(null, '', location.pathname + location.search)
     problem.value = null
-    problem.value = await open(link)
+    const got = await open(link)
+    if (got === 'stay') return
+    problem.value = got
     // 落在 compare 的链接跟成时已经在 compare;其余跟成时打开图已经落在 annotate;没跟成也落在这里
     if (link.kind === 'compare' && !problem.value) return
-    useViewStore().enterAnnotate()
+    if (mayClosePanel()) useViewStore().enterAnnotate()
   }
 
   return { problem, follow, openCompare }

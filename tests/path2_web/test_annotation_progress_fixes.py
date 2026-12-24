@@ -110,8 +110,8 @@ def test_which_ones_they_are(client, rounds):
             {"source": "counted", "text": "没答的题连着两轮涨", "quote": None, "cost": None},
             {"source": "moved_out", "text": "题 q-pc-3 的检查判错", "quote": None, "cost": None}],
         "waiting": [
-            {"source": "said", "text": "日期拨不到某一天", "quote": "拨不到 1-31", "cost": None, "waits": "look"},
-            {"source": "said", "text": "两种都行？", "quote": None, "cost": None, "waits": "answer"}]}
+            {"source": "said", "text": "日期拨不到某一天", "quote": "拨不到 1-31", "cost": None, "waits": "look", "window": "修标注工具"},
+            {"source": "said", "text": "两种都行？", "quote": None, "cost": None, "waits": "answer", "window": "修标注工具"}]}
     assert not any(b in r.text for b in (spotted, counted, moved, said, look, answer, aside)) and "jsonl" not in r.text
 
 

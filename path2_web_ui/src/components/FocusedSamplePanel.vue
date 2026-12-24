@@ -7,7 +7,7 @@
       <span class="ann-grow" />
       <button type="button" class="ann-btn" data-testid="focused-sample-select"
               :title="tipText(SELECT_TIP)"
-              @click="ann.selectSample(smp.id)">select</button>
+              @click="mayLeaveNote(smp.id) && ann.selectSample(smp.id)">select</button>
     </div>
     <SampleDiagnose />
   </div>
@@ -25,6 +25,7 @@ import { useCompareStore } from '../stores/compare'
 import { chartOf } from '../annotate/model'
 import { sampleLetters, triOf } from '../annotate/samples'
 import { useViewStore } from '../stores/view'
+import { mayLeaveNote } from '../stores/leaveDraft'
 import SampleDiagnose from './SampleDiagnose.vue'
 import { bi, rawTip, tipText } from '../i18n/tipText'
 

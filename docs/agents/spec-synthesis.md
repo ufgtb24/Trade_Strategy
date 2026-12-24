@@ -136,12 +136,15 @@ carrying ticket or add a contract with a new ID.
 
 ## Next step after the spec
 
-Once the spec is published, end the turn with the ticket-breakdown prompt, as
-one code line holding only the skill call and the spec path, with no
-instructions added to it and no commentary about it:
+Once the spec is published, end the turn by telling the user to break it into
+tickets in a new conversation, with one line to paste into another terminal:
 
-`/mattpocock-skills:to-tickets .scratch/<effort>/spec.md`
+`cd <tracker checkout> && claude "/mattpocock-skills:to-tickets .scratch/<effort>/spec.md"`
 
-The agent cannot start that skill itself; the user runs the line.
+Fill in the real absolute path and effort. Say that it runs in a new conversation
+and nothing more about the line; add no instructions to it. A new one because the
+spec must stand on its own: a session without this conversation exposes what the
+spec leaves out, and cannot carry superseded wording into the tickets. The agent
+cannot start that skill itself; the user runs the line.
 
-<!-- customize-issue-tracker source: references/spec-synthesis.md 871904f0741d -->
+<!-- customize-issue-tracker source: references/spec-synthesis.md b97471074d9f -->

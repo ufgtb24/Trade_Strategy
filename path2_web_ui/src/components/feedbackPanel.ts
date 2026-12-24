@@ -14,7 +14,8 @@
  * - rangeBandPx:贯穿主副图的竖带(拖选中的那条、选中的反馈那条)的左右(像素):整根 K 线对齐,裁到图区内;
  * - selectedBandPx:选中的反馈那条竖带,另给出哪一侧被图区裁掉(那一侧不画边线);
  * - NOTE_MAX_H / noteHeight:原话每一行的文本区随内容长高,到上限为止(再多就在框里滚动;LinesEditor 用);
- * - cannotSaveYet:save 一类按钮灰着时的悬停「还存不了：」+ 原因(反馈、样本 note、cut 三个面板共用)。
+ * - cannotSaveYet:save 一类按钮灰着时的悬停「还存不了：」+ 原因(反馈、样本 note、cut 三个面板共用);
+ * - NOT_SAVED_TIP:存了没存成时 not saved 的悬停(反馈、cut 两个面板共用)。
  */
 import { bi, biJoin, type Bi } from '../i18n/tipText'
 
@@ -22,6 +23,11 @@ import { bi, biJoin, type Bi } from '../i18n/tipText'
 export function cannotSaveYet(why: Bi): Bi {
   return biJoin([bi('cannot save yet: ', '还存不了：'), why])
 }
+
+/** not saved 的悬停:不叫他刷新,一刷新写的就没了 */
+export const NOT_SAVED_TIP = bi('not saved. What you wrote and set here is still here: save again to retry; do not reload the page, '
+  + 'that drops it. The reason is under save rejected at the top',
+  '没存成。你在这里写的、拨的都还在：再点一次 save 就是再试；别刷新页面，一刷新就没了。原因在页头的 save rejected 里')
 
 /** 判定要用到的按键字段(KeyboardEvent 的子集,单测好造)。 */
 export interface KeyLike {
@@ -46,7 +52,7 @@ export function isComposingKey(e: Pick<KeyLike, 'isComposing' | 'keyCode'>): boo
  * 面板开着时这一下按键归面板做什么:'save'、'back'(Esc 退一层:先退叠在面板上的层,没有了才关面板,
  * 见 annotate/escLayers.ts)、'ignore'(截下不做事:按住 Enter 的自动重复),或 null(不截,照常往下传)。
  * @param e 按键
- * @param outsideEditable 焦点在面板外的输入框 / 文本区 / 可编辑元素里
+ * @param outsideEditable 焦点在面板外的输入框 / 文本区 / 可编辑元素、或 OWN_KEYS 里
  */
 export function panelKeyAction(e: KeyLike, outsideEditable = false): PanelKeyAction {
   if (isComposingKey(e) || outsideEditable) return null
@@ -56,6 +62,10 @@ export function panelKeyAction(e: KeyLike, outsideEditable = false): PanelKeyAct
   if (e.key === 'Escape') return 'back'
   return null
 }
+
+/** 焦点在这些里面(面板之外)时按键归它们,开着的面板不截:样本的 note 那一块(Enter 存它、Esc 退它)、展开着的
+ *  pattern 下拉(都带 data-own-keys)、对话框、右键菜单。图上的 Enter 也照它让(KlineChart.vue)。 */
+export const OWN_KEYS = '[data-own-keys], .backdrop, [role="dialog"], dialog, .driver-menu'
 
 /** 只按下修饰键本身:焦点在面板里也照常往下传(按住 Ctrl 锁十字线等要知道它按着)。 */
 const MODIFIER_KEYS = new Set(['Shift', 'Control', 'Alt', 'Meta', 'AltGraph', 'CapsLock'])

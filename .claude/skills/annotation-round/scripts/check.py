@@ -130,8 +130,8 @@ def _print_handback(out, tool: str = "", own=None) -> int:
             for c in caps) or "没有"))
         print(f"- 这一轮挪出去 {n['moved_out']} 处")
         if tool:
-            from path2_web.annotation.fix_window import DISPATCH, OPEN
-            print(f"- 工具的事，「现在要你做的」前面加：{tool}（他要你从头看一遍：{OPEN}，不带编号；他要修前面那件：{OPEN} <编号>；"
+            from path2_web.annotation.fix_window import BUG, DISPATCH, OPEN
+            print(f"- 工具的事，「现在要你做的」前面加：{tool}（他要你从头看一遍：{OPEN}，不带编号；他要修攒着的：照 {BUG} list --open 打印的那行跑；"
                   f"他要接着做停着的大件：{DISPATCH} <编号>）")
         from path2_web.annotation import skill_days
         rows = n.get("skill_days") or []

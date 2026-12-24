@@ -4,7 +4,7 @@
  * (stores/lineDraft.ts),这里给样本的几样。负样本的 note 是同一格,一样用它。
  *
  * 草稿(draft):选中哪个样本就对着哪个样本(换了选中、删了样本、取消选中、样本换了 pattern 时换掉或清掉,没存的
- * 丢掉——同反馈面板关掉不存);note 按它现在存下的打开:带 lines 的原样(行首各块原样带着,不按当前版重取),旧写法的一段 note 按换行
+ * 丢掉;有没存的时,点空白、按键走开不取消选中,别的几样先问一声,见 stores/leaveDraft.ts);note 按它现在存下的打开:带 lines 的原样(行首各块原样带着,不按当前版重取),旧写法的一段 note 按换行
  * 拆成没有行首的行。opens 每打开一次加一(编辑器据此清空撤销栈)。
  *
  * 和反馈的差别(spec 第 8 节):
@@ -29,21 +29,22 @@
  * 撤销改名同样。
  * 存(save):Enter 或点 save;条件满足才存,样本与行首拨出的切法记录同一批写(stores/annotation.ts 的 saveSampleNote),
  * 存了按存下的重开一份草稿(切法草稿换成存下的那几份)。dirty 为真表示有没存的改动(内容和存下的不一样,或有切法
- * 记录要写)。
+ * 记录要写)。没存成时(stores/annotation.ts 的 ifLost)写的、拨的都放回来;这时已经换了样本的,字留在页头的通知里。
  * Esc 逐层退(annotate/escLayers.ts):先收起提示列表、再关对照窗(开着时;stores/atomPeek.ts)、再退出「等你在图上
  * 拖一段」,都退完了 escape 返回 false,由界面丢掉没存的改动(discard)。
  */
 import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
 import { findSample, sameSampleNote } from '../annotate/model'
-import { fromNote, fromStored, optionalNoteContent, saveable } from '../annotate/draftLines'
+import { draftText, fromNote, fromStored, optionalNoteContent, saveable } from '../annotate/draftLines'
 import { withChange } from '../annotate/draftRename'
 import type { HintSource } from '../annotate/hints'
 import { createEscLayers, type EscLayer } from '../annotate/escLayers'
 import { useAtomPeekStore } from './atomPeek'
-import { useAnnotationStore } from './annotation'
+import { placeOf, useAnnotationStore } from './annotation'
 import { useAppLinkStore } from './appLink'
 import { useFeedbackStore } from './feedback'
+import { useLeaveDraftStore } from './leaveDraft'
 import { useLineDraft, type LineDraftCore } from './lineDraft'
 import { useViewStore } from './view'
 
@@ -68,7 +69,7 @@ export const useSampleNoteStore = defineStore('sampleNote', () => {
   const sampleOf = (d: SampleDraft) => (ann.state ? findSample(ann.state, d.sampleId)?.sample ?? null : null)
 
   // ── Esc 逐层退:叠在编辑器上的层;换一份草稿、清掉时全部退掉 ──
-  const escLayers = createEscLayers(() => {}, [useAtomPeekStore().escLayer])
+  const escLayers = createEscLayers(() => {}, [useAtomPeekStore().escLayer, ann.toolEscLayer])
   watch(() => draft.value === null, (gone) => { if (gone) escLayers.clear() }, { flush: 'sync' })
   watch(opens, () => escLayers.clear(), { flush: 'sync' })
   function holdEsc(layer: EscLayer, exit: () => void): () => void {
@@ -142,12 +143,23 @@ export const useSampleNoteStore = defineStore('sampleNote', () => {
     if (!dirty.value) return true
     if (!ann.saveSampleNote(d.sampleId, content.value, lineDraft.cutWrites(d), d.fresh ?? [])) return false
     open(d.sampleId)
+    const reopened = draft.value
+    ann.ifLost(`note:${d.sampleId}`, () => !!sampleOf(d), () => {
+      const now = draft.value
+      if (now?.sampleId !== d.sampleId) ann.keepWords('note', placeOf(d.symbol, d.date), draftText(d.lines))
+      else if (now.lines === reopened?.lines && now.cuts === reopened.cuts) {
+        draft.value = d
+        opens.value++
+      } else if (!now.cuts.length) draft.value = { ...now, cuts: d.cuts }      // 又接着写了的不动,那次拨的补回来
+    })
     return true
   }
   /** 丢掉没存的改动:按存下的重开。 */
   function discard(): void {
     if (draft.value) open(draft.value.sampleId)
   }
+
+  useLeaveDraftStore().hold('note', { dirty: () => dirty.value, drop: discard, sampleId: () => draft.value?.sampleId ?? null })
 
   // 改名时草稿跟着换(stores/annotation.ts 的「开着的草稿跟着改名」):有没存的改动的照改名换,没有的按存下的重开
   ann.registerDraftHost({

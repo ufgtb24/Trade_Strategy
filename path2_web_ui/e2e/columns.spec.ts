@@ -322,7 +322,9 @@ test.describe('左右栏的收起与拖宽', () => {
     await page.getByTestId('ann-edge').click()
     await expect(note).toHaveValue('half wri')
 
-    // 左栏收着(Shift+L)时 PageDown / PageUp 在 charts 页上照样挨个换图
+    // 左栏收着(Shift+L)时 PageDown / PageUp 在 charts 页上照样挨个换图(note 先存好:有没存的,换图前会问)
+    await page.getByTestId('sample-note-save').click()
+    await expect(page.getByTestId('sample-note-unsaved')).toHaveCount(0)
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
     const rowsSyms = await page.getByTestId('charts-row').evaluateAll(rs => rs.map(r => r.getAttribute('data-symbol')))
     const at = rowsSyms.indexOf(await view(page, 'symbol'))

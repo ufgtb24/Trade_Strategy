@@ -3,21 +3,21 @@
 
     P=.claude/skills/annotation-round/scripts/tool_bug.py
     uv run python $P said  --round R --step S --quote 他的原话 [--quote …] --summary 记的是哪件事 --context 当时的情况
-                           [--ask] [--held 他因此放下的事] [--session 对话编号] [--cost C] [--category K]
+                           [--fix] [--held 他因此放下的事] [--session 对话编号] [--cost C] [--category K]
     uv run python $P update <编号> [--status S [--note 说明]] [--summary 一句话] [--category K]
-                                  [--held-done] [--aside]
+                                  [--context 查到的] [--held-done] [--aside]
     uv run python $P list  [--open | --status S …] [--place 那一处]
     uv run python $P show  <编号> [--branch B]
 
-- said:annotation-round 记他说的,照字面、不核原话。存好就自己交给维修窗口(path2_web/annotation/fix_launch.py:弹一个、重开、
-  或转给开着的那个,最多花 30 秒),再打印一行 📝,原样贴进给他的回话:他看见这一行,就是真的存进去了;窗口没弹成的,那行照实写,
-  带一条他能粘贴的命令。--ask:他是在问、查出来是工具的毛病——只存成先不修,打印要接在回话末尾的那一问,他应了才交。没带
-  --summary 的,📝 那行写他的原话。--context 写他当时在看什么,给修的人当线索,不打印给他。--held 写他因为这处毛病放下、要回来做
+- said:annotation-round 记他说的,照字面、不核原话。先存成攒着的,打印 📝 开头的三选一(现在修、先攒着、撤销),原样贴进给他的
+  回话:修不修由他定,他不回就是攒着(2026-12-23 他定的)。--fix:他已经说了要修——存好就自己交给维修窗口
+  (path2_web/annotation/fix_launch.py:弹一个、重开、或转给开着的那个,最多花 30 秒),打印一行 📝;窗口没弹成的,那行照实写,带一条
+  他能粘贴的命令。看见 📝,就是真的存进去了。没带 --summary 的,📝 那行写他的原话。--context 写他当时在看什么,给修的人当线索,不打印给他。--held 写他因为这处毛病放下、要回来做
   的事,写明他要的是什么,开轮前会先提这件;--session 缺省是跑命令的这段对话,补记别的对话里的事时另给。在维修窗口里记的直接归
-  它。挪出这一轮的那一处不在这里记:用 move_out.py(同时贴页面上的旁注、认第二次,path2_web/annotation/move_out.py)。
+  它,不问。挪出这一轮的那一处不在这里记:用 move_out.py(同时贴页面上的旁注、认第二次,path2_web/annotation/move_out.py)。
 - 来源 counted(积压数连着涨、待办过期)由定格时的脚本自己记,不经这条命令;list、show 照常列出它。
 - update:改状态(recorded / fixed / declined / unfounded;unfounded 要带 --note 写为什么)、给他看的一句话(--summary)。--held-done:他放下的那件弄好了,以后不再提。
-  --aside:他说这件先不修,他的话或缘由(如「在走 wayfinder」)写进 --note:写了,开轮、交还就说「先放着」,不说在等他回。撤掉、放下的那件正在维修窗口手上时,打印叫它停手的话。
+  --aside:他说了修又改口先攒着,就回到攒着的里;要等什么的(如「在走 wayfinder」)写进 --note:写了就是「先放着」,不和攒着的一起提、一起交。撤掉、放下的那件正在维修窗口手上时,打印叫它停手的话。
 - list:默认列全部;--status 可给几次。单给 --open 是另一种列法,他说到标注工具时先跑它:还没修的(没修完、这台的代码里也没有
   修它的提交;他说的排前面)各到哪了、刚修好的,各一段,另报这段对话手上的 annotation-round 是不是旧的。读不出的
   文件在末尾逐个报出。
@@ -32,6 +32,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import subprocess
 import sys
 from pathlib import Path
 
@@ -53,7 +54,8 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("--quote", action="append", default=[], required=True, help="他的原话(可给几次)")
     p.add_argument("--summary", help="记的是哪件事,一句话(写进给他看的那一行)")
     p.add_argument("--context", help="当时的情况:他在看什么、答案写没写、写在哪(给修的人当线索)")
-    p.add_argument("--ask", action="store_true", help="他是在问:先不交,打印要问他的那一句")
+    p.add_argument("--fix", action="store_true", help="他已经说了要修:不问,直接交给维修窗口")
+    p.add_argument("--ask", action="store_true", help=argparse.SUPPRESS)          # 以前的写法,就是现在的缺省;手上是旧规则的对话还会带
     p.add_argument("--held", help="他因为这处毛病放下、要回来做的事,写明他要的是什么")
     p.add_argument("--session", help="在哪个对话里说的(对话编号;缺省是跑命令的这段对话)")
     p = sub.add_parser("update", parents=[common], help="改状态、一句话、类")
@@ -62,6 +64,7 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("--note", help="随状态、随 --aside 写的说明")
     p.add_argument("--summary", help="给他看的一句话")
     p.add_argument("--category", help="像哪一类")
+    p.add_argument("--context", help="查到的原因、几种改法、图在哪:接到原来写的后面(他要拿去另一个对话单独谈时)")
     p.add_argument("--held-done", action="store_true", help="他放下的那件弄好了")
     p.add_argument("--aside", action="store_true", help="他说这件先不修")
     p = sub.add_parser("list", parents=[common], help="列条目")
@@ -88,11 +91,14 @@ def run(a, tb, rounds: Path, repo, machine: str) -> int:
         return _said(a, tb, rounds, repo, machine)
     if a.cmd == "update":
         if a.aside:
+            if a.status or a.held_done or a.summary or a.category or a.context:          # 同一条命令里给的别的也存
+                tb.update(rounds, a.id, machine=machine, status=a.status, note=a.note if a.status else None, summary=a.summary,
+                          category=a.category, held_done="弄好了" if a.held_done else None, context=a.context)
             e = tb.put_aside(rounds, a.id, a.note)
             print(f"先不修了：{e['id']}。他应了再交：{_open_cmd()} {e['id']}")
             return _stop(e, "他说先不修", tb, rounds, repo, machine)
         e = tb.update(rounds, a.id, machine=machine, status=a.status, note=a.note, summary=a.summary,
-                      category=a.category, held_done="弄好了" if a.held_done else None)
+                      category=a.category, held_done="弄好了" if a.held_done else None, context=a.context)
         print(f"改好：{e['id']} 状态 {e['status']}")
         if a.held_done:
             print(f"{e['history'][-1]['note']}。开轮读齐输入时照这句读那一处:用绕法存下的,记录本身看不出他的本意")
@@ -117,20 +123,31 @@ def _said(a, tb, rounds: Path, repo, machine: str) -> int:
     from path2_web.annotation import fix_launch as L
     from path2_web.annotation import fix_window as F
     me = os.environ.get("CLAUDE_CODE_SESSION_ID")
-    in_window = F.is_window(tb.read(rounds).entries, me)
+    window = me in F.registered(repo()) and me in F.registered(repo(), F.agents())           # 登记过的才去查它是不是关了又开的
+    mine = window or bool(me) and not F.is_marking(me)
     e = tb.record_said(rounds, rnd=a.round, step=a.step, quotes=a.quote, machine=machine, cost=a.cost, category=a.category,
-                       summary=a.summary, context=a.context, held=a.held, aside=a.ask, session=a.session or me)
+                       summary=a.summary, context=a.context, held=a.held, aside=not (a.fix or mine), session=a.session or me)
     undo = f"uv run python {SELF} update {e['id']}"
     print(f"记下：{e['id']}")
-    if a.ask:
-        print(f"答完他，末尾单独一段写（只问这一次）：\n{F.ASK}\n他应了：{F.OPEN} {e['id']}\n他说不急：{undo} --aside --note \"你说过不急\"")
-    elif in_window:
+    try:
+        pile = [] if mine else [x for x in F.piled(F.look(rounds, repo, machine)) if x["id"] != e["id"]]
+    except (OSError, RuntimeError, ValueError, subprocess.SubprocessError):                  # 已经存下了,别报成没记
+        pile = []
+    if mine:
         L.own(rounds, [e], me, machine)
-        print("归这个窗口了")
-    else:
+        print("归这个窗口了" if window else f"归这个对话了，在这里改。不在这里改的，交给维修窗口：先 {undo} --aside，再 {F.OPEN} {e['id']}")
+    elif a.fix:
         sent = L.deliver(rounds, repo(), machine, [e["id"]])
-        print("\n".join(["这一行原样贴进给他的回话，单独成行：", F.noted_line(e, sent.manual), *sent.lines]))
-    print(f"他说记错了：{undo} --status unfounded --note \"<他的话>\"" + ("" if a.ask else f"；说先不修：{undo} --aside --note \"<他的话>\""))
+        print("\n".join(["这一行原样贴进给他的回话，单独成行：",
+                         F.noted_line(e, sent.manual, to=sent.to, new=sent.new, boxed=sent.boxed, pile=len(pile)), *sent.lines]))
+    else:
+        if "held" not in e:                                   # 开轮时不再提一遍;放下了事的,开轮前另问
+            tb.put(rounds, [e["id"]], raised=e["created"])
+        print("原样贴在「现在要你做的」那一段前面（只问这一次；一次记了几件的，只贴最后这份。他不回、选 2、说不急，就是攒着，什么都不用跑）：\n"
+              f"{F.choice_lines(e, pile)}\n他选 1、说修：{F.OPEN} {' '.join(x['id'] for x in [*pile, e])}"
+              + ("（他只要其中几件的，只写那几件）" if pile else ""))
+    print(f"他{'说记错了' if mine or a.fix else '选 3、说记错了（记了几件、没说哪件的，问一句）'}：{undo} --status unfounded --note \"<他的话>\""
+          f"；说了修又改口先攒着：{undo} --aside（他说了要等什么的，加 --note \"<等什么>\"）")
     return 0
 
 
@@ -142,6 +159,8 @@ def _stop(e: dict, why: str, tb, rounds: Path, repo, machine: str) -> int:
     session = F.owner(e)
     if session in b.live and session != os.environ.get("CLAUDE_CODE_SESSION_ID"):
         print("\n".join(L.message(b, session, f"这件停手：{e['id']} {F.what(e)}（{why}）。已经提交的，每个提交逐个 `git revert`；别的照常改。")))
+    elif session and session == os.environ.get("CLAUDE_CODE_SESSION_ID"):
+        print("它在你手上：停手。已经提交的，每个提交逐个 `git revert`，不然那一批合不进")
     if "tickets" in e and e["tickets"]["dir"] in (F.dispatching(repo()) or ""):
         print(f"它拆成票，「{F.BIG}」窗口还在做。告诉他：请到那边说「暂停」，不然它会接着做")
     return 0
@@ -156,7 +175,7 @@ def _list(a, tb, rounds: Path, repo, machine: str) -> int:
         from path2_web.annotation import fix_window as F
         session = os.environ.get("CLAUDE_CODE_SESSION_ID")
         b = F.look(rounds, repo, machine)
-        for line in F.list_lines(b, in_window=F.is_window(b.entries, session)):
+        for line in F.list_lines(b, in_window=session in b.windows):
             print(line)
         if F.stale_rules(F.transcript_of(session), repo):
             print("你手上的 annotation-round 是旧的：先用 Skill 工具重新调一次，再答他")

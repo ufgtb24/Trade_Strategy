@@ -83,12 +83,14 @@ Once the approved tickets are published, end the turn with the implementation
 board command (Boards in [issue-tracker.md](issue-tracker.md)) and, where the
 personal `parallel-tickets` dispatcher is installed
 (`~/.claude/skills/parallel-tickets/`), the dispatch prompt. Give each as one
-code line holding only the command or skill call and the implementation store
-path, with no instructions added to it and no commentary about it:
+line to paste into another terminal, with the real absolute path and effort filled
+in and no instructions added to it. Say that the dispatch line starts a new
+conversation whose window stays open while the tickets run, because closing it
+stops every executor, and nothing more about either line:
 
-`/parallel-tickets .scratch/<effort>-implementation`
+`cd <tracker checkout> && claude "/parallel-tickets .scratch/<effort>-implementation"`
 
-`python3 scripts/implementation_board.py .scratch/<effort>-implementation --serve`
+`cd <tracker checkout> && python3 scripts/implementation_board.py .scratch/<effort>-implementation --serve`
 
 For existing efforts, inspect their current layout before applying this convention;
 changing the rule alone is not an instruction to relocate existing artifacts.
@@ -563,4 +565,4 @@ Applies to every ticket that changes the annotation tool (`.claude/skills/annota
 - **No `Tool-Bug:` trailer.** The one `round_step.py open` asks for is for ordinary fixes;
   for tickets the problem list reads their `Status` and `Progress` instead.
 
-<!-- customize-issue-tracker source: references/implementation-tickets.md 2dd7e88b2b6f -->
+<!-- customize-issue-tracker source: references/implementation-tickets.md 43996efe33e2 -->

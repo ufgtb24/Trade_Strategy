@@ -1,4 +1,4 @@
-import { test, expect, type Browser, type Locator, type Page, type TestInfo } from '@playwright/test'
+import { test, expect, type Browser, type Dialog, type Locator, type Page, type TestInfo } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
 import { copyFileSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -182,6 +182,23 @@ test.describe('答题那一块(new_step + 手写 mapping,CRNC)', () => {
     expect(await askedOnServer()).toEqual([])
     await expect(card(page)).toBeVisible()
     await expect(card(page).getByTestId('question-feature')).toHaveText('派发')
+
+    // ── 写了没存,点另一道、收起这一道:先问一声,不要就还开着、字还在 ──
+    const asked: string[] = []
+    const refuse = (d: Dialog) => { asked.push(d.message()); void d.dismiss() }
+    page.on('dialog', refuse)
+    for (const k of [1, 0]) {
+      await rows(page).nth(k).locator('.head').click({ position: { x: 2, y: 2 } })       // 边上:中间是题号、回图的按钮
+      await page.waitForTimeout(200)
+      await expect(card(page).getByTestId('question-note')).toHaveValue(NOTE)
+      await expect(card(page).getByTestId('question-about')).toHaveText('阶跃放量够不够')
+    }
+    expect(asked).toEqual(Array(2).fill('the open question: something is not saved, going on drops it. Go on?'))
+    page.off('dialog', refuse)
+    if (process.env.PATH2_E2E_SHOTS) {
+      mkdirSync(process.env.PATH2_E2E_SHOTS, { recursive: true })
+      await page.screenshot({ path: join(process.env.PATH2_E2E_SHOTS, 'questions-unsaved.png'), scale: 'device' })
+    }
 
     // ── 点这一族 → save:题不再摆,页签上数 2 ──
     await card(page).getByTestId('question-scope-family').click()

@@ -15,10 +15,10 @@
  * 的特征(fresh;stores/annotation.ts 的 savePatternDefinition),存了按存下的重开。dirty 也给 stores/openDrafts.ts:
  * 有没存的改动时改原话的那几样(合并、拆回、all to text、换成现名与它们的撤销)先等它存;改名不等,有没存的改动时
  * 草稿里主动引用它的字跟着换(登记成 stores/annotation.ts 的草稿宿主,规则见 annotate/draftRename.ts)。discard 丢掉没存的
- * 改动、按存下的重开。
+ * 改动、按存下的重开。没存成时(stores/annotation.ts 的 ifLost)写的放回来;这时已经换了 pattern 的,字留在页头的通知里。
  */
 import { defineStore } from 'pinia'
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { draftText, type DraftLine } from '../annotate/draftLines'
 import { definitionDraft, definitionToSave, sameDefinition, type DefinitionLine } from '../annotate/patternDefinition'
 import { withChange } from '../annotate/draftRename'
@@ -71,6 +71,11 @@ export const usePatternDefinitionStore = defineStore('patternDefinition', () => 
     if (!dirty.value) return true
     ann.savePatternDefinition(d.pattern, content.value, d.fresh ?? [])
     open(d.pattern)
+    // 等存下的定义退回去、下面按它重开完了再放
+    ann.ifLost(`pattern:${d.pattern}`, () => !!patternOf(d.pattern), () => void nextTick(() => {
+      if (draft.value?.pattern !== d.pattern) ann.keepWords('definition', d.pattern, draftText(d.lines))
+      else if (!edited.value) { draft.value = d; opens.value++ }        // 又接着改了的不动
+    }))
     return true
   }
   /** 丢掉没存的改动:按存下的重开。 */

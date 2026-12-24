@@ -35,8 +35,8 @@
   眼前是什么。只给修的人当线索,不给他看;
 - session、held、aside、window、raised:可有可无,转给维修窗口、开轮前问一次时用(path2_web/annotation/fix_window.py)。session
   是在哪个对话里记的(对话编号,修的人从那段记录里读来龙去脉);held 是他因为这处毛病放下、要回来做的事,写明他要的是什么,
-  了结了就去掉(update 的 held_done,原话留在 history 的说明里);aside 是先不修的时刻:他说不急,或问过他要不要修、他没回,
-  有它就不自动交给维修窗口,他应了就去掉。时刻后面空一格可以跟缘由(如「在走 wayfinder」):有缘由的不是在等他回一句要不要修;window 是 {session, machine, at, waits?, beyond?, tip?}:归哪台机器上的哪个维修窗口
+  了结了就去掉(update 的 held_done,原话留在 history 的说明里);aside 是先不修的时刻:他攒着的(记下时没说要修),或他说不急,
+  有它就不自动交给维修窗口,他应了就去掉。时刻后面空一格可以跟缘由(如「在走 wayfinder」):有缘由的不算攒着的;window 是 {session, machine, at, waits?, beyond?, tip?}:归哪台机器上的哪个维修窗口
   (对话编号)、几时交给它的,waits 取 WAITS——look 改好了等他看,answer 等他定一处,ok 他点过头、等测试或等开着的那一轮交还才合,没有这一格
   就是在改;beyond 随 look、ok 写,为真是那一批动到页面以外(开着轮时合不进来,等着是正常的);tip 随 ok 写,是他点头时那个分支末尾的提交;raised 是跟他提过一次的时刻。还没更新代码的那台机器读得出,只是不认。旧条目里的 files 不再用;
 - tickets:可有可无,{dir, machine}:一个对话做不完、拆成了实施票的(fix_window.py「大件」),dir 是主目录里的实施目录(.scratch/<名字>-implementation,
@@ -146,7 +146,7 @@ def record_said(rounds_dir: Path, *, rnd: str, step: str, quotes: Iterable[str],
                 context: str | None = None, session: str | None = None, held: str | None = None, aside: bool = False,
                 now: dt.datetime | None = None) -> dict:
     """记一条他说的(照字面,不核原话);summary 是记的哪件事,一句话;context 是当时的情况,session、held 见模块说明;aside
-    为真时记成先不修(问了他要不要修、还没回)。返回写下的条目;缺哪一轮哪一步、没有原话 → Refused。"""
+    为真时记成先不修(他没说要修,先攒着)。返回写下的条目;缺哪一轮哪一步、没有原话 → Refused。"""
     qs = _quotes(quotes, ())
     _require(round=rnd, step=step, quotes=qs)
     return _write_new(rounds_dir, machine, now, source=SAID, round=rnd, step=step, quotes=qs, moved_out=False,
@@ -185,13 +185,14 @@ def record_counted(rounds_dir: Path, *, rnd: str, step: str, place: str, text: s
 
 # check: verdict
 def update(rounds_dir: Path, bug_id: str, *, machine: str, status: str | None = None, note: str | None = None,
-           summary: str | None = None, category: str | None = None, held_done: str | None = None, now: dt.datetime | None = None) -> dict:
+           summary: str | None = None, category: str | None = None, held_done: str | None = None, context: str | None = None,
+           now: dt.datetime | None = None) -> dict:
     """改一条:status 给了就改状态并在 history 追加一条(同一状态再给一次也追加);summary、
-    category 给了就换成新的;held_done 给了(「弄好了」这类几个字)时,他放下的那件了结了:去掉 held,连同它记进 history 的说明(状态不变)。
+    category 给了就换成新的;context 给了接到原来写的后面(空一行);held_done 给了(「弄好了」这类几个字)时,他放下的那件了结了:去掉 held,连同它记进 history 的说明(状态不变)。
     返回改后的条目。状态不在可取的值里、不是毛病没带说明、什么都没给、没有放下的事却说弄好了、这一条不存在或
     读不出 → Refused。"""
     reasons = []
-    if status is None and summary is None and category is None and not held_done:
+    if status is None and summary is None and category is None and not held_done and not (context or "").strip():
         reasons.append("什么都没给:要改状态、一句话或类,至少给一样")
     if status is not None and status not in STATUSES:
         reasons.append(f"状态只能是 {'、'.join(STATUSES)} 之一:{status!r}")
@@ -214,6 +215,8 @@ def update(rounds_dir: Path, bug_id: str, *, machine: str, status: str | None = 
     for key, value in (("summary", summary), ("category", category)):
         if value is not None:
             entry[key] = value
+    if (context or "").strip():
+        entry["context"] = "\n\n".join(filter(None, (entry.get("context"), context.strip())))
     _replace(path, entry)
     return entry
 

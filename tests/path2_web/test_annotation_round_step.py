@@ -420,7 +420,7 @@ def test_opening_with_nothing_left_just_opens(ask, rounds):
 
 
 def test_opening_reports_the_rest_in_one_line(ask, rounds):
-    """放下的事都弄好了、没有等他看的:不停下来问。断了的先交给维修窗口;没好的在开轮那条消息里报一句,问过没回的只报这一次。"""
+    """放下的事都弄好了、没有等他看的:不停下来问。断了的先交给维修窗口;没好的在开轮那条消息里报一句,攒着的只报这一次。"""
     _noted(rounds, "题干先说「这两条」")
     _in_window(rounds, _noted(rounds, "要他定的"), waits=tb.ANSWER)
     tb.put(rounds, [_noted(rounds, "在另一台改的")["id"]], window={"session": "x", "machine": "upc", "at": "2026-12-20T15:03:00.000Z"})
@@ -430,7 +430,7 @@ def test_opening_reports_the_rest_in_one_line(ask, rounds):
     assert ask.handed == ["题干先说「这两条」"] and "没有人在改的毛病，接着交给维修窗口：\n弹出了窗口\n" in out
     assert "记下：" in out and re.search(
         r"开轮那条消息里带一句：工具还有 4 件没好，不耽误开轮。在改：1）「题干先说『这两条』」；2）「在另一台改的」（在 upc 上）。"
-        r"等你定：「要他定的」。问过你要不要修：「旧题不会提醒你」；要修就说一声，不回就先不修。\n", out)
+        r"等你定：「要他定的」。攒着 1 件没修：「旧题不会提醒你」；要修就说「修」，不回就接着攒着。\n", out)
     S.clear_opened(rounds / P)
     out = ask()
     assert "工具还有 3 件没好" in out and "旧题不会提醒你" not in out
@@ -496,6 +496,11 @@ def test_opening_says_where_the_fix_he_is_held_up_by_is(ask, rounds):
         _in_window(rounds, e, waits=waits)
         out = ask()
         assert words in out and "用绕法存好就开" in out and "处改好了，等你看图：" not in out
+    ask.live = {"s-talk": [{"status": "idle", "name": "随便聊聊"}]}                           # 停在没登记的对话里:他不回那边,没有人改
+    tb.put(rounds, [e["id"]], window={"session": "s-talk", "machine": "pc", "at": "2026-12-19T00:00:00.000Z"})
+    out = ask()
+    assert "工具这处停在「随便聊聊」对话里，等你回话。" in out and "- 先弄好再开（推荐）——先去「随便聊聊」对话回一句，改好会叫你，" in out
+    ask.live = {}
     tb.put_aside(rounds, e["id"])
     out = ask()
     assert "工具这处还没修，你说要修就修。" in out and ask.handed == []
@@ -526,11 +531,11 @@ def test_opening_does_not_ask_about_what_he_put_aside_himself(ask, rounds, repo)
     tb.put_aside(rounds, e["id"], "在走 wayfinder")
     tb.put_aside(rounds, later["id"])
     b = F.look(rounds, lambda: repo, "pc", {})
-    line = "先放着：1）「要先定方向的」（在走 wayfinder）；2）「不急的」；要接着弄就说一声。"
-    assert F.handback_line(b).startswith(f"工具那边还有没好的。{line}要不要我")
+    line = "攒着 1 件没修：「不急的」；要修就说「修」，不回就接着攒着。先放着：「要先定方向的」（在走 wayfinder）；要接着弄就说一声。"
+    assert "".join(F.handback_line(b).split("\n- ")[:3]) == f"标注工具（不急）：{line}"
     assert "（先放着：在走 wayfinder）" in "\n".join(F.list_lines(b, in_window=False))
     out = ask()
-    assert f"工具还有 2 件没好，不耽误开轮。{line}\n" in out and "要修就说一声" not in out
+    assert f"工具还有 2 件没好，不耽误开轮。{line}\n" in out
     S.clear_opened(rounds / P)
     assert "先放着" not in ask()
     tb.put(rounds, [e["id"]], held="CBUS 要拨到 01-31", raised=None)
@@ -569,9 +574,10 @@ def test_opening_digs_up_what_was_never_written_down(ask, rounds, tmp_path, monk
     _hand_back(R)
     f = tmp_path / "home/.claude/projects/-x/s-mark.jsonl"
     f.parent.mkdir(parents=True)
+    _noted_like = {"summary": "我就修这一处", "quotes": []}
     said = [("assistant", "2026-12-14T09:00:00.000Z", "定格之前：回「好」我就修 A"),
             ("assistant", "2026-12-14T11:00:00.000Z", "范围从 02-01 开始。\n拨不到是工具的毛病，回「好」我就修拨日期\n"
-             "📝 **记下了，已经交给「修标注工具」窗口**：记过的，也是工具的毛病。\n" + F.ASK + "\n能加，就在 save 旁边。**要加吗？**"),
+             "📝 **记下了，已经交给维修窗口「修标注工具」**：记过的，也是工具的毛病。\n" + F.choice_lines(_noted_like, []) + "\n能加，就在 save 旁边。**要加吗？**"),
             ("user", "2026-12-14T11:01:00.000Z", "这也是工具的毛病？")]
     f.write_text("".join(json.dumps({"type": who, "timestamp": at, "message": {"content": [{"type": "text", "text": t}]}},
                                     ensure_ascii=False) + "\n" for who, at, t in said) + "{写了一半", encoding="utf-8")
@@ -580,7 +586,7 @@ def test_opening_digs_up_what_was_never_written_down(ask, rounds, tmp_path, monk
     out = ask()
     assert "    12-14T11:00 拨不到是工具的毛病，回「好」我就修拨日期\n" in out and "没有要问他的" in out
     assert "我就修 A" not in out and "范围从" not in out and "这也是" not in out and "记过的" not in out
-    assert "要加吗" in out and "要修吗" not in out                        # 问要不要修的,问的那一刻就记下了
+    assert "要加吗" in out and "我就修这一处" not in out                  # 三选一,问的那一刻就记下了
     assert ask("--rounds-dir", str(rounds)).startswith("记下：")           # 试跑不翻记录:页面测试就这样跑它
     S.clear_opened(rounds / P)
     assert ask("--go").startswith("记下：")

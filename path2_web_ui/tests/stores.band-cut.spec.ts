@@ -133,6 +133,21 @@ describe('选中一个事件才开', () => {
     expect(bc.draft).toBeNull()
   })
 
+  it('写了没存的:挪开也留着;打开另一个事件先问一声,他确认了才换', async () => {
+    const { view, bc } = await setup()
+    view.focusMark([S1.instance_id])
+    bc.openSelected()
+    bc.lineOps.setText(0, '写了半句', [])
+    view.focusMark([S5.instance_id])
+    view.moveSeq++
+    await nextTick()
+    const ask = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    expect([bc.openSelected(), ask.mock.calls.length, bc.draft?.instanceId, bc.draft?.lines[0].text]).toEqual([false, 1, S1.instance_id, '写了半句'])
+    ask.mockReturnValue(true)
+    expect([bc.openSelected(), bc.draft?.instanceId]).toEqual([true, S5.instance_id])
+    ask.mockRestore()
+  })
+
   it('买点 node 的事件不开;不在 compare、app 还没跑完不开', async () => {
     const { view, bc } = await setup()
     view.focusMark([T4.instance_id])

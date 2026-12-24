@@ -1,4 +1,4 @@
-"""把他说到的毛病交给维修窗口(deliver):记下就交、断了的接上,都走这里;大件拆成的票交给调度窗口(dispatch)。哪条归哪个窗口、
+"""把他说到的毛病交给维修窗口(deliver):他说了修的交过去、断了的接上,都走这里;大件拆成的票交给调度窗口(dispatch)。哪条归哪个窗口、
 窗口活没活、什么算断了、什么是大件,认法在 fix_window.py;命令行是 .claude/skills/annotation-fix/scripts/window.py 的 open 与 dispatch。
 
 - 维修窗口开着:这几条归它,给出要发给它的话(脚本发不了,会话用 SendMessage 发)。没送到也不丢:清单里已经归它,它改下一件之前
@@ -39,15 +39,22 @@ from path2_web.annotation import tool_bugs as tb
 
 WAIT = 10.0                   # 弹窗之后等对话登记多少秒(正常不到半秒;待验证:机器很忙时)
 STILL, PATIENCE = 2.0, 20.0   # 弹窗之前等他的手停下几秒、最多等几秒(待验证)
+TITLE = "标注工具"                             # 桌面提醒的标题;在哪个窗口写在正文里
 BIN_ENV = "ANNOTATION_FIX_BIN"                # 设了就只用这个目录里的 ghostty、notify-send:测试的总闸(tests/conftest.py)
+MINE = "归这个窗口了"
 HERE = "uv run python .claude/skills/annotation-fix/scripts/window.py here"
 
 
 @dataclass
 class Sent:
-    """交得怎样:lines 是会话照着做、照着说的几行;manual 是没交成时要他做的一句(给他看的话),交成了为 None。"""
+    """交得怎样:lines 是会话照着做、照着说的几行;manual 是没交成时要他做的一句(给他看的话),交成了为 None。to、new、boxed 是交给了哪个
+    窗口、是不是刚弹出来的、是不是正弹着选择框(fix_window.noted_line);count 是点名的里交过去几件。"""
     lines: list[str] = field(default_factory=list)
     manual: Optional[str] = None
+    to: str = F.NAME
+    new: bool = False
+    boxed: bool = False
+    count: int = 0
 
 
 def deliver(rounds: Path, main: Path, machine: str, ids: Iterable[str] = (), *, read_through: bool = False,
@@ -63,7 +70,10 @@ def deliver(rounds: Path, main: Path, machine: str, ids: Iterable[str] = (), *, 
 def _deliver(rounds: Path, main: Path, machine: str, ids: Iterable[str], read_through: bool, dry_run: bool) -> Sent:
     if Path(rounds).resolve() != tb.rounds_dir_of(main).resolve():
         return Sent(["（试跑：不交给维修窗口）"] if ids else [])
-    with _one_at_a_time():
+    with one_at_a_time():
+        said = {e["id"] for e in tb.read(rounds).entries if e["id"] in set(ids) and "aside" in e and "tickets" not in e}
+        if not dry_run:                                       # 他说了修,先记下来:这次没弹成的,之后算断了的,会接着交
+            tb.put(rounds, said, aside=None)
         running = F.agents()
         if running is None:
             return Sent(manual="没查到维修窗口开没开着，怕弹出第二个。你接着标，我过会儿再交一次。")
@@ -72,14 +82,15 @@ def _deliver(rounds: Path, main: Path, machine: str, ids: Iterable[str], read_th
             if "tickets" in e and e["status"] == tb.RECORDED and b.done(e):
                 tb.update(rounds, e["id"], machine=machine, status=tb.FIXED)
         named = [e for e in b.left if e["id"] in set(ids)]
-        todo = [e for e in named if "aside" in e or b.state(e) in (None, F.CLOSED, F.STOPPED)]
+        todo = [e for e in named if e["id"] in said or b.state(e) in (None, F.CLOSED, F.STOPPED)]
         todo += [e for e in b.loose if e not in todo]
         if not todo and not read_through:
             return Sent()
-        alive = next((s for s in [*_windows(b, b.entries), *b.live] if s in b.live), None)
-        if alive:
-            return _hand_over(b, alive, todo, main, rounds, read_through, dry_run)
-        return _open(b, todo, main, rounds, read_through, dry_run)
+        alive = next((s for s in [*_windows(b, b.entries), *b.live] if s in b.live and s in b.windows), None)
+        sent = (_hand_over(b, alive, todo, main, rounds, read_through, dry_run) if alive else
+                _open(b, todo, main, rounds, read_through, dry_run))
+        sent.count = sum(e in named for e in todo)
+        return sent
 
 
 def hand_over_loose(rounds: Path, main: Path, machine: str) -> None:
@@ -95,7 +106,7 @@ def dispatch(rounds: Path, main: Path, machine: str, ids: list[str], folder: str
     """大件拆好的票交给调度窗口(模块说明):ids 从此看 folder 里的票,没有活着的调度窗口就弹一个。"""
     if Path(rounds).resolve() != tb.rounds_dir_of(main).resolve():
         return Sent(["（试跑：不弹调度窗口）"])
-    with _one_at_a_time():
+    with one_at_a_time():
         tb.put(rounds, ids, tickets={"dir": folder, "machine": machine}, window=None, aside=None)
         doing = F.dispatching(main, F.agents())
         if doing is None:
@@ -139,38 +150,40 @@ def _hand_over(b: F.Board, alive: str, todo: list[dict], main: Path, rounds: Pat
         return Sent([f"维修窗口开着（{alive}）：不弹窗，转给它"])
     own(rounds, todo, alive, b.machine)
     if alive == os.environ.get("CLAUDE_CODE_SESSION_ID"):
-        return Sent(["归这个窗口了"])
+        return Sent([MINE], to=F.name_of(alive, b.live))
     parts = []
     if F.stale_rules(F.transcript_of(alive), lambda: main, "annotation-fix"):
         parts.append("你手上的说明旧了：先重读 .claude/skills/annotation-fix/SKILL.md，往后照它做。")
     if todo:
         names = "\n".join(f"- {e['id']} {F.what(e)}" for e in todo)
         parts.append(f"这几条归你修，现在没有人在改：\n{names}\n他要修，不用再问他要不要修。先跑 `{HERE}` 看每件到哪了，原话看 "
-                     f"`{F.BUG} show <编号>`。")
+                     f"`{F.BUG} show <编号>`。" + ("一次来了几件：照说明第 3 节，先全部查完原因、分好再动手。" if len(todo) > 1 else ""))
     if read_through:
         parts.append("他想让你把标注时的对话从头看一遍，找出工具让他不顺、他却没提的地方：照说明第 5 节做。")
-    return Sent(message(b, alive, "\n".join(parts)))
+    return Sent(message(b, alive, "\n".join(parts)), to=F.name_of(alive, b.live), boxed=b.boxed(alive))
 
 
 def _open(b: F.Board, todo: list[dict], main: Path, rounds: Path, read_through: bool, dry_run: bool) -> Sent:
     """弹窗:有关了的窗口、手上还有没修完的就重开它,否则起新的。"""
-    old = next((s for s in _windows(b, b.left) if F.transcript_of(s)), None)
+    old = next((s for s in _windows(b, b.left) if s in b.windows and F.transcript_of(s)), None)
     session = old or str(uuid.uuid4())
     prompt = " ".join(["/annotation-fix", *([] if read_through else [e["id"] for e in todo])])
     args = ["-r", old, prompt] if old else ["--session-id", session, "--name", F.NAME, prompt]
     if dry_run:
         return Sent([f"{'重开原来的' if old else '弹一个新的'}维修窗口：", shlex.join(_command(main, "<脚本>")), "<脚本>：", _script(args)])
+    F.register(main, session, "脚本弹出来的")
     if manual := _pop(main, args, session):
         return Sent(manual=manual)
     own(rounds, todo, session, b.machine)
-    return Sent([f"弹出了「{F.NAME}」窗口（在 {b.machine} 上）"])
+    name = F.name_of(session, {}) if old else F.NAME
+    return Sent([f"{'重开' if old else '弹出'}了「{name}」窗口（在 {b.machine} 上）"], to=name, new=not old)
 
 
 # ---------------------------------------------------------------- 弹窗
 
 @contextmanager
-def _one_at_a_time():
-    """查有没有开着的、弹、记下归谁,一次只许一个(模块说明)。"""
+def one_at_a_time():
+    """查有没有开着的、弹、登记、记下归谁,一次只许一个(模块说明)。"""
     with open(Path(tempfile.gettempdir()) / f"annotation-fix-{os.getuid()}.lock", "w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         yield
@@ -182,7 +195,12 @@ def _pop(main: Path, args: list[str], session: str) -> Optional[str]:
         return f"{down}。请先把代理打开，再跟我说一声，我接着弹。"
     _hands_off()
     if failed := _launch(main, args, session):
-        by_hand = shlex.join(["claude", *(args[2:] if args[0] == "--session-id" else args)])       # 不带预先定的编号:这次可能已经占用了它
+        if F.NAME in args:                           # 换一个编号再登记:原来那个这次可能已经占用了
+            args = ["--session-id", str(uuid.uuid4()), *args[2:]]
+            F.register(main, args[1], "给他粘贴的那一行")
+        elif args[0] == "--session-id":
+            args = args[2:]
+        by_hand = shlex.join(["claude", *args])
         return f"{failed}另开一个终端，粘贴这一行：`cd {shlex.quote(str(main))} && {by_hand}`"
     return None
 
@@ -234,7 +252,7 @@ def _program(name: str) -> str:
 def notify(text: str) -> None:
     """发一条桌面提醒;发不出去不碍事(页头和标注对话也看得到)。正文认标记写法,引他的话要转义。"""
     try:
-        subprocess.run([_program("notify-send"), "--", F.NAME, html.escape(text, quote=False)], capture_output=True, timeout=5)
+        subprocess.run([_program("notify-send"), "--", TITLE, html.escape(text, quote=False)], capture_output=True, timeout=5)
     except (OSError, subprocess.TimeoutExpired):
         pass
 

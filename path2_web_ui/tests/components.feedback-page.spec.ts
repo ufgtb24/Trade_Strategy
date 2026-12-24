@@ -67,6 +67,7 @@ import { useAppLinkStore } from '../src/stores/appLink'
 import { useFeedbackStore } from '../src/stores/feedback'
 import { ITEM_COLLAPSE_KEY } from '../src/stores/itemCollapse'
 import { useLandingStore } from '../src/stores/landing'
+import { useLeaveDraftStore } from '../src/stores/leaveDraft'
 import { useViewStore } from '../src/stores/view'
 import { rangeLinkWindow } from '../src/annotate/directLinks'
 import { tagHint } from '../src/annotate/feedback'
@@ -481,6 +482,30 @@ describe('点一行与删除', () => {
     expect(fb.editRequest).toBe('f-pc-1')
     expect(fb.selectedId).toBe('f-pc-1')
     expect(fake.batches).toEqual([])
+    w.unmount()
+  })
+
+  it('edit 同一只股票上的另一条:面板里有没存的先问,不要就都不动;正写着的就是这一条时不问', async () => {
+    const { fb } = await setup()
+    const w = mount(FeedbackPage)
+    await settle()
+    const edit = (id: string) => w.get(`[data-testid="feedback-row"][data-id="${id}"] [data-testid="feedback-row-edit"]`).trigger('click')
+    await edit('f-pc-3')
+    let dirty = true
+    fb.panel = { symbol: 'AAA', editingId: 'f-pc-3', start: '2025-01-03', end: '2025-01-07', target: 'range',
+                 lines: [{ text: '', nodes: [] }], cur: 0, legacy: [], cuts: [] } as any
+    useLeaveDraftStore().hold('feedback', { dirty: () => dirty, drop: () => { dirty = false; fb.panel = null } })
+    const ask = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    await edit('f-pc-3')
+    expect(ask).not.toHaveBeenCalled()
+    const other = w.findAll('[data-testid="feedback-row"]').map(r => r.attributes('data-id')!)
+      .find(id => id !== 'f-pc-3' && fake.read.state.charts[0].feedback.some((f: any) => f.id === id))!
+    await edit(other)
+    expect([ask.mock.calls.length, fb.selectedId, dirty]).toEqual([1, 'f-pc-3', true])
+    ask.mockReturnValue(true)
+    await edit(other)
+    expect([ask.mock.calls.length, fb.selectedId, dirty]).toEqual([2, other, false])
+    ask.mockRestore()
     w.unmount()
   })
 
