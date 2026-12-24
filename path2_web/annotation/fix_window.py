@@ -292,8 +292,9 @@ class Board:
         return out
 
     def files(self, e: dict) -> list[str]:
-        """这一件要动、已经动了哪些文件:查原因时写进 context 的,和带它编号的提交里的。"""
-        return list(dict.fromkeys([*_FILE.findall(e.get("context") or ""), *self._changed.get(e["id"], ())]))
+        """这一件要动、已经动了哪些文件:查原因时写进 context 的,和带它编号的提交里的。同一个文件写了几种长短的,留最全的。"""
+        names = dict.fromkeys([*_FILE.findall(e.get("context") or ""), *self._changed.get(e["id"], ())])
+        return [n for n in names if not any(x.endswith(f"/{n}") for x in names)]
 
     @cached_property
     def halted(self) -> list[dict]:

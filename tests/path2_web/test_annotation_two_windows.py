@@ -281,7 +281,7 @@ def test_a_window_passes_on_what_it_is_working_on(cli, repo, home, two, capsys):
     _fix(repo, copy, "fix-1", a)
     two(ONE)
     out = _run(cli, capsys, "here")
-    assert (f"别的维修窗口手上的：\n- 「后开的」：忙，手上 1 件\n  - {b['id']} 对面那件（在「后开的」改） | 动 path2_web_ui/src/a.ts、a.ts、path2_web/api.py\n"
+    assert (f"别的维修窗口手上的：\n- 「后开的」：忙，手上 1 件\n  - {b['id']} 对面那件（在「后开的」改） | 动 path2_web_ui/src/a.ts、path2_web/api.py\n"
             in out) and f"{F.OPEN} <编号> --to" in out
     assert _run(cli, capsys, "open", a["id"]) == "不用交：这几条已经修好，或者已经在改了\n"
     assert "要转走的，提交还在你的分支上：甲（fix-1）。它的每个提交先逐个 `git revert`" in _run(cli, capsys, "open", a["id"], "--to", "后开的", code=1)
