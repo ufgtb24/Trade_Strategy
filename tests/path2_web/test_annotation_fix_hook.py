@@ -60,8 +60,8 @@ def _said(main, summary, session=ME, by=tb.OTHER, **window):
     return e["id"]
 
 
-def _run(main, session=ME, script=None) -> str:
-    r = subprocess.run(["python3", str(script or main / HOOK)], input=json.dumps({"session_id": session, "prompt": "好"}),
+def _run(main, session=ME, script=None, prompt="好") -> str:
+    r = subprocess.run(["python3", str(script or main / HOOK)], input=json.dumps({"session_id": session, "prompt": prompt}),
                        capture_output=True, text=True, cwd=main)
     assert (r.returncode, r.stderr) == (0, "")
     return r.stdout
@@ -210,6 +210,16 @@ def test_the_desk_hears_about_all_of_them(main, tmp_path, live):
     assert set(out.split("3 处：")[1].split("。")[0].split()) == set(new)
     assert loose and f"有 {len(loose)} 处没有人在改了。答完他就跑 `{F.OPEN} {' '.join(loose)}`" in out
     assert ("「维修窗口」有 2 处改好了，等你看图，有 1 处要你定。" in out) == bool(live)
+
+
+def test_it_stays_out_of_the_way_when_he_types_the_desk_command(main, tmp_path):
+    """他打 /annotation-support 那一句什么也不递(弹出来的客服打之前就登记了,递了会叫它先去查,说明就出得晚);下一句照旧。只是提到它的照递。"""
+    _all_kinds(main)
+    F.register(main, DESK, "测试", kind=tb.DESK)
+    _live(tmp_path, s_desk="busy")
+    for prompt in ("/annotation-support", "/annotation-support 页面上的框点不动"):
+        assert _run(main, DESK, prompt=prompt) == "" == _run(main, prompt=prompt)
+    assert _run(main, DESK) == _run(main, DESK, prompt="刚才打 /annotation-support 没反应") != "" != _run(main)
 
 
 @pytest.mark.parametrize("live", [{"s_desk": "idle", "s_fix": "busy"}, {"s_desk": "busy", "s_fix": "idle"}, {"s_fix": "idle"}, {}])
