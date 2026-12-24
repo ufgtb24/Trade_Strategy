@@ -1,0 +1,28 @@
+{"files":[
+{"path":"path2_web_ui/src/annotate/headCuts.ts","where":"setEnd、endView、模块说明与 dial / dialTo / agree 的说明","kind":"src","new":false,"sure":"yes"},
+{"path":"path2_web_ui/src/components/LinesEditor.vue","where":"dateTitle、DIAL_HOW(日期的悬停)、模块说明「行首的日期能拨」","kind":"src","new":false,"sure":"yes"},
+{"path":"path2_web_ui/src/annotate/model.ts","where":"AnnCut 的说明","kind":"src","new":false,"sure":"maybe"},
+{"path":"path2_web/annotation/revision.py","where":"_cut_end_text、_cut_change_lines","kind":"src","new":false,"sure":"yes"},
+{"path":"path2_web/annotation/changes.py","where":"_end_agree、模块说明末尾 agree","kind":"src","new":false,"sure":"yes"},
+{"path":"path2_web/annotation/store.py","where":"模块说明「切法记录」start、end 那一条","kind":"src","new":false,"sure":"yes"},
+{"path":".scratch/feedback-atom-concept/spec.md","where":"第 2 节「拨」","kind":"rule","new":false,"sure":"yes"},
+{"path":"path2_web_ui/tests/annotate.head-cuts.spec.ts","where":"「一头的样子」「拨」「拨到某天」几组","kind":"test","new":false,"sure":"yes"},
+{"path":"path2_web_ui/tests/stores.feedback-cuts.spec.ts","where":"「开口那一头」一例","kind":"test","new":false,"sure":"yes"},
+{"path":"path2_web_ui/tests/components.lines-editor-tips.spec.ts","where":"「行首一块、一头日期在说什么」一组","kind":"test","new":false,"sure":"yes"},
+{"path":"tests/path2_web/test_annotation_changes.py","where":"test_agree_is_unknown_when_seen_spans_differ_at_that_end","kind":"test","new":false,"sure":"yes"},
+{"path":"tests/path2_web/test_annotation_revision.py","where":"切法记录说了什么、上一轮以来的变化(新加一例)","kind":"test","new":false,"sure":"yes"},
+{"path":"path2_web_ui/e2e/feedback-cuts.spec.ts","where":"「开口端」一例与文件开头的说明","kind":"e2e","new":false,"sure":"yes"},
+{"path":"path2_web_ui/e2e/band-cuts.spec.ts","where":"「开口端」一例","kind":"e2e","new":false,"sure":"maybe"}
+],"uses":[
+"path2_web_ui/src/stores/lineDraft.ts",
+"path2_web_ui/src/annotate/cutBars.ts",
+"path2_web_ui/src/stores/bandCut.ts",
+"path2_web_ui/src/components/CutPanel.vue",
+"path2_web_ui/src/i18n/tipText.ts",
+"path2_web/annotation/heads.py",
+"path2_web/annotation/cut_check.py",
+".claude/skills/annotation-round/references/line-heads.md",
+"path2_web/GLOSSARY.md",
+"path2_web_ui/e2e/annotateHelpers.ts",
+"path2_web_ui/e2e/headShapesOf.py"
+]}

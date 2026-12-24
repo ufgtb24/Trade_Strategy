@@ -1,0 +1,28 @@
+{"files":[
+{"path":"path2_web_ui/src/components/FeaturesPanel.vue","where":"页头一行(+feature 按钮)、新建那一格、分段(加最前面的 new 段)、delete 何时给、模块说明","kind":"src","new":false,"sure":"yes"},
+{"path":"path2_web_ui/src/stores/annotation.ts","where":"词表一节:新加 createFeature 并导出","kind":"src","new":false,"sure":"yes"},
+{"path":"path2_web_ui/src/components/FeatureSeen.vue","where":"props(点了是跳到那个特征时的悬停)、pickTip、模块说明","kind":"src","new":false,"sure":"yes"},
+{"path":"path2_web_ui/src/components/seenTips.ts","where":"新建特征时「看得见已有的」的悬停","kind":"src","new":false,"sure":"yes"},
+{"path":".scratch/annotation-path2/spec.md","where":"5.4 一节「features 页」的清单","kind":"rule","new":false,"sure":"yes"},
+{"path":"path2_web_ui/tests/components.features-new.spec.ts","where":"新建特征的单测","kind":"test","new":true,"sure":"yes"},
+{"path":"path2_web_ui/tests/components.delete-undo-hints.spec.ts","where":"features 页那一例","kind":"test","new":false,"sure":"maybe"},
+{"path":"path2_web_ui/tests/components.features-collapse.spec.ts","where":"页头按钮","kind":"test","new":false,"sure":"maybe"},
+{"path":"path2_web_ui/e2e/feature-page-tidy.spec.ts","where":"末尾加一例新建、文件开头的说明","kind":"e2e","new":false,"sure":"yes"},
+{"path":".test-suite-e2e","where":"生成的盯着路径","kind":"generated","new":false,"sure":"maybe"}
+],"uses":[
+"path2_web_ui/src/components/FeatureNameDef.vue",
+"path2_web_ui/src/components/DefinitionField.vue",
+"path2_web_ui/src/components/FeatureRename.vue",
+"path2_web_ui/src/components/SeenCounts.vue",
+"path2_web_ui/src/components/AnnotationSidebar.vue",
+"path2_web_ui/src/components/FeedbackPanel.vue",
+"path2_web_ui/src/components/noteFocus.ts",
+"path2_web_ui/src/components/annotationPanel.css",
+"path2_web_ui/src/annotate/hints.ts",
+"path2_web_ui/src/annotate/featureRecords.ts",
+"path2_web_ui/src/annotate/mentions.ts",
+"path2_web_ui/src/annotate/model.ts",
+"path2_web_ui/src/stores/hintPool.ts",
+"path2_web_ui/src/stores/itemCollapse.ts",
+"path2_web/annotation/store.py"
+]}

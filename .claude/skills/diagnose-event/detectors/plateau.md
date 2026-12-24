@@ -1,7 +1,7 @@
 # node 语义契约 · plateau(new_step · PlateauDetector 站上新平台复合识别器)
 
 > 本文由 **write-detector** 在创建/修改本 detector 时同步维护——诊断"为什么"的语义依据,与代码必须一致;不一致时以代码为准(代码是 SSoT)。
-> 首次沉淀:2026-11-05 new_step 第二版落地。2026-11-16 第 2 轮标注改版换了阶跃认法(最高价判断结束、往前找起点、停顿后续上、不再按前缀成族)并加了派发读数。2026-11-19 第 3 轮:往前找起点碰到涨得少的小 K 线就停(back_k)、阶跃完成当天也产、overhead 改判阶跃本身、加回撤读数 pullback。2026-12-18 第 5 轮:最高价回落了、但收盘还在大涨创新高的几根也归阶跃(close_k)。
+> 首次沉淀:2026-11-05 new_step 第二版落地。2026-11-16 第 2 轮标注改版换了阶跃认法(最高价判断结束、往前找起点、停顿后续上、不再按前缀成族)并加了派发读数。2026-11-19 第 3 轮:往前找起点碰到涨得少的小 K 线就停(back_k)、阶跃完成当天也产、overhead 改判阶跃本身、加回撤读数 pullback。2026-12-18 第 5 轮:最高价回落了、但收盘还在大涨创新高的几根也归阶跃(close_k)。2026-12-23 第 6 轮(切段没动):派发改成能好转的暂时利空、换量法,加平台超涨、大涨转下跌、近期涨跌、连跌深度几个读数,拿掉 big_wait 与 dump_window。
 
 模块:`path2_apps/new_step/plateau.py`(app 内 detector,不在 `path2/atoms`) · 消费者:new_step 的 `plateau` node(唯一有 detector 的 node;子结构 node `old_plat` / `step` / `new_plat` / `today`;零边;`eval_meta.end_node = 'plateau.today'`)
 
@@ -24,11 +24,11 @@
 - 字段(逐项口径以 `plateau.py` 各事件类 docstring 为准;r_i = ln(close_i / close_{i-1})):
   - 「波动」统一口径(`_sigma`):|r| 的中位数,**中位数为 0 时改取平均数**(价格卡在固定档位、过半根收盘一分不动);开段 σ_i、`OldPlatform.sigma`、`NewPlatform.sigma` 都用它
   - `OldPlatform`:`level` 收盘中位数(height / keep_ratio 的基准)、`range` = ln(最高收盘/最低收盘)、`sigma`(恒 > 0:开段、往前找都要求旧平台波动 > 0)、`vol_mean` 平均成交量
-  - `Step`:`bars`(含停顿后续上时中间停的那几根)、`rise` = **段内最高收盘**/close_{s-1} − 1、`max_ret` 段内最大 r、`vs_left` = max_ret / old.sigma、`vol_ratio` = 段内最大成交量 / old.vol_mean(**old.vol_mean ≤ 0 时 None**)、`vol_mean` 段内平均成交量(只作诊断)、`vol_max` 段内最大成交量
+  - `Step`:`bars`(含停顿后续上时中间停的那几根)、`rise` = **段内最高收盘**/close_{s-1} − 1、`max_ret` 段内最大 r、`vs_left` = max_ret / old.sigma、`vol_ratio` = 段内最大成交量 / old.vol_mean(**old.vol_mean ≤ 0 时 None**)、`vol_mean` 段内平均成交量(只作诊断)、`vol_max` 段内最大成交量、`climb_top2` = 旧平台起的最低收盘涨到阶跃最高收盘这一路上,最大两根 r 的占比(越大越像一两根冲上去;没涨时 None)
   - `NewPlatform`:`bars` = end_idx−e(t = e+1、e+2 时都是 1)、`low` 最低收盘、`range`(从新平台第一天累计,只作诊断;只有 1 根时为 0)、`recent_range` = 最后 min(calm_window, bars) 根的 ln(最高收盘/最低收盘)、`sigma` over 本段(**含 r_{e+1}**;只有 1 根时就是 |r_{e+1}|)、`vol_mean` 量好的根的平均量(**一根都没有时 None**)
-  - `Today`:`body` = close_t/open_t − 1
-  - `PlateauEvent`:`days` = t − e(**最小 1** = 阶跃完成当天)、`height` = ln(**段内最高收盘** / old.level)(恒 > 0)、`old_flat_ratio` = old.range / height、`vs_right` = step.max_ret / new.sigma(**new.sigma = 0 时 None**)、`calm_ratio` = new.recent_range / height、`keep_ratio` = ln(close_t / old.level) / height(**只读当天**)、`vs_high` = close_t / max high over [s, t-1]、`overhead` = 阶跃前的前高 / **阶跃段最高价**(前高 = max high over [max(0, s − overhead_window), s-1] 中价格好的根,阶跃段最高价 = max high over [s, e];**判阶跃本身**,同一版本每天都一样,当天、新平台价格不参与)、`pullback` = ln([s, t] 最高收盘 / close_t) / height(当天从阶跃以来最高收盘跌掉阶跃高度的几成,≥ 0,只读当天)、`vol_shrink` = new.vol_mean / **step.vol_max**(**新平台没好量或阶跃最大量 ≤ 0 时 None**)、`low_age` = t − 最近一次严格创新低那根(j ∈ [e+2, t];**从没创过新低为 None**,阶跃完成当天恒为 None)、`dump_ratio`(派发)= max over u ∈ [e+1, t] of ln(recent_u / close_u) / ln(peak_u / close_{s-1}),peak_u = [s, u] 最高收盘、recent_u = [max(s, u − dump_window), u] 最高收盘(**一个 u 都不算时 None;只增不减**)
-- None 的语义:`W.attr` 遇 None 判不满足——`vol_ratio` 为 None 即「平台交界放量」不成立,`vs_right` 为 None 即「阶跃比右侧强」不成立,`vol_shrink` 为 None 即「新平台缩量」不成立。`low_age` 的 None 是「没创过新低」、`dump_ratio` 的 None 是「没有快速回落」,where `settled` / `no_dump` 都写成 `W.not_(…)` 让它判满足。不用 inf(JSON 序列化不了)。
+  - `Today`:`body` = close_t/open_t − 1、`change` = close_t/close_{t-1} − 1
+  - `PlateauEvent`:`days` = t − e(**最小 1** = 阶跃完成当天)、`height` = ln(**段内最高收盘** / old.level)(恒 > 0)、`old_flat_ratio` = old.range / height、`vs_right` = step.max_ret / new.sigma(**new.sigma = 0 时 None**)、`calm_ratio` = new.recent_range / height、`keep_ratio` = ln(close_t / old.level) / height(**只读当天**)、`vs_high` = close_t / max high over [s, t-1]、`overhead` = 阶跃前的前高 / **阶跃段最高价**(前高 = max high over [max(0, s − overhead_window), s-1] 中价格好的根,阶跃段最高价 = max high over [s, e];**判阶跃本身**,同一版本每天都一样,当天、新平台价格不参与)、`pullback` = ln([s, t] 最高收盘 / close_t) / height(当天从阶跃以来最高收盘跌掉阶跃高度的几成,≥ 0,只读当天)、`vol_shrink` = new.vol_mean / **step.vol_max**(**新平台没好量或阶跃最大量 ≤ 0 时 None**)、`low_age` = t − 最近一次严格创新低那根(j ∈ [e+2, t];**从没创过新低为 None**,阶跃完成当天恒为 None)、`dump_ratio`(派发)= (阶跃里最高的实体顶 − 那根起到 t 的最低收盘) / (那个实体顶 − close_{s-1})(**按价格;只增不减**,可 > 1)、`dump_rebound` = 跌到那个最低收盘之后的最高收盘 / 它 − 1(再创新低就从新低重算)、`over_rise` / `surge` / `surge_drop`(新平台里最近一波,`_wave`):stand = 新平台头 stand_window 根的最低收盘,从最近一次收盘 ≤ stand 起到 t 的最高收盘比 stand 高多少 / 比波底高多少 / 从波顶最多跌了几成(涨回波顶归 0),**跌回 stand 才从头算**、`past_over_rise` = 最近一次跌回 stand 之前最高收盘比 stand 高多少、`fresh_pullback` = 同 pullback 但高点只取阶跃段与跌回之后、`recent_rise` = ln(close_t / close_{max(e+1, t − trend_window)}) / height、`fall_depth` = 到当天(当天收跌)或前一天还在连跌的那一段的对数跌幅 / height
+- None 的语义:`W.attr` 遇 None 判不满足——`vol_ratio` 为 None 即「平台交界放量」不成立,`vs_right` 为 None 即「阶跃比右侧强」不成立,`vol_shrink` 为 None 即「新平台缩量」不成立。`low_age` 的 None 是「没创过新低」,where `settled` 写成 `W.not_(…)` 让它判满足。`climb_top2` 为 None 时不当成一两根冲上去的。不用 inf(JSON 序列化不了)。
 - instance_id 形态(引擎按 (node, start, end) 编号):`plateau_{s-L}_{t}#k`(同一次阶跃同一天只有一个版本,`#k` 一般为 0;几次阶跃的旧平台起点恰好相同才会 > 0);`step_{s}#0`(单根)/ `step_{s}_{e}#0`;`old_plat_{s-L}_{s-1}#0`;`today_{t}#0`;`new_plat_{e+1}#0`(t = e+1、e+2 共用)/ `new_plat_{e+1}_{t-1}#0`。认版本看 step 子事件的 end。
 
 ## API 签名
@@ -36,12 +36,12 @@
 ```python
 PlateauDetector(old_window: int, strong_k: float, back_k: float, close_k: float,
                 max_step_bars: int, max_pause: int, max_days: int, overhead_window: int,
-                calm_window: int, dump_window: int)
+                calm_window: int, stand_window: int, trend_window: int)
     .detect(df) -> Iterator[PlateauEvent]   # 只吃 K 线(open/high/close/volume),单流,不消费任何流
 # 类级:event_cls = PlateauEvent;on_gate = None(诊断时在实例上挂 collector);
 #       has_debug_hooks = False(无 debug_break 埋点);
 #       filter_params = {"max_days": ("days", "<=")}
-# old_window / max_step_bars / overhead_window / calm_window 任一 < 1、max_pause / dump_window < 0 → 构造期 ValueError
+# old_window / max_step_bars / overhead_window / calm_window / stand_window / trend_window 任一 < 1、max_pause < 0 → 构造期 ValueError
 # 没有独立的枚举函数:判据全在 detect(切段、续上)与 _emit_step(逐版本逐天产)里,骨架 B 直接跑 detect
 ```
 
@@ -49,15 +49,15 @@ PlateauDetector(old_window: int, strong_k: float, back_k: float, close_k: float,
 
 数值一律见 `path2_apps/new_step/params.yaml` 的 `plateau:` section;诊断以 scan 的 `params_snapshot` 为准(reference.md 红线 3)。
 
-**构造参数**(十个,经 `Params.plateau_kwargs()` 传给 detector):
+**构造参数**(十一个,经 `Params.plateau_kwargs()` 传给 detector):
 - `old_window` = L:旧平台根数,也是开段时 σ_i 的回看窗。起点往前找之后旧平台随 s 前移,old.sigma 不再等于开段时的 σ_i。
 - `strong_k`:开段与续上的倍数,是切段的机制值,不是「阶跃够不够强」的阈值(那归 where `step_strong`)。并入阶跃不看它(看最高价、收盘创没创新高)。
 - `back_k`:往前找起点时,一根的 r 须 **>** back_k·σ(σ = 开段那根的 σ_i)才纳入;涨得少(含恰好等于)的根及更早的归旧平台。结构型:取得越大起点只会越靠后(同一条路截得更短),下游字段全跟着变;取 -inf 即往前找只看最高价抬高。只管开段那根**之前**。
 - `close_k`:往后并入时,最高价没创新高、收盘创了阶跃新高的根,r 须 **>** close_k·σ(σ = 开段那根的 σ_i)才算还在大涨、并入;小 K 线(含恰好等于)不并。结构型:只挪阶跃末根与新平台起点,下游字段全跟着变;取 +inf 即只看最高价。最高价创新高的根不看涨多涨少。
 - `max_step_bars`:一次阶跃(含续上)总跨度上限,防失控的机制值;第一个版本就超 → `step_too_long`,续上后超 → 这次阶跃从续上那天起不再产。
 - `max_pause`:停顿最多几根仍可续上;停顿窗 [e+1, e+1+max_pause] 里的根只当续上候选,不另开阶跃。
-- `max_days`:t ≤ e + max_days,只在产出处把关,过滤型;不影响切段、续上与 gate。
-- `overhead_window` / `calm_window` / `dump_window`:字段窗口,只改字段值、不改事件集。`overhead_window` 从阶跃起点 s 往前数(不再随当天挪)。
+- `max_days`:t ≤ e + max_days,只在产出处把关,过滤型;不影响切段、续上与 gate。它是往后看多远的技术上限(首部缓冲跟着它长),不表示过了就算失败;时间长了买不买由 where `late_rising` 管。
+- `overhead_window` / `calm_window` / `stand_window` / `trend_window`:字段窗口,只改字段值、不改事件集。`overhead_window` 从阶跃起点 s 往前数(不再随当天挪)。
 
 **where 阈值**(只进 where;传给 detector 会 TypeError)。全挂在 `plateau`,决定能否命中;零边,每个通过全部 where 的 plateau 实例就是一个 hit:
 
@@ -74,11 +74,14 @@ PlateauDetector(old_window: int, strong_k: float, back_k: float, close_k: float,
 | `no_overhead` | plateau.overhead | `<=` | overhead_max | 本次阶跃的最高点没被阶跃前的前高压制 |
 | `new_shrink` | plateau.vol_shrink | `<=` | shrink_max | 新平台缩量(对阶跃里量最大那天) |
 | `settled` | **not**(plateau.low_age `<` settle_bars) | — | settle_bars | 企稳 |
-| `big_wait` | step.rise `<` big_rise **或** plateau.days `>=` big_wait | — | big_rise / big_wait | 涨幅过大先站稳 |
-| `no_dump` | **not**(plateau.dump_ratio `>=` dump_max) | — | dump_max | 高位派发作废 |
-| `small_pullback` | plateau.pullback | `<=` | pullback_max | 回吐比例不大（当天收盘没从阶跃以来最高点大幅回撤） |
+| `no_dump` | plateau.dump_ratio `<` dump_max **或** step.climb_top2 `>=` spike_min **或** plateau.dump_rebound `>=` rebound_min | — | 同左 | 机构已经派发获利 |
+| `no_overheat` | plateau.over_rise | `<`(严格) | over_rise_max | 平台超涨 |
+| `no_surge_fall` | plateau.surge `<` surge_max **或** plateau.surge_drop `<` surge_drop_max | — | 同左 | 大涨转下跌 |
+| `late_rising` | plateau.days `<=` late_days **或** plateau.recent_rise `>=` trend_min | — | 同左 | 阶跃后时间较长并且近期没有明显上涨趋势 |
+| `firm_support` | plateau.fall_depth `<` fall_min **或** today.change `>=` firm_up_min | — | 同左 | 支撑不稳 |
+| `small_pullback` | plateau.pullback `<=` pullback_max **或** (plateau.past_over_rise `>=` over_rise_max **且** plateau.fresh_pullback `<=` pullback_max) | — | 同左 | 回吐比例不大（当天收盘没从阶跃以来最高点大幅回撤） |
 
-- old_flat / step_big / step_strong 的左半 / step_vol 读已定型的段(决定这一次算不算);`no_dump` 读只增不减的量,一旦不满足这一版往后都不满足(invalidation,用户明说);其余只读当天或最近一段,不满足的天不买、之后满足了照样买。
+- old_flat / step_big / step_strong 的左半 / step_vol 读已定型的段(决定这一次算不算);其余都能好转,不满足的天不买、之后满足了照样买(`no_dump` 的 dump_ratio 只增不减,靠 dump_rebound 放开)。
 - 子结构 node 的诊断层 where(与父 where 共用同一谓词对象;只影响 node 诊断与带子档位显示,不进求解):`step` 挂 `step_big` / `vs_left` / `step_vol`,`today` 挂 `bull_close`。
 
 ## 判据顺序(排查"为什么"的骨架)
@@ -115,13 +118,14 @@ window 口径:`failure_event_window=(s, e)`、`start_idx=s`、`gate_idx=anchor_b
 - **往前找只管开段那根之前**:涨不过 back_k·σ 的小 K 线归旧平台;但开段那根自己够猛时,它之后往后并入的小 K 线照样在阶跃里(KULR 2024-11:11-20 自己 r/σ_i = 4.76 开段,11-21、11-22 两根 +7% 小阳线往后并入,起点仍是 11-20)。涨过 back_k·σ、不到开段倍数的根照样往前吸。阶跃根数、平均量随之变化;缩量拿阶跃最大量比。旧平台随起点前移。
 - **一次大涨被切成几次**:中间停顿超过 max_pause,或续上那根不够猛 / 没创新高 → 另起阶跃,后一次的旧平台含前一次(level 被抬高、old_flat_ratio 大),常被 old_flat / step_big 挡(LUMN 2024-07～08 型)。
 - **慢涨被整段算成阶跃**:最高价天天创新高、或收盘天天创新高且每天都涨过旧平台日常波动的慢涨会整段并入,跨度、rise 变大;超过 max_step_bars 才截断。
-- **派发作废后同一次阶跃再也不买**(no_dump):dump_ratio 只增不减,看到「卡 no_dump」先找哪一天急跌、最近 dump_window 根的最高收盘跌到那天吃掉了阶跃涨幅的几成。慢慢阴跌回去的读数小,不触发;阶跃越大(续上把起点拉得越早)同样的下跌读数越小。
+- **派发之后好些天不买**(no_dump):三半都不满足才挡——吃掉大半、左侧是逐渐涨上去的(climb_top2 小)、从最低收盘最多只反弹了一点。先看最低收盘是哪天、之后最高收到哪;不看跌得快慢。
 - **旧平台成交量全 0**(或平均量 ≤ 0):vol_ratio 为 None,step_vol 判不成立——不是「放量不够」。
 - **旧平台收盘几乎不动**:σ 改取平均数,照常开段(KULR 2024-03 型);回看窗收盘一根都没动过(平均数也为 0)不开段,往前找也停在它之前。
 - **阶跃完成当天没买**:那天有候选,常见卡在收阳(KULR 2024-03-27 平开平收 body = 0、KULR 2024-11-27 收阴),或新平台那一根的跳动太大使比右侧强不成立;不再是结构性的。
-- **跌回旧平台价位后又站回来**:那几天 keep_ratio ≤ 0 被 new_hold 挡;站回来照样能过(只要没触发派发)。
+- **跌回旧平台价位后又站回来**:那几天 keep_ratio ≤ 0 被 new_hold 挡;站回来照样能过(别的条件另算)。
 - **阶跃最高点没越过阶跃前的前高**(no_overhead):整个版本每天都卡;续上换成更高的版本才可能放开。前高窗口从阶跃起点往前数,当天跌回前高之下不再挡(这是有意的:判的是阶跃本身)。
-- **当天创新低**(settled)、**涨幅特别大**(big_wait):同前;big_wait 的 rise 按版本算,续上后 rise 变大可能新进入「特别猛」。
+- **当天创新低**(settled):只挡当天。
+- **新平台里涨过一大波之后一直不买**(no_overheat):收盘没跌回头 stand_window 根的最低收盘之前,over_rise 不变小;回落一半不算。先看 stand 是哪天的收盘、最近一次 ≤ stand 是哪天。
 - **同一天被几次阶跃同时认出 → 同一个 today 有几个 hit**:有意不去重;按日去重统计不受影响。
 - **node 诊断里子段行数远多于子段个数**:node 诊断对 old_plat / step / today 从父流逐实例取槽、不按对象去重;scan 的 events 按对象去重,两边行数对不上是正常的。
 - **窗口两端**:数据开头不足 L+1 根不产;eval 首部缓冲 = max_days + max_step_bars + max(old_window + 1, overhead_window)(overhead 的前高从 s − overhead_window 看起)。
@@ -166,7 +170,11 @@ for ev in evs:
                keep_ratio=ev.keep_ratio, calm_ratio=ev.calm_ratio, vs_high=ev.vs_high,
                body=ev.today.body, overhead=ev.overhead, pullback=ev.pullback,
                vol_shrink=ev.vol_shrink,
-               low_age=ev.low_age, dump_ratio=ev.dump_ratio))
+               low_age=ev.low_age, dump_ratio=ev.dump_ratio, dump_rebound=ev.dump_rebound,
+               climb_top2=ev.step.climb_top2, over_rise=ev.over_rise, surge=ev.surge,
+               surge_drop=ev.surge_drop, recent_rise=ev.recent_rise, fall_depth=ev.fall_depth,
+               past_over_rise=ev.past_over_rise, fresh_pullback=ev.fresh_pullback,
+               change=ev.today.change))
 
 # 3. 逐根 dump:开没开段 / 最高价、收盘创没创新高(阶跃在哪天结束、往前找到哪) / 停顿窗里有没有续上
 L, k = p.old_window, p.strong_k

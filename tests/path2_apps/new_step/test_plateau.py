@@ -20,9 +20,10 @@ from path2_apps.new_step.plateau import (
 L = 15
 OVERHEAD_W = 60
 CALM_W = 10
-DUMP_W = 10
+STAND_W = 5
+TREND_W = 10
 KW = dict(old_window=L, strong_k=3.0, back_k=1.0, close_k=1.0, max_step_bars=30, max_pause=3,
-          max_days=40, overhead_window=OVERHEAD_W, calm_window=CALM_W, dump_window=DUMP_W)
+          max_days=40, overhead_window=OVERHEAD_W, calm_window=CALM_W, stand_window=STAND_W, trend_window=TREND_W)
 
 
 def make_df(closes, highs=None, lows=None, opens=None, vols=None):
@@ -129,17 +130,52 @@ def ref_low_age(c, e, t):
     return None if last is None else t - last
 
 
-def ref_dump(c, s, e, t, d=DUMP_W):
-    """对 u ∈ [e+1, t]:peak = [s, u] 最高收盘,recent = [max(s, u-d), u] 最高收盘;
-    eaten = ln(recent / c_u) / ln(peak / c_{s-1}),取最大;peak 不高于 c_{s-1} 的 u 不算,一个都不算时为 None。"""
-    base, best = c[s - 1], None
-    for u in range(e + 1, t + 1):
-        peak = max(c[s:u + 1])
-        if peak > base:
-            recent = max(c[max(s, u - d):u + 1])
-            x = math.log(recent / c[u]) / math.log(peak / base)
-            best = x if best is None else max(best, x)
-    return best
+def ref_climb_top2(c, s, e, L):
+    """左侧那一路上涨里最大两根的占比:旧平台起的最低收盘(并列取最早)→ 阶跃最高收盘(并列取最早)。"""
+    m = min(j for j in range(s, e + 1) if c[j] == max(c[s:e + 1]))
+    lo = min(range(s - L, m), key=lambda j: (c[j], j))
+    rs = sorted(math.log(c[j] / c[j - 1]) for j in range(lo + 1, m + 1))
+    climb = math.log(c[m] / c[lo])
+    return sum(rs[-2:]) / climb if climb > 0 else None
+
+
+def ref_dump(c, o, s, e, t):
+    """派发:阶跃里实体顶最高那根起到 t 的最低收盘吃掉了阶跃涨幅的几成,和之后最多反弹了多少。"""
+    tops = [max(o[j], c[j]) for j in range(s, e + 1)]
+    at = s + tops.index(max(tops))
+    low = min(c[at:t + 1])
+    low_at = at + c[at:t + 1].index(low)
+    return dict(dump_ratio=max(0.0, (max(tops) - low) / (max(tops) - c[s - 1])),
+                dump_rebound=max(c[low_at:t + 1]) / low - 1)
+
+
+def ref_wave(c, e, t):
+    """新平台里最近一波:刚站上时的价位 stand = 头 STAND_W 根最低收盘;从最近一次收盘 ≤ stand 起算。"""
+    stand = min(c[e + 1:min(e + STAND_W, t) + 1])
+    a = max(j for j in range(e + 1, t + 1) if c[j] <= stand)
+    b = a
+    while b - 1 >= e + 1 and c[b - 1] <= stand:
+        b -= 1
+    top = max(c[a:t + 1])
+    top_at = max(j for j in range(a, t + 1) if c[j] == top)
+    return dict(over_rise=top / stand - 1, surge=top / min(c[b:a + 1]) - 1,
+                surge_drop=1 - min(c[top_at:t + 1]) / top,
+                past_over_rise=max(c[e + 1:a]) / stand - 1 if a > e + 1 else 0.0)
+
+
+def ref_wave_top(c, e, t):
+    """最近一次跌回 stand 起到 t 的最高收盘。"""
+    stand = min(c[e + 1:min(e + STAND_W, t) + 1])
+    return max(c[max(j for j in range(e + 1, t + 1) if c[j] <= stand):t + 1])
+
+
+def ref_fall(c, t):
+    """到当天为止还在跌的那一段的对数跌幅(当天没跌就算到前一天)。"""
+    end = t if c[t] < c[t - 1] else t - 1
+    q = end
+    while c[q] < c[q - 1]:
+        q -= 1
+    return math.log(c[q] / c[end])
 
 
 def ref_fields(bars, s, e, t, lw=L):
@@ -169,10 +205,11 @@ def ref_fields(bars, s, e, t, lw=L):
         "step": dict(bars=e - s + 1, rise=top / c[s - 1] - 1, max_ret=max_ret,
                      vs_left=max_ret / old_sigma,
                      vol_ratio=step_vol_max / vol_mean if vol_mean > 0 else None,
-                     vol_mean=sum(v[s:e + 1]) / (e - s + 1), vol_max=step_vol_max),
+                     vol_mean=sum(v[s:e + 1]) / (e - s + 1), vol_max=step_vol_max,
+                     climb_top2=ref_climb_top2(c, s, e, L)),
         "new": dict(bars=ne - e, low=min(new_c), range=new_range, recent_range=recent_range,
                     sigma=new_sigma, vol_mean=new_vol_mean),
-        "today": dict(body=c[t] / o[t] - 1),
+        "today": dict(body=c[t] / o[t] - 1, change=c[t] / c[t - 1] - 1),
         "plateau": dict(days=t - e, height=height, old_flat_ratio=old_range / height,
                         vs_right=max_ret / new_sigma if new_sigma > 0 else None,
                         calm_ratio=recent_range / height,
@@ -183,7 +220,10 @@ def ref_fields(bars, s, e, t, lw=L):
                         vol_shrink=(new_vol_mean / step_vol_max
                                     if new_vol_mean is not None and step_vol_max > 0 else None),
                         low_age=ref_low_age(c, e, t),
-                        dump_ratio=ref_dump(c, s, e, t)),
+                        recent_rise=math.log(c[t] / c[max(e + 1, t - TREND_W)]) / height,
+                        fall_depth=ref_fall(c, t) / height,
+                        fresh_pullback=math.log(max(top, ref_wave_top(c, e, t)) / c[t]) / height,
+                        **ref_dump(c, o, s, e, t), **ref_wave(c, e, t)),
     }
 
 
@@ -234,7 +274,10 @@ def test_step_completion_day_is_produced_with_one_bar_new_platform():
     assert a.low_age is None                                          # 新平台第一天不算创新低
     assert a.vs_high == pytest.approx(13.9 / 14.5)                   # 相对阶跃段 [20, 21] 的最高价
     assert a.keep_ratio == pytest.approx(math.log(13.9 / 10.05) / math.log(14.0 / 10.05))
-    assert a.dump_ratio == pytest.approx(math.log(14.0 / 13.9) / math.log(14.0 / 10.05))
+    assert a.dump_ratio == pytest.approx((14.0 - 13.9) / (14.0 - 10.05))
+    assert a.dump_rebound == a.over_rise == a.surge == a.surge_drop == a.recent_rise == 0.0
+    assert a.fall_depth == pytest.approx(math.log(14.0 / 13.9) / math.log(14.0 / 10.05))   # 当天收跌,算到当天
+    assert a.today.change == pytest.approx(13.9 / 14.0 - 1)
     assert a.today.start_idx == a.end_idx == a.confirm_idx == 22
     assert_all_fields(bars, [a, b])
 
@@ -484,36 +527,88 @@ def test_fields_literal_spot_checks():
     assert b.today.body == pytest.approx(14.0 / 13.95 - 1)
 
 
-def slide_bars():
-    """主样例到第 29 根;30..41 每天收盘乘 0.973,12 天从 14.0 慢慢跌到约 10.1(回到旧平台价位),
-    最高价比收盘高 0.05(一路走低,不构成新阶跃)。"""
-    bars = base_bars()
-    c = bars["closes"][:30]
-    for _ in range(30, 42):
-        c.append(c[-1] * 0.973)
-    return dict(closes=c, opens=list(c), highs=bars["highs"][:30] + [x + 0.05 for x in c[30:]],
-                vols=bars["vols"])
+def new_plat_bars(tail):
+    """旧平台 0..19;20、21 阶跃(收 12.0、14.0);22 起新平台收盘照 tail,最高价压到 14.4(不过阶跃最高价 14.5,
+    涨过去的那几根最高价 = 收盘,仍不超过停顿窗、不续上),开盘 = 收盘。"""
+    closes = old_closes() + [12.0, 14.0] + list(tail)
+    highs = [10.2] * 20 + [12.1, 14.5] + [max(14.4, x) for x in tail]
+    return dict(closes=closes, opens=list(closes), highs=highs, vols=[1000.0] * len(closes))
 
 
-def test_dump_ratio_fast_drop_counts_slow_slide_does_not():
-    """35 一天从 13.9 跌到 10.0:最近 10 根的最高收盘 14.0 跌到 10.0,吃掉 ln(14/10)/ln(14/10.05) > 1
-    (跌破阶跃起点前一天的收盘),之后各天一直带着(只增不减)。慢慢阴跌回去的(每天 -2.7%),同样跌回
-    旧平台价位,dump_window = 2 时最近 2 根之内只跌掉一小截,读数很小。"""
-    bars = base_bars()
-    by_t = {ev.today.start_idx: ev for ev in detect(bars)}
-    wobble = math.log(14.0 / 13.9) / math.log(14.0 / 10.05)
-    assert by_t[30].dump_ratio == pytest.approx(wobble)
-    big = math.log(14.0 / 10.0) / math.log(14.0 / 10.05)
-    assert big > 1
-    assert all(by_t[t].dump_ratio == pytest.approx(big) for t in range(35, 42))
-    slide = slide_bars()
-    evs = detect(slide, dump_window=2)
-    last = max(evs, key=lambda ev: ev.today.start_idx)
-    assert last.keep_ratio < 0.1                      # 已经跌回旧平台价位附近
-    assert last.dump_ratio == pytest.approx(math.log(1 / 0.973 ** 2) / math.log(14.0 / 10.05))
-    assert last.dump_ratio < 0.2
-    for ev in evs:
-        assert ev.dump_ratio == pytest.approx(ref_dump(slide["closes"], *key(ev), d=2))
+def by_day(bars, **over):
+    return {ev.today.start_idx: ev for ev in detect(bars, **over) if ev.step.start_idx == 20}
+
+
+def test_dump_reads_deepest_giveback_and_rebound_after_it():
+    """吃掉几成只看最深的那次、不管跌得快慢;反弹从最低收盘量起,再创新低就从新低重新算。"""
+    evs = by_day(new_plat_bars([13.0, 12.0, 11.0, 12.1, 11.55, 10.5, 10.71, 11.55, 11.0]))
+    base, top = 10.05, 14.0
+    assert evs[22].dump_ratio == pytest.approx((top - 13.0) / (top - base)) and evs[22].dump_rebound == 0.0
+    assert evs[25].dump_ratio == pytest.approx((top - 11.0) / (top - base))
+    assert evs[25].dump_rebound == pytest.approx(0.1)
+    assert evs[26].dump_rebound == pytest.approx(0.1)                    # 反弹过的不因回落变小
+    assert evs[27].dump_ratio == pytest.approx((top - 10.5) / (top - base)) and evs[27].dump_rebound == 0.0
+    assert evs[29].dump_rebound == evs[30].dump_rebound == pytest.approx(0.1)
+
+
+def test_dump_top_is_the_highest_body_not_the_highest_close():
+    """阶跃末根高开低走(开 16.0 收 14.0):从实体顶 16.0 量起,阶跃当天跌掉的也算。"""
+    bars = new_plat_bars([13.9] * 4)
+    bars["opens"][21], bars["highs"][21] = 16.0, 16.5
+    assert by_day(bars)[22].dump_ratio == pytest.approx((16.0 - 13.9) / (16.0 - 10.05))
+
+
+def test_climb_top2_tells_spike_from_gradual_rise():
+    """两根冲到顶的占比接近 1;五根匀着涨上去的,最大两根只占四成左右。"""
+    assert by_day(base_bars())[23].step.climb_top2 > 0.95
+    closes = old_closes() + [11.0, 12.1, 13.3, 14.6, 16.1] + [15.9] * 6
+    gradual = dict(closes=closes, opens=list(closes), highs=[10.2] * 20 + [x + 0.1 for x in closes[20:25]] + [16.0] * 6,
+                   vols=[1000.0] * len(closes))
+    [step] = {ev.step for ev in detect(gradual)}
+    assert (step.start_idx, step.end_idx) == (20, 24)
+    assert 0.38 < step.climb_top2 < 0.45
+
+
+def test_over_rise_holds_until_price_is_back_to_where_it_first_stood():
+    """超涨按刚站上时的价位(头 5 根最低收盘 12.5)量;涨过之后回落一半不变小,跌回 12.5 才从头算。"""
+    evs = by_day(new_plat_bars([13.0, 12.5, 13.0, 13.2, 13.0, 15.0, 20.0, 16.0, 13.0, 12.5, 12.6, 13.0]))
+    assert evs[28].over_rise == pytest.approx(20.0 / 12.5 - 1)
+    assert evs[29].over_rise == evs[30].over_rise == evs[28].over_rise
+    assert evs[31].over_rise == 0.0
+    assert evs[33].over_rise == pytest.approx(13.0 / 12.5 - 1)
+    assert evs[30].past_over_rise == pytest.approx(13.0 / 12.5 - 1)      # 还没跌回:只算上一次跌回之前的
+    assert evs[31].past_over_rise == evs[33].past_over_rise == pytest.approx(20.0 / 12.5 - 1)
+    assert evs[33].pullback == pytest.approx(math.log(20.0 / 13.0) / evs[33].height)
+    assert evs[33].fresh_pullback == pytest.approx(math.log(14.0 / 13.0) / evs[33].height)
+
+
+def test_surge_starts_from_the_dip_and_drop_clears_at_a_new_top():
+    """先跌深再涨回来的一波:底取跌破刚站上价位那一段里最低的收盘;跌下来的幅度到涨回波顶(含持平)归 0。"""
+    evs = by_day(new_plat_bars([13.0, 13.0, 13.0, 13.0, 13.0, 11.0, 10.4, 12.0, 15.6, 14.0, 15.0, 15.6, 16.0]))
+    assert evs[30].surge == pytest.approx(15.6 / 10.4 - 1) and evs[30].surge_drop == 0.0
+    assert evs[30].over_rise == pytest.approx(15.6 / 13.0 - 1)
+    assert evs[31].surge_drop == evs[32].surge_drop == pytest.approx(1 - 14.0 / 15.6)
+    assert evs[33].surge_drop == 0.0 and evs[34].surge == pytest.approx(16.0 / 10.4 - 1)
+
+
+def test_recent_rise_and_fall_depth():
+    """近期涨跌按最近 trend_window 根、不越过新平台首根;还在跌的那一段算到当天(当天收跌)或前一天。"""
+    evs = by_day(new_plat_bars([13.0, 13.2, 13.4, 13.6, 13.2, 12.8, 12.9, 12.7]), trend_window=3)
+    h = math.log(14.0 / 10.05)
+    assert evs[23].recent_rise == pytest.approx(math.log(13.2 / 13.0) / h)
+    assert evs[29].recent_rise == pytest.approx(math.log(12.7 / 13.2) / h)
+    assert evs[25].fall_depth == 0.0                                     # 前一天、当天都在涨
+    assert evs[27].fall_depth == pytest.approx(math.log(13.6 / 12.8) / h)
+    assert evs[28].fall_depth == evs[27].fall_depth                      # 当天收涨:算到前一天
+    assert evs[29].fall_depth == pytest.approx(math.log(12.9 / 12.7) / h)
+
+
+def test_new_fields_match_hand_calculation():
+    for tail in ([13.0, 12.0, 11.0, 12.1, 11.55, 10.5, 10.71, 11.55, 11.0],
+                 [13.0, 12.5, 13.0, 13.2, 13.0, 15.0, 20.0, 16.0, 13.0, 12.5, 12.6, 13.0],
+                 [13.0, 13.0, 13.0, 13.0, 13.0, 11.0, 10.4, 12.0, 15.6, 14.0, 15.0, 15.6, 16.0]):
+        bars = new_plat_bars(tail)
+        assert_all_fields(bars, detect(bars))
 
 
 # ── 对象共用 ──
@@ -770,7 +865,7 @@ def test_bad_price_on_first_day_after_step_skips_it():
 
 def test_constructor_rejects_degenerate_windows():
     for name, bad in (("old_window", 0), ("max_step_bars", 0), ("overhead_window", 0),
-                      ("calm_window", 0), ("max_pause", -1), ("dump_window", -1)):
+                      ("calm_window", 0), ("max_pause", -1), ("stand_window", 0), ("trend_window", 0)):
         with pytest.raises(ValueError):
             PlateauDetector(**{**KW, name: bad})
 

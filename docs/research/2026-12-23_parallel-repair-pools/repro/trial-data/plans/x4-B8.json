@@ -1,0 +1,19 @@
+{"files":[
+{"path":"path2_web_ui/src/components/LinesEditor.vue","where":"常量 END_FOLLOWS_SAYS（连注释）整条删掉；dateTitle() 里 follows 的判断与拼接删掉","kind":"src","new":false,"sure":"yes"},
+{"path":"path2_web_ui/src/components/FeedbackPanel.vue","where":"常量 WHICH_TIP（nodes 的悬停）里「开头或结尾切错了」那一行括号的后半句，中英两版","kind":"src","new":false,"sure":"yes"},
+{"path":"path2_web_ui/tests/components.lines-editor-tips.spec.ts","where":"describe「行首一块、一头日期在说什么」里「结束那一头在几个 hit 里不同一天」那条用例，改成两头都只写「拨了 = app 切错了」","kind":"test","new":false,"sure":"yes"},
+{"path":"path2_web_ui/tests/components/FeedbackPanel.spec.ts","where":"用例「固定文字的悬停:nodes 先列想说哪一种就用哪个操作」里 ways() 的期望文字","kind":"test","new":false,"sure":"yes"},
+{"path":".claude/skills/annotation-round/references/line-heads.md","where":"第 4 节表里「跟着买点日走」那一行的「不当切错的考题」，连带第 3 节第 1 步","kind":"rule","new":false,"sure":"yes"},
+{"path":"path2_web/annotation/version_diff.py","where":"cut_lines() 末尾那句「差几根算不算切错，看各条的事实」","kind":"src","new":false,"sure":"maybe"},
+{"path":"path2_web_ui/src/annotate/headCuts.ts","where":"tagTitle()：≠app 悬停第一句的括号「只陈述事实，不评判 app 对错」","kind":"src","new":false,"sure":"maybe"},
+{"path":"path2_web_ui/tests/annotate.head-cuts.spec.ts","where":"tagTitle 的期望文字（随 headCuts.ts 改）","kind":"test","new":false,"sure":"maybe"},
+{"path":"path2_web_ui/tests/stores.feedback-cuts.spec.ts","where":"panelHeads 的 tag 期望文字（随 headCuts.ts 改）","kind":"test","new":false,"sure":"maybe"}
+],
+"uses":[
+".claude/skills/annotation-round/SKILL.md",
+".claude/skills/annotation-fix/scripts/rules.py",
+"path2_web/annotation/cut_check.py",
+"path2_web/GLOSSARY.md",
+"path2/GLOSSARY.md",
+"path2_web_ui/tests/tipCoverage.ts"
+]}

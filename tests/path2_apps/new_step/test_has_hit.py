@@ -52,8 +52,9 @@ def test_each_hit_buys_on_a_single_bar_today():
         assert today.start_idx == today.end_idx == today.confirm_idx == plateau.end_idx
         assert (plateau.step.start_idx, plateau.step.end_idx) == STEP
         days.append(today.start_idx)
-    # 阶跃完成当天(第一根没再创新高的那天,新平台首根)起到数据末尾每天一个 hit
-    assert sorted(days) == list(range(STEP[1] + 1, N))
+    # 阶跃完成当天(新平台首根)起每天一个 hit;新平台一直走平,过了 late_days 根就不再买
+    late = Params.default().plateau.late_days
+    assert sorted(days) == list(range(STEP[1] + 1, STEP[1] + late + 1))
 
 
 def test_no_volume_step_returns_false():
@@ -117,57 +118,100 @@ def test_new_low_today_not_settled_next_day_buys():
     assert 30 in _buy_days(df, _relaxed(settle_bars=0))
 
 
-def _big_step_synth():
-    """阶跃两根把价位从 10 拉到 45(累计涨 3.48 倍,算特别猛);新平台 44.4 / 44.7 交替、根根收阳。"""
-    closes = [10.0 if j % 2 == 0 else 10.05 for j in range(NEW_FROM - 2)] + [25.0, 45.0]
-    closes += [44.4 if j % 2 == 0 else 44.7 for j in range(NEW_FROM, N)]
-    opens = list(closes)
-    for j in range(NEW_FROM, N):
-        opens[j] = 44.3
-    highs = [10.2] * (NEW_FROM - 2) + [25.1, 46.0] + [44.8] * (N - NEW_FROM)
-    vols = [1000.0] * (NEW_FROM - 2) + [5000.0, 8000.0] + [2000.0] * (N - NEW_FROM)
-    return pd.DataFrame({"open": opens, "high": highs, "low": [c - 0.1 for c in closes],
-                         "close": closes, "volume": vols})
-
-
-def _big_prefix_days(params=None):
-    """阶跃 [20, 21](累计涨 3.48 倍)那一族的买点日。"""
-    res = analyze(_big_step_synth(), params) if params is not None else analyze(_big_step_synth())
-    return sorted({h.node_index["plateau"].today.start_idx for h in res.hits
-                   if (h.node_index["plateau"].step.start_idx, h.node_index["plateau"].step.end_idx) == STEP})
-
-
-def test_big_step_waits_before_buying():
-    """阶跃特别猛:阶跃后头几天不买,站够 big_wait 天(days ≥ 5,即第 26 根起)照样买;放开等待就提前买。"""
-    days = _big_prefix_days()
-    assert days and min(days) == STEP[1] + 5
-    assert min(_big_prefix_days(_relaxed(big_wait=2))) == STEP[1] + 2
-
-
-def _dump_synth():
-    """主正例到第 30 根;31、32 两天急跌到 14.0、11.0(开盘更高,收阴),把阶跃涨幅吃掉 ln(19/11)/ln(19/10.05)
-    ≈ 0.86;之后在 11.0 / 11.05 交替、根根收阳(最高价压在 11.2,不构成新阶跃)。"""
+def _with_new_plat(closes_by_day):
+    """主正例上换掉新平台几根的收盘:开盘比收盘低 0.05(收阳),最高价比收盘高 0.05。"""
     df = _synth()
-    df.loc[31, ["open", "high", "low", "close"]] = [18.8, 18.9, 13.9, 14.0]
-    df.loc[32, ["open", "high", "low", "close"]] = [14.0, 14.1, 10.9, 11.0]
-    for j in range(33, N):
-        c = 11.0 if j % 2 == 0 else 11.05
-        df.loc[j, ["open", "high", "low", "close"]] = [c - 0.05, 11.2, c - 0.1, c]
+    for j, c in closes_by_day.items():
+        df.loc[j, ["open", "high", "low", "close"]] = [c - 0.05, c + 0.05, c - 0.1, c]
     return df
 
 
-def test_fast_dump_ends_this_step():
-    """急跌把阶跃涨幅吃掉大半(派发)之后,这一次阶跃再也不买,哪怕别的条件都放开;
-    只有把派发门槛也放开才会再买。"""
-    loose = dict(keep_min=-10.0, calm_max=100.0, pullback_max=10.0)
-    days = _buy_days(_dump_synth(), _relaxed(**loose))
-    assert days and max(days) < 32
-    assert any(d >= 33 for d in _buy_days(_dump_synth(), _relaxed(**loose, dump_max=10.0)))
+def test_big_step_buys_without_waiting():
+    """阶跃涨得特别猛(10 → 45)也不用先站几天:阶跃完成当天就买。"""
+    df = _synth()
+    scale = 45.0 / 19.0
+    df.loc[20, ["open", "high", "low", "close"]] = [25.0, 25.1, 24.9, 25.0]
+    df.loc[21:, ["open", "high", "low", "close"]] *= scale
+    assert min(_buy_days(df)) == STEP[1] + 1
+
+
+def _dump_synth(rebound=None):
+    """左侧五根匀着涨到 20.2(阶跃 [20, 24]),新平台 25、26 两天急跌到 14.5、13.0,把涨幅吃掉约七成;之后在
+    13.0 / 13.05 交替、根根收阳。给了 rebound,从第 32 根起改在这个价位附近走平。"""
+    closes = [10.0 if j % 2 == 0 else 10.05 for j in range(20)] + [11.5, 13.3, 15.3, 17.6, 20.2, 14.5, 13.0]
+    closes += [(13.0 if j % 2 == 0 else 13.05) if rebound is None or j < 32
+               else rebound + (0.0 if j % 2 == 0 else 0.05) for j in range(27, N)]
+    highs = [10.2] * 20 + [c + 0.1 for c in closes[20:]]
+    opens = closes[:25] + [c - 0.05 for c in closes[25:]]
+    vols = [1000.0] * 20 + [8000.0] * 5 + [2000.0] * (N - 25)
+    return pd.DataFrame({"open": opens, "high": highs, "low": [c - 0.1 for c in closes], "close": closes,
+                         "volume": vols})
+
+
+DUMP_LOOSE = dict(keep_min=-10.0, calm_max=100.0, pullback_max=10.0, fall_min=10.0, vs_right_min=0.0)
+
+
+def test_dump_blocks_until_a_big_rebound():
+    """逐渐涨到高点、之后吃掉大半的(派发)先不买;从最低收盘反弹过两成,同一次阶跃照样买。只有这一条挡着:
+    放开派发门槛就买。"""
+    p = _relaxed(**DUMP_LOOSE)
+    assert not [d for d in _buy_days(_dump_synth(), p) if d >= 27]
+    assert [d for d in _buy_days(_dump_synth(), _relaxed(**DUMP_LOOSE, dump_max=10.0)) if d >= 27]
+    days = _buy_days(_dump_synth(rebound=15.7), p)
+    assert not any(27 <= d <= 31 for d in days) and any(d >= 32 for d in days)
+
+
+def test_one_or_two_bar_spike_is_not_a_dump():
+    """靠两根冲上去的(主正例的阶跃),跌掉再多也不当派发。"""
+    fall = {31: 15.0, 32: 13.0} | {j: 13.0 if j % 2 == 0 else 13.05 for j in range(33, N)}
+    p = _relaxed(**DUMP_LOOSE)
+    assert any(d >= 33 for d in _buy_days(_with_new_plat(fall), p))
+    assert not [d for d in _buy_days(_with_new_plat(fall), _relaxed(**DUMP_LOOSE, spike_min=100.0)) if d >= 32]
+
+
+def test_overheated_platform_waits_until_price_is_back():
+    """新平台(刚站上时 18.8)涨到 31(高出六成多)之后不买,回落到 25 也不买;跌回 18.8 重新走平照样买
+    (回吐也从跌回那天重新量,不再拿 31 那个高点挡着)。"""
+    path = {26: 22.0, 27: 26.0, 28: 31.0, 29: 25.0, 30: 25.1, 31: 25.2, 32: 21.0, 33: 18.8, 34: 18.8,
+            35: 18.85, 36: 18.9}
+    loose = dict(calm_max=100.0, vs_high_max=100.0, fall_min=10.0, vs_right_min=0.0, surge_max=100.0)
+    days = _buy_days(_with_new_plat(path), _relaxed(**loose))
+    assert not any(28 <= d <= 32 for d in days) and {27, 35, 36} <= set(days)
+    assert {28, 30, 31} <= set(_buy_days(_with_new_plat(path), _relaxed(**loose, over_rise_max=100.0,
+                                                                            pullback_max=10.0)))
+
+
+def test_surge_then_fall_waits_until_the_top_is_regained():
+    """新平台里先跌到 14 再涨到 23(一波涨六成多)、接着跌到 20:没涨回 23 以前不买,涨回去照样买。"""
+    path = {27: 16.0, 28: 14.0, 29: 17.0, 30: 20.0, 31: 23.0, 32: 20.0, 33: 20.5, 34: 21.0, 35: 23.0}
+    loose = dict(keep_min=-10.0, calm_max=100.0, vs_high_max=100.0, pullback_max=10.0, fall_min=10.0,
+                 vs_right_min=0.0)
+    days = _buy_days(_with_new_plat(path), _relaxed(**loose))
+    assert 31 in days and 35 in days and not any(32 <= d <= 34 for d in days)
+    assert {33, 34} <= set(_buy_days(_with_new_plat(path), _relaxed(**loose, surge_max=100.0)))
+
+
+def test_long_after_step_needs_a_recent_rise():
+    """过了 late_days 根还走平的不买;最近十天重新涨起来的照样买;放开天数线就都买。"""
+    rise = {j: 18.9 + 0.3 * (j - 44) for j in range(45, 52)}
+    loose = dict(vs_high_max=100.0)
+    days = _buy_days(_with_new_plat(rise), _relaxed(**loose))
+    assert 41 in days and not any(42 <= d <= 45 for d in days) and {50, 51} <= set(days)
+    assert {43, 44} <= set(_buy_days(_with_new_plat(rise), _relaxed(**loose, late_days=1000)))
+
+
+def test_weak_first_up_day_after_a_fall_waits():
+    """连跌两天之后第一天只涨 1% 的(收阳)不买,涨 8% 的买;放开涨幅线,涨 1% 的也买。"""
+    fall = {30: 18.0, 31: 17.0}
+    loose = dict(calm_max=100.0, pullback_max=10.0)
+    weak, firm = _with_new_plat(fall | {32: 17.17}), _with_new_plat(fall | {32: 18.36})
+    assert 32 not in _buy_days(weak, _relaxed(**loose)) and 32 in _buy_days(firm, _relaxed(**loose))
+    assert 32 in _buy_days(weak, _relaxed(**loose, firm_up_min=0.0))
 
 
 def test_big_pullback_blocks_until_price_recovers():
     """新平台第 30～34 根跌到 15.0 / 15.05(从阶跃最高收盘 19 回落约阶跃高度的 0.37,超过三成):这几天不买;
-    第 35 根起涨回 18.8 / 18.9,回撤变小,同一次阶跃照样买;放开回撤上限,第 31～34 根也买。"""
+    第 35 根起涨回 18.8 / 18.9,回撤变小,同一次阶跃照样买;放开回撤上限(连同也管急跌后头几天的支撑不稳),第 31～34 根也买。"""
     df = _synth()
     for j in range(30, 35):
         c = 15.0 if j % 2 == 0 else 15.05
@@ -175,4 +219,4 @@ def test_big_pullback_blocks_until_price_recovers():
     days = _buy_days(df)
     assert not any(31 <= d <= 34 for d in days)
     assert any(d >= 36 for d in days)
-    assert all(d in _buy_days(df, _relaxed(pullback_max=10.0)) for d in range(31, 35))
+    assert all(d in _buy_days(df, _relaxed(pullback_max=10.0, fall_min=10.0)) for d in range(31, 35))

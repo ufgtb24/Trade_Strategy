@@ -1,0 +1,21 @@
+{"files":[
+{"path":"path2_web_ui/src/stores/feedback.ts","where":"模块说明「作答面板」;openRecord(拆出由记录拼草稿的函数);新增 panelDirty 与它用的取内容函数;return 导出","kind":"src","new":false,"sure":"yes"},
+{"path":"path2_web_ui/src/components/FeedbackPanel.vue","where":"模板最后的 fb-foot 页脚(save);说明注释里讲 save 的几条;新增 UNSAVED_TIP","kind":"src","new":false,"sure":"yes"},
+{"path":"path2_web_ui/tests/stores.feedback.spec.ts","where":"「作答面板」一组里加改没改的用例","kind":"test","new":false,"sure":"yes"},
+{"path":"path2_web_ui/tests/stores.feedback-cuts.spec.ts","where":"加「只拨了行首日期也算改了」","kind":"test","new":false,"sure":"yes"},
+{"path":"path2_web_ui/tests/stores.feedback-shared-lines.spec.ts","where":"「打开已存的共享行」用例","kind":"test","new":false,"sure":"yes"},
+{"path":"path2_web_ui/tests/components/FeedbackPanel.spec.ts","where":"「FeedbackPanel · 样子」里加页脚的用例","kind":"test","new":false,"sure":"yes"},
+{"path":"path2_web_ui/e2e/feedback.spec.ts","where":"「长 note 与 node」那条里卡片 edit 打开已有反馈的一段","kind":"e2e","new":false,"sure":"yes"},
+{"path":"path2_web_ui/tests/stores.rename-drafts.spec.ts","where":"反馈面板开着时改名的用例","kind":"test","new":false,"sure":"maybe"}
+],"uses":[
+"path2_web_ui/src/annotate/feedback.ts",
+"path2_web_ui/src/annotate/draftLines.ts",
+"path2_web_ui/src/annotate/sharedLines.ts",
+"path2_web_ui/src/annotate/model.ts",
+"path2_web_ui/src/stores/lineDraft.ts",
+"path2_web_ui/src/stores/annotation.ts",
+"path2_web_ui/src/components/SamplePanel.vue",
+"path2_web_ui/src/stores/sampleNote.ts",
+"path2_web_ui/src/i18n/tipText.ts",
+"path2_web_ui/src/components/annotationPanel.css"
+]}

@@ -1,0 +1,2239 @@
+{
+ "B1,B3": {
+  "shared": [
+   ".claude/skills/annotation-round/SKILL.md",
+   ".claude/skills/annotation-round/references/questions.md",
+   "tests/path2_web/test_annotation_backlog.py"
+  ],
+  "shared_src": [
+   ".claude/skills/annotation-round/SKILL.md",
+   ".claude/skills/annotation-round/references/questions.md"
+  ],
+  "git": "dep",
+  "where": [
+   ".claude/skills/annotation-round/SKILL.md",
+   "path2_web/annotation/backlog.py",
+   "tests/path2_web/test_annotation_backlog.py"
+  ],
+  "hit": [
+   ".claude/skills/annotation-round/SKILL.md",
+   "tests/path2_web/test_annotation_backlog.py"
+  ],
+  "real": "撞"
+ },
+ "B1,B4": {
+  "shared": [],
+  "shared_src": [],
+  "git": "dep",
+  "where": [
+   ".claude/skills/annotation-round/SKILL.md",
+   "path2_web/annotation/backlog.py",
+   "tests/path2_web/test_annotation_backlog.py"
+  ],
+  "hit": [],
+  "real": "不同文件"
+ },
+ "B1,B5": {
+  "shared": [],
+  "shared_src": [],
+  "git": "dep",
+  "where": [
+   ".claude/skills/annotation-round/SKILL.md",
+   "path2_web/annotation/backlog.py",
+   "tests/path2_web/test_annotation_backlog.py"
+  ],
+  "hit": [],
+  "real": "不同文件"
+ },
+ "B1,B6": {
+  "shared": [
+   ".claude/skills/annotation-round/SKILL.md"
+  ],
+  "shared_src": [
+   ".claude/skills/annotation-round/SKILL.md"
+  ],
+  "git": "dep",
+  "where": [
+   ".claude/skills/annotation-round/SKILL.md",
+   "path2_web/annotation/backlog.py",
+   "tests/path2_web/test_annotation_backlog.py"
+  ],
+  "hit": [
+   ".claude/skills/annotation-round/SKILL.md"
+  ],
+  "real": "撞"
+ },
+ "B1,B7": {
+  "shared": [],
+  "shared_src": [],
+  "git": "dep",
+  "where": [
+   ".claude/skills/annotation-round/SKILL.md",
+   "path2_web/annotation/backlog.py",
+   "tests/path2_web/test_annotation_backlog.py"
+  ],
+  "hit": [],
+  "real": "不同文件"
+ },
+ "B1,B8": {
+  "shared": [],
+  "shared_src": [],
+  "git": "dep",
+  "where": [
+   ".claude/skills/annotation-round/SKILL.md",
+   ".claude/skills/annotation-round/references/questions.md",
+   ".claude/skills/annotation-round/references/resume.md",
+   "path2_web/annotation/backlog.py",
+   "tests/path2_web/test_annotation_backlog.py"
+  ],
+  "hit": [],
+  "real": "不同文件"
+ },
+ "B1,B9": {
+  "shared": [],
+  "shared_src": [],
+  "git": "dep",
+  "where": [
+   ".claude/skills/annotation-round/SKILL.md",
+   ".claude/skills/annotation-round/references/questions.md",
+   ".claude/skills/annotation-round/references/resume.md",
+   "path2_web/annotation/backlog.py",
+   "tests/path2_web/test_annotation_backlog.py"
+  ],
+  "hit": [],
+  "real": "不同文件"
+ },
+ "B1,B10": {
+  "shared": [],
+  "shared_src": [],
+  "git": "dep",
+  "where": [
+   ".claude/skills/annotation-round/SKILL.md",
+   ".claude/skills/annotation-round/references/questions.md",
+   ".claude/skills/annotation-round/references/resume.md",
+   "path2_web/annotation/backlog.py",
+   "tests/path2_web/test_annotation_backlog.py"
+  ],
+  "hit": [],
+  "real": "不同文件"
+ },
+ "B1,B11": {
+  "shared": [
+   ".claude/skills/annotation-round/references/questions.md"
+  ],
+  "shared_src": [
+   ".claude/skills/annotation-round/references/questions.md"
+  ],
+  "git": "dep",
+  "where": [
+   ".claude/skills/annotation-round/SKILL.md",
+   ".claude/skills/annotation-round/references/questions.md",
+   ".claude/skills/annotation-round/references/resume.md",
+   ".claude/skills/annotation-round/scripts/questions.py",
+   "path2_web/annotation/backlog.py",
+   "tests/path2_web/test_annotation_backlog.py"
+  ],
+  "hit": [
+   ".claude/skills/annotation-round/references/questions.md"
+  ],
+  "real": "撞"
+ },
+ "B1,B12": {
+  "shared": [
+   ".claude/skills/annotation-round/references/questions.md"
+  ],
+  "shared_src": [
+   ".claude/skills/annotation-round/references/questions.md"
+  ],
+  "git": "dep",
+  "where": [
+   ".claude/skills/annotation-round/SKILL.md",
+   ".claude/skills/annotation-round/references/questions.md",
+   ".claude/skills/annotation-round/references/resume.md",
+   ".claude/skills/annotation-round/scripts/questions.py",
+   "path2_web/annotation/backlog.py",
+   "tests/path2_web/test_annotation_backlog.py"
+  ],
+  "hit": [
+   ".claude/skills/annotation-round/references/questions.md"
+  ],
+  "real": "撞"
+ },
+ "B1,B13": {
+  "shared": [],
+  "shared_src": [],
+  "git": "dep",
+  "where": [
+   ".claude/skills/annotation-round/SKILL.md",
+   ".claude/skills/annotation-round/references/questions.md",
+   ".claude/skills/annotation-round/references/resume.md",
+   "path2_web/annotation/backlog.py",
+   "tests/path2_web/test_annotation_backlog.py"
+  ],
+  "hit": [],
+  "real": "不同文件"
+ },
+ "B1,B14": {
+  "shared": [
+   ".claude/skills/annotation-round/references/questions.md",
+   "path2_web/annotation/backlog.py",
+   "tests/path2_web/test_annotation_backlog.py"
+  ],
+  "shared_src": [
+   ".claude/skills/annotation-round/references/questions.md",
+   "path2_web/annotation/backlog.py"
+  ],
+  "git": "dep",
+  "where": [
+   ".claude/skills/annotation-round/SKILL.md",
+   ".claude/skills/annotation-round/references/questions.md",
+   ".claude/skills/annotation-round/references/resume.md",
+   "path2_web/annotation/backlog.py",
+   "tests/path2_web/test_annotation_backlog.py"
+  ],
+  "hit": [
+   ".claude/skills/annotation-round/references/questions.md",
+   "path2_web/annotation/backlog.py",
+   "tests/path2_web/test_annotation_backlog.py"
+  ],
+  "real": "撞"
+ },
+ "B1,B15": {
+  "shared": [
+   ".claude/skills/annotation-round/references/questions.md",
+   "path2_web/annotation/backlog.py",
+   "tests/path2_web/test_annotation_backlog.py"
+  ],
+  "shared_src": [
+   ".claude/skills/annotation-round/references/questions.md",
+   "path2_web/annotation/backlog.py"
+  ],
+  "git": "dep",
+  "where": [
+   ".claude/skills/annotation-round/SKILL.md",
+   ".claude/skills/annotation-round/references/questions.md",
+   ".claude/skills/annotation-round/references/resume.md",
+   "path2_web/annotation/backlog.py",
+   "tests/path2_web/test_annotation_backlog.py"
+  ],
+  "hit": [
+   ".claude/skills/annotation-round/references/questions.md",
+   "path2_web/annotation/backlog.py",
+   "tests/path2_web/test_annotation_backlog.py"
+  ],
+  "real": "撞"
+ },
+ "B1,B16": {
+  "shared": [],
+  "shared_src": [],
+  "git": "dep",
+  "where": [
+   ".claude/skills/annotation-round/SKILL.md",
+   ".claude/skills/annotation-round/references/questions.md",
+   ".claude/skills/annotation-round/references/resume.md",
+   "path2_web/annotation/backlog.py",
+   "tests/path2_web/test_annotation_backlog.py"
+  ],
+  "hit": [],
+  "real": "不同文件"
+ },
+ "B1,B17": {
+  "shared": [],
+  "shared_src": [],
+  "git": "dep",
+  "where": [
+   ".claude/skills/annotation-round/SKILL.md",
+   ".claude/skills/annotation-round/references/questions.md",
+   ".claude/skills/annotation-round/references/resume.md",
+   "path2_web/annotation/backlog.py",
+   "tests/path2_web/test_annotation_backlog.py"
+  ],
+  "hit": [],
+  "real": "不同文件"
+ },
+ "B1,B18": {
+  "shared": [],
+  "shared_src": [],
+  "git": "dep",
+  "where": [
+   ".claude/skills/annotation-round/SKILL.md",
+   ".claude/skills/annotation-round/references/questions.md",
+   ".claude/skills/annotation-round/references/resume.md",
+   "path2_web/annotation/backlog.py",
+   "tests/path2_web/test_annotation_backlog.py"
+  ],
+  "hit": [],
+  "real": "不同文件"
+ },
+ "B3,B4": {
+  "shared": [],
+  "shared_src": [],
+  "git": "ok",
+  "where": [],
+  "hit": [],
+  "real": "不同文件"
+ },
+ "B3,B5": {
+  "shared": [],
+  "shared_src": [],
+  "git": "ok",
+  "where": [],
+  "hit": [],
+  "real": "不同文件"
+ },
+ "B3,B6": {
+  "shared": [
+   ".claude/skills/annotation-round/SKILL.md"
+  ],
+  "shared_src": [
+   ".claude/skills/annotation-round/SKILL.md"
+  ],
+  "git": "ok",
+  "where": [],
+  "hit": [],
+  "real": "同文件不撞"
+ },
+ "B3,B7": {
+  "shared": [],
+  "shared_src": [],
+  "git": "ok",
+  "where": [],
+  "hit": [],
+  "real": "不同文件"
+ },
+ "B3,B8": {
+  "shared": [],
+  "shared_src": [],
+  "git": "dep",
+  "where": [
+   ".claude/skills/annotation-round/SKILL.md",
+   ".claude/skills/annotation-round/references/questions.md",
+   "tests/path2_web/test_annotation_backlog.py"
+  ],
+  "hit": [],
+  "real": "不同文件"
+ },
+ "B3,B9": {
+  "shared": [],
+  "shared_src": [],
+  "git": "dep",
+  "where": [
+   ".claude/skills/annotation-round/SKILL.md",
+   ".claude/skills/annotation-round/references/questions.md",
+   "tests/path2_web/test_annotation_backlog.py"
+  ],
+  "hit": [],
+  "real": "不同文件"
+ },
+ "B3,B10": {
+  "shared": [],
+  "shared_src": [],
+  "git": "dep",
+  "where": [
+   ".claude/skills/annotation-round/SKILL.md",
+   ".claude/skills/annotation-round/references/questions.md",
+   "tests/path2_web/test_annotation_backlog.py"
+  ],
+  "hit": [],
+  "real": "不同文件"
+ },
+ "B3,B11": {
+  "shared": [
+   ".claude/skills/annotation-round/references/questions.md"
+  ],
+  "shared_src": [
+   ".claude/skills/annotation-round/references/questions.md"
+  ],
+  "git": "dep",
+  "where": [
+   ".claude/skills/annotation-round/SKILL.md",
+   ".claude/skills/annotation-round/references/questions.md",
+   ".claude/skills/annotation-round/scripts/questions.py",
+   "tests/path2_web/test_annotation_backlog.py"
+  ],
+  "hit": [
+   ".claude/skills/annotation-round/references/questions.md"
+  ],
+  "real": "撞"
+ },
+ "B3,B12": {
+  "shared": [
+   ".claude/skills/annotation-round/references/questions.md"
+  ],
+  "shared_src": [
+   ".claude/skills/annotation-round/references/questions.md"
+  ],
+  "git": "dep",
+  "where": [
+   ".claude/skills/annotation-round/SKILL.md",
+   ".claude/skills/annotation-round/references/questions.md",
+   ".claude/skills/annotation-round/scripts/questions.py",
+   "tests/path2_web/test_annotation_backlog.py"
+  ],
+  "hit": [
+   ".claude/skills/annotation-round/references/questions.md"
+  ],
+  "real": "撞"
+ },
+ "B3,B13": {
+  "shared": [],
+  "shared_src": [],
+  "git": "dep",
+  "where": [
+   ".claude/skills/annotation-round/SKILL.md",
+   ".claude/skills/annotation-round/references/questions.md",
+   "tests/path2_web/test_annotation_backlog.py"
+  ],
+  "hit": [],
+  "real": "不同文件"
+ },
+ "B3,B14": {
+  "shared": [
+   ".claude/skills/annotation-round/references/questions.md",
+   "tests/path2_web/test_annotation_backlog.py"
+  ],
+  "shared_src": [
+   ".claude/skills/annotation-round/references/questions.md"
+  ],
+  "git": "dep",
+  "where": [
+   ".claude/skills/annotation-round/SKILL.md",
+   ".claude/skills/annotation-round/references/questions.md",
+   "tests/path2_web/test_annotation_backlog.py"
+  ],
+  "hit": [
+   ".claude/skills/annotation-round/references/questions.md",
+   "tests/path2_web/test_annotation_backlog.py"
+  ],
+  "real": "撞"
+ },
+ "B3,B15": {
+  "shared": [
+   ".claude/skills/annotation-round/references/questions.md",
+   "tests/path2_web/test_annotation_backlog.py"
+  ],
+  "shared_src": [
+   ".claude/skills/annotation-round/references/questions.md"
+  ],
+  "git": "dep",
+  "where": [
+   ".claude/skills/annotation-round/SKILL.md",
+   ".claude/skills/annotation-round/references/questions.md",
+   "tests/path2_web/test_annotation_backlog.py"
+  ],
+  "hit": [
+   ".claude/skills/annotation-round/references/questions.md",
+   "tests/path2_web/test_annotation_backlog.py"
+  ],
+  "real": "撞"
+ },
+ "B3,B16": {
+  "shared": [],
+  "shared_src": [],
+  "git": "dep",
+  "where": [
+   ".claude/skills/annotation-round/SKILL.md",
+   ".claude/skills/annotation-round/references/questions.md",
+   "tests/path2_web/test_annotation_backlog.py"
+  ],
+  "hit": [],
+  "real": "不同文件"
+ },
+ "B3,B17": {
+  "shared": [],
+  "shared_src": [],
+  "git": "dep",
+  "where": [
+   ".claude/skills/annotation-round/SKILL.md",
+   ".claude/skills/annotation-round/references/questions.md",
+   "tests/path2_web/test_annotation_backlog.py"
+  ],
+  "hit": [],
+  "real": "不同文件"
+ },
+ "B3,B18": {
+  "shared": [],
+  "shared_src": [],
+  "git": "dep",
+  "where": [
+   ".claude/skills/annotation-round/SKILL.md",
+   ".claude/skills/annotation-round/references/questions.md",
+   "tests/path2_web/test_annotation_backlog.py"
+  ],
+  "hit": [],
+  "real": "不同文件"
+ },
+ "B4,B5": {
+  "shared": [
+   "path2_web_ui/src/components/LinesEditor.vue"
+  ],
+  "shared_src": [
+   "path2_web_ui/src/components/LinesEditor.vue"
+  ],
+  "git": "ok",
+  "where": [],
+  "hit": [],
+  "real": "同文件不撞"
+ },
+ "B4,B6": {
+  "shared": [],
+  "shared_src": [],
+  "git": "ok",
+  "where": [],
+  "hit": [],
+  "real": "不同文件"
+ },
+ "B4,B7": {
+  "shared": [],
+  "shared_src": [],
+  "git": "ok",
+  "where": [],
+  "hit": [],
+  "real": "不同文件"
+ },
+ "B4,B8": {
+  "shared": [
+   "path2_web_ui/src/components/LinesEditor.vue",
+   "path2_web_ui/tests/components/FeedbackPanel.spec.ts"
+  ],
+  "shared_src": [
+   "path2_web_ui/src/components/LinesEditor.vue"
+  ],
+  "git": "ok",
+  "where": [],
+  "hit": [],
+  "real": "同文件不撞"
+ },
+ "B4,B9": {
+  "shared": [
+   "path2_web_ui/src/components/LinesEditor.vue"
+  ],
+  "shared_src": [
+   "path2_web_ui/src/components/LinesEditor.vue"
+  ],
+  "git": "ok",
+  "where": [],
+  "hit": [],
+  "real": "同文件不撞"
+ },
+ "B4,B10": {
+  "shared": [
+   "path2_web_ui/tests/components/FeedbackPanel.spec.ts"
+  ],
+  "shared_src": [],
+  "git": "ok",
+  "where": [],
+  "hit": [],
+  "real": "同文件不撞"
+ },
+ "B4,B11": {
+  "shared": [],
+  "shared_src": [],
+  "git": "conf",
+  "where": [
+   ".claude/skills/annotation-round/scripts/questions.py"
+  ],
+  "hit": [],
+  "real": "不同文件"
+ },
+ "B4,B12": {
+  "shared": [],
+  "shared_src": [],
+  "git": "conf",
+  "where": [
+   ".claude/skills/annotation-round/scripts/questions.py"
+  ],
+  "hit": [],
+  "real": "不同文件"
+ },
+ "B4,B13": {
+  "shared": [],
+  "shared_src": [],
+  "git": "ok",
+  "where": [],
+  "hit": [],
+  "real": "不同文件"
+ },
+ "B4,B14": {
+  "shared": [],
+  "shared_src": [],
+  "git": "ok",
+  "where": [],
+  "hit": [],
+  "real": "不同文件"
+ },
+ "B4,B15": {
+  "shared": [],
+  "shared_src": [],
+  "git": "ok",
+  "where": [],
+  "hit": [],
+  "real": "不同文件"
+ },
+ "B4,B16": {
+  "shared": [],
+  "shared_src": [],
+  "git": "ok",
+  "where": [],
+  "hit": [],
+  "real": "不同文件"
+ },
+ "B4,B17": {
+  "shared": [
+   "path2_web_ui/src/components/LinesEditor.vue"
+  ],
+  "shared_src": [
+   "path2_web_ui/src/components/LinesEditor.vue"
+  ],
+  "git": "ok",
+  "where": [],
+  "hit": [],
+  "real": "同文件不撞"
+ },
+ "B4,B18": {
+  "shared": [],
+  "shared_src": [],
+  "git": "ok",
+  "where": [],
+  "hit": [],
+  "real": "不同文件"
+ },
+ "B5,B6": {
+  "shared": [],
+  "shared_src": [],
+  "git": "ok",
+  "where": [],
+  "hit": [],
+  "real": "不同文件"
+ },
+ "B5,B7": {
+  "shared": [],
+  "shared_src": [],
+  "git": "ok",
+  "where": [],
+  "hit": [],
+  "real": "不同文件"
+ },
+ "B5,B8": {
+  "shared": [
+   "path2_web_ui/src/components/LinesEditor.vue",
+   "path2_web_ui/tests/components.lines-editor-tips.spec.ts"
+  ],
+  "shared_src": [
+   "path2_web_ui/src/components/LinesEditor.vue"
+  ],
+  "git": "dep",
+  "where": [
+   "path2_web_ui/src/components/LinesEditor.vue",
+   "path2_web_ui/tests/components.lines-editor-tips.spec.ts"
+  ],
+  "hit": [
+   "path2_web_ui/src/components/LinesEditor.vue",
+   "path2_web_ui/tests/components.lines-editor-tips.spec.ts"
+  ],
+  "real": "撞"
+ },
+ "B5,B9": {
+  "shared": [
+   "path2_web_ui/src/annotate/headCuts.ts",
+   "path2_web_ui/src/components/LinesEditor.vue",
+   "path2_web_ui/src/stores/lineDraft.ts",
+   "path2_web_ui/tests/components.lines-editor-tips.spec.ts"
+  ],
+  "shared_src": [
+   "path2_web_ui/src/annotate/headCuts.ts",
+   "path2_web_ui/src/components/LinesEditor.vue",
+   "path2_web_ui/src/stores/lineDraft.ts"
+  ],
+  "git": "dep",
+  "where": [
+   "path2_web_ui/src/components/LinesEditor.vue",
+   "path2_web_ui/tests/components.lines-editor-tips.spec.ts"
+  ],
+  "hit": [
+   "path2_web_ui/src/components/LinesEditor.vue",
+   "path2_web_ui/tests/components.lines-editor-tips.spec.ts"
+  ],
+  "real": "撞"
+ },
+ "B5,B10": {
+  "shared": [],
+  "shared_src": [],
+  "git": "dep",
+  "where": [
+   "path2_web_ui/src/components/LinesEditor.vue",
+   "path2_web_ui/tests/components.lines-editor-tips.spec.ts"
+  ],
+  "hit": [],
+  "real": "不同文件"
+ },
+ "B5,B11": {
+  "shared": [],
+  "shared_src": [],
+  "git": "dep",
+  "where": [
+   ".claude/skills/annotation-round/scripts/questions.py",
+   "path2_web_ui/src/components/LinesEditor.vue",
+   "path2_web_ui/tests/components.lines-editor-tips.spec.ts"
+  ],
+  "hit": [],
+  "real": "不同文件"
+ },
+ "B5,B12": {
+  "shared": [],
+  "shared_src": [],
+  "git": "dep",
+  "where": [
+   ".claude/skills/annotation-round/scripts/questions.py",
+   "path2_web_ui/src/components/LinesEditor.vue",
+   "path2_web_ui/tests/components.lines-editor-tips.spec.ts"
+  ],
+  "hit": [],
+  "real": "不同文件"
+ },
+ "B5,B13": {
+  "shared": [],
+  "shared_src": [],
+  "git": "dep",
+  "where": [
+   "path2_web_ui/src/components/LinesEditor.vue",
+   "path2_web_ui/tests/components.lines-editor-tips.spec.ts"
+  ],
+  "hit": [],
+  "real": "不同文件"
+ },
+ "B5,B14": {
+  "shared": [],
+  "shared_src": [],
+  "git": "dep",
+  "where": [
+   "path2_web_ui/src/components/LinesEditor.vue",
+   "path2_web_ui/tests/components.lines-editor-tips.spec.ts"
+  ],
+  "hit": [],
+  "real": "不同文件"
+ },
+ "B5,B15": {
+  "shared": [],
+  "shared_src": [],
+  "git": "dep",
+  "where": [
+   "path2_web_ui/src/components/LinesEditor.vue",
+   "path2_web_ui/tests/components.lines-editor-tips.spec.ts"
+  ],
+  "hit": [],
+  "real": "不同文件"
+ },
+ "B5,B16": {
+  "shared": [],
+  "shared_src": [],
+  "git": "dep",
+  "where": [
+   "path2_web_ui/src/components/LinesEditor.vue",
+   "path2_web_ui/tests/components.lines-editor-tips.spec.ts"
+  ],
+  "hit": [],
+  "real": "不同文件"
+ },
+ "B5,B17": {
+  "shared": [
+   "path2_web_ui/src/components/LinesEditor.vue"
+  ],
+  "shared_src": [
+   "path2_web_ui/src/components/LinesEditor.vue"
+  ],
+  "git": "dep",
+  "where": [
+   "path2_web_ui/src/components/LinesEditor.vue",
+   "path2_web_ui/tests/components.lines-editor-tips.spec.ts"
+  ],
+  "hit": [
+   "path2_web_ui/src/components/LinesEditor.vue"
+  ],
+  "real": "撞"
+ },
+ "B5,B18": {
+  "shared": [],
+  "shared_src": [],
+  "git": "dep",
+  "where": [
+   "path2_web_ui/src/components/LinesEditor.vue",
+   "path2_web_ui/tests/components.lines-editor-tips.spec.ts"
+  ],
+  "hit": [],
+  "real": "不同文件"
+ },
+ "B6,B7": {
+  "shared": [],
+  "shared_src": [],
+  "git": "ok",
+  "where": [],
+  "hit": [],
+  "real": "不同文件"
+ },
+ "B6,B8": {
+  "shared": [],
+  "shared_src": [],
+  "git": "dep",
+  "where": [
+   ".claude/skills/annotation-round/SKILL.md"
+  ],
+  "hit": [],
+  "real": "不同文件"
+ },
+ "B6,B9": {
+  "shared": [],
+  "shared_src": [],
+  "git": "dep",
+  "where": [
+   ".claude/skills/annotation-round/SKILL.md"
+  ],
+  "hit": [],
+  "real": "不同文件"
+ },
+ "B6,B10": {
+  "shared": [],
+  "shared_src": [],
+  "git": "dep",
+  "where": [
+   ".claude/skills/annotation-round/SKILL.md"
+  ],
+  "hit": [],
+  "real": "不同文件"
+ },
+ "B6,B11": {
+  "shared": [],
+  "shared_src": [],
+  "git": "dep",
+  "where": [
+   ".claude/skills/annotation-round/SKILL.md",
+   ".claude/skills/annotation-round/scripts/questions.py"
+  ],
+  "hit": [],
+  "real": "不同文件"
+ },
+ "B6,B12": {
+  "shared": [],
+  "shared_src": [],
+  "git": "dep",
+  "where": [
+   ".claude/skills/annotation-round/SKILL.md",
+   ".claude/skills/annotation-round/scripts/questions.py"
+  ],
+  "hit": [],
+  "real": "不同文件"
+ },
+ "B6,B13": {
+  "shared": [],
+  "shared_src": [],
+  "git": "dep",
+  "where": [
+   ".claude/skills/annotation-round/SKILL.md"
+  ],
+  "hit": [],
+  "real": "不同文件"
+ },
+ "B6,B14": {
+  "shared": [],
+  "shared_src": [],
+  "git": "dep",
+  "where": [
+   ".claude/skills/annotation-round/SKILL.md"
+  ],
+  "hit": [],
+  "real": "不同文件"
+ },
+ "B6,B15": {
+  "shared": [],
+  "shared_src": [],
+  "git": "dep",
+  "where": [
+   ".claude/skills/annotation-round/SKILL.md"
+  ],
+  "hit": [],
+  "real": "不同文件"
+ },
+ "B6,B16": {
+  "shared": [],
+  "shared_src": [],
+  "git": "dep",
+  "where": [
+   ".claude/skills/annotation-round/SKILL.md"
+  ],
+  "hit": [],
+  "real": "不同文件"
+ },
+ "B6,B17": {
+  "shared": [],
+  "shared_src": [],
+  "git": "dep",
+  "where": [
+   ".claude/skills/annotation-round/SKILL.md"
+  ],
+  "hit": [],
+  "real": "不同文件"
+ },
+ "B6,B18": {
+  "shared": [],
+  "shared_src": [],
+  "git": "dep",
+  "where": [
+   ".claude/skills/annotation-round/SKILL.md"
+  ],
+  "hit": [],
+  "real": "不同文件"
+ },
+ "B7,B8": {
+  "shared": [],
+  "shared_src": [],
+  "git": "dep",
+  "where": [
+   ".claude/skills/annotation-round/references/between-rounds.md",
+   "path2_web_ui/src/components/QuestionList.vue"
+  ],
+  "hit": [],
+  "real": "不同文件"
+ },
+ "B7,B9": {
+  "shared": [],
+  "shared_src": [],
+  "git": "dep",
+  "where": [
+   ".claude/skills/annotation-round/references/between-rounds.md",
+   "path2_web_ui/src/components/QuestionList.vue"
+  ],
+  "hit": [],
+  "real": "不同文件"
+ },
+ "B7,B10": {
+  "shared": [],
+  "shared_src": [],
+  "git": "dep",
+  "where": [
+   ".claude/skills/annotation-round/references/between-rounds.md",
+   "path2_web_ui/src/components/QuestionList.vue"
+  ],
+  "hit": [],
+  "real": "不同文件"
+ },
+ "B7,B11": {
+  "shared": [
+   "path2_web_ui/src/annotate/questions.ts"
+  ],
+  "shared_src": [
+   "path2_web_ui/src/annotate/questions.ts"
+  ],
+  "git": "dep",
+  "where": [
+   ".claude/skills/annotation-round/references/between-rounds.md",
+   ".claude/skills/annotation-round/scripts/questions.py",
+   "path2_web_ui/src/components/QuestionList.vue"
+  ],
+  "hit": [],
+  "real": "同文件不撞"
+ },
+ "B7,B12": {
+  "shared": [
+   "path2_web_ui/src/annotate/questions.ts"
+  ],
+  "shared_src": [
+   "path2_web_ui/src/annotate/questions.ts"
+  ],
+  "git": "dep",
+  "where": [
+   ".claude/skills/annotation-round/references/between-rounds.md",
+   ".claude/skills/annotation-round/scripts/questions.py",
+   "path2_web_ui/src/components/QuestionList.vue"
+  ],
+  "hit": [],
+  "real": "同文件不撞"
+ },
+ "B7,B13": {
+  "shared": [],
+  "shared_src": [],
+  "git": "dep",
+  "where": [
+   ".claude/skills/annotation-round/references/between-rounds.md",
+   "path2_web_ui/src/components/QuestionList.vue"
+  ],
+  "hit": [],
+  "real": "不同文件"
+ },
+ "B7,B14": {
+  "shared": [
+   "path2_web_ui/src/annotate/questions.ts",
+   "path2_web_ui/src/components/QuestionList.vue"
+  ],
+  "shared_src": [
+   "path2_web_ui/src/annotate/questions.ts",
+   "path2_web_ui/src/components/QuestionList.vue"
+  ],
+  "git": "dep",
+  "where": [
+   ".claude/skills/annotation-round/references/between-rounds.md",
+   "path2_web_ui/src/components/QuestionList.vue"
+  ],
+  "hit": [
+   "path2_web_ui/src/components/QuestionList.vue"
+  ],
+  "real": "撞"
+ },
+ "B7,B15": {
+  "shared": [
+   "path2_web_ui/src/annotate/questions.ts",
+   "path2_web_ui/src/components/QuestionList.vue"
+  ],
+  "shared_src": [
+   "path2_web_ui/src/annotate/questions.ts",
+   "path2_web_ui/src/components/QuestionList.vue"
+  ],
+  "git": "dep",
+  "where": [
+   ".claude/skills/annotation-round/references/between-rounds.md",
+   "path2_web_ui/src/components/QuestionList.vue"
+  ],
+  "hit": [
+   "path2_web_ui/src/components/QuestionList.vue"
+  ],
+  "real": "撞"
+ },
+ "B7,B16": {
+  "shared": [
+   "path2_web_ui/src/annotate/questions.ts",
+   "path2_web_ui/src/components/QuestionList.vue"
+  ],
+  "shared_src": [
+   "path2_web_ui/src/annotate/questions.ts",
+   "path2_web_ui/src/components/QuestionList.vue"
+  ],
+  "git": "dep",
+  "where": [
+   ".claude/skills/annotation-round/references/between-rounds.md",
+   "path2_web_ui/src/components/QuestionList.vue"
+  ],
+  "hit": [
+   "path2_web_ui/src/components/QuestionList.vue"
+  ],
+  "real": "撞"
+ },
+ "B7,B17": {
+  "shared": [],
+  "shared_src": [],
+  "git": "dep",
+  "where": [
+   ".claude/skills/annotation-round/references/between-rounds.md",
+   "path2_web_ui/src/components/QuestionList.vue"
+  ],
+  "hit": [],
+  "real": "不同文件"
+ },
+ "B7,B18": {
+  "shared": [],
+  "shared_src": [],
+  "git": "dep",
+  "where": [
+   ".claude/skills/annotation-round/references/between-rounds.md",
+   "path2_web_ui/src/components/QuestionList.vue"
+  ],
+  "hit": [],
+  "real": "不同文件"
+ },
+ "B8,B9": {
+  "shared": [
+   "path2_web_ui/src/components/LinesEditor.vue",
+   "path2_web_ui/tests/components.lines-editor-tips.spec.ts"
+  ],
+  "shared_src": [
+   "path2_web_ui/src/components/LinesEditor.vue"
+  ],
+  "git": "conf",
+  "where": [
+   "path2_web_ui/src/components/LinesEditor.vue",
+   "path2_web_ui/tests/components.lines-editor-tips.spec.ts"
+  ],
+  "hit": [
+   "path2_web_ui/src/components/LinesEditor.vue",
+   "path2_web_ui/tests/components.lines-editor-tips.spec.ts"
+  ],
+  "real": "撞"
+ },
+ "B8,B10": {
+  "shared": [
+   "path2_web_ui/src/components/FeedbackPanel.vue",
+   "path2_web_ui/tests/components/FeedbackPanel.spec.ts"
+  ],
+  "shared_src": [
+   "path2_web_ui/src/components/FeedbackPanel.vue"
+  ],
+  "git": "dep",
+  "where": [
+   "path2_web_ui/src/components/LinesEditor.vue",
+   "path2_web_ui/tests/components.lines-editor-tips.spec.ts"
+  ],
+  "hit": [],
+  "real": "同文件不撞"
+ },
+ "B8,B11": {
+  "shared": [],
+  "shared_src": [],
+  "git": "dep",
+  "where": [
+   ".claude/skills/annotation-round/scripts/questions.py",
+   "path2_web_ui/src/components/LinesEditor.vue",
+   "path2_web_ui/tests/components.lines-editor-tips.spec.ts"
+  ],
+  "hit": [],
+  "real": "不同文件"
+ },
+ "B8,B12": {
+  "shared": [],
+  "shared_src": [],
+  "git": "dep",
+  "where": [
+   ".claude/skills/annotation-round/scripts/questions.py",
+   "path2_web_ui/src/components/LinesEditor.vue",
+   "path2_web_ui/tests/components.lines-editor-tips.spec.ts"
+  ],
+  "hit": [],
+  "real": "不同文件"
+ },
+ "B8,B13": {
+  "shared": [],
+  "shared_src": [],
+  "git": "dep",
+  "where": [
+   "path2_web_ui/src/components/LinesEditor.vue",
+   "path2_web_ui/tests/components.lines-editor-tips.spec.ts"
+  ],
+  "hit": [],
+  "real": "不同文件"
+ },
+ "B8,B14": {
+  "shared": [],
+  "shared_src": [],
+  "git": "dep",
+  "where": [
+   "path2_web_ui/src/components/LinesEditor.vue",
+   "path2_web_ui/tests/components.lines-editor-tips.spec.ts"
+  ],
+  "hit": [],
+  "real": "不同文件"
+ },
+ "B8,B15": {
+  "shared": [],
+  "shared_src": [],
+  "git": "dep",
+  "where": [
+   "path2_web_ui/src/components/LinesEditor.vue",
+   "path2_web_ui/tests/components.lines-editor-tips.spec.ts"
+  ],
+  "hit": [],
+  "real": "不同文件"
+ },
+ "B8,B16": {
+  "shared": [],
+  "shared_src": [],
+  "git": "dep",
+  "where": [
+   "path2_web_ui/src/components/LinesEditor.vue",
+   "path2_web_ui/tests/components.lines-editor-tips.spec.ts"
+  ],
+  "hit": [],
+  "real": "不同文件"
+ },
+ "B8,B17": {
+  "shared": [
+   "path2_web_ui/src/components/LinesEditor.vue"
+  ],
+  "shared_src": [
+   "path2_web_ui/src/components/LinesEditor.vue"
+  ],
+  "git": "dep",
+  "where": [
+   "path2_web_ui/src/components/LinesEditor.vue",
+   "path2_web_ui/tests/components.lines-editor-tips.spec.ts"
+  ],
+  "hit": [
+   "path2_web_ui/src/components/LinesEditor.vue"
+  ],
+  "real": "撞"
+ },
+ "B8,B18": {
+  "shared": [],
+  "shared_src": [],
+  "git": "dep",
+  "where": [
+   "path2_web_ui/src/components/LinesEditor.vue",
+   "path2_web_ui/tests/components.lines-editor-tips.spec.ts"
+  ],
+  "hit": [],
+  "real": "不同文件"
+ },
+ "B9,B10": {
+  "shared": [
+   "path2_web_ui/e2e/feedback-cuts.spec.ts",
+   "path2_web_ui/tests/stores.feedback-cuts.spec.ts"
+  ],
+  "shared_src": [],
+  "git": "conf",
+  "where": [
+   "path2_web_ui/e2e/feedback-cuts.spec.ts",
+   "path2_web_ui/tests/stores.feedback-cuts.spec.ts"
+  ],
+  "hit": [
+   "path2_web_ui/e2e/feedback-cuts.spec.ts",
+   "path2_web_ui/tests/stores.feedback-cuts.spec.ts"
+  ],
+  "real": "撞"
+ },
+ "B9,B11": {
+  "shared": [],
+  "shared_src": [],
+  "git": "dep",
+  "where": [
+   ".claude/skills/annotation-round/scripts/questions.py",
+   "path2_web_ui/e2e/feedback-cuts.spec.ts",
+   "path2_web_ui/src/components/LinesEditor.vue",
+   "path2_web_ui/src/stores/lineDraft.ts",
+   "path2_web_ui/tests/components.lines-editor-tips.spec.ts",
+   "path2_web_ui/tests/stores.feedback-cuts.spec.ts"
+  ],
+  "hit": [],
+  "real": "不同文件"
+ },
+ "B9,B12": {
+  "shared": [],
+  "shared_src": [],
+  "git": "dep",
+  "where": [
+   ".claude/skills/annotation-round/scripts/questions.py",
+   "path2_web_ui/e2e/feedback-cuts.spec.ts",
+   "path2_web_ui/src/components/LinesEditor.vue",
+   "path2_web_ui/src/stores/lineDraft.ts",
+   "path2_web_ui/tests/components.lines-editor-tips.spec.ts",
+   "path2_web_ui/tests/stores.feedback-cuts.spec.ts"
+  ],
+  "hit": [],
+  "real": "不同文件"
+ },
+ "B9,B13": {
+  "shared": [],
+  "shared_src": [],
+  "git": "dep",
+  "where": [
+   "path2_web_ui/e2e/feedback-cuts.spec.ts",
+   "path2_web_ui/src/components/LinesEditor.vue",
+   "path2_web_ui/src/stores/lineDraft.ts",
+   "path2_web_ui/tests/components.lines-editor-tips.spec.ts",
+   "path2_web_ui/tests/stores.feedback-cuts.spec.ts"
+  ],
+  "hit": [],
+  "real": "不同文件"
+ },
+ "B9,B14": {
+  "shared": [
+   "path2_web/annotation/revision.py"
+  ],
+  "shared_src": [
+   "path2_web/annotation/revision.py"
+  ],
+  "git": "dep",
+  "where": [
+   "path2_web_ui/e2e/feedback-cuts.spec.ts",
+   "path2_web_ui/src/components/LinesEditor.vue",
+   "path2_web_ui/src/stores/lineDraft.ts",
+   "path2_web_ui/tests/components.lines-editor-tips.spec.ts",
+   "path2_web_ui/tests/stores.feedback-cuts.spec.ts"
+  ],
+  "hit": [],
+  "real": "同文件不撞"
+ },
+ "B9,B15": {
+  "shared": [],
+  "shared_src": [],
+  "git": "dep",
+  "where": [
+   "path2_web_ui/e2e/feedback-cuts.spec.ts",
+   "path2_web_ui/src/components/LinesEditor.vue",
+   "path2_web_ui/src/stores/lineDraft.ts",
+   "path2_web_ui/tests/components.lines-editor-tips.spec.ts",
+   "path2_web_ui/tests/stores.feedback-cuts.spec.ts"
+  ],
+  "hit": [],
+  "real": "不同文件"
+ },
+ "B9,B16": {
+  "shared": [],
+  "shared_src": [],
+  "git": "dep",
+  "where": [
+   "path2_web_ui/e2e/feedback-cuts.spec.ts",
+   "path2_web_ui/src/components/LinesEditor.vue",
+   "path2_web_ui/src/stores/lineDraft.ts",
+   "path2_web_ui/tests/components.lines-editor-tips.spec.ts",
+   "path2_web_ui/tests/stores.feedback-cuts.spec.ts"
+  ],
+  "hit": [],
+  "real": "不同文件"
+ },
+ "B9,B17": {
+  "shared": [
+   "path2_web_ui/src/components/LinesEditor.vue"
+  ],
+  "shared_src": [
+   "path2_web_ui/src/components/LinesEditor.vue"
+  ],
+  "git": "dep",
+  "where": [
+   "path2_web_ui/e2e/feedback-cuts.spec.ts",
+   "path2_web_ui/src/components/LinesEditor.vue",
+   "path2_web_ui/src/stores/lineDraft.ts",
+   "path2_web_ui/tests/components.lines-editor-tips.spec.ts",
+   "path2_web_ui/tests/stores.feedback-cuts.spec.ts"
+  ],
+  "hit": [
+   "path2_web_ui/src/components/LinesEditor.vue"
+  ],
+  "real": "撞"
+ },
+ "B9,B18": {
+  "shared": [],
+  "shared_src": [],
+  "git": "dep",
+  "where": [
+   "path2_web_ui/e2e/feedback-cuts.spec.ts",
+   "path2_web_ui/src/components/LinesEditor.vue",
+   "path2_web_ui/src/stores/lineDraft.ts",
+   "path2_web_ui/tests/components.lines-editor-tips.spec.ts",
+   "path2_web_ui/tests/stores.feedback-cuts.spec.ts"
+  ],
+  "hit": [],
+  "real": "不同文件"
+ },
+ "B10,B11": {
+  "shared": [],
+  "shared_src": [],
+  "git": "dep",
+  "where": [
+   ".claude/skills/annotation-round/scripts/questions.py",
+   "path2_web_ui/src/components/FeedbackPanel.vue",
+   "path2_web_ui/src/stores/feedback.ts",
+   "path2_web_ui/tests/components/FeedbackPanel.spec.ts"
+  ],
+  "hit": [],
+  "real": "不同文件"
+ },
+ "B10,B12": {
+  "shared": [],
+  "shared_src": [],
+  "git": "dep",
+  "where": [
+   ".claude/skills/annotation-round/scripts/questions.py",
+   "path2_web_ui/src/components/FeedbackPanel.vue",
+   "path2_web_ui/src/stores/feedback.ts",
+   "path2_web_ui/tests/components/FeedbackPanel.spec.ts"
+  ],
+  "hit": [],
+  "real": "不同文件"
+ },
+ "B10,B13": {
+  "shared": [],
+  "shared_src": [],
+  "git": "dep",
+  "where": [
+   "path2_web_ui/src/components/FeedbackPanel.vue",
+   "path2_web_ui/src/stores/feedback.ts",
+   "path2_web_ui/tests/components/FeedbackPanel.spec.ts"
+  ],
+  "hit": [],
+  "real": "不同文件"
+ },
+ "B10,B14": {
+  "shared": [],
+  "shared_src": [],
+  "git": "dep",
+  "where": [
+   "path2_web_ui/src/components/FeedbackPanel.vue",
+   "path2_web_ui/src/stores/feedback.ts",
+   "path2_web_ui/tests/components/FeedbackPanel.spec.ts"
+  ],
+  "hit": [],
+  "real": "不同文件"
+ },
+ "B10,B15": {
+  "shared": [],
+  "shared_src": [],
+  "git": "dep",
+  "where": [
+   "path2_web_ui/src/components/FeedbackPanel.vue",
+   "path2_web_ui/src/stores/feedback.ts",
+   "path2_web_ui/tests/components/FeedbackPanel.spec.ts"
+  ],
+  "hit": [],
+  "real": "不同文件"
+ },
+ "B10,B16": {
+  "shared": [],
+  "shared_src": [],
+  "git": "dep",
+  "where": [
+   "path2_web_ui/src/components/FeedbackPanel.vue",
+   "path2_web_ui/src/stores/feedback.ts",
+   "path2_web_ui/tests/components/FeedbackPanel.spec.ts"
+  ],
+  "hit": [],
+  "real": "不同文件"
+ },
+ "B10,B17": {
+  "shared": [],
+  "shared_src": [],
+  "git": "dep",
+  "where": [
+   "path2_web_ui/src/components/FeedbackPanel.vue",
+   "path2_web_ui/src/stores/feedback.ts",
+   "path2_web_ui/tests/components/FeedbackPanel.spec.ts"
+  ],
+  "hit": [],
+  "real": "不同文件"
+ },
+ "B10,B18": {
+  "shared": [],
+  "shared_src": [],
+  "git": "dep",
+  "where": [
+   "path2_web_ui/src/components/FeedbackPanel.vue",
+   "path2_web_ui/src/stores/feedback.ts",
+   "path2_web_ui/tests/components/FeedbackPanel.spec.ts"
+  ],
+  "hit": [],
+  "real": "不同文件"
+ },
+ "B11,B12": {
+  "shared": [
+   ".claude/skills/annotation-round/README.md",
+   ".claude/skills/annotation-round/references/questions.md",
+   ".claude/skills/annotation-round/scripts/questions.py",
+   "path2_web/annotation/asked_feedback.py",
+   "path2_web/annotation/store.py",
+   "path2_web/api.py",
+   "path2_web_ui/src/annotate/questions.ts",
+   "path2_web_ui/src/api.ts",
+   "path2_web_ui/src/components/QuestionRow.vue",
+   "path2_web_ui/src/stores/questions.ts",
+   "path2_web_ui/tests/components/QuestionRow.spec.ts",
+   "path2_web_ui/tests/stores.questions.spec.ts",
+   "tests/path2_web/test_annotation_api.py",
+   "tests/path2_web/test_annotation_asked_feedback.py"
+  ],
+  "shared_src": [
+   ".claude/skills/annotation-round/README.md",
+   ".claude/skills/annotation-round/references/questions.md",
+   ".claude/skills/annotation-round/scripts/questions.py",
+   "path2_web/annotation/asked_feedback.py",
+   "path2_web/annotation/store.py",
+   "path2_web/api.py",
+   "path2_web_ui/src/annotate/questions.ts",
+   "path2_web_ui/src/api.ts",
+   "path2_web_ui/src/components/QuestionRow.vue",
+   "path2_web_ui/src/stores/questions.ts"
+  ],
+  "git": "same",
+  "where": [
+   "同一个提交"
+  ],
+  "hit": [],
+  "real": "同一提交"
+ },
+ "B11,B13": {
+  "shared": [],
+  "shared_src": [],
+  "git": "dep",
+  "where": [
+   ".claude/skills/annotation-round/scripts/questions.py"
+  ],
+  "hit": [],
+  "real": "不同文件"
+ },
+ "B11,B14": {
+  "shared": [
+   ".claude/skills/annotation-round/README.md",
+   ".claude/skills/annotation-round/references/questions.md",
+   ".claude/skills/annotation-round/scripts/questions.py",
+   "path2_web/annotation/asked_feedback.py",
+   "path2_web/annotation/store.py",
+   "path2_web/api.py",
+   "path2_web_ui/src/annotate/questions.ts",
+   "path2_web_ui/src/api.ts",
+   "path2_web_ui/src/components/QuestionRow.vue",
+   "path2_web_ui/src/stores/questions.ts",
+   "path2_web_ui/tests/components/QuestionRow.spec.ts",
+   "path2_web_ui/tests/stores.questions.spec.ts",
+   "tests/path2_web/test_annotation_api.py",
+   "tests/path2_web/test_annotation_asked_feedback.py"
+  ],
+  "shared_src": [
+   ".claude/skills/annotation-round/README.md",
+   ".claude/skills/annotation-round/references/questions.md",
+   ".claude/skills/annotation-round/scripts/questions.py",
+   "path2_web/annotation/asked_feedback.py",
+   "path2_web/annotation/store.py",
+   "path2_web/api.py",
+   "path2_web_ui/src/annotate/questions.ts",
+   "path2_web_ui/src/api.ts",
+   "path2_web_ui/src/components/QuestionRow.vue",
+   "path2_web_ui/src/stores/questions.ts"
+  ],
+  "git": "dep",
+  "where": [
+   ".claude/skills/annotation-round/README.md",
+   ".claude/skills/annotation-round/scripts/questions.py",
+   "path2_web/annotation/asked_feedback.py",
+   "path2_web/annotation/store.py",
+   "path2_web/api.py",
+   "path2_web_ui/src/annotate/questions.ts",
+   "path2_web_ui/src/api.ts",
+   "path2_web_ui/src/components/QuestionRow.vue",
+   "path2_web_ui/src/stores/questions.ts",
+   "path2_web_ui/tests/components/QuestionRow.spec.ts",
+   "path2_web_ui/tests/stores.questions.spec.ts",
+   "tests/path2_web/test_annotation_api.py",
+   "tests/path2_web/test_annotation_asked_feedback.py"
+  ],
+  "hit": [
+   ".claude/skills/annotation-round/README.md",
+   ".claude/skills/annotation-round/scripts/questions.py",
+   "path2_web/annotation/asked_feedback.py",
+   "path2_web/annotation/store.py",
+   "path2_web/api.py",
+   "path2_web_ui/src/annotate/questions.ts",
+   "path2_web_ui/src/api.ts",
+   "path2_web_ui/src/components/QuestionRow.vue",
+   "path2_web_ui/src/stores/questions.ts",
+   "path2_web_ui/tests/components/QuestionRow.spec.ts",
+   "path2_web_ui/tests/stores.questions.spec.ts",
+   "tests/path2_web/test_annotation_api.py",
+   "tests/path2_web/test_annotation_asked_feedback.py"
+  ],
+  "real": "撞"
+ },
+ "B11,B15": {
+  "shared": [
+   ".claude/skills/annotation-round/README.md",
+   ".claude/skills/annotation-round/references/questions.md",
+   ".claude/skills/annotation-round/scripts/questions.py",
+   "path2_web_ui/src/annotate/questions.ts",
+   "path2_web_ui/src/components/QuestionRow.vue",
+   "path2_web_ui/tests/components/QuestionRow.spec.ts",
+   "tests/path2_web/test_annotation_api.py"
+  ],
+  "shared_src": [
+   ".claude/skills/annotation-round/README.md",
+   ".claude/skills/annotation-round/references/questions.md",
+   ".claude/skills/annotation-round/scripts/questions.py",
+   "path2_web_ui/src/annotate/questions.ts",
+   "path2_web_ui/src/components/QuestionRow.vue"
+  ],
+  "git": "dep",
+  "where": [
+   ".claude/skills/annotation-round/README.md",
+   ".claude/skills/annotation-round/scripts/questions.py",
+   "path2_web/annotation/store.py",
+   "path2_web/api.py",
+   "path2_web_ui/src/annotate/questions.ts",
+   "path2_web_ui/src/api.ts",
+   "path2_web_ui/src/components/QuestionRow.vue",
+   "path2_web_ui/src/stores/questions.ts",
+   "path2_web_ui/tests/components/QuestionRow.spec.ts",
+   "path2_web_ui/tests/stores.questions.spec.ts",
+   "tests/path2_web/test_annotation_api.py",
+   "tests/path2_web/test_annotation_asked_feedback.py"
+  ],
+  "hit": [
+   ".claude/skills/annotation-round/README.md",
+   ".claude/skills/annotation-round/scripts/questions.py",
+   "path2_web_ui/src/annotate/questions.ts",
+   "path2_web_ui/src/components/QuestionRow.vue",
+   "path2_web_ui/tests/components/QuestionRow.spec.ts",
+   "tests/path2_web/test_annotation_api.py"
+  ],
+  "real": "撞"
+ },
+ "B11,B16": {
+  "shared": [
+   "path2_web_ui/src/annotate/questions.ts",
+   "path2_web_ui/src/components/QuestionRow.vue",
+   "path2_web_ui/src/stores/questions.ts",
+   "path2_web_ui/tests/stores.questions.spec.ts"
+  ],
+  "shared_src": [
+   "path2_web_ui/src/annotate/questions.ts",
+   "path2_web_ui/src/components/QuestionRow.vue",
+   "path2_web_ui/src/stores/questions.ts"
+  ],
+  "git": "dep",
+  "where": [
+   ".claude/skills/annotation-round/README.md",
+   ".claude/skills/annotation-round/scripts/questions.py",
+   "path2_web/annotation/store.py",
+   "path2_web/api.py",
+   "path2_web_ui/src/annotate/questions.ts",
+   "path2_web_ui/src/api.ts",
+   "path2_web_ui/src/components/QuestionRow.vue",
+   "path2_web_ui/src/stores/questions.ts",
+   "path2_web_ui/tests/components/QuestionRow.spec.ts",
+   "path2_web_ui/tests/stores.questions.spec.ts",
+   "tests/path2_web/test_annotation_api.py",
+   "tests/path2_web/test_annotation_asked_feedback.py"
+  ],
+  "hit": [
+   "path2_web_ui/src/annotate/questions.ts",
+   "path2_web_ui/src/components/QuestionRow.vue",
+   "path2_web_ui/src/stores/questions.ts",
+   "path2_web_ui/tests/stores.questions.spec.ts"
+  ],
+  "real": "撞"
+ },
+ "B11,B17": {
+  "shared": [
+   "path2_web_ui/src/components/QuestionRow.vue",
+   "path2_web_ui/src/stores/questions.ts",
+   "path2_web_ui/tests/stores.questions.spec.ts"
+  ],
+  "shared_src": [
+   "path2_web_ui/src/components/QuestionRow.vue",
+   "path2_web_ui/src/stores/questions.ts"
+  ],
+  "git": "dep",
+  "where": [
+   ".claude/skills/annotation-round/README.md",
+   ".claude/skills/annotation-round/scripts/questions.py",
+   "path2_web/annotation/store.py",
+   "path2_web/api.py",
+   "path2_web_ui/src/annotate/questions.ts",
+   "path2_web_ui/src/api.ts",
+   "path2_web_ui/src/components/QuestionRow.vue",
+   "path2_web_ui/src/stores/questions.ts",
+   "path2_web_ui/tests/components/QuestionRow.spec.ts",
+   "path2_web_ui/tests/stores.questions.spec.ts",
+   "tests/path2_web/test_annotation_api.py",
+   "tests/path2_web/test_annotation_asked_feedback.py"
+  ],
+  "hit": [
+   "path2_web_ui/src/components/QuestionRow.vue",
+   "path2_web_ui/src/stores/questions.ts",
+   "path2_web_ui/tests/stores.questions.spec.ts"
+  ],
+  "real": "撞"
+ },
+ "B11,B18": {
+  "shared": [],
+  "shared_src": [],
+  "git": "dep",
+  "where": [
+   ".claude/skills/annotation-round/README.md",
+   ".claude/skills/annotation-round/scripts/questions.py",
+   "path2_web/annotation/store.py",
+   "path2_web/api.py",
+   "path2_web_ui/src/annotate/questions.ts",
+   "path2_web_ui/src/api.ts",
+   "path2_web_ui/src/components/QuestionRow.vue",
+   "path2_web_ui/src/stores/questions.ts",
+   "path2_web_ui/tests/components/QuestionRow.spec.ts",
+   "path2_web_ui/tests/stores.questions.spec.ts",
+   "tests/path2_web/test_annotation_api.py",
+   "tests/path2_web/test_annotation_asked_feedback.py"
+  ],
+  "hit": [],
+  "real": "不同文件"
+ },
+ "B12,B13": {
+  "shared": [],
+  "shared_src": [],
+  "git": "dep",
+  "where": [
+   ".claude/skills/annotation-round/scripts/questions.py",
+   "tests/path2_web/test_annotation_asked_feedback.py"
+  ],
+  "hit": [],
+  "real": "不同文件"
+ },
+ "B12,B14": {
+  "shared": [
+   ".claude/skills/annotation-round/README.md",
+   ".claude/skills/annotation-round/references/questions.md",
+   ".claude/skills/annotation-round/scripts/questions.py",
+   "path2_web/annotation/asked_feedback.py",
+   "path2_web/annotation/store.py",
+   "path2_web/api.py",
+   "path2_web_ui/src/annotate/questions.ts",
+   "path2_web_ui/src/api.ts",
+   "path2_web_ui/src/components/QuestionRow.vue",
+   "path2_web_ui/src/stores/questions.ts",
+   "path2_web_ui/tests/components/QuestionRow.spec.ts",
+   "path2_web_ui/tests/stores.questions.spec.ts",
+   "tests/path2_web/test_annotation_api.py",
+   "tests/path2_web/test_annotation_asked_feedback.py"
+  ],
+  "shared_src": [
+   ".claude/skills/annotation-round/README.md",
+   ".claude/skills/annotation-round/references/questions.md",
+   ".claude/skills/annotation-round/scripts/questions.py",
+   "path2_web/annotation/asked_feedback.py",
+   "path2_web/annotation/store.py",
+   "path2_web/api.py",
+   "path2_web_ui/src/annotate/questions.ts",
+   "path2_web_ui/src/api.ts",
+   "path2_web_ui/src/components/QuestionRow.vue",
+   "path2_web_ui/src/stores/questions.ts"
+  ],
+  "git": "dep",
+  "where": [
+   ".claude/skills/annotation-round/README.md",
+   ".claude/skills/annotation-round/scripts/questions.py",
+   "path2_web/annotation/store.py",
+   "path2_web/api.py",
+   "path2_web_ui/src/annotate/questions.ts",
+   "path2_web_ui/src/api.ts",
+   "path2_web_ui/src/components/QuestionRow.vue",
+   "path2_web_ui/src/stores/questions.ts",
+   "path2_web_ui/tests/components/QuestionRow.spec.ts",
+   "path2_web_ui/tests/stores.questions.spec.ts",
+   "tests/path2_web/test_annotation_api.py",
+   "tests/path2_web/test_annotation_asked_feedback.py"
+  ],
+  "hit": [
+   ".claude/skills/annotation-round/README.md",
+   ".claude/skills/annotation-round/scripts/questions.py",
+   "path2_web/annotation/store.py",
+   "path2_web/api.py",
+   "path2_web_ui/src/annotate/questions.ts",
+   "path2_web_ui/src/api.ts",
+   "path2_web_ui/src/components/QuestionRow.vue",
+   "path2_web_ui/src/stores/questions.ts",
+   "path2_web_ui/tests/components/QuestionRow.spec.ts",
+   "path2_web_ui/tests/stores.questions.spec.ts",
+   "tests/path2_web/test_annotation_api.py",
+   "tests/path2_web/test_annotation_asked_feedback.py"
+  ],
+  "real": "撞"
+ },
+ "B12,B15": {
+  "shared": [
+   ".claude/skills/annotation-round/README.md",
+   ".claude/skills/annotation-round/references/questions.md",
+   ".claude/skills/annotation-round/scripts/questions.py",
+   "path2_web_ui/src/annotate/questions.ts",
+   "path2_web_ui/src/components/QuestionRow.vue",
+   "path2_web_ui/tests/components/QuestionRow.spec.ts",
+   "tests/path2_web/test_annotation_api.py"
+  ],
+  "shared_src": [
+   ".claude/skills/annotation-round/README.md",
+   ".claude/skills/annotation-round/references/questions.md",
+   ".claude/skills/annotation-round/scripts/questions.py",
+   "path2_web_ui/src/annotate/questions.ts",
+   "path2_web_ui/src/components/QuestionRow.vue"
+  ],
+  "git": "dep",
+  "where": [
+   ".claude/skills/annotation-round/README.md",
+   ".claude/skills/annotation-round/scripts/questions.py",
+   "path2_web/annotation/asked_feedback.py",
+   "path2_web/annotation/store.py",
+   "path2_web/api.py",
+   "path2_web_ui/src/annotate/questions.ts",
+   "path2_web_ui/src/api.ts",
+   "path2_web_ui/src/components/QuestionRow.vue",
+   "path2_web_ui/src/stores/questions.ts",
+   "path2_web_ui/tests/components/QuestionRow.spec.ts",
+   "path2_web_ui/tests/stores.questions.spec.ts",
+   "tests/path2_web/test_annotation_api.py",
+   "tests/path2_web/test_annotation_asked_feedback.py"
+  ],
+  "hit": [
+   ".claude/skills/annotation-round/README.md",
+   ".claude/skills/annotation-round/scripts/questions.py",
+   "path2_web_ui/src/annotate/questions.ts",
+   "path2_web_ui/src/components/QuestionRow.vue",
+   "path2_web_ui/tests/components/QuestionRow.spec.ts",
+   "tests/path2_web/test_annotation_api.py"
+  ],
+  "real": "撞"
+ },
+ "B12,B16": {
+  "shared": [
+   "path2_web_ui/src/annotate/questions.ts",
+   "path2_web_ui/src/components/QuestionRow.vue",
+   "path2_web_ui/src/stores/questions.ts",
+   "path2_web_ui/tests/stores.questions.spec.ts"
+  ],
+  "shared_src": [
+   "path2_web_ui/src/annotate/questions.ts",
+   "path2_web_ui/src/components/QuestionRow.vue",
+   "path2_web_ui/src/stores/questions.ts"
+  ],
+  "git": "dep",
+  "where": [
+   ".claude/skills/annotation-round/README.md",
+   ".claude/skills/annotation-round/scripts/questions.py",
+   "path2_web/annotation/asked_feedback.py",
+   "path2_web/annotation/store.py",
+   "path2_web/api.py",
+   "path2_web_ui/src/annotate/questions.ts",
+   "path2_web_ui/src/api.ts",
+   "path2_web_ui/src/components/QuestionRow.vue",
+   "path2_web_ui/src/stores/questions.ts",
+   "path2_web_ui/tests/components/QuestionRow.spec.ts",
+   "path2_web_ui/tests/stores.questions.spec.ts",
+   "tests/path2_web/test_annotation_api.py",
+   "tests/path2_web/test_annotation_asked_feedback.py"
+  ],
+  "hit": [
+   "path2_web_ui/src/annotate/questions.ts",
+   "path2_web_ui/src/components/QuestionRow.vue",
+   "path2_web_ui/src/stores/questions.ts",
+   "path2_web_ui/tests/stores.questions.spec.ts"
+  ],
+  "real": "撞"
+ },
+ "B12,B17": {
+  "shared": [
+   "path2_web_ui/src/components/QuestionRow.vue",
+   "path2_web_ui/src/stores/questions.ts",
+   "path2_web_ui/tests/stores.questions.spec.ts"
+  ],
+  "shared_src": [
+   "path2_web_ui/src/components/QuestionRow.vue",
+   "path2_web_ui/src/stores/questions.ts"
+  ],
+  "git": "dep",
+  "where": [
+   ".claude/skills/annotation-round/README.md",
+   ".claude/skills/annotation-round/scripts/questions.py",
+   "path2_web/annotation/asked_feedback.py",
+   "path2_web/annotation/store.py",
+   "path2_web/api.py",
+   "path2_web_ui/src/annotate/questions.ts",
+   "path2_web_ui/src/api.ts",
+   "path2_web_ui/src/components/QuestionRow.vue",
+   "path2_web_ui/src/stores/questions.ts",
+   "path2_web_ui/tests/components/QuestionRow.spec.ts",
+   "path2_web_ui/tests/stores.questions.spec.ts",
+   "tests/path2_web/test_annotation_api.py",
+   "tests/path2_web/test_annotation_asked_feedback.py"
+  ],
+  "hit": [
+   "path2_web_ui/src/components/QuestionRow.vue",
+   "path2_web_ui/src/stores/questions.ts",
+   "path2_web_ui/tests/stores.questions.spec.ts"
+  ],
+  "real": "撞"
+ },
+ "B12,B18": {
+  "shared": [],
+  "shared_src": [],
+  "git": "dep",
+  "where": [
+   ".claude/skills/annotation-round/README.md",
+   ".claude/skills/annotation-round/scripts/questions.py",
+   "path2_web/annotation/asked_feedback.py",
+   "path2_web/annotation/store.py",
+   "path2_web/api.py",
+   "path2_web_ui/src/annotate/questions.ts",
+   "path2_web_ui/src/api.ts",
+   "path2_web_ui/src/components/QuestionRow.vue",
+   "path2_web_ui/src/stores/questions.ts",
+   "path2_web_ui/tests/components/QuestionRow.spec.ts",
+   "path2_web_ui/tests/stores.questions.spec.ts",
+   "tests/path2_web/test_annotation_api.py",
+   "tests/path2_web/test_annotation_asked_feedback.py"
+  ],
+  "hit": [],
+  "real": "不同文件"
+ },
+ "B13,B14": {
+  "shared": [],
+  "shared_src": [],
+  "git": "ok",
+  "where": [],
+  "hit": [],
+  "real": "不同文件"
+ },
+ "B13,B15": {
+  "shared": [],
+  "shared_src": [],
+  "git": "ok",
+  "where": [],
+  "hit": [],
+  "real": "不同文件"
+ },
+ "B13,B16": {
+  "shared": [],
+  "shared_src": [],
+  "git": "ok",
+  "where": [],
+  "hit": [],
+  "real": "不同文件"
+ },
+ "B13,B17": {
+  "shared": [],
+  "shared_src": [],
+  "git": "ok",
+  "where": [],
+  "hit": [],
+  "real": "不同文件"
+ },
+ "B13,B18": {
+  "shared": [],
+  "shared_src": [],
+  "git": "ok",
+  "where": [],
+  "hit": [],
+  "real": "不同文件"
+ },
+ "B14,B15": {
+  "shared": [
+   ".claude/agents/annotation-fact-check.md",
+   ".claude/skills/annotation-round/README.md",
+   ".claude/skills/annotation-round/references/questions.md",
+   ".claude/skills/annotation-round/scripts/move_out.py",
+   ".claude/skills/annotation-round/scripts/questions.py",
+   "path2_web/annotation/attach.py",
+   "path2_web/annotation/backlog.py",
+   "path2_web/annotation/factcheck.py",
+   "path2_web/annotation/question_refs.py",
+   "path2_web/annotation/questions.py",
+   "path2_web/annotation/remarks.py",
+   "path2_web_ui/e2e/questions-choice.spec.ts",
+   "path2_web_ui/e2e/questions-items.spec.ts",
+   "path2_web_ui/e2e/remarks.spec.ts",
+   "path2_web_ui/src/annotate/questions.ts",
+   "path2_web_ui/src/components/QuestionItem.vue",
+   "path2_web_ui/src/components/QuestionList.vue",
+   "path2_web_ui/src/components/QuestionRow.vue",
+   "path2_web_ui/src/components/RemarkItem.vue",
+   "path2_web_ui/tests/components/QuestionRow.spec.ts",
+   "tests/path2_web/test_annotation_api.py",
+   "tests/path2_web/test_annotation_backlog.py",
+   "tests/path2_web/test_annotation_question_refs.py",
+   "tests/path2_web/test_annotation_questions.py"
+  ],
+  "shared_src": [
+   ".claude/agents/annotation-fact-check.md",
+   ".claude/skills/annotation-round/README.md",
+   ".claude/skills/annotation-round/references/questions.md",
+   ".claude/skills/annotation-round/scripts/move_out.py",
+   ".claude/skills/annotation-round/scripts/questions.py",
+   "path2_web/annotation/attach.py",
+   "path2_web/annotation/backlog.py",
+   "path2_web/annotation/factcheck.py",
+   "path2_web/annotation/question_refs.py",
+   "path2_web/annotation/questions.py",
+   "path2_web/annotation/remarks.py",
+   "path2_web_ui/src/annotate/questions.ts",
+   "path2_web_ui/src/components/QuestionItem.vue",
+   "path2_web_ui/src/components/QuestionList.vue",
+   "path2_web_ui/src/components/QuestionRow.vue",
+   "path2_web_ui/src/components/RemarkItem.vue"
+  ],
+  "git": "conf",
+  "where": [
+   ".claude/agents/annotation-fact-check.md",
+   ".claude/skills/annotation-round/README.md",
+   ".claude/skills/annotation-round/references/questions.md",
+   ".claude/skills/annotation-round/scripts/questions.py",
+   ".test-suite-e2e",
+   "path2_web/annotation/attach.py",
+   "path2_web/annotation/backlog.py",
+   "path2_web/annotation/factcheck.py",
+   "path2_web/annotation/question_refs.py",
+   "path2_web/annotation/questions.py",
+   "path2_web/annotation/remarks.py",
+   "path2_web_ui/e2e/questions-choice.spec.ts",
+   "path2_web_ui/e2e/questions-items.spec.ts",
+   "path2_web_ui/e2e/remarks.spec.ts",
+   "path2_web_ui/src/annotate/questions.ts",
+   "path2_web_ui/src/components/QuestionItem.vue",
+   "path2_web_ui/src/components/QuestionList.vue",
+   "path2_web_ui/src/components/QuestionRow.vue",
+   "path2_web_ui/src/components/RemarkItem.vue",
+   "path2_web_ui/tests/components/QuestionRow.spec.ts",
+   "tests/path2_web/test_annotation_api.py",
+   "tests/path2_web/test_annotation_backlog.py",
+   "tests/path2_web/test_annotation_question_refs.py",
+   "tests/path2_web/test_annotation_questions.py"
+  ],
+  "hit": [
+   ".claude/agents/annotation-fact-check.md",
+   ".claude/skills/annotation-round/README.md",
+   ".claude/skills/annotation-round/references/questions.md",
+   ".claude/skills/annotation-round/scripts/questions.py",
+   "path2_web/annotation/attach.py",
+   "path2_web/annotation/backlog.py",
+   "path2_web/annotation/factcheck.py",
+   "path2_web/annotation/question_refs.py",
+   "path2_web/annotation/questions.py",
+   "path2_web/annotation/remarks.py",
+   "path2_web_ui/e2e/questions-choice.spec.ts",
+   "path2_web_ui/e2e/questions-items.spec.ts",
+   "path2_web_ui/e2e/remarks.spec.ts",
+   "path2_web_ui/src/annotate/questions.ts",
+   "path2_web_ui/src/components/QuestionItem.vue",
+   "path2_web_ui/src/components/QuestionList.vue",
+   "path2_web_ui/src/components/QuestionRow.vue",
+   "path2_web_ui/src/components/RemarkItem.vue",
+   "path2_web_ui/tests/components/QuestionRow.spec.ts",
+   "tests/path2_web/test_annotation_api.py",
+   "tests/path2_web/test_annotation_backlog.py",
+   "tests/path2_web/test_annotation_question_refs.py",
+   "tests/path2_web/test_annotation_questions.py"
+  ],
+  "real": "撞"
+ },
+ "B14,B16": {
+  "shared": [
+   "path2_web_ui/src/annotate/questions.ts",
+   "path2_web_ui/src/components/QuestionList.vue",
+   "path2_web_ui/src/components/QuestionRow.vue",
+   "path2_web_ui/src/stores/progress.ts",
+   "path2_web_ui/src/stores/questions.ts",
+   "path2_web_ui/tests/stores.questions.spec.ts"
+  ],
+  "shared_src": [
+   "path2_web_ui/src/annotate/questions.ts",
+   "path2_web_ui/src/components/QuestionList.vue",
+   "path2_web_ui/src/components/QuestionRow.vue",
+   "path2_web_ui/src/stores/progress.ts",
+   "path2_web_ui/src/stores/questions.ts"
+  ],
+  "git": "dep",
+  "where": [
+   ".claude/agents/annotation-fact-check.md",
+   ".claude/skills/annotation-round/README.md",
+   ".claude/skills/annotation-round/references/questions.md",
+   ".claude/skills/annotation-round/scripts/questions.py",
+   ".test-suite-e2e",
+   "path2_web/annotation/attach.py",
+   "path2_web/annotation/backlog.py",
+   "path2_web/annotation/factcheck.py",
+   "path2_web/annotation/question_refs.py",
+   "path2_web/annotation/questions.py",
+   "path2_web/annotation/remarks.py",
+   "path2_web_ui/e2e/questions-choice.spec.ts",
+   "path2_web_ui/e2e/questions-items.spec.ts",
+   "path2_web_ui/e2e/remarks.spec.ts",
+   "path2_web_ui/src/annotate/questions.ts",
+   "path2_web_ui/src/components/QuestionItem.vue",
+   "path2_web_ui/src/components/QuestionList.vue",
+   "path2_web_ui/src/components/QuestionRow.vue",
+   "path2_web_ui/src/components/RemarkItem.vue",
+   "path2_web_ui/src/stores/questions.ts",
+   "path2_web_ui/tests/components/QuestionRow.spec.ts",
+   "path2_web_ui/tests/stores.questions.spec.ts",
+   "tests/path2_web/test_annotation_api.py",
+   "tests/path2_web/test_annotation_backlog.py",
+   "tests/path2_web/test_annotation_question_refs.py",
+   "tests/path2_web/test_annotation_questions.py"
+  ],
+  "hit": [
+   "path2_web_ui/src/annotate/questions.ts",
+   "path2_web_ui/src/components/QuestionList.vue",
+   "path2_web_ui/src/components/QuestionRow.vue",
+   "path2_web_ui/src/stores/questions.ts",
+   "path2_web_ui/tests/stores.questions.spec.ts"
+  ],
+  "real": "撞"
+ },
+ "B14,B17": {
+  "shared": [
+   "path2_web_ui/e2e/questions-choice.spec.ts",
+   "path2_web_ui/src/components/QuestionRow.vue",
+   "path2_web_ui/src/stores/questions.ts",
+   "path2_web_ui/tests/stores.questions.spec.ts"
+  ],
+  "shared_src": [
+   "path2_web_ui/src/components/QuestionRow.vue",
+   "path2_web_ui/src/stores/questions.ts"
+  ],
+  "git": "dep",
+  "where": [
+   ".claude/agents/annotation-fact-check.md",
+   ".claude/skills/annotation-round/README.md",
+   ".claude/skills/annotation-round/references/questions.md",
+   ".claude/skills/annotation-round/scripts/questions.py",
+   ".test-suite-e2e",
+   "path2_web/annotation/attach.py",
+   "path2_web/annotation/backlog.py",
+   "path2_web/annotation/factcheck.py",
+   "path2_web/annotation/question_refs.py",
+   "path2_web/annotation/questions.py",
+   "path2_web/annotation/remarks.py",
+   "path2_web_ui/e2e/questions-choice.spec.ts",
+   "path2_web_ui/e2e/questions-items.spec.ts",
+   "path2_web_ui/e2e/remarks.spec.ts",
+   "path2_web_ui/src/annotate/questions.ts",
+   "path2_web_ui/src/components/QuestionItem.vue",
+   "path2_web_ui/src/components/QuestionList.vue",
+   "path2_web_ui/src/components/QuestionRow.vue",
+   "path2_web_ui/src/components/RemarkItem.vue",
+   "path2_web_ui/src/stores/questions.ts",
+   "path2_web_ui/tests/components/QuestionRow.spec.ts",
+   "path2_web_ui/tests/stores.questions.spec.ts",
+   "tests/path2_web/test_annotation_api.py",
+   "tests/path2_web/test_annotation_backlog.py",
+   "tests/path2_web/test_annotation_question_refs.py",
+   "tests/path2_web/test_annotation_questions.py"
+  ],
+  "hit": [
+   "path2_web_ui/e2e/questions-choice.spec.ts",
+   "path2_web_ui/src/components/QuestionRow.vue",
+   "path2_web_ui/src/stores/questions.ts",
+   "path2_web_ui/tests/stores.questions.spec.ts"
+  ],
+  "real": "撞"
+ },
+ "B14,B18": {
+  "shared": [],
+  "shared_src": [],
+  "git": "dep",
+  "where": [
+   ".claude/agents/annotation-fact-check.md",
+   ".claude/skills/annotation-round/README.md",
+   ".claude/skills/annotation-round/references/questions.md",
+   ".claude/skills/annotation-round/scripts/questions.py",
+   ".test-suite-e2e",
+   "path2_web/annotation/attach.py",
+   "path2_web/annotation/backlog.py",
+   "path2_web/annotation/factcheck.py",
+   "path2_web/annotation/question_refs.py",
+   "path2_web/annotation/questions.py",
+   "path2_web/annotation/remarks.py",
+   "path2_web_ui/e2e/questions-choice.spec.ts",
+   "path2_web_ui/e2e/questions-items.spec.ts",
+   "path2_web_ui/e2e/remarks.spec.ts",
+   "path2_web_ui/src/annotate/questions.ts",
+   "path2_web_ui/src/components/QuestionItem.vue",
+   "path2_web_ui/src/components/QuestionList.vue",
+   "path2_web_ui/src/components/QuestionRow.vue",
+   "path2_web_ui/src/components/RemarkItem.vue",
+   "path2_web_ui/src/stores/questions.ts",
+   "path2_web_ui/tests/components/QuestionRow.spec.ts",
+   "path2_web_ui/tests/stores.questions.spec.ts",
+   "tests/path2_web/test_annotation_api.py",
+   "tests/path2_web/test_annotation_backlog.py",
+   "tests/path2_web/test_annotation_question_refs.py",
+   "tests/path2_web/test_annotation_questions.py"
+  ],
+  "hit": [],
+  "real": "不同文件"
+ },
+ "B15,B16": {
+  "shared": [
+   "path2_web_ui/src/annotate/questions.ts",
+   "path2_web_ui/src/components/QuestionList.vue",
+   "path2_web_ui/src/components/QuestionRow.vue"
+  ],
+  "shared_src": [
+   "path2_web_ui/src/annotate/questions.ts",
+   "path2_web_ui/src/components/QuestionList.vue",
+   "path2_web_ui/src/components/QuestionRow.vue"
+  ],
+  "git": "conf",
+  "where": [
+   ".test-suite-e2e",
+   "path2_web_ui/src/components/QuestionRow.vue"
+  ],
+  "hit": [
+   "path2_web_ui/src/components/QuestionRow.vue"
+  ],
+  "real": "撞"
+ },
+ "B15,B17": {
+  "shared": [
+   "path2_web_ui/e2e/questions-choice.spec.ts",
+   "path2_web_ui/src/components/QuestionRow.vue"
+  ],
+  "shared_src": [
+   "path2_web_ui/src/components/QuestionRow.vue"
+  ],
+  "git": "dep",
+  "where": [
+   ".test-suite-e2e",
+   "path2_web_ui/src/components/QuestionRow.vue"
+  ],
+  "hit": [
+   "path2_web_ui/src/components/QuestionRow.vue"
+  ],
+  "real": "撞"
+ },
+ "B15,B18": {
+  "shared": [],
+  "shared_src": [],
+  "git": "dep",
+  "where": [
+   ".test-suite-e2e",
+   "path2_web_ui/src/components/QuestionRow.vue"
+  ],
+  "hit": [],
+  "real": "不同文件"
+ },
+ "B16,B17": {
+  "shared": [
+   "path2_web_ui/src/components/QuestionRow.vue",
+   "path2_web_ui/src/stores/annotation.ts",
+   "path2_web_ui/src/stores/questions.ts",
+   "path2_web_ui/tests/stores.questions.spec.ts"
+  ],
+  "shared_src": [
+   "path2_web_ui/src/components/QuestionRow.vue",
+   "path2_web_ui/src/stores/annotation.ts",
+   "path2_web_ui/src/stores/questions.ts"
+  ],
+  "git": "conf",
+  "where": [
+   "path2_web_ui/src/components/QuestionRow.vue",
+   "path2_web_ui/src/stores/annotation.ts",
+   "path2_web_ui/src/stores/questions.ts",
+   "path2_web_ui/tests/stores.questions.spec.ts"
+  ],
+  "hit": [
+   "path2_web_ui/src/components/QuestionRow.vue",
+   "path2_web_ui/src/stores/annotation.ts",
+   "path2_web_ui/src/stores/questions.ts",
+   "path2_web_ui/tests/stores.questions.spec.ts"
+  ],
+  "real": "撞"
+ },
+ "B16,B18": {
+  "shared": [
+   "path2_web_ui/src/stores/annotation.ts"
+  ],
+  "shared_src": [
+   "path2_web_ui/src/stores/annotation.ts"
+  ],
+  "git": "dep",
+  "where": [
+   ".test-suite-e2e",
+   "path2_web_ui/src/components/QuestionRow.vue",
+   "path2_web_ui/src/stores/annotation.ts",
+   "path2_web_ui/src/stores/questions.ts",
+   "path2_web_ui/tests/stores.questions.spec.ts"
+  ],
+  "hit": [
+   "path2_web_ui/src/stores/annotation.ts"
+  ],
+  "real": "撞"
+ },
+ "B17,B18": {
+  "shared": [
+   "path2_web_ui/src/stores/annotation.ts"
+  ],
+  "shared_src": [
+   "path2_web_ui/src/stores/annotation.ts"
+  ],
+  "git": "ok",
+  "where": [],
+  "hit": [],
+  "real": "同文件不撞"
+ }
+}

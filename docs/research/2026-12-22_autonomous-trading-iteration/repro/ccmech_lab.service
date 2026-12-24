@@ -1,0 +1,17 @@
+[Unit]
+Description=自动研究驱动
+# 不永久停手；越崩等得越久由驱动自己管（没跑完一轮就又被拉起时，先等 60 秒、120 秒……最长 6 小时）
+StartLimitIntervalSec=0
+
+[Service]
+ExecStart=/usr/bin/python3 %h/quant-lab/ccmech_driver.py %h/quant-lab
+Restart=on-failure
+RestartSec=30
+KillMode=control-group
+TimeoutStopSec=60
+MemoryMax=20G
+OOMPolicy=continue
+Nice=5
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,350 @@
+commit 9a31d75afcb8d0905d3b0ef9e89cfdc98a47d36e
+Author: ufgtb24 <dev@example.invalid>
+Date:   Wed Dec 23 05:47:57 2026 -0500
+
+    反馈面板：打开存过的反馈，改了才出 unsaved 与 save
+    
+    他存好一条反馈再打开，save 还亮着，看着像没存上。面板只查「能不能存」（有没有字、app 跑完没有），从不拿草稿和存下的比。
+    
+    现在打开已有的反馈，内容和存下的一样时没有 save；改了字、行首、点出的 node、行首日期、起止或共享才出 unsaved 与 save，改回原样又收起，和正样本的 note 一样。只差 app 版本不算改动，不然 app 每改一版，旧反馈一打开都会写 unsaved。新建的反馈照旧一直有 save。没改时按 Enter 的行为没动：存一遍再关，只刷新记录的 app 版本。
+    
+    Tool-Bug: upc-20261222T030504.133Z
+
+diff --git a/path2_web_ui/e2e/feedback.spec.ts b/path2_web_ui/e2e/feedback.spec.ts
+index 03f1861c..6f1bd2a6 100644
+--- a/path2_web_ui/e2e/feedback.spec.ts
++++ b/path2_web_ui/e2e/feedback.spec.ts
+@@ -1495,12 +1495,18 @@ test.describe('反馈(new_step + 手写 mapping,CRNC)', () => {
+     await expectDefaultPlace(page)
+     expect((await panel(page).boundingBox())!.y).toBeGreaterThanOrEqual(0)
+     await shot(page, testInfo, 'card-edit-panel.png')
++    // 存过的重新打开、还没改:没有 save;光标放进原话也不算改
++    await expect(page.getByTestId('feedback-foot')).toHaveCount(0)
+     // 在面板里把两个 node 都点掉(光标先放进第一行)、保存:记录不再带 nodes,侧栏照旧按行成两组
+     await note.click()
+     await expect(page.locator(`[data-testid="feedback-node"][data-node="${nodeName}"]`)).toHaveClass(/\bon\b/)
++    await expect(page.getByTestId('feedback-foot')).toHaveCount(0)
+     await page.locator(`[data-testid="feedback-node"][data-node="${nodeName}"]`).click()
+     await page.locator(`[data-testid="feedback-node"][data-node="${nodeName2}"]`).click()
+     await expect(page.locator('[data-testid="feedback-node"].on')).toHaveCount(0)
++    await expect(page.getByTestId('feedback-unsaved')).toHaveText('unsaved')
++    await expectDefaultPlace(page)                                           // 多出页脚:面板往上长,底边仍贴住显示栏
++    await shot(page, testInfo, 'card-edit-panel-unsaved.png')
+     await page.getByTestId('feedback-save').click()
+     await expect(panel(page)).toHaveCount(0)
+     await settled(page)
+diff --git a/path2_web_ui/src/components/FeedbackPanel.vue b/path2_web_ui/src/components/FeedbackPanel.vue
+index 50058d78..a872495e 100644
+--- a/path2_web_ui/src/components/FeedbackPanel.vue
++++ b/path2_web_ui/src/components/FeedbackPanel.vue
+@@ -121,7 +121,8 @@
+               :title="tipText(saveOff ?? (fb.panelNew ? SHARE_ONLY_LINES : SHARE_ONLY_ISSUE))"
+               @mousedown.prevent @click="trySave('only_this')">only this</button>
+     </div>
+-    <div v-else class="ann-hdr fb-foot">
++    <div v-else-if="fb.panelDirty" class="ann-hdr fb-foot" data-testid="feedback-foot">
++      <span v-if="p.editingId" class="ann-sym" data-testid="feedback-unsaved" :title="tipText(UNSAVED_TIP)">unsaved</span>
+       <span class="ann-grow" />
+       <button type="button" class="ann-btn" data-testid="feedback-save" :disabled="!!saveOff" :title="tipText(saveOff ?? SAVE_TIP)"
+               @mousedown.prevent @click="trySave(null)">save</button>
+@@ -179,10 +180,12 @@
+  *     (块上写 `old`)或空白;
+  * - 以前存下的带 answer(可能还带 dag)的记录照样打得开:只预填它的 note 与 nodes,answer 与 dag 不显示;
+  *   没写 note 的要先补一句才能存;
++ * - 页脚的 save:新建的一直在;打开已有的,改了才出 unsaved 与 save,没改或改回原样就没有这一行(stores/feedback.ts 的
++ *   panelDirty,同样本的 note)。没改时按 Enter 照旧存一遍再关:内容不变,只把记录的 app 版本刷新成当前的;
+  * - 存成旧形状、连着的 issue 还有别的处、这里又改了字时,或存成新形状、有共享的一行别处还有、这里又改了它的原话时,
+  *   页脚的 save 换成 `shared by n places`(n 含这一处;共享的一行取改了的各行里最多的,悬停写各是第几行)
+  *   与 all / only this 两个按钮:all 各处一起改(共享的一行只换各处那一行的原话,行首各管各的),only this 只存
+- *   这一处、另立。这时 Enter 不存,need 一行提示 all | only this;内容没变、或只有这一处时照常 save,不问;
++ *   这一处、另立。这时 Enter 不存,need 一行提示 all | only this;内容没变、或只有这一处时不问;
+  * - 不抢焦点:打开时不 focus 任何东西,按钮按下不夺焦点(@mousedown.prevent);同一天几个 hit 时 ←/→ 还要用来挑。
+  *   点任一 node 按钮(挂上或拿掉)后把光标放进那一行的原话里(接着点别的 node 不受妨碍);挑 issue 不动焦点
+  *   (挑完按 Enter 就能存);
+@@ -266,6 +269,7 @@ const PLACES_TIP = bi('places sharing this issue', '共享这条 issue 的处数
+ const NEED_TIP = bi('missing before it can be saved', '存之前还缺这一项')
+ const CHOICE_TIP = bi('this issue is shared and you changed it: pick all or only this',
+   '这条 issue 是共享的，你改了它：在 all 和 only this 里选一个')
++const UNSAVED_TIP = bi('this feedback differs from what is saved', '这条 feedback 和存下的不一样')
+ const SAVE_TIP = bi('save (Enter); Shift+Enter starts a new line; Esc closes without saving',
+   '保存（Enter）；Shift+Enter 另起一行；Esc 不保存直接关')
+ /** 打开面板先要选的那件事:想说的是哪一种,就用哪个操作(写在 nodes 的悬停里)。括号里是这种话多半落到哪;最后改哪里由
+diff --git a/path2_web_ui/src/stores/feedback.ts b/path2_web_ui/src/stores/feedback.ts
+index 8a91ba31..85453338 100644
+--- a/path2_web_ui/src/stores/feedback.ts
++++ b/path2_web_ui/src/stores/feedback.ts
+@@ -58,6 +58,8 @@
+  *   撤销改名时换回;
+  * - save(choice):保存条件满足才存(存了就关面板),返回存没存;problems 是还缺什么(面板里标出来)。
+  *   要问 all / only_this 而 choice 没给时不存。all 把那个 issue(旧形状)或那一行(新形状)的各处在同一批里一起改;
++ * - panelDirty:有没有没存的改动(面板据此出 save)。新建的还没存过,一直算有;改已有的,现在存下去内容会和存下的不一样,
++ *   或有切法记录要写才算,改回原样就不算了。只差 app_ver、以前存下的 answer / dag 不算改动;
+  * - resize(id, start, end):改一条已有反馈的起止(点亮 feedback 工具、拖选中那条竖带的左右边;手势在
+  *   components/annotateGestures.ts),note、node、所属的 issue 不变,不经面板直接存;说明见函数;
+  * - close():关掉不存。换股票、换模式、app 重跑时自动关;点面板外(点一下,拖动不算)由界面调 close();
+@@ -81,9 +83,11 @@
+ import { defineStore } from 'pinia'
+ import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue'
+ import { getFeedbackStatus } from '../api'
+-import { chartOf, findFeedback, isDayReply, isOwnFeedback, type AnnState, type NoteExit } from '../annotate/model'
+ import {
+-  findSameRange, issueChoices, issueGroups, issueKey, needsIssueChoice, nextIssueValue, planIssueSave,
++  chartOf, findFeedback, isDayReply, isOwnFeedback, type AnnFeedback, type AnnState, type NoteExit,
++} from '../annotate/model'
++import {
++  draftToFeedback, findSameRange, issueChoices, issueGroups, issueKey, needsIssueChoice, nextIssueValue, planIssueSave,
+   posSamplesInside, referenceSpans, referenceSpansIn, saveProblems, sharedPlaces, nodeChoices,
+   type FeedbackDraft, type FeedbackProblem, type FeedbackRange, type FeedbackRow, type FeedbackStatusOf, type IssueChoice,
+   type IssueGroup,
+@@ -336,19 +340,22 @@ export const useFeedbackStore = defineStore('feedback', () => {
+     openedFrom = null
+     const hit = ann.state ? findFeedback(ann.state, id) : null
+     if (!hit || !isOwnFeedback(hit.feedback) || hit.feedback.pattern !== ann.currentPattern) return false
+-    const fb = hit.feedback
++    panel.value = panelOf(hit.chart.symbol, hit.feedback)
++    opens.value++
++    return true
++  }
++  /** 一条存下的反馈打开时的草稿(规则见 openRecord)。 */
++  function panelOf(symbol: string, fb: AnnFeedback): FeedbackPanel {
+     const lines = fb.lines ? fromStored(fb.lines) : fromNote(fb.note ?? '', fb.note_exits)
+     const p: FeedbackPanel = {
+-      symbol: hit.chart.symbol, start: fb.start, end: fb.end, target: fb.target,
++      symbol, start: fb.start, end: fb.end, target: fb.target,
+       editingId: fb.id, lines, cur: lines.length - 1, legacy: fb.lines ? [] : [...(fb.nodes ?? [])], link: issueKey(fb),
+       cuts: [],
+     }
+     if (fb.lines) p.storedNew = true
+     if (fb.target === 'family' && fb.family_start) p.family_start = fb.family_start
+     if (fb.reference) p.reference = fb.reference
+-    panel.value = p
+-    opens.value++
+-    return true
++    return p
+   }
+ 
+   /** 关掉面板,不存。 */
+@@ -367,7 +374,8 @@ export const useFeedbackStore = defineStore('feedback', () => {
+   }
+ 
+   /** 草稿存成新形状:挂了行首或标了原子,或改的这条原来就是新形状。 */
+-  const panelNew = computed(() => !!panel.value && (!!panel.value.storedNew || needsLines(panel.value.lines)))
++  const storesNew = (p: FeedbackPanel): boolean => !!p.storedNew || needsLines(p.lines)
++  const panelNew = computed(() => !!panel.value && storesNew(panel.value))
+   /** 要存成新形状时,原来点出的 node 里还没挂到任何一行的(存了就不再记;面板提示)。 */
+   const panelUnplaced = computed<string[]>(() => {
+     const p = panel.value
+@@ -386,11 +394,28 @@ export const useFeedbackStore = defineStore('feedback', () => {
+   function draftOf(p: FeedbackPanel): FeedbackDraft {
+     const d: FeedbackDraft = { symbol: p.symbol, start: p.start, end: p.end, target: p.target,
+                                family_start: p.family_start, reference: p.reference }
+-    if (panelNew.value) d.lines = toStoredLines(p.lines)
++    if (storesNew(p)) d.lines = toStoredLines(p.lines)
+     else Object.assign(d, oldContent(p))
+     return d
+   }
+ 
++  /** 草稿现在存下去的内容(拼成一串,只用来比):范围、原话、行首、点出的 node 与共享标识(要现取的写 new)。记录的出处
++   *  (app_ver 等)不算内容。 */
++  function contentOf(p: FeedbackPanel): string {
++    const d = draftOf(p), self = p.editingId ?? null, fresh = () => 'new'
++    if (d.lines) {
++      d.lines = toStoredLines(p.lines, planLineShares(linesToStore(p.lines), self, allPicked.value, null, fresh).lines)
++    } else d.issue = planIssueSave(oldContent(p), linkedGroup(p), self, null, fresh).issue
++    return JSON.stringify(draftToFeedback(d, { id: '', pattern: '', app_id: '', app_ver: '' }))
++  }
++  /** 有没有没存的改动(口径见模块说明);没开面板为 false。存下的那一边也先拼成草稿再比:刚打开的一定算没改。 */
++  const panelDirty = computed(() => {
++    const p = panel.value
++    if (!p) return false
++    const rec = editingRecord(p)
++    return !rec || contentOf(p) !== contentOf(panelOf(p.symbol, rec)) || lineDraft.cutWrites(p).length > 0
++  })
++
+   /** 面板改的是题带出的作答(答「不是」的那条):附的话可以不写(面板上 note 的占位字随它)。 */
+   const panelAsked = computed(() => !!panel.value && editingRecord(panel.value)?.source === 'asked')
+ 
+@@ -655,11 +680,10 @@ export const useFeedbackStore = defineStore('feedback', () => {
+     const p = panel.value
+     return p && !panelNew.value ? issueChoices(pickedRows.value, p.editingId ?? null) : []
+   })
+-  /** 这一处眼下连着的 issue:草稿的 link 指的那一组;没有为 null。 */
+-  const panelIssue = computed<IssueGroup | null>(() => {
+-    const link = panel.value?.link
+-    return (link ? groupByKey.value.get(link) : undefined) ?? null
+-  })
++  /** 草稿连着的 issue:link 指的那一组;没有为 null。 */
++  const linkedGroup = (p: FeedbackPanel): IssueGroup | null => (p.link ? groupByKey.value.get(p.link) : undefined) ?? null
++  /** 这一处眼下连着的 issue;没开面板、没连着为 null。 */
++  const panelIssue = computed<IssueGroup | null>(() => (panel.value ? linkedGroup(panel.value) : null))
+   /** 保存前得先问 all / only_this:存成旧形状、连着的 issue 还有别的处,内容又和它不一样;或存成新形状、有共享的一行
+    *  别处还共享着、原话又改了(panelShareLines)。 */
+   const panelNeedsChoice = computed(() => {
+@@ -696,7 +720,7 @@ export const useFeedbackStore = defineStore('feedback', () => {
+   return {
+     statusById, loading, error, app, appVer, reason, reasonBi, refresh,
+     panel, opens, selectedId, editRequest, problems, panelPosInside, panelNodes, panelCurNodes: lineDraft.curNodes,
+-    panelNew, panelAsked, panelUnplaced, panelLeaves, canAttach: lineDraft.canAttach, panelHeads: lineDraft.heads, panelClash: lineDraft.clash,
++    panelNew, panelDirty, panelAsked, panelUnplaced, panelLeaves, canAttach: lineDraft.canAttach, panelHeads: lineDraft.heads, panelClash: lineDraft.clash,
+     cutChecks,
+     dialHead: lineDraft.dialHead, dialToHead: lineDraft.dialToHead, agreeHead: lineDraft.agreeHead,
+     resetHead: lineDraft.resetHead, cycleGroup: lineDraft.cycleGroup, panelBars: lineDraft.bars, panelHeldCuts: lineDraft.heldCuts,
+diff --git a/path2_web_ui/tests/components/FeedbackPanel.spec.ts b/path2_web_ui/tests/components/FeedbackPanel.spec.ts
+index d4654270..89bb6564 100644
+--- a/path2_web_ui/tests/components/FeedbackPanel.spec.ts
++++ b/path2_web_ui/tests/components/FeedbackPanel.spec.ts
+@@ -404,6 +404,32 @@ describe('FeedbackPanel · 样子', () => {
+     }
+   })
+ 
++  it('打开已有的、没改:没有 save;改了才出 unsaved 与 save,改回原样又没有;没改时 Enter 照样关面板', async () => {
++    const { fb } = await setup(withRecord())
++    fb.open({ id: 'f-pc-1' })
++    await mountPanel()
++    const foot = () => ['feedback-foot', 'feedback-unsaved', 'feedback-save'].map(has)
++    expect(foot()).toEqual([false, false, false])
++    const note = w!.get('[data-testid="feedback-note"]')
++    await note.setValue('太高了吧')
++    expect(foot()).toEqual([true, true, true])
++    expect(w!.get('[data-testid="feedback-unsaved"]').text()).toBe('unsaved')
++    expect(w!.get('[data-testid="feedback-unsaved"]').attributes('title')).toBe('this feedback differs from what is saved')
++    expect(w!.get('[data-testid="feedback-save"]').attributes('disabled')).toBeUndefined()
++    await note.setValue('')                                                  // 删光:也是改了,save 灰着写缺字
++    expect(foot()).toEqual([true, true, true])
++    expect(w!.get('[data-testid="feedback-save"]').attributes('disabled')).toBeDefined()
++    await note.setValue('太高了')
++    expect(foot()).toEqual([false, false, false])
++    key('Enter')
++    await settle()
++    expect(fb.panel).toBeNull()
++    // 新建的:save 一直在,不写 unsaved
++    fb.open({ ...RANGE, start: '2025-01-10' })
++    await flushPromises()
++    expect(foot()).toEqual([true, false, true])
++  })
++
+   it('以前存下的 off_pattern + node、没写 note:node 预填点上;不补 note 存不了,补了就存成不带 answer 的', async () => {
+     const r = withRecord()
+     r.state.charts[0].feedback![0] = { ...r.state.charts[0].feedback![0], answer: 'off_pattern', note: undefined,
+@@ -475,6 +501,7 @@ describe('FeedbackPanel · 样子', () => {
+     fb.open({ id: 'f-pc-1' })
+     await mountPanel()
+     expect(w!.get('[data-testid="feedback-blocked"]').text()).toBe('app running')
++    await w!.get('[data-testid="feedback-note"]').setValue('太高了吧')
+     expect(w!.get('[data-testid="feedback-save"]').attributes('disabled')).toBeDefined()     // 一定存不进去:save 灰
+     expect(w!.get('[data-testid="feedback-save"]').attributes('title'))
+       .toBe('cannot save yet: the app is still running on this symbol; save after it finishes')
+diff --git a/path2_web_ui/tests/stores.feedback-cuts.spec.ts b/path2_web_ui/tests/stores.feedback-cuts.spec.ts
+index 93fb0081..e305ac1a 100644
+--- a/path2_web_ui/tests/stores.feedback-cuts.spec.ts
++++ b/path2_web_ui/tests/stores.feedback-cuts.spec.ts
+@@ -192,6 +192,11 @@ describe('同一次形状同一 node 只一份', () => {
+     // 重开第一条:显示的是改过的那一份;两头都回到没动,存时删掉它
+     fb.open({ id: 'f-pc-10' })
+     expect(fb.panelHeads[0][0].start).toMatchObject({ day: '2025-01-03', state: 'moved' })
++    expect(fb.panelDirty).toBe(false)
++    fb.dialHead(0, 0, 'start', 1)                                      // 只拨日期、原话没动:也有没存的改动;拨回来就没有
++    expect(fb.panelDirty).toBe(true)
++    fb.dialHead(0, 0, 'start', -1)
++    expect(fb.panelDirty).toBe(false)
+     fb.resetHead(0, 0, 'start')
+     fb.resetHead(0, 0, 'end')
+     expect(fb.save()).toBe(true)
+diff --git a/path2_web_ui/tests/stores.feedback-shared-lines.spec.ts b/path2_web_ui/tests/stores.feedback-shared-lines.spec.ts
+index 6ab792f0..3fdc44b1 100644
+--- a/path2_web_ui/tests/stores.feedback-shared-lines.spec.ts
++++ b/path2_web_ui/tests/stores.feedback-shared-lines.spec.ts
+@@ -216,9 +216,9 @@ describe('共享的一行:改了字问 all / only this', () => {
+     expect(fb.save()).toBe(true)
+     await ann.flushed()
+     fb.open({ id: 'f-pc-10' })
+-    expect(fb.panelNeedsChoice).toBe(false)
++    expect([fb.panelNeedsChoice, fb.panelDirty]).toEqual([false, false])
+     fb.setLineText(0, '追高了')
+-    expect([fb.panelNeedsChoice, fb.panelPlaces]).toEqual([true, 3])
++    expect([fb.panelNeedsChoice, fb.panelPlaces, fb.panelDirty]).toEqual([true, 3, true])
+   })
+ })
+ 
+diff --git a/path2_web_ui/tests/stores.feedback.spec.ts b/path2_web_ui/tests/stores.feedback.spec.ts
+index f16ed3f4..9b605e2e 100644
+--- a/path2_web_ui/tests/stores.feedback.spec.ts
++++ b/path2_web_ui/tests/stores.feedback.spec.ts
+@@ -487,6 +487,41 @@ describe('作答面板', () => {
+       ['id', 'symbol', 'pattern', 'app_id', 'app_ver', 'start', 'end', 'target', 'source', 'note', 'nodes', 'reference', 'lines'])
+   })
+ 
++  it('有没有没存的改动:新建的一直算有;打开已有的不算(app_ver 旧了也不算),改字、动点出的 node、换了起止才算,改回原样又不算', async () => {
++    const r = annRead({ charts: [{ symbol: 'AAA', boxes: [], samples: [], feedback: [
++      fbRec('f-pc-1', { answer: undefined, note: '追高', reference: REF06 }),
++      fbRec('f-pc-2', { target: 'point', start: '2025-01-10', end: '2025-01-10', family_start: undefined }),
++    ] }] })
++    const { ann, view, fb } = await setup(r)
++    await enterCompare(view)
++    expect(fb.panelDirty).toBe(false)                    // 没开面板
++    fb.open({ symbol: 'AAA', start: '2025-01-08', end: '2025-01-08', target: 'point' })
++    expect(fb.panelDirty).toBe(true)                     // 新建的:还没存过
++    setNote(fb, '太晚')
++    fb.save()
++    await ann.flushed()
++    fb.open({ id: 'f-pc-10' })                           // 刚存的重新打开
++    expect(fb.panelDirty).toBe(false)
++
++    fb.open({ id: 'f-pc-1' })                            // app 版本已经不是存它时那个
++    expect(fb.panelDirty).toBe(false)
++    setNote(fb, '追高了')
++    expect(fb.panelDirty).toBe(true)
++    setNote(fb, '追高 ')                                 // 存的时候去掉首尾空白:和存下的一样
++    expect(fb.panelDirty).toBe(false)
++    fb.toggleNode('step')
++    expect(fb.panelDirty).toBe(true)
++    fb.toggleNode('step')
++    expect(fb.panelDirty).toBe(false)
++    fb.splitLine(0, 3)                                   // 末尾多按一下 Shift+Enter:空行不存
++    expect(fb.panelDirty).toBe(false)
++
++    fb.open({ id: 'f-pc-2' })                            // 以前存下的带 answer、没写 note 的:只是打开也不算
++    expect(fb.panelDirty).toBe(false)
++    expect(fb.resize('f-pc-2', '2025-01-08', '2025-01-10')).toBe('panel')
++    expect(fb.panelDirty).toBe(true)                     // 起止换了,只差补一句
++  })
++
+   describe('以前存下的带 answer 的记录', () => {
+     // f-pc-1:neg + note;f-pc-2:off_pattern + node、没写 note;f-pc-3:off_pattern + node + dag + note
+     const olds = () => {
+@@ -1029,6 +1064,11 @@ describe('issue:几处反馈共享同一份内容', () => {
+     expect(fb.panel?.link).toBe('i-pc-4')
+     expect(fb.panelIssues.map(g => g.key)).toEqual(['i-pc-4', 'f-pc-3', 'f-pc-1'])     // 自己那组还有别的处:列着
+     expect([fb.panelNeedsChoice, fb.panelPlaces]).toEqual([false, 2])
++    expect(fb.panelDirty).toBe(false)
++    fb.pickIssue('i-pc-4')                                                   // 不再共享:内容没变,也是改动
++    expect(fb.panelDirty).toBe(true)
++    fb.pickIssue('i-pc-4')
++    expect(fb.panelDirty).toBe(false)
+     expect(fb.save()).toBe(true)                                             // 没改:直接存(刷新 app_ver、拿掉 answer)
+     await ann.flushed()
+     expect(ops()).toEqual([['f-pc-5', 'r5', 'i-pc-4', '追高']])                // 同组的 f-pc-6 还带着 answer:不动,不算内容不同
+diff --git a/path2_web_ui/tests/stores.rename-drafts.spec.ts b/path2_web_ui/tests/stores.rename-drafts.spec.ts
+index d0ddc10d..14c07513 100644
+--- a/path2_web_ui/tests/stores.rename-drafts.spec.ts
++++ b/path2_web_ui/tests/stores.rename-drafts.spec.ts
+@@ -145,6 +145,19 @@ beforeEach(() => {
+ afterEach(() => { useFeedbackStore().$dispose() })
+ 
+ describe('反馈面板开着时改名', () => {
++  it('面板里什么都没改:改名、撤销改名之后都不算有没存的改动', async () => {
++    const { ann, fb } = await setup()
++    fb.open({ id: 'f-pc-1' })
++    expect(fb.panelDirty).toBe(false)
++    ann.renameFeature(FID, X2)
++    expect(fb.panelDirty).toBe(false)
++    await ann.flushed()
++    ann.undoToText()
++    expect(fb.panelDirty).toBe(false)
++    await ann.flushed()
++    expect(fb.panelDirty).toBe(false)
++  })
++
+   it('草稿里主动引用它的字换成新名字(新标的也换),共享行不问 all / only this;存后标注里只有新名字、不多建特征', async () => {
+     const { ann, fb } = await setup()
+     expect(fb.open({ id: 'f-pc-1' })).toBe(true)

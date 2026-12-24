@@ -9,7 +9,8 @@ from path2_web import mapping as mapping_mod
 
 PARENT_WHERE = ["old_flat", "step_big", "step_strong", "step_vol",
                 "new_hold", "new_calm", "no_chase", "bull_close",
-                "no_overhead", "new_shrink", "settled", "big_wait", "no_dump", "small_pullback"]
+                "no_overhead", "new_shrink", "settled", "no_dump", "no_overheat", "no_surge_fall",
+                "late_rising", "firm_support", "small_pullback"]
 
 
 def _by():
@@ -37,17 +38,17 @@ def test_nodes_and_children():
 
 
 def test_detector_built_from_params():
-    """PlateauDetector 的十个构造参数取自 plateau section。"""
+    """PlateauDetector 的十一个构造参数取自 plateau section。"""
     p = Params.default()
     det = _by()["plateau"].detector
     assert (det.old_window, det.strong_k, det.back_k, det.close_k, det.max_step_bars, det.max_pause, det.max_days,
-            det.overhead_window, det.calm_window, det.dump_window) == (
+            det.overhead_window, det.calm_window, det.stand_window, det.trend_window) == (
         p.plateau.old_window, p.plateau.strong_k, p.plateau.back_k, p.plateau.close_k, p.plateau.max_step_bars,
         p.plateau.max_pause, p.plateau.max_days, p.plateau.overhead_window, p.plateau.calm_window,
-        p.plateau.dump_window)
+        p.plateau.stand_window, p.plateau.trend_window)
     assert p.plateau_kwargs() == {"old_window": 15, "strong_k": 3.0, "back_k": 1.0, "close_k": 1.0,
-                                  "max_step_bars": 30, "max_pause": 1, "max_days": 40, "overhead_window": 60,
-                                  "calm_window": 10, "dump_window": 10}
+                                  "max_step_bars": 60, "max_pause": 1, "max_days": 60, "overhead_window": 60,
+                                  "calm_window": 10, "stand_window": 5, "trend_window": 10}
 
 
 def test_zero_edges():
@@ -60,7 +61,7 @@ def test_zero_edges():
 
 
 def test_parent_where_names_and_thresholds():
-    """plateau 挂十三条 where(clause 名 = 用户词的英文标识),阈值取自 params。"""
+    """plateau 挂十七条 where(clause 名 = 用户词的英文标识),阈值取自 params。"""
     p = Params.default().plateau
     where = _by()["plateau"].where
     assert [cid for cid, _ in where] == PARENT_WHERE
@@ -84,12 +85,23 @@ def test_parent_where_names_and_thresholds():
     assert w["new_shrink"].meta == {"kind": "attr", "field": "vol_shrink", "op": "<=",
                                     "threshold": p.shrink_max}
     assert w["settled"].meta["kind"] == "not"
-    assert w["big_wait"].meta["kind"] == "or"
-    assert w["no_dump"].meta["kind"] == "not"
-    assert w["no_dump"].meta["children"][0] == {"kind": "attr", "field": "dump_ratio", "op": ">=",
-                                          "threshold": p.dump_max}
-    assert w["small_pullback"].meta == {"kind": "attr", "field": "pullback", "op": "<=",
-                                        "threshold": p.pullback_max}
+    def ors(cid):
+        """「或」的各半:(字段, 算子, 门槛),子段上的取内层。"""
+        assert w[cid].meta["kind"] == "or"
+        parts = [m["inner"] if m["kind"] == "child" else m for m in w[cid].meta["children"]]
+        return [(m["field"], m["op"], m["threshold"]) for m in parts]
+    assert ors("no_dump") == [("dump_ratio", "<", p.dump_max), ("climb_top2", ">=", p.spike_min),
+                              ("dump_rebound", ">=", p.rebound_min)]
+    assert w["no_overheat"].meta == {"kind": "attr", "field": "over_rise", "op": "<",
+                                     "threshold": p.over_rise_max}
+    assert ors("no_surge_fall") == [("surge", "<", p.surge_max), ("surge_drop", "<", p.surge_drop_max)]
+    assert ors("late_rising") == [("days", "<=", p.late_days), ("recent_rise", ">=", p.trend_min)]
+    assert ors("firm_support") == [("fall_depth", "<", p.fall_min), ("change", ">=", p.firm_up_min)]
+    plain, after_heat = w["small_pullback"].meta["children"]
+    assert w["small_pullback"].meta["kind"] == "or" and after_heat["kind"] == "and"
+    assert plain == {"kind": "attr", "field": "pullback", "op": "<=", "threshold": p.pullback_max}
+    assert [(m["field"], m["op"], m["threshold"]) for m in after_heat["children"]] == [
+        ("past_over_rise", ">=", p.over_rise_max), ("fresh_pullback", "<=", p.pullback_max)]
 
 
 def test_substructure_where_shares_predicates_with_parent():

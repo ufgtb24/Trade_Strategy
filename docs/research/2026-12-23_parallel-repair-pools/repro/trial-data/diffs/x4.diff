@@ -1,0 +1,711 @@
+commit ea5242a4ec7ece9f86eba56890e4d0a8f950060a
+Author: ufgtb24 <dev@example.invalid>
+Date:   Wed Dec 23 05:31:16 2026 -0500
+
+    页面：各段结尾不同天的那一头，拨到第一个买点日那段的结尾也停得住，不再变回 …
+    
+    整段、整族的反馈里，新平台的结尾每个买点日各不相同，块上写 …。第一次拨从第一个买点日那段的
+    结尾起，而「拨回起拨那天」被当成没动、清掉，于是这一天怎么也拨不到（CBUS 的 01-31：01-30 和
+    02-01 之间只有 …）。只有一个日子的那一头，拨回 app 那天等于没动是对的；各段不同天时 app 没有
+    唯一的一天，「到 01-31 就结束」和「跟着 app 走」是两句话。
+    
+    - 这种头拨到哪天都算拨过、都存下，回到 … 只有 Backspace；副图上拖端头同样。
+    - 这种头上空格（agree）不再起作用：认可靠「存的日子等于 app 那天」推出、不另存字段，存下其中一天
+      就和拨到那天分不开。悬停写明不起作用，也不再说「app 在这里的那天」是其中某一天。
+    - 摘要和「上一轮以来的变化」跟着改：这种头存的日子一律写「拨到」，去掉「分不开是认可还是拨过」；
+      原先切法记录别的字段变了，后面也误带这一句，一并没了。
+    
+    Tool-Bug: upc-20261222T030503.801Z
+
+diff --git a/path2_web/annotation/changes.py b/path2_web/annotation/changes.py
+index 5140a000..4743b7b7 100644
+--- a/path2_web/annotation/changes.py
++++ b/path2_web/annotation/changes.py
+@@ -82,8 +82,8 @@
+ - 反馈只有一边、那一边带 lines 的:change 为 added / removed。
+ - 共享的一行:kind issue、change all,places 是原话改过的那几处反馈编号。
+ - 切法记录:added / removed 带 node 与 form(cut 拨过或认可的 / deny 否认 / add 补认),删掉的可带 to_stretch
+-  (["<反馈编号>/<行号>"]);字段改动带 old、new,start、end 两项另带 agree(新值等于见到的段这一头:True;不等:
+-  False;见到的段各段这一头不同、新值又是其中之一,分不开是认可还是拨过:None)。
++  (["<反馈编号>/<行号>"]);字段改动带 old、new,start、end 两项另带 agree(新值是不是认可:见到的段这一头
++  只有一个日子、新值等于它才是;各段这一头不同的,页面上不能认可,存下的都是拨过的)。
+ 按 pattern、特征、样本、框、反馈、共享的一行、切法记录的次序排;特征按编号、同一特征照 diff_definitions 的次序;
+ 其余同类按编号,同一个对象里先是字段改动(按 change 排),再是逐行的几项(按行的先后)。会话代写的几项排在最后(见下)。
+ 
+@@ -301,14 +301,9 @@ def _line_items(kind: str, rid: str, old: Mapping, new: Mapping, cuts_old: Mappi
+     return out
+ 
+ 
+-def _end_agree(cut: Mapping, key: str) -> Optional[bool]:
+-    """切法记录 start / end 的值是不是等于见到的段这一头(见模块说明末尾 agree)。"""
+-    ends = heads.seen_ends(cut, key)
+-    if cut.get(key) is None or not ends:
+-        return False
+-    if len(ends) == 1:
+-        return cut[key] in ends
+-    return None if cut[key] in ends else False
++def _end_agree(cut: Mapping, key: str) -> bool:
++    """切法记录 start / end 的值是不是认可(见模块说明末尾 agree)。"""
++    return heads.seen_ends(cut, key) == [cut.get(key)]
+ 
+ 
+ def _cut_items(cuts_old: Mapping, cuts_new: Mapping, moved: Mapping) -> list[dict]:
+diff --git a/path2_web/annotation/revision.py b/path2_web/annotation/revision.py
+index d7ea4fc0..0be64ac1 100644
+--- a/path2_web/annotation/revision.py
++++ b/path2_web/annotation/revision.py
+@@ -1167,8 +1167,8 @@ def _cut_change_lines(changes: list[Mapping]) -> list[str]:
+             moved = f"（转成了 {'、'.join(c['to_stretch'])} 的现象时段）" if c.get("to_stretch") else ""
+             out.append(f"  - {_CUT_FORM[c['form']]}，`{c['node']}`{moved}")
+             continue
+-        agree = {True: "（认可：等于见到的段这一头）", False: "", None: "（见到的段这一头各段不同，分不开认可还是拨过）"}
+-        out.append(f"  - `{c['change']}`：{_value_text(c['old'])} → {_value_text(c['new'])}{agree.get(c.get('agree'), '')}")
++        agree = "（认可：等于见到的段这一头）" if c.get("agree") else ""
++        out.append(f"  - `{c['change']}`：{_value_text(c['old'])} → {_value_text(c['new'])}{agree}")
+     return out
+ 
+ 
+@@ -1397,17 +1397,16 @@ def _bars_diff(d: Optional[int]) -> str:
+ 
+ 
+ def _cut_end_text(cut: Mapping, key: str) -> str:
+-    """切法记录的一头:没动 / 认可 / 拨到哪天(连同见到的段这一头;各段这一头不同时如实列出)。"""
++    """切法记录的一头:没动 / 认可 / 拨到哪天(连同见到的段这一头)。各段这一头不同时没有认可,正好是其中一段的那天也是
++    拨过的(前端 annotate/headCuts.ts 的模块说明),各段的日子如实列出。"""
+     word = "起点" if key == "start" else "终点"
+     if key not in cut:
+         return f"{word}没动"
+     ends = heads.seen_ends(cut, key)
+     v = cut[key]
+-    if len(ends) == 1 and v == ends[0]:
++    if ends == [v]:
+         return f"{word}认可（{v}，等于见到的段这一头）"
+-    if v in ends:
+-        return f"{word} {v}（见到的段这一头各段不同：{'、'.join(ends)}；等于其中一段，分不开是认可还是拨过）"
+-    return f"{word}拨到 {v}（见到的段这一头：{'、'.join(ends) or '没有'}）"
++    return f"{word}拨到 {v}（见到的段这一头{'各段不同' if len(ends) > 1 else ''}：{'、'.join(ends) or '没有'}）"
+ 
+ 
+ def _cut_said(cut: Mapping) -> str:
+diff --git a/path2_web/annotation/store.py b/path2_web/annotation/store.py
+index e5391d70..568e78d5 100644
+--- a/path2_web/annotation/store.py
++++ b/path2_web/annotation/store.py
+@@ -278,8 +278,8 @@ approve / reject 同样:只认 drop / later / choice 的版本读到它整个目
+ - 必有:id、symbol、pattern(标注里的 pattern 名)、app_id、app_ver(取见到的段时的 app 版本)、node、
+   seen(见到的段 [[start, end], …],同行首挂的 node 的 seen);
+ - 可有:start、end(动过的那一头,绝对日期;认可的那一头也存在这里,是不是认可看它等不等于见到的段那一头,
+-  不另加字段);deny(否认,只存 true);add(补认,只存 true);ref(这次形状的基准 event 起止 [start, end],
+-  取不到时不带);note(可选的一句话,非空);sample_date(说这份补认的那个正样本的样本日,只跟 add 一起出现)。
++  不另加字段;见到的各段那一头不同天时没有认可,存着的都是拨过的);deny(否认,只存 true);add(补认,只存 true);
++  ref(这次形状的基准 event 起止 [start, end],取不到时不带);note(可选的一句话,非空);sample_date(说这份补认的那个正样本的样本日,只跟 add 一起出现)。
+ - 三种写法:拨过或认可过的——seen 非空,start、end 至少一个;否认——seen 非空(否认的是哪一个 event),
+   不带 start、end;补认——seen 为空数组(不绑事件组),start、end 都带或都不带,sample_date 可带可不带(不带的
+   是旧形状,照收)。deny 与 add 互斥。日期一律不晚于训练段末日。
+diff --git a/path2_web_ui/e2e/feedback-cuts.spec.ts b/path2_web_ui/e2e/feedback-cuts.spec.ts
+index 16cd8494..0e93b7c0 100644
+--- a/path2_web_ui/e2e/feedback-cuts.spec.ts
++++ b/path2_web_ui/e2e/feedback-cuts.spec.ts
+@@ -21,7 +21,8 @@ import { tagTitle } from '../src/annotate/headCuts'
+  *    写前写后一样(写后来自状态接口的 cuts)。截图 feedback-cuts-panel.png。
+  * 2. 两条反馈里拨同一只股票、同一 node、相交的两段:存储里只有一份,两处块显示一致。
+  * 3. 删反馈:切法记录还在,撤销那一行写 annotated cut kept。
+- * 4. 开口端:整族的 new_plat 终点各不相同,块上写 …;第一次拨从第一个买点日那段的终点起(D4)。
++ * 4. 开口端:整族的 new_plat 终点各不相同,块上写 …;第一次拨从第一个买点日那段的终点起(D4);那一天也停得住(拨过,
++ *    不变回 …),空格不起作用,只有 Backspace 回到 …;停在那一天存下,重开还是它。截图 feedback-cuts-open-end.png。
+  * 5. 点事件 node(bb_v1 的 bo):一个日子,起止一起挪;`×n` 换到第二组后拨的是第二组(拨了第一组又换走的那份不存)。
+  *
+  * 环境变量 PATH2_E2E_SHOTS 给了目录时,截图另复制一份到那里(给人过目)。
+@@ -297,11 +298,14 @@ test.describe('行首拨两头,写出切法记录', () => {
+     await expect(page.getByTestId('notice-cuts-kept')).toHaveAttribute('title', /kept \(1\)/)
+   })
+ 
+-  test('开口端:整族的新平台终点各不相同,块上写 …;第一次拨从第一个买点日那段的终点起', async ({ page }) => {
++  test('开口端:整族的新平台终点各不相同,块上写 …;第一次拨从第一个买点日那段的终点起,那一天也停得住、存得下', async ({ page }, testInfo) => {
+     plan.dates = await openCompare(page, SYMBOL, PATTERN, plan.dayA)
+-    await page.evaluate(i => (window as any).__e2e.view.clickFamilyLine(`hits@${i}`), plan.dates.indexOf(plan.fam[0].start))
+-    await page.keyboard.press('Enter')
+-    await expect(panel(page)).toHaveAttribute('data-target', 'family')
++    const openFamily = async () => {
++      await page.evaluate(i => (window as any).__e2e.view.clickFamilyLine(`hits@${i}`), plan.dates.indexOf(plan.fam[0].start))
++      await page.keyboard.press('Enter')
++      await expect(panel(page)).toHaveAttribute('data-target', 'family')
++    }
++    await openFamily()
+     await clickNode(page, 'new_plat')
+     const end = dateOf(page, 'new_plat', 'end')
+     expect([await dayOf(end), await stateOf(end)]).toEqual(['', 'app'])
+@@ -310,15 +314,32 @@ test.describe('行首拨两头,写出切法记录', () => {
+     await end.click()
+     await page.keyboard.press('ArrowUp')
+     await expect.poll(() => dayOf(end)).toBe(shift(plan.dates, first, 1))
++    // 往回一格停在第一个买点日那段的终点,不变回 …
++    await page.keyboard.press('ArrowDown')
++    await expect.poll(() => dayOf(end)).toBe(first)
++    expect(await stateOf(end)).toBe('moved')
++    await expect(end).toHaveText(first.slice(5))
++    // Backspace 才回到 …;停在 … 上按空格什么都不变
++    await page.keyboard.press('Backspace')
++    await expect(end).toHaveText('…')
++    await page.keyboard.press(' ')
++    expect([await dayOf(end), await stateOf(end)]).toEqual(['', 'app'])
++    await page.keyboard.press('ArrowUp')
++    await page.keyboard.press('ArrowDown')
++    await expect.poll(() => dayOf(end)).toBe(first)
+     await panel(page).getByTestId('feedback-note').click()
+-    await page.keyboard.type('新平台该再长一天')
++    await page.keyboard.type('新平台到这天就结束了')
++    await shot(page, testInfo, 'feedback-cuts-open-end.png')
+     await save(page)
+     const st = await annState(page)
+     const rec = (chartOf(st, SYMBOL).feedback as any[]).find(f => f.target === 'family' && f.lines)
+     const block = rec.lines[0].nodes[0]
+     expect(block.seen.length, '块的见到的段是这一族各段').toBeGreaterThan(1)
+     const cuts = await cutsOf(page, SYMBOL, 'new_plat')
+-    expect(cuts.map(c => [c.end, c.seen, 'start' in c])).toEqual([[shift(plan.dates, first, 1), block.seen, false]])
++    expect(cuts.map(c => [c.end, c.seen, 'start' in c])).toEqual([[first, block.seen, false]])
++    await openFamily()                                                     // 重开:还是那一天、拨过
++    await expect.poll(() => dayOf(end)).toBe(first)
++    expect(await stateOf(end)).toBe('moved')
+   })
+ 
+   test('点事件 node 起止一起挪;×n 换到第二组后拨的是第二组', async ({ page }) => {
+diff --git a/path2_web_ui/src/annotate/headCuts.ts b/path2_web_ui/src/annotate/headCuts.ts
+index e95d27e0..dda1a888 100644
+--- a/path2_web_ui/src/annotate/headCuts.ts
++++ b/path2_web_ui/src/annotate/headCuts.ts
+@@ -10,8 +10,11 @@
+  *   记录从见到的段不同的另一块上拨过以后,另一头的日期不变、标签可能跟着变;
+  * - 拨过(moved):存成用户拨到的那天。
+  * 「app 那天」:这一块见到的段在这一头只有一个日子时就是它;各段不同(开口)时取第一个买点日那一段的这一头
+- * (agent 默认 D4,pivotSpan)——开口那一头第一次拨从它起,拨回它等于没动,空格认可存的也是它。
++ * (agent 默认 D4,pivotSpan),只用来定第一次拨从哪天起。
+  * 拨回 app 那天等于没动、不存;两头都没动的记录不存(已有的那份就删掉)。
++ * 开口那一头 app 没有唯一的一天(onlyDay 为 null),所以拨到哪天都算拨过、都存下,正好是其中一段的那天也一样(「到这天
++ * 就结束」和「跟着 app 走」是两句话);回到没动只有 Backspace。它也没有哪一天可认可,空格不起作用:认可靠日期相等推出,
++ * 存下其中一天就和拨到那天分不开了。
+  * 点事件 node(拓扑声明 is_point)只有一个日子,起止一起挪、一起认可、一起回到没动。
+  *
+  * 挪动一格一根 K 线(交易日,不是日历日),按住 Shift 一格 SHIFT_STEP 根(agent 默认 D3);不越过这张图的首尾、
+@@ -141,10 +144,15 @@ export function isOpen(seen: readonly (readonly [string, string])[], which: Head
+   return new Set(seen.map(s => s[i])).size > 1
+ }
+ 
++/** 这一头 app 唯一的那一天;开口时没有,为 null。拨回它等于没动、存着它就是认可,都只对它说。 */
++function onlyDay(ctx: HeadCtx, which: HeadEnd): string | null {
++  const own = ownEnd(ctx, which)
++  return isOpen(ctx.seen, own) ? null : ctx.seen[0][endIndex(own)]
++}
++
+ /** 这一头「app 那天」:只有一个日子时是它,开口时取 pivot 那一段的这一头。 */
+ export function appDay(ctx: HeadCtx, which: HeadEnd): string {
+-  const own = ownEnd(ctx, which)
+-  return isOpen(ctx.seen, own) ? ctx.pivot[endIndex(own)] : ctx.seen[0][endIndex(own)]
++  return onlyDay(ctx, which) ?? ctx.pivot[endIndex(ownEnd(ctx, which))]
+ }
+ 
+ /**
+@@ -172,12 +180,8 @@ export function pivotSpan(places: readonly HitShape[], range: { start: string; e
+  */
+ export function endView(moves: HeadMoves | null, ctx: HeadCtx, which: HeadEnd, anchor: HeadCtx = ctx): EndView {
+   const v = moves?.[ownEnd(ctx, which)]
+-  if (v === undefined) {
+-    const app = appDay(ctx, which)
+-    return { day: isOpen(ctx.seen, ownEnd(ctx, which)) ? null : app, state: 'app', app }
+-  }
+-  const app = appDay(anchor, which)
+-  return { day: v, state: v === app ? 'agree' : 'moved', app }
++  if (v === undefined) return { day: onlyDay(ctx, which), state: 'app', app: appDay(ctx, which) }
++  return { day: v, state: v === onlyDay(anchor, which) ? 'agree' : 'moved', app: appDay(anchor, which) }
+ }
+ 
+ /** 第一个不早于 day 的交易日下标(都早于它时为最后一根之后)。 */
+@@ -194,7 +198,7 @@ function upperIndex(dates: readonly string[], day: string): number {
+ }
+ 
+ /**
+- * 拨一头 steps 根(正数往后、负数往前):返回动过的头的新值。拨回 app 那天的那一头拿掉(等于没动)。
++ * 拨一头 steps 根(正数往后、负数往前):返回动过的头的新值。拨回 app 那天的那一头拿掉(等于没动;开口那一头不拿,见模块说明)。
+  * dates 是这张图的交易日(升序),lastDay 是能拨到的最后一天(训练段末日);到边就停在边上。
+  */
+ export function dial(moves: HeadMoves | null, ctx: HeadCtx, which: HeadEnd, steps: number,
+@@ -211,7 +215,7 @@ export function dial(moves: HeadMoves | null, ctx: HeadCtx, which: HeadEnd, step
+ 
+ /**
+  * 把一头直接拨到 day(副图 band 上拖横杠的端头,松手那根 K 线;不是交易日时取它后面第一根):返回动过的头的新值。
+- * 拦法同 dial——不越过这张图的首尾、不越过训练段末日、起点不越过终点,到边就停在边上;拨到 app 那天等于没动。
++ * 拦法同 dial——不越过这张图的首尾、不越过训练段末日、起点不越过终点,到边就停在边上;拨到 app 那天也同 dial。
+  */
+ export function dialTo(moves: HeadMoves | null, ctx: HeadCtx, which: HeadEnd, day: string,
+                        dates: readonly string[], lastDay: string): HeadMoves {
+@@ -234,18 +238,20 @@ function dialRange(out: HeadMoves, ctx: HeadCtx, which: HeadEnd, dates: readonly
+   return hi < lo ? null : [lo, hi]
+ }
+ 
+-/** 把这一头设成 day(拨回 app 那天就拿掉);点事件起止一起设。 */
++/** 把这一头设成 day(拨回 app 唯一的那一天就拿掉);点事件起止一起设。 */
+ function setEnd(moves: HeadMoves, ctx: HeadCtx, which: HeadEnd, day: string): HeadMoves {
+   const out = { ...moves }
+-  const back = day === appDay(ctx, which)
++  const back = day === onlyDay(ctx, which)
+   for (const k of touched(ctx, which)) { if (back) delete out[k]; else out[k] = day }
+   return out
+ }
+ 
+-/** 空格:认可这一头(存成 app 那天);点事件起止一起认可。 */
+-export function agree(moves: HeadMoves | null, ctx: HeadCtx, which: HeadEnd): HeadMoves {
++/** 空格:认可这一头(存成 app 那天);点事件起止一起认可。开口那一头没有哪一天可认可:返回 null,什么都不改。 */
++export function agree(moves: HeadMoves | null, ctx: HeadCtx, which: HeadEnd): HeadMoves | null {
++  const day = onlyDay(ctx, which)
++  if (day === null) return null
+   const out: HeadMoves = { ...(moves ?? {}) }
+-  for (const k of touched(ctx, which)) out[k] = appDay(ctx, k)
++  for (const k of touched(ctx, which)) out[k] = day
+   return out
+ }
+ 
+diff --git a/path2_web_ui/src/components/LinesEditor.vue b/path2_web_ui/src/components/LinesEditor.vue
+index 5adbcb10..ea8c9f4a 100644
+--- a/path2_web_ui/src/components/LinesEditor.vue
++++ b/path2_web_ui/src/components/LinesEditor.vue
+@@ -287,7 +287,7 @@
+  * 行首的日期能拨(装它的一方给了 heads 与 headOps 时;规则见 annotate/headCuts.ts,状态在装它的 store):
+  * - 每一头的日期是一个能取得焦点的小块(点事件 node 只有一个日子,起止一起挪);先点它取得焦点,再滚轮或 ↑↓
+  *   挪一格一根 K 线(往上、↑ 是往后),按住 Shift 一格 SHIFT_STEP 根;没取得焦点时滚轮不动它;←/→ 不走动;
+- *   空格认可这一头(写 agree),Backspace 回到没动。拨过的那一头加粗;开口又没动的那一头写 `…`;
++ *   空格认可这一头(写 agree),Backspace 回到没动。拨过的那一头加粗;开口又没动的那一头写 `…`,这一头空格不起作用;
+  * - 这一处这个 node 有几组事件时块上多一个 `×n`,点它换绑下一组;
+  * - 拨过(含认可)的那一头和 app 现在的切法不同时,块后面挂 `≠app`,悬停写差几根;
+  * - 拨不动(这只股票的 app 还没跑完、买点 node、否认着)时日期照样显示,不取焦点;买点 node 的悬停指向正样本;
+@@ -356,7 +356,7 @@ import SeenCounts from './SeenCounts.vue'
+ import type { DefAnchor } from './definitionPanel'
+ import { SEEN_KIND_TIP } from './seenTips'
+ import { zoomOf } from './textScale'
+-import { SHIFT_STEP, type AddView, type HeadEnd, type HeadView } from '../annotate/headCuts'
++import { SHIFT_STEP, isOpen, type AddView, type HeadEnd, type HeadView } from '../annotate/headCuts'
+ import { isAtomPart, isExitPart, partText, type AnnLineNode } from '../annotate/model'
+ import { isComposingKey, NOTE_MAX_H, noteHeight } from './feedbackPanel'
+ 
+@@ -383,7 +383,7 @@ export interface LinesOps {
+ export interface HeadOps {
+   /** 拨一头 steps 根(正数往后) */
+   dial: (i: number, j: number, which: HeadEnd, steps: number) => void
+-  /** 认可一头(空格) */
++  /** 认可一头(空格);开口那一头不起作用 */
+   agree: (i: number, j: number, which: HeadEnd) => void
+   /** 一头回到没动(Backspace) */
+   reset: (i: number, j: number, which: HeadEnd) => void
+@@ -554,10 +554,13 @@ const END_FOLLOWS_SAYS = bi('this end differs across the hits here. If it simply
+   + 'is), moving it to an earlier day says the segment is over on that day, not that the app cut it wrong',
+   '这一头在这里的几个 hit 里不同天。如果它本来就跟着 buy point 走（买得越晚它越晚），拨到更早的一天说的是这一段到那天就结束了，'
+   + '不算说 app 切错')
+-const DIAL_HOW = bi(`click a date, then wheel or ↑ / ↓ to move it one bar (Shift: ${SHIFT_STEP}); `
+-  + "Space: the app cuts this end right (agree); Backspace: take it back to the app's day",
+-  `点一下日期，再滚轮或 ↑ / ↓ 拨一根（Shift：一次 ${SHIFT_STEP} 根）；Space：app 这一头切得对（agree）；`
+-  + 'Backspace：撤回，回到 app 的那天')
++const DIAL_KEYS = bi(`click a date, then wheel or ↑ / ↓ to move it one bar (Shift: ${SHIFT_STEP}); `,
++  `点一下日期，再滚轮或 ↑ / ↓ 拨一根（Shift：一次 ${SHIFT_STEP} 根）；`)
++const DIAL_HOW = biJoin([DIAL_KEYS, bi("Space: the app cuts this end right (agree); Backspace: take it back to the app's day",
++  'Space：app 这一头切得对（agree）；Backspace：撤回，回到 app 的那天')])
++/** 见到的各段这一头不同天时:拨到哪天都算拨过(annotate/headCuts.ts),没有哪一天可认可 */
++const DIAL_HOW_OPEN = biJoin([DIAL_KEYS, bi('Space (agree) does nothing: the app has no single day here to agree with; '
++  + 'Backspace: take it back to …', 'Space（agree）不起作用：app 在这里没有唯一的一天可认；Backspace：撤回，回到 …')])
+ 
+ const BUY_HINT = bi('the buy point node can be put on a line but not moved: to say which days it should buy, '
+   + 'put a positive sample on them',
+@@ -642,8 +645,11 @@ const NOT_RUN_HINT = bi('can be moved once the app has run on this symbol', '等
+ function dateTitle(b: AnnLineNode, h: HeadView, which: HeadEnd): Bi {
+   const e = h[which]!
+   const name = h.point ? 'day' : which
+-  const now = e.state === 'moved' ? bi(`${name}: yours ${e.day}; the app's day here ${e.app}`,
+-                                       `${name}：你的 ${e.day}；app 在这里的那天 ${e.app}`)
++  const open = isOpen(b.seen, h.point ? 'start' : which)
++  const now = e.state === 'moved' && open ? bi(`${name}: yours ${e.day}; the app cuts this end differently across the hits here`,
++                                               `${name}：你的 ${e.day}；这里几个 hit 里 app 对这一头切得不一样`)
++    : e.state === 'moved' ? bi(`${name}: yours ${e.day}; the app's day here ${e.app}`,
++                               `${name}：你的 ${e.day}；app 在这里的那天 ${e.app}`)
+     : e.state === 'agree' ? bi(`${name}: agree, the app cuts it right here (${e.app})`,
+                                `${name}：agree，app 这里切得对（${e.app}）`)
+       : e.day === null ? bi(`${name}: the app cuts this end differently across the hits here; the first move starts from ${e.app}`,
+@@ -651,8 +657,8 @@ function dateTitle(b: AnnLineNode, h: HeadView, which: HeadEnd): Bi {
+         : bi(`${name}: ${e.app}, cut by app ${b.ver}`, `${name}：${e.app}，app ${b.ver} 切的`)
+   if (h.buy) return biJoin([now, BUY_HINT], '\n')
+   if (h.deny || !h.dialable) return biJoin([now, h.deny ? DENIED_HINT : NOT_RUN_HINT], '\n')
+-  const follows = which === 'end' && new Set(b.seen.map(s => s[1])).size > 1
+-  return biJoin([now, DIAL_SAYS, follows ? END_FOLLOWS_SAYS : null, DIAL_HOW], '\n')
++  const follows = which === 'end' && isOpen(b.seen, 'end')
++  return biJoin([now, DIAL_SAYS, follows ? END_FOLLOWS_SAYS : null, open ? DIAL_HOW_OPEN : DIAL_HOW], '\n')
+ }
+ /** ×n 的悬停 */
+ function groupsTitle(node: string, h: HeadView): Bi {
+diff --git a/path2_web_ui/src/stores/lineDraft.ts b/path2_web_ui/src/stores/lineDraft.ts
+index 1f901b53..54f835b7 100644
+--- a/path2_web_ui/src/stores/lineDraft.ts
++++ b/path2_web_ui/src/stores/lineDraft.ts
+@@ -442,15 +442,17 @@ export function useLineDraft<D extends LineDraftCore>(host: LineDraftHost<D>) {
+     if (b.ref) next.ref = [b.ref[0], b.ref[1]]
+     draft.value = { ...d, cuts: own ? d.cuts.map(c => (c === own ? next : c)) : [...d.cuts, next] }
+   }
+-  /** 改第 i 行第 j 块对着的切法(change 给出动过的头的新值):拨不动的(买点 node、对着否认、没有事件)什么都不做。 */
+-  function editHead(i: number, j: number, change: (m: HeadMoves | null, c: HeadCtx) => HeadMoves, refresh = true): void {
++  /** 改第 i 行第 j 块对着的切法(change 给出动过的头的新值,null 是没有可改的):拨不动的(买点 node、对着否认、没有事件)
++   *  什么都不做。 */
++  function editHead(i: number, j: number, change: (m: HeadMoves | null, c: HeadCtx) => HeadMoves | null, refresh = true): void {
+     const at = headAt(i, j, refresh)
+     if (!at) return
+     const { d, b } = at
+     const { draft: own, stored } = cutOf(d, b)
+     const rec = own ?? stored
+     if (rec?.deny) return                        // 对着否认的拨不动:否认只说「这里根本不该有」,要先点掉 deny
+-    putCut(d, b, own, stored, change(rec ? movesOf(rec) : null, headCtx(d, b)!))
++    const next = change(rec ? movesOf(rec) : null, headCtx(d, b)!)
++    if (next) putCut(d, b, own, stored, next)
+   }
+   /** 拨第 i 行第 j 块的一头 steps 根(正数往后);点事件起止一起挪。 */
+   function dialHead(i: number, j: number, which: HeadEnd, steps: number): void {
+@@ -460,7 +462,7 @@ export function useLineDraft<D extends LineDraftCore>(host: LineDraftHost<D>) {
+   function dialToHead(i: number, j: number, which: HeadEnd, day: string): void {
+     editHead(i, j, (m, c) => dialTo(m, c, which, day, view.barDates, TRAIN_END))
+   }
+-  /** 认可第 i 行第 j 块的一头(空格)。 */
++  /** 认可第 i 行第 j 块的一头(空格);见到的各段这一头不同天的不能认可,什么都不做。 */
+   function agreeHead(i: number, j: number, which: HeadEnd): void { editHead(i, j, (m, c) => agree(m, c, which)) }
+   /** 第 i 行第 j 块的一头回到没动(Backspace)。 */
+   function resetHead(i: number, j: number, which: HeadEnd): void { editHead(i, j, (m, c) => reset(m, c, which), false) }
+diff --git a/path2_web_ui/tests/annotate.head-cuts.spec.ts b/path2_web_ui/tests/annotate.head-cuts.spec.ts
+index a9859c96..b663634b 100644
+--- a/path2_web_ui/tests/annotate.head-cuts.spec.ts
++++ b/path2_web_ui/tests/annotate.head-cuts.spec.ts
+@@ -30,6 +30,12 @@ describe('一头的样子', () => {
+     expect(endView(null, open, 'end')).toEqual({ day: null, state: 'app', app: '2025-01-09' })
+     expect(appDay(open, 'start')).toBe('2025-01-06')
+   })
++  it('开口那一头存着的日子都是拨过,正好是其中一段的那天也一样;不开口的另一头照旧认可', () => {
++    const open = ctx([span('2025-01-06', '2025-01-07'), span('2025-01-06', '2025-01-09')])
++    expect(endView({ end: '2025-01-07' }, open, 'end')).toEqual({ day: '2025-01-07', state: 'moved', app: '2025-01-07' })
++    expect(endView({ end: '2025-01-09' }, open, 'end').state).toBe('moved')
++    expect(endView({ start: '2025-01-06' }, open, 'start').state).toBe('agree')
++  })
+ 
+   it('点事件:两头都看起点那一个日子', () => {
+     const c = ctx([span('2025-01-07', '2025-01-07')], { point: true })
+@@ -57,12 +63,23 @@ describe('拨', () => {
+   it('不越过训练段末日', () => {
+     expect(dial(null, c, 'end', 5, D, '2025-01-09')).toEqual({ end: '2025-01-09' })
+   })
+-  it('开口那一头第一次拨从 pivot 那段的值起,拨回它等于没动', () => {
++  it('开口那一头第一次拨从 pivot 那段的值起;每一天都停得住,pivot 那天也是拨过,回到没动只有 Backspace', () => {
+     const open = ctx([span('2025-01-06', '2025-01-07'), span('2025-01-06', '2025-01-09')],
+                      { pivot: span('2025-01-06', '2025-01-07') })
+     expect(dial(null, open, 'end', 1, D, LAST)).toEqual({ end: '2025-01-08' })
+-    expect(dial({ end: '2025-01-08' }, open, 'end', -1, D, LAST)).toEqual({})
+-    expect(agree(null, open, 'end')).toEqual({ end: '2025-01-07' })
++    expect(dial(null, open, 'end', -1, D, LAST)).toEqual({ end: '2025-01-06' })
++    expect(dial({ end: '2025-01-06' }, open, 'end', 1, D, LAST)).toEqual({ end: '2025-01-07' })
++    expect(dial({ end: '2025-01-08' }, open, 'end', -1, D, LAST)).toEqual({ end: '2025-01-07' })
++    expect(dial({ end: '2025-01-07' }, open, 'end', 1, D, LAST)).toEqual({ end: '2025-01-08' })
++    expect(reset({ end: '2025-01-07' }, open, 'end')).toEqual({})
++    // 起点不开口:拨回 app 那天照旧等于没动
++    expect(dial({ start: '2025-01-03' }, open, 'start', 1, D, LAST)).toEqual({})
++  })
++  it('开口那一头没有哪一天可认可:空格什么都不改(null);不开口的另一头照常认可', () => {
++    const open = ctx([span('2025-01-06', '2025-01-07'), span('2025-01-06', '2025-01-09')])
++    expect(agree(null, open, 'end')).toBeNull()
++    expect(agree({ end: '2025-01-08' }, open, 'end')).toBeNull()
++    expect(agree({ end: '2025-01-08' }, open, 'start')).toEqual({ start: '2025-01-06', end: '2025-01-08' })
+   })
+   it('点事件起止一起挪、一起认可、一起回到没动', () => {
+     const p = ctx([span('2025-01-07', '2025-01-07')], { point: true })
+@@ -221,6 +238,8 @@ describe('拨到某天(副图 band 上拖横杠的端头)', () => {
+     expect(dialTo(null, c, 'start', '2025-01-03', D, LAST)).toEqual({ start: '2025-01-03' })
+     expect(dialTo({ start: '2025-01-03' }, c, 'start', '2025-01-06', D, LAST)).toEqual({})
+     expect(dialTo(null, c, 'end', '2025-01-11', D, LAST)).toEqual({ end: '2025-01-13' })
++    const open = ctx([span('2025-01-06', '2025-01-07'), span('2025-01-06', '2025-01-09')])
++    expect(dialTo(null, open, 'end', '2025-01-07', D, LAST)).toEqual({ end: '2025-01-07' })    // 开口那一头:pivot 那天也停得住
+   })
+   it('拦法同拨:起点不越过终点、终点不早于起点,不越过图的首尾与训练段末日;点事件起止一起挪', () => {
+     expect(dialTo(null, c, 'start', '2025-01-10', D, LAST)).toEqual({ start: '2025-01-08' })
+diff --git a/path2_web_ui/tests/components.lines-editor-tips.spec.ts b/path2_web_ui/tests/components.lines-editor-tips.spec.ts
+index 19b695b2..adb3e32e 100644
+--- a/path2_web_ui/tests/components.lines-editor-tips.spec.ts
++++ b/path2_web_ui/tests/components.lines-editor-tips.spec.ts
+@@ -140,6 +140,18 @@ describe('行首一块、一头日期在说什么', () => {
+     expect(follows.test(at({ end: end('moved', '2023-01-19', '2023-01-20') }).dates[1])).toBe(true)
+     expect(at({}, { seen: [['2023-01-18', '2023-01-20']] }).dates.some(t => follows.test(t))).toBe(false)
+   })
++  it('各段不同天的那一头:拨到其中一段的那天,不说「app 在这里的那天」也是它;写明 Space 不起作用、Backspace 回到 …', () => {
++    const moved = { end: end('moved', '2023-01-20', '2023-01-20') }
++    const r = at(moved).dates
++    expect(r[1].split('\n')[0]).toBe('end: yours 2023-01-20; the app cuts this end differently across the hits here')
++    expect(r[1]).toContain('Space (agree) does nothing: the app has no single day here to agree with; Backspace: take it back to …')
++    expect(r[1]).not.toContain('the app cuts this end right')
++    expect(r[0]).toContain("Space: the app cuts this end right (agree); Backspace: take it back to the app's day")      // 另一头照旧
++    tipLang.value = 'zh'
++    const zh = at(moved).dates[1]
++    expect(zh.split('\n')[0]).toBe('end：你的 2023-01-20；这里几个 hit 里 app 对这一头切得不一样')
++    expect(zh).toContain('Space（agree）不起作用：app 在这里没有唯一的一天可认；Backspace：撤回，回到 …')
++  })
+ })
+ 
+ describe('LinesEditor 的悬停说明两版', () => {
+diff --git a/path2_web_ui/tests/stores.feedback-cuts.spec.ts b/path2_web_ui/tests/stores.feedback-cuts.spec.ts
+index 93fb0081..04761ef8 100644
+--- a/path2_web_ui/tests/stores.feedback-cuts.spec.ts
++++ b/path2_web_ui/tests/stores.feedback-cuts.spec.ts
+@@ -274,12 +274,12 @@ describe('几种 node', () => {
+     fb.cycleGroup(0, 0)                                                // 面板已关:什么都不做
+   })
+ 
+-  it('开口那一头:写 …,第一次拨从第一个买点日那段起(D4),认可存的也是它', async () => {
++  it('开口那一头:写 …,第一次拨从第一个买点日那段起(D4);那一天也停得住、存得下;空格不起作用,Backspace 回到 …', async () => {
+     // 一族:两个 hit 的 mark 起点都在 01-08,终点不同 → 终点开口
+     const M48 = ev('mark', 4, 4), M49 = { ...ev('mark', 4, 5), instance_id: 'mark_4_5#0' }
+     const Q4 = ev('plateau', 0, 4, { step: [S2.instance_id], today: [T4.instance_id], mark: [M48.instance_id] })
+     const Q5 = ev('plateau', 0, 5, { step: [S2.instance_id], today: [T6.instance_id], mark: [M49.instance_id] })
+-    const { fb, view } = await setup()
++    const { ann, fb, view } = await setup()
+     const r = run()
+     r.analysis = { events: [S2, T4, T6, M48, M49, Q4, Q5], hits: [hit('q4', Q4), hit('q5', Q5)] }
+     r.pattern_spec.topology.nodes[3].is_point = false
+@@ -292,9 +292,17 @@ describe('几种 node', () => {
+     fb.dialHead(0, 0, 'end', 1)
+     expect(fb.panelHeads[0][0].end).toEqual({ day: '2025-01-09', state: 'moved', app: '2025-01-08' })
+     fb.dialHead(0, 0, 'end', -1)
+-    expect(fb.panelHeads[0][0].end?.state).toBe('app')
++    expect(fb.panelHeads[0][0].end).toEqual({ day: '2025-01-08', state: 'moved', app: '2025-01-08' })
++    fb.resetHead(0, 0, 'end')
++    expect(fb.panelHeads[0][0].end).toEqual({ day: null, state: 'app', app: '2025-01-08' })
++    const before = JSON.stringify(fb.panel!.cuts)
+     fb.agreeHead(0, 0, 'end')
+-    expect(fb.panelHeads[0][0].end).toEqual({ day: '2025-01-08', state: 'agree', app: '2025-01-08' })
++    expect(JSON.stringify(fb.panel!.cuts)).toBe(before)
++    fb.dialToHead(0, 0, 'end', '2025-01-08')
++    write(fb, '该停在第一天')
++    fb.save()
++    await ann.flushed()
++    expect(cutOps().map((o: AnnOp) => o.value && [o.value.node, o.value.start ?? null, o.value.end])).toEqual([['mark', null, '2025-01-08']])
+   })
+ })
+ 
+diff --git a/tests/path2_web/test_annotation_changes.py b/tests/path2_web/test_annotation_changes.py
+index 875282be..e0bec259 100644
+--- a/tests/path2_web/test_annotation_changes.py
++++ b/tests/path2_web/test_annotation_changes.py
+@@ -257,12 +257,12 @@ def test_dialed_agreed_denied_and_added_cuts_each_reported():
+     assert [c["form"] for c in got[2:]] == ["cut", "deny", "add"]
+ 
+ 
+-def test_agree_is_unknown_when_seen_spans_differ_at_that_end():
+-    """见到的段各段这一头不同(开口)、新值又是其中之一:分不开是认可还是拨过,agree 为 None。"""
++def test_open_end_is_never_agreed():
++    """见到的段各段这一头不同(开口)、新值正好是其中之一:页面上这一头不能认可,存下的都是拨过的,agree 为 False。"""
+     seen = (("2025-07-25", "2025-07-30"), ("2025-07-25", "2025-08-01"))
+     got = pattern_changes(_lstate(cuts=[_lcut("c-pc-1", seen=seen, start="2025-07-28")]),
+                           _lstate(cuts=[_lcut("c-pc-1", seen=seen, start="2025-07-28", end="2025-07-30")]), "p")
+-    assert [(c["change"], c["agree"]) for c in got] == [("end", None)]
++    assert [(c["change"], c["agree"]) for c in got] == [("end", False)]
+ 
+ 
+ def test_to_stretch_reported_once_and_cut_removal_points_back():
+diff --git a/tests/path2_web/test_annotation_revision.py b/tests/path2_web/test_annotation_revision.py
+index 6a5b7a43..09cb6fcf 100644
+--- a/tests/path2_web/test_annotation_revision.py
++++ b/tests/path2_web/test_annotation_revision.py
+@@ -1395,6 +1395,28 @@ def test_round_digest_reports_line_head_and_cut_changes(env, capsys):
+     assert "  - 切法，`plat`（转成了 f-pc-1/2 的现象时段）" in sec
+ 
+ 
++def test_round_digest_reads_an_open_end_on_a_segment_day_as_dialed(env, capsys):
++    """见到的段各段终点不同天、他把终点拨到正好是第一段的那天:「切法记录」写拨到那天并列出各段的日子,「上一轮以来的
++    变化」只写改前改后,都不说认可,也不说分不开;见到的段自己变了的那一项后面不带别的话。"""
++    _save(env, _cut("c-pc-2", "GOV", [(D[10], D[14]), (D[10], D[16])], end=D[12]))
++    env.write_mapping()
++    env.app.buys = {"GOV": _buys({D[10]: [D[20]]})}
++    _start(env, name="r1.json")
++    env.write_mapping(session=_printed_session(capsys.readouterr().out))
++    c2 = _cut("c-pc-2", "GOV", [(D[10], D[14]), (D[10], D[17])], end=D[14])
++    c2["base"] = _rev(env, "annotated_cut", "c-pc-2")
++    _save(env, c2)
++    _finish(env, "r1.json")
++    _start(env, name="r2.json")
++    digest = _digest(env, name="r2.json")
++    assert (f"你的段 {D[10]}～{D[14]}：起点没动；终点拨到 {D[14]}（见到的段这一头各段不同：{D[14]}、{D[17]}）"
++            in _section(digest, "切法记录"))
++    lines = _section(digest, "上一轮以来的变化").splitlines()
++    assert f"  - `end`：{D[12]} → {D[14]}" in lines
++    assert next(x for x in lines if x.startswith("  - `seen`：")).endswith(f"{D[10]}～{D[17]}")
++    assert "分不开" not in digest
++
++
+ def test_round_digest_puts_samples_against_the_app_first(env):
+     """和 app 相反的样本(正样本没买到、负样本买了)排在最前并加粗;三个张数对得上。"""
+     _save(env, _sample("s-pc-1", "AAA", D[10]), _sample("s-pc-2", "AAA", D[100]),
+
+commit bd4de6c8d47335e45711f56ecf8a1b530977a2f4
+Author: ufgtb24 <dev@example.invalid>
+Date:   Wed Dec 23 05:35:16 2026 -0500
+
+    页面与规则：拨了结尾就是说 app 切错了，不再另说「不算说 app 切错」
+    
+    他拨了日期就是认为这一头该调整，悬停却说「不算说 app 切错」。这句在各段结尾不同天时补上，前端
+    分不清这一头是按形状切的还是跟着 buy point 走的，只能写「如果」，又和上一句「拨了：说 app 把这
+    一头切错了」相反。说法出自 line-heads.md 第 4 节的「不当切错的考题」，只删页面的话，标注对话照样
+    会这么回他。
+    
+    - 日期的悬停删掉这句；nodes 的悬停删掉指向它的「跟着 buy point 走的结尾，拨它是另一个意思」。
+    - line-heads.md：跟着买点日走的那一头被拨，同样读成 app 切错了、该到他拨的那天。怎么落实不变：
+      不改切法，拨得早的仍是之后几天的条件候选。规则总量不增。
+    - 每版对比末尾「差几根算不算切错」改成「算不算对上」：交还时照它说给他听，切没切错他已经说了，
+      要判的是这一版对上没有。
+    
+    Tool-Bug: upc-20261222T030504.457Z
+
+diff --git a/.claude/skills/annotation-round/references/line-heads.md b/.claude/skills/annotation-round/references/line-heads.md
+index ff0ed976..d83fe93a 100644
+--- a/.claude/skills/annotation-round/references/line-heads.md
++++ b/.claude/skills/annotation-round/references/line-heads.md
+@@ -26,7 +26,7 @@
+ 
+ 拨过的那一头是他的切法、这一次形状的考题。读的时候依次做：
+ 
+-1. **先看这一头是谁定的**（第 4 节）：跟着买点日走、参数定死的那两种另有读法。
++1. **先看这一头是谁定的**（第 4 节）：跟着买点日走、参数定死的那两种另有改法。
+ 2. **对照账本里他定过的认法**（账本里这个 node 的 `<node>.cut` 行，pattern 定义里说切法的话）：
+    - 落在一道还没答、问的正是这一处切法的题上：他拨的就是答案，那道题照「他后来的话盖掉了它问的那句」结束，一句话告诉他（[questions.md](questions.md)）；落在一条说这一处切法的待办上：他拨的就是那条待办要的切法。
+    - 和他定过的相反：即使他已经拨过，也问一句是不是有意（如他拨到收盘最高那天，而他定过按最高价算）。题照 [questions.md](questions.md)。
+@@ -49,7 +49,7 @@ app 里每个 node 的每一头属于下面四种之一。判法：读 app 的
+ | 切出来的：detector 按形状定 | 阶跃的两头 | 切法考题（第 3 节） |
+ | 跟着相邻段：和另一段共用一条边界 | 旧平台终点 = 阶跃起点前一根；新平台起点 = 阶跃终点后一根 | 说的是那条边界，和相邻那一头一起读。两边都拨了又对不上（重叠、空着几根），或只拨了一边，照第 8 节出题 |
+ | 参数定死：不看形状，按参数取 | 旧平台起点 = 阶跃起点往前固定 15 根 | 要 detector 学会去找这一头，是新本事：转 `write-detector`，照改切法单独一轮做（第 11 节），不写成「改一个数」 |
+-| 跟着买点日走：每个买点日各截一段 | 新平台终点 = 买点前一根 | 不当切错的考题。拨得比某个买点日早：读成「到那天这一块已经结束」，是那几天的条件候选（默认写成能回来的，`path2/GLOSSARY.md:203`）；拨得比所有买点日都晚：只是这一块在他眼里延续到哪天的事实 |
++| 跟着买点日走：每个买点日各截一段 | 新平台终点 = 买点前一根 | 也是说 app 切错了、该到他拨的那天，只是不改切法。拨得比某个买点日早：这一块到那天就结束了，是之后几天的条件候选（默认能回来，`path2/GLOSSARY.md:203`）；比所有买点日都晚：记下它延续到哪天 |
+ 
+ ## 5. 一行既挂 node 又挂现象时段
+ 
+diff --git a/path2_web/annotation/version_diff.py b/path2_web/annotation/version_diff.py
+index f1ac2f61..a05ff830 100644
+--- a/path2_web/annotation/version_diff.py
++++ b/path2_web/annotation/version_diff.py
+@@ -601,7 +601,7 @@ def cut_lines(d: Diff) -> tuple[list[str], bool]:
+                 lines.append("  - 你否认了这一段，我按「这里根本不该有」读；这一版 app 把它并进了更大的同名事件"
+                              "（单列，不算对上也不算倒退）")
+     tail = f"你给了 {n} 处，这一版对上 {now_ok} 处，上一版 {old_ok} 处（对上 = 每版核对归为跟上、否认归为不再认出，差 0 根；"
+-    tail += "差几根算不算切错，看各条的事实）"
++    tail += "差几根算不算对上，看各条的事实）"
+     tail += f"；上一版另有 {old_na} 处核不了" if old_na else ""
+     tail += f"；被并进更大同名事件的否认 {merged} 处单列，不算对上也不算倒退" if merged else ""
+     return lines + ["", tail + "。", ""], True
+diff --git a/path2_web_ui/src/components/FeedbackPanel.vue b/path2_web_ui/src/components/FeedbackPanel.vue
+index 50058d78..1ea528dd 100644
+--- a/path2_web_ui/src/components/FeedbackPanel.vue
++++ b/path2_web_ui/src/components/FeedbackPanel.vue
+@@ -275,7 +275,7 @@ const WHICH_TIP = bi('Which of these do you want to say? Do what its line says:\
+   + 'alone (mostly a where)\n'
+   + '- two segments do not fit together → click both nodes onto one line (mostly the relation between them)\n'
+   + '- the segment is there, but the app starts or ends it on the wrong day → click its node, then move the date that shows up '
+-  + '(the detector; read what that date says first: an end that follows the buy point means something else)\n'
++  + '(the detector)\n'
+   + '- there is no such segment here, the app took something else for it → click its node, then deny (the detector)\n'
+   + '- what your reason is about happened only on certain days → +stretch, then drag those days; '
+   + 'if they all lie in one segment you may put its node on too\n'
+@@ -284,7 +284,7 @@ const WHICH_TIP = bi('Which of these do you want to say? Do what its line says:\
+   '你想说的是哪一种，就照哪一行做：\n'
+   + '- 这一段 app 没认错，只是走势不好（如太久、太乱）→ 点它的 node，点上后出现的日期不动（多半是 where 的问题）\n'
+   + '- 两段比起来不对 → 两段的 node 都点、挂在同一行（多半是两段之间关系的问题）\n'
+-  + '- 有这一段，但 app 把它的开头或结尾切错了 → 点它的 node，再拨点上后出现的日期（detector 的问题；拨之前先看那个日期的说明：跟着 buy point 走的结尾，拨它是另一个意思）\n'
++  + '- 有这一段，但 app 把它的开头或结尾切错了 → 点它的 node，再拨点上后出现的日期（detector 的问题）\n'
+   + '- 这里没有这一段，app 把别的走势认成了它 → 点它的 node，再点 deny（detector 的问题）\n'
+   + '- 理由讲的走势只出在某几天 → 点 +stretch，再在主图上拖出那几天；这几天都在某一段里的，它的 node 也可以一起挂\n'
+   + '- 话里已经说清是哪一段 → 挂不挂 node 都行；说不清是哪一段 → 不挂\n'
+diff --git a/path2_web_ui/src/components/LinesEditor.vue b/path2_web_ui/src/components/LinesEditor.vue
+index ea8c9f4a..6ed2378e 100644
+--- a/path2_web_ui/src/components/LinesEditor.vue
++++ b/path2_web_ui/src/components/LinesEditor.vue
+@@ -548,12 +548,6 @@ const SHOW_OFF_HINT = bi("dates: show this block's dates again (they are only hi
+ /** 拨一头日期是在说什么(feedback、positive sample、cut 面板共用) */
+ const DIAL_SAYS = bi('moved: the app cut this end wrong, it should be on your day; left alone: nothing said about it (no need to agree on purpose)',
+   '拨了：说 app 把这一头切错了，该在你拨到的那天；不动：没表态（也不用特意 agree）')
+-/** 结束那一头在见到的各段里不止一个日子时补的一句。前端认不出这一头是 app 按形状切的还是跟着 buy point 走的(同一次阶跃在
+- *  几个 hit 里终点也会差几天),所以只写「如果」;怎么读见 annotation-round 的 references/line-heads.md 第 4 节 */
+-const END_FOLLOWS_SAYS = bi('this end differs across the hits here. If it simply follows the buy point (the later the buy, the later it '
+-  + 'is), moving it to an earlier day says the segment is over on that day, not that the app cut it wrong',
+-  '这一头在这里的几个 hit 里不同天。如果它本来就跟着 buy point 走（买得越晚它越晚），拨到更早的一天说的是这一段到那天就结束了，'
+-  + '不算说 app 切错')
+ const DIAL_KEYS = bi(`click a date, then wheel or ↑ / ↓ to move it one bar (Shift: ${SHIFT_STEP}); `,
+   `点一下日期，再滚轮或 ↑ / ↓ 拨一根（Shift：一次 ${SHIFT_STEP} 根）；`)
+ const DIAL_HOW = biJoin([DIAL_KEYS, bi("Space: the app cuts this end right (agree); Backspace: take it back to the app's day",
+@@ -657,8 +651,7 @@ function dateTitle(b: AnnLineNode, h: HeadView, which: HeadEnd): Bi {
+         : bi(`${name}: ${e.app}, cut by app ${b.ver}`, `${name}：${e.app}，app ${b.ver} 切的`)
+   if (h.buy) return biJoin([now, BUY_HINT], '\n')
+   if (h.deny || !h.dialable) return biJoin([now, h.deny ? DENIED_HINT : NOT_RUN_HINT], '\n')
+-  const follows = which === 'end' && isOpen(b.seen, 'end')
+-  return biJoin([now, DIAL_SAYS, follows ? END_FOLLOWS_SAYS : null, open ? DIAL_HOW_OPEN : DIAL_HOW], '\n')
++  return biJoin([now, DIAL_SAYS, open ? DIAL_HOW_OPEN : DIAL_HOW], '\n')
+ }
+ /** ×n 的悬停 */
+ function groupsTitle(node: string, h: HeadView): Bi {
+diff --git a/path2_web_ui/tests/components.lines-editor-tips.spec.ts b/path2_web_ui/tests/components.lines-editor-tips.spec.ts
+index adb3e32e..9618d298 100644
+--- a/path2_web_ui/tests/components.lines-editor-tips.spec.ts
++++ b/path2_web_ui/tests/components.lines-editor-tips.spec.ts
+@@ -132,13 +132,19 @@ describe('行首一块、一头日期在说什么', () => {
+     expect(at({ buy: true, deny: null, dialable: false }).block).toBe("plat: the app's segments here")
+     expect(at({}, { single: true }).block).toBe("plat: the app's segments here")
+   })
+-  it('结束那一头在几个 hit 里不同一天:多写一句「如果它跟着 buy point 走」拨早了是什么意思;拨过之后照样写;开始那头、同一天的不写', () => {
+-    const follows = /If it simply follows the buy point/
+-    const r = at({}).dates
+-    expect(r.map(t => follows.test(t))).toEqual([false, true])
+-    expect(r.map(t => t.includes('the app cut this end wrong'))).toEqual([true, true])      // 一般的意思两头都写
+-    expect(follows.test(at({ end: end('moved', '2023-01-19', '2023-01-20') }).dates[1])).toBe(true)
+-    expect(at({}, { seen: [['2023-01-18', '2023-01-20']] }).dates.some(t => follows.test(t))).toBe(false)
++  it('拨了只有一个意思:app 把这一头切错了。结束那一头在几个 hit 里不同天的也这么写,拨过前后都不另说「不算切错」', () => {
++    const says = { en: 'moved: the app cut this end wrong, it should be on your day', zh: '拨了：说 app 把这一头切错了，该在你拨到的那天' }
++    for (const lang of ['en', 'zh'] as const) {
++      tipLang.value = lang
++      for (const h of [{}, { end: end('moved', '2023-01-19', '2023-01-20') }]) {
++        for (const t of at(h).dates) {
++          const rows = t.split('\n')
++          expect(rows, t).toHaveLength(3)                                  // 这一头现在怎样、拨了是在说什么、怎么拨
++          expect(rows[1].startsWith(says[lang]), t).toBe(true)
++          expect(t).not.toMatch(/buy point/)
++        }
++      }
++    }
+   })
+   it('各段不同天的那一头:拨到其中一段的那天,不说「app 在这里的那天」也是它;写明 Space 不起作用、Backspace 回到 …', () => {
+     const moved = { end: end('moved', '2023-01-20', '2023-01-20') }
+diff --git a/path2_web_ui/tests/components/FeedbackPanel.spec.ts b/path2_web_ui/tests/components/FeedbackPanel.spec.ts
+index d4654270..2bb181f7 100644
+--- a/path2_web_ui/tests/components/FeedbackPanel.spec.ts
++++ b/path2_web_ui/tests/components/FeedbackPanel.spec.ts
+@@ -205,8 +205,7 @@ describe('FeedbackPanel · 样子', () => {
+     expect(ways()).toEqual([
+       'click its node; leave the dates that show up alone (mostly a where)',
+       'click both nodes onto one line (mostly the relation between them)',
+-      'click its node, then move the date that shows up (the detector; read what that date says first: an end that follows the '
+-        + 'buy point means something else)',
++      'click its node, then move the date that shows up (the detector)',
+       'click its node, then deny (the detector)',
+       '+stretch, then drag those days; if they all lie in one segment you may put its node on too',
+       'node or no node, both fine; you cannot tell which',
+@@ -222,6 +221,7 @@ describe('FeedbackPanel · 样子', () => {
+     try {
+       await nextTick()
+       expect(keys[0].attributes('title')!.split('\n').filter(l => l.startsWith('- '))).toHaveLength(6)
++      expect(keys[0].attributes('title')).toContain('\n- 有这一段，但 app 把它的开头或结尾切错了 → 点它的 node，再拨点上后出现的日期（detector 的问题）\n')
+       expect(keys[1].attributes('title')).toBe('stretch：理由讲的走势只出在某几天、和 app 怎么分段无关时用它（不是说哪几天不该买，'
+         + '那个看最上面的日期）；挂上的是现象时段，不是 node，不表态任何 node 怎么切。想说别的，看上面 nodes 的说明')
+     } finally { tipLang.value = 'en' }
+diff --git a/tests/path2_web/test_annotation_version_diff.py b/tests/path2_web/test_annotation_version_diff.py
+index 6330514b..fb8eaa80 100644
+--- a/tests/path2_web/test_annotation_version_diff.py
++++ b/tests/path2_web/test_annotation_version_diff.py
+@@ -163,6 +163,7 @@ def test_cuts_each_record_and_the_count(env):
+                    "切法记录这一版对上了几处")
+     assert "c-pc-2（来自 f-pc-1 第 1 行 的行首）：这一版 `follows`（跟上）；上一版 `off`（偏了）" in sec
+     assert "你给了 2 处，这一版对上 1 处，上一版 0 处" in sec
++    assert "切错" not in sec                    # 他拨了就是说 app 切错了;这里只说这一版对上没有,不评他说得算不算
+ 
+ 
+ def _script():

@@ -1,0 +1,29 @@
+{"files":[
+{"path":"path2_web_ui/src/annotate/headCuts.ts","where":"模块说明「一头有三种样子」「app 那天」两段;appDay、endView、setEnd、agree,新增 onlyDay","kind":"src","new":false,"sure":"yes"},
+{"path":"path2_web_ui/src/stores/lineDraft.ts","where":"editHead(改法返回 null 时什么都不动)、agreeHead","kind":"src","new":false,"sure":"yes"},
+{"path":"path2_web_ui/src/components/LinesEditor.vue","where":"dateTitle 与 DIAL_HOW 一带的悬停(各段这一头不同天时另一版说法);模块说明里空格认可、… 那两句","kind":"src","new":false,"sure":"yes"},
+{"path":"path2_web/annotation/revision.py","where":"_cut_end_text、_cut_change_lines","kind":"src","new":false,"sure":"yes"},
+{"path":"path2_web/annotation/changes.py","where":"_end_agree 与模块说明里切法记录 agree 那一条","kind":"src","new":false,"sure":"yes"},
+{"path":"path2_web/annotation/store.py","where":"模块说明「切法记录」里 start、end 那一条(只改说明文字)","kind":"src","new":false,"sure":"yes"},
+{"path":"path2_web_ui/tests/annotate.head-cuts.spec.ts","where":"「一头的样子」「拨」「拨到某天」","kind":"test","new":false,"sure":"yes"},
+{"path":"path2_web_ui/tests/stores.feedback-cuts.spec.ts","where":"「几种 node」里开口那一头一例","kind":"test","new":false,"sure":"yes"},
+{"path":"path2_web_ui/tests/components.lines-editor-tips.spec.ts","where":"「行首一块、一头日期在说什么」","kind":"test","new":false,"sure":"yes"},
+{"path":"tests/path2_web/test_annotation_changes.py","where":"test_agree_is_unknown_when_seen_spans_differ_at_that_end","kind":"test","new":false,"sure":"yes"},
+{"path":"tests/path2_web/test_annotation_revision.py","where":"切法记录那一头的写法、上一轮以来的变化里切法记录那几例","kind":"test","new":false,"sure":"yes"},
+{"path":"path2_web_ui/e2e/feedback-cuts.spec.ts","where":"「开口端」一例与文件开头第 4 条","kind":"e2e","new":false,"sure":"yes"},
+{"path":"path2_web_ui/e2e/band-cuts.spec.ts","where":"「开口端」一例","kind":"e2e","new":false,"sure":"maybe"}
+],
+"uses":[
+"path2_web/annotation/heads.py",
+"path2_web/annotation/cut_check.py",
+"path2_web_ui/src/annotate/model.ts",
+"path2_web_ui/src/annotate/lineHeads.ts",
+"path2_web_ui/src/annotate/cutBars.ts",
+"path2_web_ui/src/stores/feedback.ts",
+"path2_web_ui/src/stores/sampleNote.ts",
+"path2_web_ui/src/stores/bandCut.ts",
+"path2_web_ui/src/components/KlineChart.vue",
+"path2_web_ui/src/i18n/tipText.ts",
+".claude/skills/annotation-round/references/line-heads.md",
+"path2_web/GLOSSARY.md"
+]}

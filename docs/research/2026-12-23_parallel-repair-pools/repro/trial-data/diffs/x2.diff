@@ -1,0 +1,538 @@
+commit 4ef72e5ecb76c4e9b4092e69a27fe9005314d030
+Author: ufgtb24 <dev@example.invalid>
+Date:   Wed Dec 23 05:29:16 2026 -0500
+
+    features 页加 + feature：只填名字就能新建特征，接着在原处写定义
+    
+    以前特征只会顺带建出来：给框起名、加属性，或在原话里标了字再保存。features 页只能改名、
+    合并、写定义、删空着的，他想先建一个还没用在任何标注上的特征时，页面上没有地方可建。
+    
+    页头加 + feature：填名字按 Enter 就存，光标落到它的定义那一格。新建的那一块先留在最前面的
+    new 段，免得定义一存就挪到别的段去；离开这一页或再点 + feature 后，照用在哪排进原来的三段。
+    已有的名字不另建（同名就是同一个特征）。
+    
+    写定义脚本的说明里，--new 原来限定「页面上又建不出来时用」；现在页面上总能建，照字面读
+    就永远不能用了，删掉这半句。
+    
+    Tool-Bug: pc-20261223T092330.501Z
+
+diff --git a/.claude/skills/annotation-round/scripts/write_feature_definition.py b/.claude/skills/annotation-round/scripts/write_feature_definition.py
+index c4669b94..75057b7e 100644
+--- a/.claude/skills/annotation-round/scripts/write_feature_definition.py
++++ b/.claude/skills/annotation-round/scripts/write_feature_definition.py
+@@ -6,7 +6,7 @@
+         [--question <起草题题号> [--write]] [--transcript <对话记录> ...] [--mapping <pattern>=<mapping 文件> ...]
+         [--rounds-dir <轮次目录>] [--annotation-dir <标注副本目录>]
+ 
+-- <特征>:已有特征的名字或编号(w-…);带 --new 时是要新建的特征名(只在用户说过这个名字、页面上又建不出来时用)。
++- <特征>:已有特征的名字或编号(w-…);带 --new 时是要新建的特征名(只在用户说过这个名字时用)。
+ - <文本文件>:新定义的全文(UTF-8,末尾空行会去掉),四段写法,每条下面挂出处、标出会话加的字。起草时用;带 --question
+   时可以不给(取起草题里这一处的全文),给了就得和它一字不差。
+ - 不带 --question 只预览(起草时看):打印现在的定义、要写成的定义、改了什么、核对结果(含规则二:新挂的出处逐字找得到、
+diff --git a/path2_web_ui/e2e/feature-page-tidy.spec.ts b/path2_web_ui/e2e/feature-page-tidy.spec.ts
+index 3e1e893f..dd731d13 100644
+--- a/path2_web_ui/e2e/feature-page-tidy.spec.ts
++++ b/path2_web_ui/e2e/feature-page-tidy.spec.ts
+@@ -19,6 +19,9 @@ import { routeTo, startBackend, stopBackend, type Backend } from './annotateHelp
+  *    deleted-feature-notice.png);undo 后原样回来(同一编号、同一个值),还在 empty 段。
+  * 4. 对持续阴跌 all to text 后它落进 empty 段、能删;删了再在 S1 里标同样的字并保存:建的是一条新特征(新编号),自动匹配
+  *    开着(没标的同样的字画线);这时 deleted … undo 点不了(名字已被新的那条用了)。
++ * 5. 新建(页头的 `+ feature`):已有的名字写 name_taken、按 Enter 不建(截图 feature-new-name-taken.png);填新名字按 Enter 就
++ *    存下、只有名字,光标落在它的定义那一格,接着打字、离开就存,块还在最前面(截图 feature-new-defined.png);刷新后在 words 段;
++ *    在 S1 里敲它的头几个字,提示里有它。
+  *
+  * 环境变量 PATH2_E2E_SHOTS 给了目录时,截图另复制一份到那里(给人过目)。
+  */
+@@ -258,4 +261,38 @@ test.describe('特征页收拾(CRNC,annotate)', () => {
+     await expect(undo).toBeDisabled()
+     await expect(undo).toHaveAttribute('title', /^undo: off — another 特征 now has this name/)
+   })
++
++  test('+ feature 新建:填名字按 Enter 就存,光标落在定义那一格接着写;已有的名字不建;刷新后在 words 段、提示里有它', async ({ page }, testInfo) => {
++    const NEW = '缩量回踩'
++    await open(page)
++    await featuresTab(page)
++    await page.getByTestId('feature-new').click()
++    await expect(page.getByTestId('feature-new-name')).toBeFocused()
++    await page.keyboard.type('横盘')
++    await expect(page.getByTestId('feature-new-status')).toHaveText('name_taken')
++    await expect(page.getByTestId('feature-new-create')).toBeDisabled()
++    await page.keyboard.press('Enter')
++    await expect(page.getByTestId('feature-new-row')).toBeVisible()
++    await shot(page, testInfo, 'features-panel', 'feature-new-name-taken.png')
++    await page.getByTestId('feature-new-name').fill(NEW)
++    await page.keyboard.press('Enter')
++    await expect(featureBlock(page, NEW)).toHaveAttribute('data-segment', 'new')
++    await expect(featureBlock(page, NEW).getByTestId('definition-input')).toBeFocused()
++    await saved(page)
++    const made = featureNamed((await stored()).state, NEW)
++    expect(made).toEqual([{ id: made[0].id, name: NEW }])
++    await page.keyboard.type('回踩时成交量缩小')
++    await page.getByTestId('annotation-tab-features').click()                       // 点别处:离开那一格就存
++    await saved(page)
++    expect(featureNamed((await stored()).state, NEW)).toEqual([{ id: made[0].id, name: NEW, definition: '回踩时成交量缩小' }])
++    await expect(featureBlock(page, NEW)).toHaveAttribute('data-segment', 'new')
++    await expect(featureBlock(page, NEW).getByTestId('definition-text')).toHaveText('回踩时成交量缩小')
++    await shot(page, testInfo, 'features-panel', 'feature-new-defined.png')
++    await open(page)
++    await featuresTab(page)
++    await expect(featureBlock(page, NEW)).toHaveAttribute('data-segment', 'words')
++    await typeNewLine(page, NEW.slice(0, 3))
++    await expect(smp(page).locator(`[data-testid="sample-hint"][data-kind="feature"][data-text="${NEW}"]`)).toHaveCount(1)
++    await discard(page)
++  })
+ })
+diff --git a/path2_web_ui/src/components/FeaturesPanel.vue b/path2_web_ui/src/components/FeaturesPanel.vue
+index d103b8f7..0d751dc8 100644
+--- a/path2_web_ui/src/components/FeaturesPanel.vue
++++ b/path2_web_ui/src/components/FeaturesPanel.vue
+@@ -1,12 +1,32 @@
+ <template>
+-  <div class="features-panel" data-testid="features-panel">
+-    <span v-if="!features.length" class="ann-nil">empty</span>
+-    <div v-else class="ann-hdr">
++  <div ref="root" class="features-panel" data-testid="features-panel">
++    <div class="ann-hdr">
++      <button type="button" :class="['ann-btn', { on: naming }]" data-testid="feature-new" :data-on="String(naming)"
++              :title="tipText(NEW_TIP)" @click="toggleNew">+ feature</button>
+       <span class="ann-grow" />
+-      <button type="button" class="ann-btn" data-testid="features-collapse-all" :data-all-collapsed="String(allCollapsed)"
+-              :title="tipText(allCollapsed ? EXPAND_ALL_TIP : COLLAPSE_ALL_TIP)"
++      <button v-if="features.length" type="button" class="ann-btn" data-testid="features-collapse-all"
++              :data-all-collapsed="String(allCollapsed)" :title="tipText(allCollapsed ? EXPAND_ALL_TIP : COLLAPSE_ALL_TIP)"
+               @click="collapse.setAll('features', '', !allCollapsed)">{{ allCollapsed ? 'expand all' : 'collapse all' }}</button>
+     </div>
++    <!-- 新建:起名的一块;建好后这里换成新特征自己的那一块(new 段) -->
++    <div v-if="naming" class="ann-blk" data-testid="feature-new-row">
++      <div class="ann-row">
++        <span class="ann-k" :title="tipText(NAME_TIP)">name</span>
++        <input ref="nameInput" v-model="typed" class="ann-input new-name" data-testid="feature-new-name" :title="tipText(NAME_TIP)"
++               spellcheck="false" autocomplete="off" @keydown.enter="onNameKey($event, create)" @keydown.esc="onNameKey($event, closeNew)">
++        <button type="button" class="ann-btn" data-testid="feature-new-create" :disabled="nameProblem !== null"
++                :title="tipText(nameProblem ?? CREATE_TIP)" @click="create">create</button>
++        <button type="button" class="ann-btn" data-testid="feature-new-cancel" :title="tipText(CREATE_CANCEL_TIP)"
++                @click="closeNew">cancel</button>
++      </div>
++      <div v-if="nameProblem === NAME_TAKEN_TIP" class="ann-row line">
++        <span class="ann-sym status" data-testid="feature-new-status" :title="tipText(NAME_TAKEN_TIP)">name_taken</span>
++      </div>
++      <div v-if="reuse" class="ann-row line">
++        <span class="ann-k" data-testid="feature-new-reuse" :title="tipText(reuseTip(reuse))">reused_name {{ reuse }}</span>
++      </div>
++    </div>
++    <span v-if="!features.length" class="ann-nil">empty</span>
+     <template v-for="seg in segments" :key="seg.key">
+       <div class="ann-row seg" data-testid="features-segment" :data-key="seg.key" :title="tipText(seg.tip)">
+         <span class="ann-sym">{{ seg.label }}</span><span class="ann-sym">×{{ seg.features.length }}</span>
+@@ -32,7 +52,7 @@
+           <span v-if="isCollapsed(f.id) && !f.definition" class="ann-sym" data-testid="def-null"
+                 :title="tipText(DEF_NULL_TIP)">def null</span>
+           <span class="ann-grow" />
+-          <button v-if="seg.key === 'empty'" type="button" class="ann-btn" data-testid="feature-delete"
++          <button v-if="unused(f.id)" type="button" class="ann-btn" data-testid="feature-delete"
+                   :disabled="!deletable(f.id)" :title="tipText(deletable(f.id) ? DELETE_TIP : DELETE_NO_MAPPING_TIP)"
+                   @click="ann.deleteFeature(f.id, mapped)">delete</button>
+           <span v-else class="ann-sym" data-testid="usage" :title="tipText(USAGE_TIP)">box×{{ uses.get(f.id)?.box ?? 0 }} · attr×{{ uses.get(f.id)?.attr ?? 0 }}</span>
+@@ -57,7 +77,14 @@
+ 
+ <script setup lang="ts">
+ /**
+- * features 页:整张词表。每个词一块,名字、改名、定义是名字加定义的那一块(components/FeatureNameDef.vue,和框面板、
++ * features 页:整张词表。页头的 `+ feature` 新建一个特征,不用先画框或在原话里标它:
++ * - 点它在页头下开起名的一块(再点、cancel、Esc 收起,不建),填名字按 Enter 或 create 就建一个只有名字的特征
++ *   (stores/annotation.ts 的 createFeature),马上存;空的点不了;已有特征叫这个名字时写 name_taken、不建(同名就是同一个
++ *   特征);别的特征以前叫过、眼下没人叫、还有主动引用写着它的名字,多一行 `reused_name n`,只告知、不拦(同改名的确认);
++ * - 建好后起名的那一块换成新特征自己的一块(排在最前的 new 段,已展开),光标落在定义那一格,接着写;写不写定义特征都在。
++ *   它留在 new 段,免得定义一存就挪走;离开这一页、再点 `+ feature` 之后,它回到下面照用在哪分的那一段。
++ *
++ * 每个词一块,名字、改名、定义是名字加定义的那一块(components/FeatureNameDef.vue,和框面板、
+  * 原话里 `def` 打开的定义面板同一块;规格 `.scratch/feature-edit-complete/spec.md` 第二节):
+  * - `rename` 改名(规格 `.scratch/feature-unification/spec.md` 第 6 节):在名字下面开改名的确认(components/FeatureRename.vue,
+  *   和侧栏 feedback 页特征组组头的 `rename` 同一个):先报会换几处原话里的主动引用、另有几处没标的旧名改后不再算,
+@@ -73,22 +100,25 @@
+  *   同侧栏特征组组头下的那个),点了把这些字换成现名,可撤;
+  * - 自动匹配关着的特征(`all to text` 关的)名字后面一个 `auto_match: false`,点了重新打开(同名的几条一起开);开着时
+  *   不显示;
+- * - box×n · attr×m:跨全部图、全部 pattern 的用量(empty 段的都是 0,那里换成 delete);
++ * - box×n · attr×m:跨全部图、全部 pattern 的用量(空着的都是 0,那里换成 delete);
+  * - 按用在哪分三段(annotate/featureRecords.ts 的 featureSegment),每段前一行段名与个数(悬停写这一段收什么),没有特征
+  *   的段不显示:box / attr(有框或属性的)、words(没有框和属性,但有主动引用、定义或对到 node 的)、empty(空着的),
+- *   段内照词表的先后;
+- * - delete:只在 empty 段(没有框、属性、定义、主动引用,也没对到 node;对到 node 看全部 app 的 mapping,
++ *   段内照词表的先后;刚新建的那一个先在 new 段(见上);
++ * - delete:只有空着的有,在 empty 段,或刚新建还没写定义的(没有框、属性、定义、主动引用,也没对到 node;对到 node 看全部 app 的 mapping,
+  *   stores/appLink.ts),删这一条记录,页头撤销那一行 deleted … undo 可撤(stores/annotation.ts 的 deleteFeature);mapping 还没
+- *   读到或有一个读不出时点不了,悬停写明。别的段没有 delete,为什么不空看段名的悬停;
++ *   读到或有一个读不出时点不了,悬停写明。不空的没有 delete,为什么不空看段名的悬停;
+  * - 定义:还空着时留一格写,写下后点 ✎ 随时能改(见 DefinitionField.vue);✎ 只管改定义;
+  * - 收起与展开(stores/itemCollapse.ts,记在本浏览器里):每块名字前的小三角收起这一块,只留名字这一行(改名、选 merge
+  *   目标照常;选了目标后的预览行照常显示,否则没法确认),定义和已合并的那几行藏起来;定义还空着的收起时写 def null。
+  *   页头 collapse all / expand all 一次全收、全展,之后新加的特征跟它走。
+  */
+-import { computed } from 'vue'
++import { computed, nextTick, ref } from 'vue'
+ import { useAnnotationStore } from '../stores/annotation'
+ import { useItemCollapseStore } from '../stores/itemCollapse'
+-import { canDelete, featureSegment, mappedFeatures, usedBy, type FeatureSegment, type UsedBy } from '../annotate/featureRecords'
++import {
++  canDelete, featureSegment, mappedFeatures, nameTakenByOther, reusedNames, usedBy, type FeatureSegment, type UsedBy,
++} from '../annotate/featureRecords'
++import { trimName } from '../annotate/mentions'
+ import { useAppLinkStore } from '../stores/appLink'
+ import FeatureNameDef from './FeatureNameDef.vue'
+ import MergePreview from './MergePreview.vue'
+@@ -97,7 +127,18 @@ import { unmergeBlocked, type MergeRecord } from '../annotate/featureMerge'
+ import { openDraftsTip, useOpenDrafts } from '../stores/openDrafts'
+ import { useSampleNoteStore } from '../stores/sampleNote'
+ import { bi, tipText, type Bi } from '../i18n/tipText'
++import { isComposingKey } from './feedbackPanel'
++import { reuseTip } from './seenTips'
+ 
++const NEW_TIP = bi('+ feature: create a 特征 by its name alone, with no box or 引用 yet; its 定义 is written right here after that',
++                   '+ feature：只填名字就新建一个特征，不用先画框、也不用先引用它；建好后接着在这里写定义')
++const NAME_TIP = bi('name: the 特征名 of the new 特征 (Enter creates it, Esc cancels)', 'name：新特征的特征名（Enter 新建，Esc 不建）')
++const CREATE_TIP = bi('create: make a 特征 with this name, then write its 定义 here; as long as nothing uses it, it can be deleted',
++                      'create：用这个名字新建一个特征，接着在这里写定义；没有地方用它时能删')
++const CREATE_CANCEL_TIP = bi('create nothing', '不建')
++const NAME_EMPTY_TIP = bi('create: off — type a name first', 'create：点不了——先填名字')
++const NAME_TAKEN_TIP = bi('name_taken: a 特征 already has this name (same name, same 特征); it is in the list below',
++                          'name_taken：已经有叫这个名字的特征（同名就是同一个特征），就在下面的列表里')
+ const MERGE_PICK_TIP = bi('merge this 特征 into another: preview first, then merge', '把这个特征并进另一个：先预览，再 merge')
+ const AUTO_MATCH_OFF_TIP = bi('auto_match: false — words equal to the name of this 特征 count only where you marked them by '
+   + 'hand. Click to turn its 自动匹配 back on: such words count again without marking',
+@@ -123,6 +164,10 @@ const EXPAND_ALL_TIP = bi('expand all: expand every 特征 on this page; ones ad
+                           'expand all：把这一页的每个特征都展开；以后新加的也先展开')
+ const DEF_NULL_TIP = bi('def null: this 特征 has no 定义 yet', 'def null：这个特征还没写定义')
+ 
++/** 刚新建的那一个排在最前的一段(见模块说明) */
++const NEW_SEGMENT = { key: 'new' as const, label: 'new',
++  tip: bi('new: the 特征 just created here; once you leave this page or click + feature again, it is listed below by where it is used',
++          'new：刚在这里新建的特征；离开这一页或再点 + feature 之后，它照用在哪排进下面的段里') }
+ /** 特征页的三段,按排的先后:段名与悬停 */
+ const SEGMENTS: { key: FeatureSegment; label: string; tip: Bi }[] = [
+   { key: 'box_attr', label: 'box / attr',
+@@ -151,11 +196,17 @@ const features = computed(() => ann.state?.features ?? [])
+ const mapped = computed(() => mappedFeatures(appLink.mappings))
+ /** 每个特征被什么用着(框、属性、定义、主动引用、对到 node) */
+ const uses = computed(() => (ann.view ? usedBy(ann.view, mapped.value) : new Map<string, UsedBy>()))
+-/** 三段,段内照词表的先后;没有特征的段不列 */
+-const segments = computed(() => SEGMENTS
+-  .map(seg => ({ ...seg, features: features.value.filter(f => uses.value.has(f.id) && featureSegment(uses.value.get(f.id)!) === seg.key) }))
+-  .filter(s => s.features.length))
+-/** 能不能删(empty 段里 mapping 还没读到的删不了) */
++/** 刚在这一页新建的那一个(排在 new 段);没有为 null */
++const createdId = ref<string | null>(null)
++/** 刚新建的那一段,接着三段,段内照词表的先后;没有特征的段不列 */
++const segments = computed(() => [
++  { ...NEW_SEGMENT, features: features.value.filter(f => f.id === createdId.value) },
++  ...SEGMENTS.map(seg => ({ ...seg, features: features.value.filter(f => f.id !== createdId.value && uses.value.has(f.id)
++    && featureSegment(uses.value.get(f.id)!) === seg.key) })),
++].filter(s => s.features.length))
++/** 空着的(有 delete) */
++const unused = (fid: string) => { const u = uses.value.get(fid); return !!u && featureSegment(u) === 'empty' }
++/** 能不能删(空着的里 mapping 还没读到的删不了) */
+ const deletable = (fid: string) => { const u = uses.value.get(fid); return !!u && canDelete(u) }
+ const pending = computed(() => ann.pendingMerge)
+ const openDrafts = useOpenDrafts()
+@@ -175,6 +226,51 @@ const isCollapsed = (fid: string) => collapse.isCollapsed('features', '', fid)
+ /** 这一页的特征是不是都收起了(页头按钮写 expand all 还是 collapse all) */
+ const allCollapsed = computed(() => features.value.every(f => isCollapsed(f.id)))
+ 
++// ── 新建(见模块说明) ──
++const root = ref<HTMLElement | null>(null)
++const nameInput = ref<HTMLInputElement | null>(null)
++/** 起名的那一块开着 */
++const naming = ref(false)
++const typed = ref('')
++/** 建不了的原因(悬停);建得了为 null */
++const nameProblem = computed<Bi | null>(() => {
++  if (!trimName(typed.value)) return NAME_EMPTY_TIP
++  return ann.state && nameTakenByOther(ann.state, '', typed.value) ? NAME_TAKEN_TIP : null
++})
++/** 名字被再用:写着这个名字的主动引用的处数(没有为 0) */
++const reuse = computed(() => (naming.value && ann.view ? reusedNames(ann.view).get(trimName(typed.value)) ?? 0 : 0))
++
++function toggleNew(): void {
++  if (naming.value) { closeNew(); return }
++  createdId.value = null
++  naming.value = true
++  void nextTick(() => nameInput.value?.focus())
++}
++
++function closeNew(): void {
++  naming.value = false
++  typed.value = ''
++}
++
++/** 起名框里的 Enter、Esc:输入法组字中的归输入法;别的截下,不传到页面的快捷键 */
++function onNameKey(e: KeyboardEvent, act: () => void): void {
++  if (isComposingKey(e)) return
++  e.preventDefault()
++  e.stopPropagation()
++  act()
++}
++
++/** 建:起名的那一块换成新特征的一块(展开),光标落在它的定义那一格 */
++function create(): void {
++  if (nameProblem.value) return
++  const id = ann.createFeature(typed.value)
++  if (!id) return
++  closeNew()
++  createdId.value = id
++  if (isCollapsed(id)) collapse.toggle('features', '', id)
++  void nextTick(() => root.value?.querySelector<HTMLElement>('[data-segment="new"] textarea')?.focus())
++}
++
+ function pickMerge(from: string, e: Event) {
+   const into = (e.target as HTMLSelectElement).value
+   ann.pendingMerge = into ? { from, into } : null
+@@ -188,4 +284,6 @@ function pickMerge(from: string, e: Event) {
+ .tri { padding: 0 3px; }
+ .line { margin-top: 4px; }
+ .seg { margin: 4px 0 4px; }
++.new-name { flex: 1; }
++.status { padding: 0 4px; border: 1px solid var(--ink); border-radius: 3px; }
+ </style>
+diff --git a/path2_web_ui/src/stores/annotation.ts b/path2_web_ui/src/stores/annotation.ts
+index 69c1e5a5..8b0c7a35 100644
+--- a/path2_web_ui/src/stores/annotation.ts
++++ b/path2_web_ui/src/stores/annotation.ts
+@@ -37,6 +37,8 @@
+  * 主动引用只在盲看标记里时,后端认不出那一批,只有这一条路能撤。拆回、撤销时被并的特征原来的名字已被别的特征叫着
+  * 就不做(unmergeBlocked)。
+  *
++ * 新建特征(createFeature,特征页的 `+ feature`):只填名字就建,不用先画框、也不用先在原话里标它。
++ *
+  * 删空着的特征(deleteFeature,特征页的 delete):只有没有框、属性、定义、主动引用、也没对到 node 的特征能删,一批只删
+  * 这一条记录;可撤,撤销放在「最近一次删除」里(见下「删样本与撤销删除」)。拦在页面这一层:对到 node 记在 app 的
+  * mapping 里,存储读不到;合并也是一批删掉一个特征(连同定义,盲看标记里的主动引用照旧写着它的名字),存储分不出
+@@ -1407,6 +1409,19 @@ export const useAnnotationStore = defineStore('annotation', () => {
+     daysBySymbol.value = { ...daysBySymbol.value, [symbol]: days }
+   }
+ 
++  /**
++   * 特征页的 `+ feature`:新建一个只有名字的特征(name 去掉首尾空白;编号此刻取定),不用先有框或主动引用。返回它的编号;
++   * 名字是空的、已有特征现在叫它(同名就是同一个特征)时不建,返回 null。保存时再判一次同名(别处刚同步来的)。定义建好后
++   * 另写(editDefinition);不可撤,空着时能删(deleteFeature)。
++   */
++  function createFeature(name: string): string | null {
++    const to = trimName(name)
++    if (!to || !machine.value || !state.value || nameTakenByOther(state.value, '', to)) return null
++    const id = newId('w', machine.value, takeSeqs(1)[0])
++    commit(r => (nameTakenByOther(r.state, id, to) ? [] : [{ kind: 'feature', id, base: null, value: featureValue({ id, name: to }) }]))
++    return id
++  }
++
+   /** 改特征定义(随时能改,页面不拦释义意思不改、单条不改字,由会话下一轮的变化求差报出):去掉首尾空白后
+    *  和现在的一样就不写;空着就拿掉定义;其余字段照旧。 */
+   function editDefinition(fid: string, text: string): void {
+@@ -1469,6 +1484,6 @@ export const useAnnotationStore = defineStore('annotation', () => {
+     deleteSample, setCurrentPattern, saveFeedback, deleteFeedback, setBlindExits, feedbackOf, feedbackOfPattern,
+     saveAnswer, swapAnswers, deleteAnswer,
+     lastDeletion, undoDeletion, deleteFeature, lastToText, atomToText, undoToText, lastMerge, undoMerge, toCurrentName, selectSample, openSample, clearSelection, ackConflicts, setDays,
+-    editDefinition, writeDefinition, toggleDefinitionExit, reopenAutoMatch, sameName, ackSameName,
++    createFeature, editDefinition, writeDefinition, toggleDefinitionExit, reopenAutoMatch, sameName, ackSameName,
+   }
+ })
+diff --git a/path2_web_ui/tests/components.features-new.spec.ts b/path2_web_ui/tests/components.features-new.spec.ts
+new file mode 100644
+index 00000000..e8880029
+--- /dev/null
++++ b/path2_web_ui/tests/components.features-new.spec.ts
+@@ -0,0 +1,196 @@
++// features 页新建特征(components/FeaturesPanel.vue 的 `+ feature`、stores/annotation.ts 的 createFeature):
++// - 页头常有 `+ feature`,一个特征都没有时也有;点开起名的一块、光标在格里,再点、cancel、Esc 收起,什么都不写;
++// - 填名字按 Enter 或 create:一批只建这一条(只有编号和去掉首尾空白的名字);起名的那一块换成它自己的一块(new 段、展开),
++//   光标在定义那一格,写完离开就存,块不挪走;再点 `+ feature`、离开这一页后它落进照用在哪分的那一段;
++// - 还没写定义时能 delete;
++// - 空的点不了;已有的名字写 name_taken、不建;别的特征以前的名字还有主动引用写着时多一行 reused_name;
++// - 输入法组字中的 Enter 不建;悬停两版。
++// 后端换成内存里的假实现;别的读请求一律挂起。
++import { describe, it, expect, beforeEach, vi } from 'vitest'
++import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
++import { nextTick } from 'vue'
++import { setActivePinia, createPinia, type Pinia } from 'pinia'
++import type { AnnOp, AnnRead } from '../src/annotate/model'
++
++const fake = vi.hoisted(() => ({ read: null as any, batches: [] as any[] }))
++
++vi.mock('../src/api', async (orig) => {
++  const m: Record<string, any> = await orig()
++  const model = await vi.importActual<typeof import('../src/annotate/model')>('../src/annotate/model')
++  const out: Record<string, any> = Object.fromEntries(Object.entries(m).map(([k, v]) =>
++    [k, typeof v === 'function' && /^[a-z]/.test(k) ? vi.fn(() => new Promise(() => {})) : v]))
++  return {
++    ...out,
++    getAnnotations: async () => structuredClone(fake.read),
++    getMappings: async () => [],
++    postAnnotationBatch: async (ops: AnnOp[]) => {
++      fake.batches.push(structuredClone(ops))
++      const after = model.applyOps(fake.read, ops)
++      const revs = structuredClone(fake.read.revs)
++      ops.forEach((op, i) => { revs[op.kind][op.id] = `pc-batch-${fake.batches.length}#${i}` })
++      fake.read = { ...after, revs }
++      return { file: 'x.json', ...structuredClone(fake.read) }
++    },
++  }
++})
++
++import FeaturesPanel from '../src/components/FeaturesPanel.vue'
++import { tipLang } from '../src/i18n/tipText'
++import { useAnnotationStore } from '../src/stores/annotation'
++import { useAppLinkStore } from '../src/stores/appLink'
++
++// 横盘:有定义;出货:以前叫「派发」,一条反馈里的主动引用还写着「派发」
++function annRead(): AnnRead {
++  return {
++    state: {
++      machine: 'pc', data_fingerprint: null,
++      features: [{ id: 'w-pc-1', name: '横盘', definition: '价格在窄幅里走' }, { id: 'w-pc-2', name: '出货' }],
++      patterns: [{ name: 'p' }],
++      charts: [{ symbol: 'AAA', boxes: [], samples: [], feedback: [
++        { id: 'f-pc-3', pattern: 'p', app_id: 'a', app_ver: 'v', start: '2025-01-06', end: '2025-01-06', target: 'point',
++          source: 'picked', note: '像派发', lines: [{ body: ['像', { atom: '派发' }] }] }] }],
++    },
++    conflicts: [], unsynced: [], violations: [],
++    fingerprint: { local: 'fp', local_error: null, recorded: [], consistent: true }, merges: [],
++    name_history: { features: [{ id: 'w-pc-2', deleted: false, former_names: ['派发'] }], by_name: { 派发: ['w-pc-2'] } },
++    revs: { feature: {}, pattern: {}, box: {}, sample: {}, feedback: {} },
++    next_seq: 20, ignored_files: [], membership: { gap: 20, near: 40 }, match: { pos: 3, neg: 1, sub: 2 },
++  } as any
++}
++
++let pinia: Pinia
++async function setup(): Promise<VueWrapper<any>> {
++  await useAnnotationStore(pinia).load()
++  void useAppLinkStore(pinia).load()
++  const w = mount(FeaturesPanel, { attachTo: document.body, global: { plugins: [pinia] } })
++  await flushPromises()
++  return w
++}
++const at = (w: VueWrapper<any>, tid: string) => w.find(`[data-testid="${tid}"]`)
++const blk = (w: VueWrapper<any>, name: string) => w.get(`[data-testid="feature-${name}"]`)
++const segs = (w: VueWrapper<any>) => w.findAll('[data-testid="features-segment"]').map(x => x.text())
++
++beforeEach(() => {
++  pinia = createPinia()
++  setActivePinia(pinia)
++  fake.read = annRead()
++  fake.batches = []
++  localStorage.clear()
++  document.body.innerHTML = ''
++  tipLang.value = 'en'
++})
++
++describe('features 页:新建特征', () => {
++  it('填名字按 Enter 就建,一批只有这一条;原处换成它自己的一块,接着写定义;写完不挪走,再点 + feature 后落进 words 段', async () => {
++    const w = await setup()
++    await at(w, 'feature-new').trigger('click')
++    await flushPromises()
++    const input = at(w, 'feature-new-name')
++    expect(document.activeElement).toBe(input.element)
++    await input.setValue(' 回踩站稳 ')
++    await input.trigger('keydown', { key: 'Enter' })
++    await flushPromises()
++    expect(fake.batches).toEqual([[{ kind: 'feature', id: 'w-pc-20', base: null, value: { id: 'w-pc-20', name: '回踩站稳' } }]])
++    expect(at(w, 'feature-new-row').exists()).toBe(false)
++    expect(segs(w)).toEqual(['new×1', 'words×2'])
++    const b = blk(w, '回踩站稳')
++    expect([b.attributes('data-segment'), b.attributes('data-collapsed')]).toEqual(['new', 'false'])
++    const area = b.get('[data-testid="definition-input"]')
++    expect(document.activeElement).toBe(area.element)
++    await area.setValue('跌回来又站住')
++    await area.trigger('blur')
++    await flushPromises()
++    expect(fake.batches[1]).toEqual([{ kind: 'feature', id: 'w-pc-20', base: 'pc-batch-1#0',
++                                       value: { id: 'w-pc-20', name: '回踩站稳', definition: '跌回来又站住' } }])
++    expect(blk(w, '回踩站稳').attributes('data-segment')).toBe('new')
++    expect(blk(w, '回踩站稳').find('[data-testid="feature-delete"]').exists()).toBe(false)
++    await at(w, 'feature-new').trigger('click')
++    expect(segs(w)).toEqual(['words×3'])
++    expect(blk(w, '回踩站稳').attributes('data-segment')).toBe('words')
++  })
++
++  it('只建名字、不写定义:还能 delete;离开这一页再回来在 empty 段', async () => {
++    let w = await setup()
++    await at(w, 'feature-new').trigger('click')
++    await at(w, 'feature-new-name').setValue('回踩站稳')
++    await at(w, 'feature-new-create').trigger('click')
++    await flushPromises()
++    expect(blk(w, '回踩站稳').get('[data-testid="feature-delete"]').attributes('disabled')).toBeUndefined()
++    w.unmount()
++    w = mount(FeaturesPanel, { attachTo: document.body, global: { plugins: [pinia] } })
++    await flushPromises()
++    expect(segs(w)).toEqual(['words×2', 'empty×1'])
++    expect(blk(w, '回踩站稳').attributes('data-segment')).toBe('empty')
++    await blk(w, '回踩站稳').get('[data-testid="feature-delete"]').trigger('click')
++    await flushPromises()
++    expect(fake.read.state.features.map((f: any) => f.name)).toEqual(['横盘', '出货'])
++  })
++
++  it('一个特征都没有时也能新建', async () => {
++    fake.read.state.features = []
++    fake.read.state.charts = []
++    fake.read.name_history = { features: [], by_name: {} }
++    const w = await setup()
++    expect(w.text()).toContain('empty')
++    expect(at(w, 'features-collapse-all').exists()).toBe(false)
++    await at(w, 'feature-new').trigger('click')
++    await at(w, 'feature-new-name').setValue('放量')
++    await at(w, 'feature-new-create').trigger('click')
++    await flushPromises()
++    expect(segs(w)).toEqual(['new×1'])
++  })
++
++  it('空的、已有的名字建不了(写 name_taken);组字中的 Enter 不建;再点、cancel、Esc 收起,什么都不写', async () => {
++    const w = await setup()
++    const open = () => at(w, 'feature-new').trigger('click')
++    await open()
++    const input = () => at(w, 'feature-new-name')
++    const create = () => at(w, 'feature-new-create')
++    expect(create().attributes('disabled')).toBeDefined()
++    expect(create().attributes('title')).toBe('create: off — type a name first')
++    await input().setValue('　横盘 ')
++    expect(create().attributes('disabled')).toBeDefined()
++    expect(at(w, 'feature-new-status').text()).toBe('name_taken')
++    await input().trigger('keydown', { key: 'Enter' })
++    await input().setValue('hengpan')
++    expect(at(w, 'feature-new-status').exists()).toBe(false)
++    await input().trigger('keydown', { key: 'Enter', isComposing: true })
++    expect(at(w, 'feature-new-row').exists()).toBe(true)
++    await input().trigger('keydown', { key: 'Escape' })
++    expect(at(w, 'feature-new-row').exists()).toBe(false)
++    await open()
++    expect((input().element as HTMLInputElement).value).toBe('')
++    await at(w, 'feature-new-cancel').trigger('click')
++    expect(at(w, 'feature-new-row').exists()).toBe(false)
++    await open()
++    await open()
++    expect(at(w, 'feature-new-row').exists()).toBe(false)
++    await flushPromises()
++    expect(fake.batches).toEqual([])
++    const ann = useAnnotationStore(pinia)
++    expect([ann.createFeature(' '), ann.createFeature('横盘')]).toEqual([null, null])
++  })
++
++  it('别的特征以前的名字、还有主动引用写着它:多一行 reused_name,不拦', async () => {
++    const w = await setup()
++    await at(w, 'feature-new').trigger('click')
++    await at(w, 'feature-new-name').setValue('派发')
++    expect(at(w, 'feature-new-reuse').text()).toBe('reused_name 1')
++    expect(at(w, 'feature-new-create').attributes('disabled')).toBeUndefined()
++    await at(w, 'feature-new-name').setValue('派发了')
++    expect(at(w, 'feature-new-reuse').exists()).toBe(false)
++  })
++
++  it('悬停两版', async () => {
++    const w = await setup()
++    expect(at(w, 'feature-new').attributes('title')).toContain('create a 特征 by its name alone')
++    tipLang.value = 'zh'
++    await nextTick()
++    expect(at(w, 'feature-new').attributes('title')).toBe('+ feature：只填名字就新建一个特征，不用先画框、也不用先引用它；'
++      + '建好后接着在这里写定义')
++    await at(w, 'feature-new').trigger('click')
++    await at(w, 'feature-new-name').setValue('横盘')
++    expect(at(w, 'feature-new-create').attributes('title')).toBe('name_taken：已经有叫这个名字的特征（同名就是同一个特征），'
++      + '就在下面的列表里')
++  })
++})

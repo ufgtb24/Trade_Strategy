@@ -1,0 +1,2924 @@
+diff --git a/.claude/skills/annotation-round/references/other-rounds.md b/.claude/skills/annotation-round/references/other-rounds.md
+index a2eac105..3f1f95a8 100644
+--- a/.claude/skills/annotation-round/references/other-rounds.md
++++ b/.claude/skills/annotation-round/references/other-rounds.md
+@@ -16,5 +16,6 @@
+ 
+ - 定格带 `--no-app`（只在开头判断说还没有 app 时加）；逐张样本、逐个框看 K 线，认清每个特征在图上是什么：`look.py - <股票> <起> <止> --before 30`（不跑 app，只出 K 线）。
+ - 只问方向题（定义或框有两种理解、会做出不同的 app 时）。
+-- 新建 `path2_apps/<app>/`（app 名自己起英文短标签：它直接显示在页面上）、它的测试和 `mapping.yaml`；mapping 必写基准 node `reference`，不写 `compare` 就用不了。
++- **整个形状只框成一个特征的正样本，由你拆开**（会话定的），不请他重标：走势不同的几段，第一层就各成一个 node、用边连；做成一个 detector，哪段不对都得整块改。样板 new_step 只有一个 node，这一点不照它；要用别段算到一半的状态，才并进一个 detector；只接它的结果，照样拆。特征对到框终点那天所在的段。交还时说拆成哪几段、各是他图上哪几天。
++- 新建 `path2_apps/<app>/`、它的测试和 `mapping.yaml`；mapping 必写基准 node `reference`，不写 `compare` 就用不了。
+ - 怎么看走没走通：第一轮里他停下来追问机制（一轮怎么走、现在该干啥、某个东西是什么）的次数，比做 new_step 头几轮时多，就是没走通：告诉他从零做一个 pattern 的走法要另开一件事重定。
+diff --git a/.claude/skills/annotation-round/references/writing-app.md b/.claude/skills/annotation-round/references/writing-app.md
+index c2d8ae47..b2a07a5f 100644
+--- a/.claude/skills/annotation-round/references/writing-app.md
++++ b/.claude/skills/annotation-round/references/writing-app.md
+@@ -11,7 +11,7 @@
+ 
+   | 用户说的 | 落成 |
+   |---|---|
+-  | 一段有起止的东西（框），或框里套的子框 | 一个 node；套在里面的是它的子段（见第 5 节「子结构 node」） |
++  | 一段有起止的东西（框），或框里套的子框 | 一个 node；套在里面的是它的子段（见第 5 节「子结构 node」）。新 app 里整个形状只一个框的，先照 [other-rounds.md](other-rounds.md) 拆 |
+   | 这一段自己的性质（「放量」「波动小」），框上的属性 | 这个 node 上的一条 where，读事件上算好的字段 |
+   | 两段之间的先后、间隔、包含 | 一条边 |
+   | 「不能有 X」 | 反过来写的 where，或否定边 |
+diff --git a/path2_web_ui/e2e/band-cuts.spec.ts b/path2_web_ui/e2e/band-cuts.spec.ts
+index a1f318b8..f096809f 100644
+--- a/path2_web_ui/e2e/band-cuts.spec.ts
++++ b/path2_web_ui/e2e/band-cuts.spec.ts
+@@ -330,6 +330,14 @@ test.describe('副图 band 上的横杠,从 band 起切法记录', () => {
+     await cutPanel(page).getByTestId('cut-note').click()
+     await page.keyboard.type('阶跃其实多走了一天')
+     await shot(page, testInfo, 'band-cut-panel.png')
++    // 点一下主图:面板和字都留着,光标离开面板;这时 Enter 不存,回到那句话里;再 Enter 才存
++    await page.mouse.click(await xOf(page, plan.dates.indexOf(s)), await klineY(page))
++    await page.waitForTimeout(200)
++    await expect(cutPanel(page).getByTestId('cut-note')).toHaveValue('阶跃其实多走了一天')
++    await expect(cutPanel(page).getByTestId('cut-note')).not.toBeFocused()
++    await page.keyboard.press('Enter')
++    await expect(cutPanel(page).getByTestId('cut-note')).toBeFocused()
++    expect(await cutsOf(page, 'step')).toHaveLength(1)
+     await page.keyboard.press('Enter')
+     await expect(cutPanel(page)).toHaveCount(0)
+     await flushed(page)
+diff --git a/path2_web_ui/e2e/feature-page-tidy.spec.ts b/path2_web_ui/e2e/feature-page-tidy.spec.ts
+index 3e1e893f..d574c287 100644
+--- a/path2_web_ui/e2e/feature-page-tidy.spec.ts
++++ b/path2_web_ui/e2e/feature-page-tidy.spec.ts
+@@ -19,6 +19,8 @@ import { routeTo, startBackend, stopBackend, type Backend } from './annotateHelp
+  *    deleted-feature-notice.png);undo 后原样回来(同一编号、同一个值),还在 empty 段。
+  * 4. 对持续阴跌 all to text 后它落进 empty 段、能删;删了再在 S1 里标同样的字并保存:建的是一条新特征(新编号),自动匹配
+  *    开着(没标的同样的字画线);这时 deleted … undo 点不了(名字已被新的那条用了)。
++ * 5. 新建:`+ new` 填名字按 Enter,那一块在最上面、光标在它的定义里,接着打字、点别处就存下;刷新后在 words 段
++ *    (截图 features-new-name.png、features-new-definition.png)。
+  *
+  * 环境变量 PATH2_E2E_SHOTS 给了目录时,截图另复制一份到那里(给人过目)。
+  */
+@@ -258,4 +260,27 @@ test.describe('特征页收拾(CRNC,annotate)', () => {
+     await expect(undo).toBeDisabled()
+     await expect(undo).toHaveAttribute('title', /^undo: off — another 特征 now has this name/)
+   })
++
++  test('+ new:填名字就建出来,接着在同一处写定义;刷新后归到 words 段', async ({ page }, testInfo) => {
++    await open(page)
++    await featuresTab(page)
++    await page.getByTestId('feature-new').click()
++    await page.keyboard.type('横盘出货')
++    await shot(page, testInfo, 'features-panel', 'features-new-name.png')
++    await page.keyboard.press('Enter')
++    const blk = featureBlock(page, '横盘出货')
++    await expect(blk).toHaveAttribute('data-segment', 'new')
++    await expect(blk.getByTestId('definition-input')).toBeFocused()
++    await page.keyboard.type('横盘里放量不涨')
++    await page.getByTestId('features-segment').first().click()
++    await saved(page)
++    await expect(blk.getByTestId('definition-text')).toHaveText('横盘里放量不涨')
++    await expect(blk).toHaveAttribute('data-segment', 'new')
++    await shot(page, testInfo, 'features-panel', 'features-new-definition.png')
++    const made = featureNamed((await stored()).state, '横盘出货')
++    expect(made).toEqual([{ id: made[0].id, name: '横盘出货', definition: '横盘里放量不涨' }])
++    await open(page)
++    await featuresTab(page)
++    await expect(blk).toHaveAttribute('data-segment', 'words')
++  })
+ })
+diff --git a/path2_web_ui/e2e/feedback-panel-keep.spec.ts b/path2_web_ui/e2e/feedback-panel-keep.spec.ts
+index 31083fe0..4286059a 100644
+--- a/path2_web_ui/e2e/feedback-panel-keep.spec.ts
++++ b/path2_web_ui/e2e/feedback-panel-keep.spec.ts
+@@ -1,4 +1,4 @@
+-import { test, expect, type Page, type TestInfo } from '@playwright/test'
++import { test, expect, type Dialog, type Page, type TestInfo } from '@playwright/test'
+ import { copyFileSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+ import { join } from 'node:path'
+ import { REPO, annState, boxesOf, drag, routeTo, settled, startBackend, stopBackend, xOf, type Backend } from './annotateHelpers'
+@@ -8,16 +8,19 @@ import { closeDisplay, openDisplay } from './displayPopover'
+  * 反馈面板开着时草稿不丢(spec 6.13「作答面板」里面板不关与焦点按键的条款;实施票 07):
+  * 1. 写了半句时平移(主图拖动)、缩放(滚轮、Ctrl+滚轮、副图 Shift+滚轮、副图 band 的缩放按钮)、副图滚动
+  *    (拖低主副图分界线后改滚动位置、在滚动条的槽上点一下、按住滚动条拖)、主图按住 Shift 复制一天、复制一段:面板都还开着、草稿原样,
+- *    复制的照旧进了剪贴板;平移完焦点还在 note 里,接着打的字接在后面。点图上别处(原地按下松开)照旧关、不存。
++ *    复制的照旧进了剪贴板;平移完焦点还在 note 里,接着打的字接在后面。点图上别处、点侧栏(原地按下松开):有没存的
++ *    改动,面板不关、草稿原样、不弹框,光标离开面板,这时 Enter 不存(回到面板里接着写),Esc 先熄后点亮的工具;再 Esc 才关、不存;没有没存的改动时点别处照旧关。
+  * 2. 焦点在 note 里:Delete 只删字(选着的框、正在改的那条反馈都还在)、PageUp / PageDown 不换股、Shift+F / Shift+B 不点亮工具(打出
+  *    大写字母)、空格打一个空格;焦点在面板的 node 按钮上:Delete 不删选着的框、也不删正在改的那条反馈,PageUp /
+  *    PageDown 不换股,Shift+F / Shift+B 不点亮工具,空格不「点」按钮。对照:焦点离开面板后 PageDown 照旧换股。
+  * 3. Esc 关面板、不存;Shift+L / Shift+R 改左右栏的宽:焦点在 body 时照常收起、面板还开着、整块在视口里、跟着竖带
+  *    重新落位(不压竖带)、草稿原样;
+  *    焦点在 note 里打出字母,在 node 按钮上什么都不做。
+- * 4. 点页头的 tip 切语言不关面板、草稿原样(正是要看面板的悬停);点图头的 mode、页头的块页签 scan、左栏顶行的 symbol、
+- *    random 是换上下文,面板关。
+- * 截图(元素级)挂在测试结果里:平移后的面板与竖带(panel-after-pan.png);PATH2_E2E_SHOTS 给了目录时另复制一份。
++ * 4. 点页头的 tip 切语言不关面板、草稿原样(正是要看面板的悬停);换看法(图头的 mode、页头的块页签 scan)、换股票(symbol 打代码、
++ *    random、侧栏点别的股票的反馈)、换 pattern、打开另一条反馈:动手前浏览器问一句,选取消什么都不动、草稿原样,选确定才换走、面板关;点了侧栏另一条反馈再按 Enter 同样先问,不把半句存下。
++ * 5. 他自己在每行开头编了号(1. 2. 3.):页面不再在框外另写一遍同样的数;没编号的那行照写。
++ * 截图挂在测试结果里:平移后的面板与竖带(panel-after-pan.png)、点过图与侧栏以后还开着的面板(panel-after-click.png)、
++ * 他自己编了号的面板(panel-typed-numbers.png);PATH2_E2E_SHOTS 给了目录时另复制一份。
+  *
+  * 后端是 e2e/annotationBackend.py 起的测试后端(标注在临时目录,用 tests/path2_web/fixtures/annotation_grouping_v1
+  * 的例子批次,mapping 手写:pattern W底 → bo_only,基准 node bo)。
+@@ -184,7 +187,7 @@ test.describe('反馈面板开着时草稿不丢', () => {
+   })
+   test.afterAll(() => stopBackend(backend))
+ 
+-  test('平移、缩放、副图滚动、Shift 复制都不关面板、草稿原样;平移完接着打字;点别处照旧关、不存', async ({ page }, testInfo) => {
++  test('平移、缩放、副图滚动、Shift 复制都不关面板、草稿原样;平移完接着打字;点别处也不关,Esc 才关、不存', async ({ page }, testInfo) => {
+     await enterCompare(page, backend!)
+     await openNearBuy(page)
+     await writeDraft(page)
+@@ -310,9 +313,36 @@ test.describe('反馈面板开着时草稿不丢', () => {
+     await page.waitForTimeout(200)
+     expect(await fbPanel(page)).toMatchObject({ note: `${DRAFT}接着写` })
+ 
+-    // ── 回归:点图上别处(原地按下松开)照旧关,不存 ──
++    // ── 点图上别处、点侧栏的页签与空白处(原地按下松开):有没存的,不关、不问 ──
++    const asked: string[] = []
++    page.on('dialog', (d) => { asked.push(d.message()); void d.dismiss() })
+     await page.mouse.click(await xOf(page, i), yc)
++    await page.getByTestId('annotation-tab-feedback').click()
++    await page.getByTestId('annotation-sidebar').click({ position: { x: 100, y: 900 } })
++    await page.waitForTimeout(200)
++    expect(await fbPanel(page)).toMatchObject({ note: `${DRAFT}接着写` })
++    await shot(page, testInfo, 'panel-after-click.png', '.app')
++    // 光标不再停在面板里,这时 Enter 不当保存:没有能打开的,回到面板里接着写
++    expect(await page.evaluate(() => !!document.activeElement?.closest('[data-testid="feedback-panel"]'))).toBe(false)
++    await page.evaluate(() => (window as any).__e2e.view.clearFocus())
++    await page.keyboard.press('Enter')
++    await expect(page.getByTestId('feedback-note')).toBeFocused()
++    expect(await fbPanel(page)).toMatchObject({ note: `${DRAFT}接着写` })
++    // 点了图、又点亮 box 工具:第一下 Esc 只熄工具
++    await page.mouse.click(await xOf(page, i), yc)
++    await page.keyboard.press('Shift+B')
++    await expect(page.getByTestId('sel-esc')).toHaveAttribute('title', 'Esc: turn off the tool')
++    await page.keyboard.press('Escape')
++    await expect.poll(() => page.evaluate(() => (window as any).__e2e.ann().tool)).toBeNull()
++    expect(await fbPanel(page)).toMatchObject({ note: `${DRAFT}接着写` })
++    // 再一下 Esc 才是不要了:关、不存、也不问
++    await page.keyboard.press('Escape')
+     await expect.poll(() => fbPanel(page)).toBeNull()
++    // 没有没存的改动:点别处照旧关
++    await openNearBuy(page)
++    await page.mouse.click(await xOf(page, (await freeIndexes(page))[0]), yc)
++    await expect.poll(() => fbPanel(page)).toBeNull()
++    expect(asked).toEqual([])
+     await settled(page)
+     expect((await feedbackOf(page)).length).toBe(saved)
+   })
+@@ -469,8 +499,15 @@ test.describe('反馈面板开着时草稿不丢', () => {
+     expect(await fbPanel(page)).toMatchObject({ note: `${DRAFT}LR` })
+   })
+ 
+-  test('点页头 tip 不关面板、草稿原样;点图头 mode、页头块页签 scan、左栏顶行 symbol、random 关面板', async ({ page }) => {
++  test('点页头 tip 不关面板、草稿原样;换看法、换股票、换 pattern、打开另一条:动手前问一句,取消什么都不动,确定才换走', async ({ page }) => {
+     await enterCompare(page, backend!)
++    // 另有一条存过的反馈(打开另一条用),和别的股票上的一条(侧栏点行用)
++    await openNearBuy(page, 6)
++    await writeDraft(page, '另一条')
++    await page.keyboard.press('Enter')
++    await expect.poll(() => fbPanel(page)).toBeNull()
++    await settled(page)
++    const other = (await feedbackOf(page)).find((f: any) => f.note === '另一条').id as string
+     await openNearBuy(page)
+     await writeDraft(page)
+     // tip:切语言正是为了看面板的悬停,面板不关
+@@ -480,11 +517,10 @@ test.describe('反馈面板开着时草稿不丢', () => {
+       await page.waitForTimeout(200)
+       expect(await fbPanel(page)).toMatchObject({ note: DRAFT })
+     }
+-    // 图头 mode:换上下文,面板关
+-    await page.getByTestId('mode-annotate').click()
+-    await expect.poll(() => fbPanel(page)).toBeNull()
+-    await expect.poll(() => viewOf(page, 'mode')).toBe('annotate')
+-    // 页头块页签 scan:同样关
++
++    const asked: string[] = []
++    let answer: 'dismiss' | 'accept' = 'dismiss'
++    page.on('dialog', (d: Dialog) => { asked.push(d.message()); void d[answer]() })
+     /** 回到 compare 下的 AAPL:等现算的 app 跑完,图窗缩到最后 200 根 */
+     const readyCompare = async () => {
+       await expect.poll(() => viewOf(page, 'mode')).toBe('compare')
+@@ -497,23 +533,91 @@ test.describe('反馈面板开着时草稿不丢', () => {
+       })
+       await page.waitForTimeout(300)
+     }
+-    await page.getByTestId('mode-compare').click()
+-    await readyCompare()
++    const typeSymbol = async () => {
++      await page.getByTestId('symbol-input').fill('CRNC')
++      await page.getByTestId('symbol-input').press('Enter')
++    }
++    const pickUnsorted = async () => {
++      await page.getByTestId('top-pattern-button').click()
++      await page.getByTestId('top-pattern-unsorted').click()
++    }
++    const editOther = async () => {
++      await page.getByTestId('annotation-tab-feedback').click()
++      const card = page.locator(`[data-testid="feedback-row"][data-id="${other}"]`).first()
++      await card.hover()
++      await card.getByTestId('feedback-row-edit').click()
++    }
++    // 取消:一样都不动,字还在
++    const acts: [string, () => Promise<void>][] = [
++      ['mode annotate', () => page.getByTestId('mode-annotate').click()], ['mode app', () => page.getByTestId('mode-app').click()],
++      ['scan', () => page.getByTestId('mode-scan').click()], ['symbol', typeSymbol],
++      ['random', () => page.getByTestId('random-button').click()], ['pattern', pickUnsorted], ['edit', editOther],
++    ]
++    for (const [name, act] of acts) {
++      const n = asked.length
++      await act()
++      await expect.poll(() => asked.length, name).toBe(n + 1)
++      await page.waitForTimeout(200)
++      expect(await fbPanel(page), name).toMatchObject({ note: DRAFT })
++      expect((await fbPanel(page))!.editingId, name).toBeUndefined()
++      expect([await viewOf(page, 'symbol'), await viewOf(page, 'mode'), await viewOf(page, 'scanView'),
++              await page.evaluate(() => (window as any).__e2e.ann().currentPattern)], name).toEqual([SYMBOL, 'compare', false, 'W底'])
++    }
++    await expect(page.getByTestId('symbol-input')).toHaveValue(SYMBOL)
++    expect(new Set(asked)).toEqual(new Set(['The feedback panel has changes that are not saved. OK: drop them and do what '
++      + 'you just clicked. Cancel: nothing changes, keep writing']))
++
++    // 点了另一条反馈(面板留着)再按 Enter:不当保存,先问;取消留着,确定才打开那一条
++    const saved = (await feedbackOf(page)).length
++    await page.locator(`[data-testid="feedback-row"][data-id="${other}"]`).first().click()
++    await expect.poll(() => page.evaluate(() => (window as any).__e2e.fb().selTarget?.id)).toBe(other)      // 选中落到了图上
++    expect(await fbPanel(page)).toMatchObject({ note: DRAFT })
++    const k = asked.length
++    await page.keyboard.press('Enter')
++    await expect.poll(() => asked.length).toBe(k + 1)
++    expect(await fbPanel(page)).toMatchObject({ note: DRAFT })
++    // 确定:换走,面板关
++    answer = 'accept'
++    await page.keyboard.press('Enter')
++    await expect.poll(async () => (await fbPanel(page))?.editingId).toBe(other)
++    await settled(page)
++    expect((await feedbackOf(page)).length).toBe(saved)
++    await page.keyboard.press('Escape')
++    await expect.poll(() => fbPanel(page)).toBeNull()
++    await openNearBuy(page)
++    await writeDraft(page)
++    await editOther()
++    await expect.poll(async () => (await fbPanel(page))?.editingId).toBe(other)
++    await page.keyboard.press('Escape')
++    await expect.poll(() => fbPanel(page)).toBeNull()
+     await openNearBuy(page)
+     await writeDraft(page)
+     await page.getByTestId('mode-scan').click()
+     await expect.poll(() => fbPanel(page)).toBeNull()
+     await expect.poll(() => viewOf(page, 'scanView')).toBe(true)
+-    // 左栏顶行的 symbol、random(回标注块,落回 compare、还是这只):换上下文,同样关
+     await page.getByTestId('block-annotation').click()
+     await readyCompare()
+     await openNearBuy(page)
+     await writeDraft(page)
+-    await page.getByTestId('symbol-input').click()
+-    await expect.poll(() => fbPanel(page)).toBeNull()
++    const n = asked.length
++    await typeSymbol()
++    await expect.poll(() => viewOf(page, 'symbol')).toBe('CRNC')
++    expect(await fbPanel(page)).toBeNull()
++    expect(asked.length).toBe(n + 1)
++    await settled(page)
++    expect((await feedbackOf(page)).filter((f: any) => f.note === DRAFT)).toEqual([])
++  })
++
++  test('他自己在行首编了号:框外不再写同样的数;没编号的那行照写', async ({ page }, testInfo) => {
++    await enterCompare(page, backend!)
+     await openNearBuy(page)
+-    await writeDraft(page)
+-    await page.getByTestId('random-button').click()
+-    await expect.poll(() => fbPanel(page)).toBeNull()
++    await writeDraft(page, '1. 前高就在上面')
++    for (const line of ['2. 量没缩下来', '阴跌', '4. 离买点太近']) {
++      await page.keyboard.press('Shift+Enter')
++      await page.keyboard.type(line)
++    }
++    await expect.poll(async () => (await fbPanel(page))?.note).toBe('1. 前高就在上面\n2. 量没缩下来\n阴跌\n4. 离买点太近')
++    await expect(page.getByTestId('feedback-panel').locator('.ln-no')).toHaveText(['', '', '3', ''])
++    await shot(page, testInfo, 'panel-typed-numbers.png', '[data-testid="feedback-panel"]')
+   })
+ })
+diff --git a/path2_web_ui/e2e/feedback.spec.ts b/path2_web_ui/e2e/feedback.spec.ts
+index 270d77ab..d7dd42b7 100644
+--- a/path2_web_ui/e2e/feedback.spec.ts
++++ b/path2_web_ui/e2e/feedback.spec.ts
+@@ -40,7 +40,7 @@ import {
+  *    面板开着时它管的那段日期有贯穿主副图的竖带,面板默认靠在竖带旁、
+  *    底边贴住显示栏上沿,按住页头能拖走;面板开着时点另一个 ▼:面板关掉、选中换过去、不开新的;
+  *    面板一打开就是 issues / nodes / stretch / note 四行
+- *    (没有答案按钮、没有 dag);不抢焦点、←/→ 仍走 hit、Esc 先关面板、点别处关、焦点在按钮上按 Enter 也是保存;
++ *    (没有答案按钮、没有 dag);不抢焦点、←/→ 仍走 hit、Esc 先关面板、点别处关(写了一半的不关)、焦点在按钮上按 Enter 也是保存;
+  *    只点 node 不写 note 存不了,点 node 后光标进 note;只写 note 就能存;同范围打开那条、改、删与撤销;
+  *    先选中框再点族,框的选中取消;node 按钮悬停时 band 加亮。截图 ②(鼠标停在一个 node 按钮上)。
+  * 2b. 双击 ▼ / 族 / 反馈记号等于选中再按 Enter,直接弹对它的面板;面板开着时双击另一个 ▼ 换成它的;双击 event 不弹。
+@@ -749,11 +749,18 @@ test.describe('反馈(new_step + 手写 mapping,CRNC)', () => {
+     await expect(panel(page)).toHaveCount(0)
+     expect([await view(page, 'currentDay'), await view(page, 'selPath')]).toEqual(before)
+ 
+-    // ── 点别处(主图 K 线区)关,不存 ──
++    // ── 点别处(主图 K 线区):没写什么就关;写了一半的不关、字还在,Esc 才关,不存 ──
++    await clickBuy(page, g0)
++    await openFb(page)
++    await page.mouse.click(await xOf(page, g0 - 2), await klineY(page))
++    await expect(panel(page)).toHaveCount(0)
+     await clickBuy(page, g0)
+     await openFb(page)
+     await page.getByTestId('feedback-note').fill('写了一半')
+     await page.mouse.click(await xOf(page, g0 - 2), await klineY(page))
++    await page.waitForTimeout(200)
++    await expect(page.getByTestId('feedback-note')).toHaveValue('写了一半')
++    await page.keyboard.press('Escape')
+     await expect(panel(page)).toHaveCount(0)
+     await settled(page)
+     expect(feedbackOf(await annState(page)).filter(f => f.start === g0Date && f.end === g0Date)).toEqual([])
+diff --git a/path2_web_ui/e2e/notice-area.spec.ts b/path2_web_ui/e2e/notice-area.spec.ts
+index ecce232d..c9495472 100644
+--- a/path2_web_ui/e2e/notice-area.spec.ts
++++ b/path2_web_ui/e2e/notice-area.spec.ts
+@@ -1,7 +1,7 @@
+ import { test, expect, type Page, type TestInfo } from '@playwright/test'
+-import { copyFileSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
++import { copyFileSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs'
+ import { join } from 'node:path'
+-import { REPO, routeTo, startBackend, stopBackend, type Backend } from './annotateHelpers'
++import { boxOn, drag, klineY, REPO, routeTo, settled, startBackend, stopBackend, xOf, type Backend } from './annotateHelpers'
+ import { openDisplay } from './displayPopover'
+ import { openNotice } from './noticeArea'
+ import { apiBase } from './ports'
+@@ -18,6 +18,8 @@ import { PAGE_ONE_ROW_MIN } from '../src/components/headerFit'
+  * 3. 开着作答面板时点通知小块、开下拉、点下拉里的 ok,面板不关;下拉开着时一下 Esc 只关下拉;开下拉会关掉开着的显示设置;
+  * 4. 鼠标键按着(平移图窗、用 box 拖框)时来了被拒不弹,松手才展开;拖框松手存下了新框,被拒照样留着,点 ok 才没;
+  * 5. app 下也看得到标注的通知;扫描块只显示扫描的通知,切回标注块没点掉的还在。
++ * 6. 标注目录有一阵不在:画框被拒,页头写 annotations unavailable、画图工具画不出框;目录回来以后不存、不刷新,过一会儿自己没了,
++ *    照样画得出框。
+  * 通知用 __e2e.ann() 直接放进标注 store(被拒、冲突、同名、最近一次删除),量的是排版与开关,不是各自的产生条件。
+  * 截图挂在测试结果里(notices-*.png);PATH2_E2E_SHOTS 给了目录时另复制一份。
+  *
+@@ -330,6 +332,42 @@ test.describe('页头的通知区', () => {
+     await expect(page.getByTestId('notice-save')).toHaveCount(0)
+   })
+ 
++  test('标注目录回来以后,annotations unavailable 自己没了,接着画得出框;不用刷新', async ({ page }, testInfo) => {
++    await page.setViewportSize({ width: 1920, height: 1000 })                // 各种小块各自一块,不合并
++    await openAnnotate(page, backend!)
++    const chip = page.getByTestId('notice-annotations')
++    const n = await page.evaluate(() => {
++      const main = (window as any).__e2e.chartMain()
++      const count = main.getOption().xAxis[0].data.length
++      main.dispatchAction({ type: 'dataZoom', start: ((count - 200) / count) * 100, end: 100 })
++      return count
++    })
++    await expect(chip).toHaveCount(0)
++    const draw = async () => {
++      await boxOn(page)
++      await drag(page, await xOf(page, n - 60), await klineY(page), await xOf(page, n - 50), await klineY(page))
++      await settled(page)
++    }
++    const boxes = () => page.evaluate(() => ((window as any).__e2e.ann().server.state.charts as any[])
++      .find(c => c.symbol === 'AAPL')?.boxes.length ?? 0)
++    const before = await boxes()
++    const dir = join(backend!.root, 'annotations')
++    renameSync(dir, `${dir}-away`)
++    try {
++      await draw()
++      await expect(chip).toHaveText('annotations unavailable')
++      await page.getByTestId('notice-save-ok').click()
++      await shot(page, testInfo, 'notices-annotations-away.png')
++    } finally {
++      renameSync(`${dir}-away`, dir)
++    }
++    await expect(chip).toHaveCount(0, { timeout: 15_000 })
++    expect(await boxes()).toBe(before)
++    await draw()
++    expect(await boxes()).toBe(before + 1)
++    await shot(page, testInfo, 'notices-annotations-back.png')
++  })
++
+   test('app 下也看得到标注的通知;扫描块只显示扫描的通知,切回标注块没点掉的还在', async ({ page }, testInfo) => {
+     await openAnnotate(page, backend!)
+     await putSameName(page)
+diff --git a/path2_web_ui/e2e/questions-choice.spec.ts b/path2_web_ui/e2e/questions-choice.spec.ts
+index 68ac5a4a..adae87a8 100644
+--- a/path2_web_ui/e2e/questions-choice.spec.ts
++++ b/path2_web_ui/e2e/questions-choice.spec.ts
+@@ -23,7 +23,7 @@ import { MACHINE, REPO, routeTo, settled, startBackend, stopBackend, type Backen
+  *    存之前点拿来比的那条「AAPL 2024-05-10」:图换成那张,题照开着、附的话还在;点题头、点行头的股票日期都回到第一道的图。
+  * 3. 会话侧命令读回四条:choice(选项键、选项原文、附话)、choice、drop(附话)、later;时刻到秒、机器名 e2e。
+  * 4. 第五道点一个选项存下,undo 撤回,它又摆回来;读回仍是四条。
+- * 5. 答过的题:第五道再答一次,点顶上那一行 → 下面 answered 5 展开、开着这一道,点的选项深底白字;点另一个选项 → 当场存,
++ * 5. 答过的题:第五道再答一次,点顶上那一行 → 下面 answered 5 展开、开着这一道,点的选项深底白字、没点的白底(题面浅灰底);点另一个选项 → 当场存,
+  *    深底换到它上面,题照开着;读回仍是一条(编号不变),另带先前答的;undo 退回去。刷新后 answered 收着,展开点第一道:
+  *    存着的选项与附的话都在;截图。
+  *
+@@ -257,7 +257,9 @@ test.describe('选择题(new_step + 手写 mapping)', () => {
+     await expect(answered.nth(0).getByTestId('question-card')).toBeVisible()
+     await expect(page.getByTestId('question-last')).toHaveCount(0)
+     const [a, b] = ['a', 'b'].map(k => card(page).getByTestId(`question-option-${k}`))
+-    expect([await dark(a), (await dark(b))[1]]).toEqual([DARK, 'rgb(17, 17, 17)'])
++    // 没选的选项白底带边,题面浅灰底:哪块能点分得开
++    expect([await dark(a), await dark(b)]).toEqual([DARK, ['rgb(255, 255, 255)', 'rgb(17, 17, 17)']])
++    expect((await dark(card(page).getByTestId('question-topic')))[0]).toBe('rgb(228, 228, 231)')
+     await b.click()
+     await settled(page)
+     expect(await page.evaluate(() => (window as any).__e2e.ann().saveError)).toBeNull()
+diff --git a/path2_web_ui/e2e/topology-window.spec.ts b/path2_web_ui/e2e/topology-window.spec.ts
+index 0141a7e0..f6bcc79c 100644
+--- a/path2_web_ui/e2e/topology-window.spec.ts
++++ b/path2_web_ui/e2e/topology-window.spec.ts
+@@ -12,7 +12,7 @@ import { closeDisplay, openDisplay } from './displayPopover'
+  * 2. 拖窗头挪开,关掉重开、刷新后重开,位置照旧(记在浏览器里);
+  * 3. 浏览器存储读写抛错(窗的位置与面板开关这两个键):页面照常显示,窗照常开关、拖动,关掉重开位置照旧(只在本页记住);
+  * 4. 开着作答面板(compare,写着半句草稿)时拖窗头、点节点切显隐、点 ×,面板都不关、草稿原样;双击节点照旧拉诊断、
+- *    关掉面板(同点面板外,不存)。
++ *    面板同点面板外:写着半句的不关,没写什么的关掉。
+  * 点边标签的行为照旧(点它算点面板外),由 tests/components/TopologyControl.spec.ts、TopologyWindow.spec.ts 与
+  * e2e/miss-detection-walkthrough.spec.ts 管。
+  *
+@@ -197,7 +197,7 @@ test.describe('拓扑浮窗', () => {
+     expect(errors).toEqual([])
+   })
+ 
+-  test('开着作答面板时拖窗头、点节点切显隐、点 ×,面板都不关、草稿原样;双击节点照旧关面板', async ({ page }, testInfo) => {
++  test('开着作答面板时拖窗头、点节点切显隐、点 ×、双击节点,面板都不关、草稿原样;没写什么时双击节点照旧关面板', async ({ page }, testInfo) => {
+     await openAnnotate(page, backend!)
+     await page.evaluate(k => localStorage.removeItem(k), RECT_KEY)
+     await enterLinked(page, 'compare')
+@@ -235,10 +235,14 @@ test.describe('拓扑浮窗', () => {
+     await page.waitForTimeout(200)
+     await expect(panel).toBeVisible()
+     expect(await fbNote(page)).toBe(DRAFT)
+-    // 双击节点:拉诊断(展开这个 node),面板照点面板外关掉、不存
++    // 双击节点:拉诊断(展开这个 node);面板同点面板外:有没存的不关,没有就关
+     await setTopology(page, true)
+     await win(page).locator(`[data-node-id="${n0}"]`).dblclick()
+     await expect.poll(() => page.evaluate(n => (window as any).__e2e.view.expandedNodeIds.has(n), n0)).toBe(true)
++    await page.waitForTimeout(200)
++    expect(await fbNote(page)).toBe(DRAFT)
++    await page.getByTestId('feedback-note').first().fill('')
++    await win(page).locator(`[data-node-id="${n0}"]`).dblclick()
+     await expect.poll(() => fbNote(page)).toBeNull()
+     await expect(win(page).locator(`[data-node-id="${n0}"]`)).not.toHaveClass(/\boff\b/)
+   })
+diff --git a/path2_web_ui/src/annotate/draftLines.ts b/path2_web_ui/src/annotate/draftLines.ts
+index 7061c52d..3b7534a6 100644
+--- a/path2_web_ui/src/annotate/draftLines.ts
++++ b/path2_web_ui/src/annotate/draftLines.ts
+@@ -121,6 +121,22 @@ export function draftText(lines: readonly DraftLine[]): string {
+   return lines.map(l => l.text).join('\n')
+ }
+ 
++const CN_NO = '一二三四五六七八九十'
++/** 一行开头他自己打的序号是几(`1.`、`2、`、`3)`、`(4)`、`⑤`、`六、`);没打为 null。小数、日期、时刻(`1.5`、`08-01`、`1:2`)不算。 */
++export function typedNo(text: string): number | null {
++  // 括号、点、冒号都认半角和全角(\uFF08 \uFF09 括号,\uFF0E 点,\uFF1A 冒号)
++  const m = /^\s*(?:[(\uFF08](\d{1,2}|[一二三四五六七八九十])[)\uFF09]|(\d{1,2})(?:[.\uFF0E:\uFF1A](?!\d)|[、)\uFF09])|([①-⑳])|([一二三四五六七八九十])[、.\uFF0E])/.exec(text)
++  if (!m) return null
++  const no = m[1] ?? m[2] ?? m[3] ?? m[4]
++  if (/\d/.test(no)) return Number(no)
++  return CN_NO.includes(no) ? CN_NO.indexOf(no) + 1 : no.charCodeAt(0) - 0x2460 + 1
++}
++/** 第 i 行(从 0 起)左边写的行号:他在这一行开头打的就是这个数时不写(两个一样的数挨着,看不出哪个是他写的;少了它,图上
++ *  `stretch 2`、定义页 `drafted` 里的行号照他打的那个认)。打的是别的数时照写。 */
++export function lineNoText(text: string, i: number): string {
++  return typedNo(text) === i + 1 ? '' : String(i + 1)
++}
++
+ /** 有没有哪一行挂了行首(挂了就存成新形状)。 */
+ export function hasHeads(lines: readonly DraftLine[]): boolean {
+   return lines.some(headed)
+diff --git a/path2_web_ui/src/components/AtomPeek.vue b/path2_web_ui/src/components/AtomPeek.vue
+index 96f32e43..46d4cd28 100644
+--- a/path2_web_ui/src/components/AtomPeek.vue
++++ b/path2_web_ui/src/components/AtomPeek.vue
+@@ -24,7 +24,7 @@
+       <div v-if="lineNos.length" class="peek-lines" data-testid="peek-lines">
+         <div v-for="k in lineNos" :key="k" class="peek-line" data-testid="peek-line" :data-line="k"
+              :title="rawTip(lineText(place.lines[k]))">
+-          <span v-if="numbered" class="ann-sym peek-no">{{ k + 1 }}</span>
++          <span v-if="numbered" class="ann-sym peek-no">{{ lineNoText(lineText(place.lines[k]), k) }}</span>
+           <div class="peek-body" data-testid="peek-body"><template v-for="(g, m) in segsOf(k)" :key="m"><span
+             v-if="g.kind !== 'text'" :class="segClass(g)" :data-testid="`peek-body-${g.kind}`" :data-atom="g.kind === 'atom' ? g.text : undefined"
+             :data-text="g.text" :data-click="String(g.click)" :data-link="g.link ?? ''" :title="tipText(segTitle(g))"
+@@ -62,7 +62,7 @@
+  *   的规则画(annotate/atomPeek.ts 的 peekLineSegs,哪个特征的都画,同原话编辑器):主动引用灰底,自动匹配上的字(特征名)
+  *   字底下画线(有定义实线、没定义虚线),退出字中间一道黑横线,写着旧名的主动引用(照名字历史认到现在那个特征)框换成
+  *   虚线框,悬停写它现在叫什么;没接上任何特征的主动引用只有灰底,悬停写没接上(规格 `.scratch/feature-unification/spec.md`
+- *   第 6 节;盲看标记里的这两种只在这里看得到);列了几行时左边写行号。这条记录别的行、行首挂的 node 都不列;
++ *   第 6 节;盲看标记里的这两种只在这里看得到);列了几行时左边写行号(他自己打了同一个序号的那行不写,同原话编辑器)。这条记录别的行、行首挂的 node 都不列;
+  * - 盲看标记那几处(这是页面上唯一看得到盲看标记原话的地方):主动引用、自动匹配上的字、退出都能点:点前两种,这一处
+  *   退出;点退出,恢复。只改盲看标记的 note_exits,原话和别的一个字不动(stores/annotation.ts 的 setBlindExits);别的
+  *   几处只读;
+@@ -96,6 +96,7 @@ import { useAnnotationStore } from '../stores/annotation'
+ import { useFeedbackStore } from '../stores/feedback'
+ import { blindExitsToggled, peekLineNos, peekLineSegs, peekMarks, type PeekKind, type PeekSeg } from '../annotate/atomPeek'
+ import { feedbackStatusTip } from '../annotate/feedback'
++import { lineNoText } from '../annotate/draftLines'
+ import { lineText } from '../annotate/model'
+ import { bi, biJoin, rawTip, tipText, type Bi } from '../i18n/tipText'
+ import { useFloatingPanel, type PanelRect } from './useFloatingPanel'
+diff --git a/path2_web_ui/src/components/CutPanel.vue b/path2_web_ui/src/components/CutPanel.vue
+index 6d2db7d5..8dde7d00 100644
+--- a/path2_web_ui/src/components/CutPanel.vue
++++ b/path2_web_ui/src/components/CutPanel.vue
+@@ -1,6 +1,7 @@
+ <template>
+   <div v-if="d" ref="root" class="cut-panel" data-testid="cut-panel" :data-event="d.instanceId"
+-       :style="{ left: `${pos.x}px`, top: `${pos.y}px` }" @keydown="onInsideKey">
++       :style="{ left: `${pos.x}px`, top: `${pos.y}px` }" @keydown="onInsideKey"
++       @focusin="guard.back()" @mousedown.capture="guard.back()">
+     <div class="ann-hdr cut-drag" data-testid="cut-drag" :title="tipText(DRAG_TIP)" @mousedown="onHdrDown">
+       <span class="ann-sym" data-testid="cut-kind" :title="tipText(CUT_HINT)">cut</span>
+       <span class="ann-biz" data-testid="cut-symbol" :title="tipText(SYMBOL_TIP)">{{ d.symbol }}</span>
+@@ -41,7 +42,7 @@
+  * - 页脚:有没存的改动时写 `unsaved`;cancel(关掉不存)、save。试过保存之后存不了时 need 一行写缺什么:`end`(这一块什么都没说:先拨、
+  *   认可一头,或 deny)、`cut`(拨到、补认的日期和同一个 node 上另一份相交);这一块还什么都没说时 save 是灰的、
+  *   点不了,悬停写原因,Enter 照旧试存(规格 `.scratch/def-nearby-gray-disabled/spec.md` D14、D17);
+- * - 位置、点面板外就关(点一下才关,拖动不关;按在副图当前行横杠的端头上不算,./pressKeep.ts;等你在主图上拖一段时
++ * - 位置、点面板外就关(有没存的 bc.unsaved 时不关;点一下才关,拖动不关;按在副图当前行横杠的端头上不算,./pressKeep.ts;等你在主图上拖一段时
+  *   按在主图上不算,带 data-feedback-await)、Enter 存、Esc 逐层退(先退出等你拖一段,再关)、焦点在面板里时按键
+  *   挡在面板里,都同反馈面板(./FeedbackPanel.vue,判法共用 ./feedbackPanel.ts)。
+  */
+@@ -54,6 +55,8 @@ import {
+ } from './feedbackPanel'
+ import LinesEditor from './LinesEditor.vue'
+ import { pressKept } from './pressKeep'
++import { passesPanel } from './panelAway'
++import { useDraftGuardStore } from '../stores/draftGuard'
+ import { bi, tipText, type Bi } from '../i18n/tipText'
+ 
+ const props = defineProps<{
+@@ -62,6 +65,7 @@ const props = defineProps<{
+ }>()
+ 
+ const bc = useBandCutStore()
++const guard = useDraftGuardStore()
+ const d = computed(() => bc.draft)
+ 
+ const DRAG_TIP = bi('drag to move the panel', '拖动挪开面板')
+@@ -160,16 +164,22 @@ function onDocDown(e: MouseEvent) {
+   press = { x: e.clientX, y: e.clientY, opens: bc.opens, keep,
+             focus: a instanceof HTMLElement && root.value?.contains(a) ? a : null }
+ }
+-/** 松手:没拖开就是点了面板外,关;拖开了不关,焦点还回面板。期间又开了一次就不管 */
++/** 松手:没拖开就是点了面板外,没有没存的就关,有就留着;拖开了不关,焦点还回面板。期间又开了一次就不管 */
+ function onDocUp(e: MouseEvent) {
+   const pr = press
+   press = null
+   if (!pr || bc.opens !== pr.opens) return
+-  if (!pr.keep && !isDrag(pr.x, pr.y, e.clientX, e.clientY)) { bc.close(); return }
++  if (!pr.keep && !isDrag(pr.x, pr.y, e.clientX, e.clientY)) { if (bc.unsaved) leavePanel(); else bc.close(); return }
+   const a = document.activeElement
+   const away = !a || !(root.value?.contains(a) ?? false)
+   if (pr.focus?.isConnected && away && !typesText(a as HTMLElement | null)) pr.focus.focus({ preventScroll: true })
+ }
++/** 点了面板外、面板因为有没存的留着:光标不再停在面板里,同反馈面板 */
++function leavePanel() {
++  const a = document.activeElement
++  if (a instanceof HTMLElement && root.value?.contains(a)) a.blur()
++  guard.stay()
++}
+ /** 撤下点面板外的监听 */
+ function disarm() {
+   if (armTimer) { clearTimeout(armTimer); armTimer = null }
+@@ -195,6 +205,7 @@ function editable(el: HTMLElement | null): boolean {
+ /** window 捕获阶段:Enter 存、Esc 退一层(没有叠着的层就关);组字中、焦点在面板外的输入框里不截 */
+ function onKey(e: KeyboardEvent) {
+   const t = e.target instanceof HTMLElement ? e.target : null
++  if (!bc.escTop && !(root.value?.contains(t) ?? false) && passesPanel(e.key)) return       // 他已经走开,同反馈面板
+   const act = panelKeyAction(e, editable(t) && !(root.value?.contains(t) ?? false))
+   if (!act) return
+   e.preventDefault()
+@@ -219,6 +230,8 @@ watch(() => bc.opens, () => {
+   dragged.value = null
+   void nextTick(place)
+ }, { flush: 'sync' })
++// 他对着正在写的这个事件又打开一次:光标回到那句话接着写
++watch(() => guard.returns, () => { if (bc.draft) void editor.value?.focusLine(0) })
+ watch(() => props.anchor, () => place(), { deep: true })
+ watch(() => [d.value?.lines, d.value?.cuts], () => { failed.value = false })
+ 
+diff --git a/path2_web_ui/src/components/FeatureSeen.vue b/path2_web_ui/src/components/FeatureSeen.vue
+index 72ace11e..c48e3434 100644
+--- a/path2_web_ui/src/components/FeatureSeen.vue
++++ b/path2_web_ui/src/components/FeatureSeen.vue
+@@ -22,7 +22,7 @@
+  * 给):敲的字、选中的字和已有特征同名(same_name)、或含着已有特征的名字(contained)时,一条一条列出那个特征,右边写
+  * 它在框里、原话里各用过几处(SeenCounts.vue)。只让用户看见,不替他选、不拦。给框起名、加属性时(pickable)点特征名
+  * 才是用它(emit pick),回车照旧用敲的字;原话编辑器里选中一段要标的字时(不 pickable)只是信息。former_name 是敲的、选中的
+- * 字是这个特征以前的名字(它改过名)。悬停见 seenTips.ts。
++ * 字是这个特征以前的名字(它改过名)。features 页新建特征时(pickGoes)点特征名是翻到它。悬停见 seenTips.ts。
+  * reuse(名字被再用,规格同上第 6 节;annotate/hints.ts 的 reuseOf):敲的、选中的字是别的特征以前叫过、眼下没人叫的名字,
+  * 还有主动引用写着它时,最下面一行 `reused_name <名字> words×n`:用它新建一个特征,这 n 处就算到新的上面。只告知、不拦。
+  */
+@@ -31,11 +31,12 @@ import type { HintItem } from '../annotate/hints'
+ import SeenCounts from './SeenCounts.vue'
+ import { defTip, NAMING_KIND_TIP, reuseTip, SEEN_KIND_TIP } from './seenTips'
+ 
+-withDefaults(defineProps<{ items: readonly HintItem[]; tid: string; pickable?: boolean;
+-  reuse?: { name: string; places: number } | null }>(), { pickable: true, reuse: null })
++const props = withDefaults(defineProps<{ items: readonly HintItem[]; tid: string; pickable?: boolean;
++  reuse?: { name: string; places: number } | null; pickGoes?: boolean }>(), { pickable: true, reuse: null, pickGoes: false })
+ const emit = defineEmits<{ pick: [it: HintItem] }>()
+ 
+-const pickTip = (it: HintItem): Bi => biJoin([defTip(it.definition), '\n', bi('click to use this 特征', '点一下用这个特征')])
++const pickTip = (it: HintItem): Bi => biJoin([defTip(it.definition), '\n', props.pickGoes ? bi('click to go to this 特征', '点一下翻到这个特征')
++  : bi('click to use this 特征', '点一下用这个特征')])
+ </script>
+ 
+ <style src="./annotationPanel.css"></style>
+diff --git a/path2_web_ui/src/components/FeaturesPanel.vue b/path2_web_ui/src/components/FeaturesPanel.vue
+index d103b8f7..84fe4b57 100644
+--- a/path2_web_ui/src/components/FeaturesPanel.vue
++++ b/path2_web_ui/src/components/FeaturesPanel.vue
+@@ -1,18 +1,32 @@
+ <template>
+-  <div class="features-panel" data-testid="features-panel">
+-    <span v-if="!features.length" class="ann-nil">empty</span>
+-    <div v-else class="ann-hdr">
++  <div ref="root" class="features-panel" data-testid="features-panel">
++    <div class="ann-hdr">
++      <button type="button" :class="['ann-btn', { on: adding }]" data-testid="feature-new" :data-on="String(adding)"
++              :title="tipText(NEW_TIP)" @click="toggleNew">+ new</button>
+       <span class="ann-grow" />
+-      <button type="button" class="ann-btn" data-testid="features-collapse-all" :data-all-collapsed="String(allCollapsed)"
++      <button v-if="features.length" type="button" class="ann-btn" data-testid="features-collapse-all" :data-all-collapsed="String(allCollapsed)"
+               :title="tipText(allCollapsed ? EXPAND_ALL_TIP : COLLAPSE_ALL_TIP)"
+               @click="collapse.setAll('features', '', !allCollapsed)">{{ allCollapsed ? 'expand all' : 'collapse all' }}</button>
+     </div>
++    <!-- 新建:填名字,create 或 Enter 就建出来,那一块摆在最上面、光标进它的定义 -->
++    <div v-if="adding" class="ann-blk" data-testid="feature-new-row">
++      <div class="ann-row">
++        <span class="ann-k" :title="tipText(NAME_TIP)">name</span>
++        <input ref="nameInput" v-model="typed" class="ann-input new-name" data-testid="feature-new-name" spellcheck="false" autocomplete="off"
++               @keydown.enter="onNewEnter" @keydown.esc.prevent.stop="closeNew" />
++        <button type="button" class="ann-btn" data-testid="feature-new-create" :disabled="newOff !== null"
++                :title="tipText(newOff ?? CREATE_TIP)" @click="create">create</button>
++        <button type="button" class="ann-btn" data-testid="feature-new-cancel" :title="tipText(CANCEL_NEW_TIP)" @click="closeNew">cancel</button>
++      </div>
++      <FeatureSeen :items="seen" :reuse="reuseOf(hintPools.pool, typed)" tid="feature-new-seen" class="line" pick-goes @pick="goTo" />
++    </div>
++    <span v-if="!features.length && !adding" class="ann-nil">empty</span>
+     <template v-for="seg in segments" :key="seg.key">
+       <div class="ann-row seg" data-testid="features-segment" :data-key="seg.key" :title="tipText(seg.tip)">
+         <span class="ann-sym">{{ seg.label }}</span><span class="ann-sym">×{{ seg.features.length }}</span>
+       </div>
+       <div v-for="f in seg.features" :key="f.id" class="ann-blk" :data-testid="`feature-${f.name}`"
+-           :data-collapsed="String(isCollapsed(f.id))" :data-segment="seg.key">
++           :data-collapsed="String(isCollapsed(f.id))" :data-segment="seg.key" :data-fid="f.id">
+         <!-- 名字加定义的那一块(FeatureNameDef.vue):名字、rename(在名字下面开改名的确认)、定义;收起只藏定义不拆,写到
+              一半的字还在 -->
+         <FeatureNameDef :name="f.name" :feature="f" rename-by="id" :def-hidden="isCollapsed(f.id)" name-tid="feature-name">
+@@ -32,7 +46,7 @@
+           <span v-if="isCollapsed(f.id) && !f.definition" class="ann-sym" data-testid="def-null"
+                 :title="tipText(DEF_NULL_TIP)">def null</span>
+           <span class="ann-grow" />
+-          <button v-if="seg.key === 'empty'" type="button" class="ann-btn" data-testid="feature-delete"
++          <button v-if="segmentOf(f.id) === 'empty'" type="button" class="ann-btn" data-testid="feature-delete"
+                   :disabled="!deletable(f.id)" :title="tipText(deletable(f.id) ? DELETE_TIP : DELETE_NO_MAPPING_TIP)"
+                   @click="ann.deleteFeature(f.id, mapped)">delete</button>
+           <span v-else class="ann-sym" data-testid="usage" :title="tipText(USAGE_TIP)">box×{{ uses.get(f.id)?.box ?? 0 }} · attr×{{ uses.get(f.id)?.attr ?? 0 }}</span>
+@@ -63,6 +77,9 @@
+  *   和侧栏 feedback 页特征组组头的 `rename` 同一个):先报会换几处原话里的主动引用、另有几处没标的旧名改后不再算,
+  *   确认后同一批改特征记录的名字(框和属性跟着显示新名)和原话里主动引用它的字,可撤;和别的特征重名不改,报 name_taken;
+  *   再点 `rename` 收起;作答面板开着时也能改(开着的草稿跟着换),`rename` 带 data-feedback-keep,点它面板不关;
++ * - `+ new` 新建一个还没用在任何标注上的特征(用户 2026-12-23 要的):填名字,点 create 或按 Enter 就存下一条只有名字的特征,那一块摆在
++ *   最上面(new 段,展开着)、光标进它的定义,接着写;写完也不挪走,再新建一个、离开这一页后才归到下面各段。已有特征叫这个
++ *   名字时 create 点不了;打字时下面照样列出看得见已有的(FeatureSeen.vue,同给框起名),点一条就展开、翻到那个特征;
+  * - 列出全部特征,含只有名字的(原话里主动引用了、保存时补建出来的,规格 `.scratch/feature-unification/spec.md` 第 5 节);
+  * - merge 选一个目标,在下面开合并的预览(components/MergePreview.vue,同改名时打了已有名字开的那一块:两边各几个框、
+  *   属性、主动引用),点 merge 才并(框、属性改指目标,原话里主动引用它的字换成目标的名字,它连同定义拿掉;
+@@ -74,7 +91,7 @@
+  * - 自动匹配关着的特征(`all to text` 关的)名字后面一个 `auto_match: false`,点了重新打开(同名的几条一起开);开着时
+  *   不显示;
+  * - box×n · attr×m:跨全部图、全部 pattern 的用量(empty 段的都是 0,那里换成 delete);
+- * - 按用在哪分三段(annotate/featureRecords.ts 的 featureSegment),每段前一行段名与个数(悬停写这一段收什么),没有特征
++ * - 除了刚新建的那个,按用在哪分三段(annotate/featureRecords.ts 的 featureSegment),每段前一行段名与个数(悬停写这一段收什么),没有特征
+  *   的段不显示:box / attr(有框或属性的)、words(没有框和属性,但有主动引用、定义或对到 node 的)、empty(空着的),
+  *   段内照词表的先后;
+  * - delete:只在 empty 段(没有框、属性、定义、主动引用,也没对到 node;对到 node 看全部 app 的 mapping,
+@@ -85,12 +102,17 @@
+  *   目标照常;选了目标后的预览行照常显示,否则没法确认),定义和已合并的那几行藏起来;定义还空着的收起时写 def null。
+  *   页头 collapse all / expand all 一次全收、全展,之后新加的特征跟它走。
+  */
+-import { computed } from 'vue'
++import { computed, nextTick, ref } from 'vue'
+ import { useAnnotationStore } from '../stores/annotation'
+ import { useItemCollapseStore } from '../stores/itemCollapse'
+ import { canDelete, featureSegment, mappedFeatures, usedBy, type FeatureSegment, type UsedBy } from '../annotate/featureRecords'
++import { reuseOf, seenOf, type HintCtx, type HintItem } from '../annotate/hints'
++import { useHintPoolStore } from '../stores/hintPool'
++import { useUnsavedInput } from '../stores/unsaved'
+ import { useAppLinkStore } from '../stores/appLink'
+ import FeatureNameDef from './FeatureNameDef.vue'
++import FeatureSeen from './FeatureSeen.vue'
++import { isComposingKey } from './feedbackPanel'
+ import MergePreview from './MergePreview.vue'
+ import ToCurrentName from './ToCurrentName.vue'
+ import { unmergeBlocked, type MergeRecord } from '../annotate/featureMerge'
+@@ -123,6 +145,16 @@ const EXPAND_ALL_TIP = bi('expand all: expand every 特征 on this page; ones ad
+                           'expand all：把这一页的每个特征都展开；以后新加的也先展开')
+ const DEF_NULL_TIP = bi('def null: this 特征 has no 定义 yet', 'def null：这个特征还没写定义')
+ 
++const NEW_TIP = bi('+ new: make a 特征 that is not used on any chart yet: type its name, then write its 定义 in the same place',
++                   '+ new：新建一个还没用在任何图上的特征：先填名字，接着在同一处写定义')
++const NAME_TIP = bi('name: the 特征名 of the new 特征 (Enter makes it, Esc cancels)', 'name：新特征的特征名（Enter 建，Esc 不建）')
++const CREATE_TIP = bi('create: make this 特征 now; the cursor then goes to its own definition field (you can write it later)', 'create：现在就建出这个特征；光标接着落到它自己的 definition 框里（可以以后再写）')
++const NAME_EMPTY_TIP = bi('type a name first', '先填名字')
++const NAME_TAKEN_TIP = bi('a 特征 with this name already exists; click it below to go to it', '已经有叫这个名字的特征；点下面那一条就翻到它')
++const CANCEL_NEW_TIP = bi('cancel: make nothing (Esc too)', 'cancel：不建（Esc 也行）')
++const NEW_SEGMENT_TIP = bi('new: the 特征 you just made here; it moves to one of the groups below, by where it is used, when you leave this page or make another',
++                           'new：你刚在这里新建的特征；离开这一页或再新建一个之后，它按用在哪归到下面某一段')
++
+ /** 特征页的三段,按排的先后:段名与悬停 */
+ const SEGMENTS: { key: FeatureSegment; label: string; tip: Bi }[] = [
+   { key: 'box_attr', label: 'box / attr',
+@@ -151,10 +183,15 @@ const features = computed(() => ann.state?.features ?? [])
+ const mapped = computed(() => mappedFeatures(appLink.mappings))
+ /** 每个特征被什么用着(框、属性、定义、主动引用、对到 node) */
+ const uses = computed(() => (ann.view ? usedBy(ann.view, mapped.value) : new Map<string, UsedBy>()))
+-/** 三段,段内照词表的先后;没有特征的段不列 */
+-const segments = computed(() => SEGMENTS
+-  .map(seg => ({ ...seg, features: features.value.filter(f => uses.value.has(f.id) && featureSegment(uses.value.get(f.id)!) === seg.key) }))
+-  .filter(s => s.features.length))
++/** 一个特征用在哪(三段里的哪一段) */
++const segmentOf = (fid: string): FeatureSegment | null => { const u = uses.value.get(fid); return u ? featureSegment(u) : null }
++/** 刚在这里新建的特征的编号(摆在最上面);没有为 null */
++const fresh = ref<string | null>(null)
++/** 刚新建的在最上面,其余分三段,段内照词表的先后;没有特征的段不列 */
++const segments = computed(() => [
++  { key: 'new', label: 'new', tip: NEW_SEGMENT_TIP, features: features.value.filter(f => f.id === fresh.value) },
++  ...SEGMENTS.map(seg => ({ ...seg, features: features.value.filter(f => f.id !== fresh.value && segmentOf(f.id) === seg.key) })),
++].filter(s => s.features.length))
+ /** 能不能删(empty 段里 mapping 还没读到的删不了) */
+ const deletable = (fid: string) => { const u = uses.value.get(fid); return !!u && canDelete(u) }
+ const pending = computed(() => ann.pendingMerge)
+@@ -175,6 +212,58 @@ const isCollapsed = (fid: string) => collapse.isCollapsed('features', '', fid)
+ /** 这一页的特征是不是都收起了(页头按钮写 expand all 还是 collapse all) */
+ const allCollapsed = computed(() => features.value.every(f => isCollapsed(f.id)))
+ 
++// ── + new ──
++const hintPools = useHintPoolStore()
++const root = ref<HTMLElement | null>(null)
++const nameInput = ref<HTMLInputElement | null>(null)
++const adding = ref(false)
++const typed = ref('')
++useUnsavedInput(() => adding.value && !!typed.value.trim())
++/** create 点不了的原因(悬停);点得了为 null */
++const newOff = computed<Bi | null>(() => {
++  const why = ann.newFeatureProblem(typed.value)
++  return why === 'empty' ? NAME_EMPTY_TIP : why === 'name_taken' ? NAME_TAKEN_TIP : null
++})
++const seenCtx = computed<HintCtx>(() => ({ pattern: ann.currentPattern, nodes: [], selfId: null, naming: true,
++                                           mapped: hintPools.mappedOf(ann.currentPattern) }))
++const seen = computed(() => (adding.value ? seenOf(hintPools.pool, seenCtx.value, typed.value) : []))
++
++function toggleNew(): void {
++  if (adding.value) { closeNew(); return }
++  adding.value = true
++  void nextTick(() => nameInput.value?.focus())
++}
++function closeNew(): void {
++  adding.value = false
++  typed.value = ''
++}
++/** 名字那一格的 Enter:建;输入法组字中的 Enter 是上屏,不建 */
++function onNewEnter(e: KeyboardEvent): void {
++  if (isComposingKey(e)) return
++  e.preventDefault()
++  create()
++}
++/** 建出来,摆到最上面、展开,光标进它的定义 */
++function create(): void {
++  const fid = ann.createFeature(typed.value)
++  if (!fid) return
++  closeNew()
++  fresh.value = fid
++  if (isCollapsed(fid)) collapse.toggle('features', '', fid)
++  void nextTick(() => root.value?.querySelector<HTMLElement>('[data-segment="new"] [data-testid="definition-input"]')?.focus())
++}
++/** 点看得见已有的一条:展开、翻到那个特征;还没有特征记录的说法就填进名字(建出来就是它) */
++function goTo(it: HintItem): void {
++  const fid = it.fids?.[0]
++  if (!fid) { typed.value = it.text; return }
++  closeNew()
++  if (isCollapsed(fid)) collapse.toggle('features', '', fid)
++  void nextTick(() => {
++    const el = [...root.value?.querySelectorAll<HTMLElement>('[data-fid]') ?? []].find(x => x.dataset.fid === fid)
++    el?.scrollIntoView?.({ block: 'center' })
++  })
++}
++
+ function pickMerge(from: string, e: Event) {
+   const into = (e.target as HTMLSelectElement).value
+   ann.pendingMerge = into ? { from, into } : null
+@@ -186,6 +275,7 @@ function pickMerge(from: string, e: Event) {
+ .features-panel { display: flex; flex-direction: column; }
+ .merge-pick { padding: 0 2px; }
+ .tri { padding: 0 3px; }
++.new-name { flex: 1; min-width: 8em; }
+ .line { margin-top: 4px; }
+ .seg { margin: 4px 0 4px; }
+ </style>
+diff --git a/path2_web_ui/src/components/FeedbackPage.vue b/path2_web_ui/src/components/FeedbackPage.vue
+index 483e461f..f40b5daa 100644
+--- a/path2_web_ui/src/components/FeedbackPage.vue
++++ b/path2_web_ui/src/components/FeedbackPage.vue
+@@ -227,7 +227,9 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+ import { useAnnotationStore } from '../stores/annotation'
+ import { useAppLinkStore } from '../stores/appLink'
+ import { useFeedbackStore } from '../stores/feedback'
++import { useDraftGuardStore } from '../stores/draftGuard'
+ import { useLandingStore } from '../stores/landing'
++import { useViewStore } from '../stores/view'
+ import { useSampleNoteStore } from '../stores/sampleNote'
+ import { useAtomPeekStore } from '../stores/atomPeek'
+ import { useItemCollapseStore } from '../stores/itemCollapse'
+@@ -259,6 +261,8 @@ const ann = useAnnotationStore()
+ const appLink = useAppLinkStore()
+ const fb = useFeedbackStore()
+ const landing = useLandingStore()
++const view = useViewStore()
++const draftGuard = useDraftGuardStore()
+ const sampleNote = useSampleNoteStore()
+ const peek = useAtomPeekStore()
+ const collapse = useItemCollapseStore()
+@@ -515,7 +519,12 @@ const CONFIRM_TIP = bi('turn it back into plain words in all these places and tu
+                        '在这些地方一起退回普通文字，并关掉它那个特征的自动匹配，一批存完（页头有 undo）')
+ const CANCEL_TIP = bi('do nothing', '不改')
+ 
++/** 点行、edit 要不要先问:会换走开着的面板(换图;edit 还会换成另一条),里面有没存的改动时问,他要留下返回 false */
++const mayLeave = (r: FeedbackRow, opens: boolean): boolean =>
++  (r.symbol === view.symbol && (!opens || fb.panel?.editingId === r.feedback.id)) || draftGuard.leave()
++
+ function jump(r: FeedbackRow): void {
++  if (!mayLeave(r, false)) return
+   const f = r.feedback
+   fb.select(f.id)
+   landing.land(r.symbol, rangeLinkWindow(f.start, f.end), f.start, () => fb.select(f.id))
+@@ -523,6 +532,7 @@ function jump(r: FeedbackRow): void {
+ 
+ /** edit:同 jump 落过去,落下后请图表在那条记号旁打开面板。 */
+ function edit(r: FeedbackRow): void {
++  if (!mayLeave(r, true)) return
+   const f = r.feedback
+   fb.select(f.id)
+   landing.land(r.symbol, rangeLinkWindow(f.start, f.end), f.start, () => { fb.select(f.id); fb.requestEdit(f.id) })
+diff --git a/path2_web_ui/src/components/FeedbackPanel.vue b/path2_web_ui/src/components/FeedbackPanel.vue
+index ad360e78..275a3b45 100644
+--- a/path2_web_ui/src/components/FeedbackPanel.vue
++++ b/path2_web_ui/src/components/FeedbackPanel.vue
+@@ -1,6 +1,7 @@
+ <template>
+   <div v-if="p" ref="root" class="fb-panel" data-testid="feedback-panel" :data-target="p.target"
+-       :data-editing="p.editingId ?? ''" :style="{ left: `${pos.x}px`, top: `${pos.y}px` }" @keydown="onInsideKey">
++       :data-editing="p.editingId ?? ''" :style="{ left: `${pos.x}px`, top: `${pos.y}px` }" @keydown="onInsideKey"
++       @focusin="guard.back()" @mousedown.capture="guard.back()">
+     <div class="ann-hdr fb-drag" data-testid="feedback-drag" :title="tipText(DRAG_TIP)" @mousedown="onHdrDown">
+       <span class="ann-biz" data-testid="feedback-symbol" :title="tipText(SYMBOL_TIP)">{{ p.symbol }}</span>
+       <span class="ann-sym" data-testid="feedback-span" :title="tipText(SPAN_HINT)">{{ spanText }}</span>
+@@ -201,7 +202,8 @@
+  *   面板根上就不再往页面的全局快捷键传(Delete 不删框和反馈、PageUp / PageDown 不换股、Shift+F / Shift+B 不点亮
+  *   工具、←/→ 不走动……),只放修饰键本身;空格在不打字的地方(按钮)不做浏览器默认的「点一下」。在原话里
+  *   Delete 照样删字、空格照样打空格(./feedbackPanel.ts 的 keepsKeyInPanel、typesText);
+- * - 点面板外就关(不存),拖动不关:面板外按下鼠标、在按下处 DRAG_PX 以内松开(同图表判点击的口径,
++ * - 点面板外:有没存的改动(fb.dirty)时不关、字留着,接着能点图、点侧栏(用户 2026-12-23 定;要换走这块面板的动作由
++ *   stores/draftGuard.ts 先问);没有没存的就关,拖动不关:面板外按下鼠标、在按下处 DRAG_PX 以内松开(同图表判点击的口径,
+  *   annotate/boxGeometry.ts)才关,松开那一刻关,图上的手势在按下时看到的还是面板开着、竖带画着面板的范围
+  *   (点图上别的东西也是关:点只选中,不开新的)。拖开再松(平移图窗、拖副图滚动条、拖选文字……)不关:
+  *   写到一半去看图,草稿留着;按下时焦点在面板里、拖完焦点落到了不打字的地方(图上按下会让出输入框的焦点),
+@@ -240,6 +242,8 @@ import {
+ } from './feedbackPanel'
+ import LinesEditor from './LinesEditor.vue'
+ import { pressKept } from './pressKeep'
++import { passesPanel } from './panelAway'
++import { useDraftGuardStore } from '../stores/draftGuard'
+ 
+ const props = defineProps<{
+   /** node 对到的用户特征名(同 band 表头里写的);没有为 null */
+@@ -253,6 +257,7 @@ const emit = defineEmits<{
+ }>()
+ 
+ const fb = useFeedbackStore()
++const guard = useDraftGuardStore()
+ const ann = useAnnotationStore()
+ const view = useViewStore()
+ const appLink = useAppLinkStore()
+@@ -511,6 +516,9 @@ function toggleStretch() {
+ // 现象时段拖完、挂上了:光标落到挂上的那一行(当前行)
+ watch(() => fb.stretchLanded, () => { const p = fb.panel; if (p) void nextTick(() => editor.value?.focusLine(p.cur)) })
+ 
++// 他对着正在写的这一个又打开一次:光标回到当前行接着写
++watch(() => guard.returns, () => { const p = fb.panel; if (p) void editor.value?.focusLine(p.cur) })
++
+ /** 点一个 node 按钮(挂到行首或拿掉),随后把光标放进挂到的那一行的原话里:按钮按下不夺焦点,
+  *  光标在原话里不妨碍接着点别的 node。 */
+ function toggleNode(n: string) {
+@@ -571,7 +579,7 @@ function endDrag() {
+ /** 面板里的东西变了:各行原话先长到位,再重新定位(默认位置是底边贴住显示栏,变高就往上长) */
+ function fit() { editor.value?.growAll(); place() }
+ 
+-// ── 点面板外就关(点一下才关,拖动不关):每次打开后隔一轮才挂上 ──
++// ── 点面板外就关(点一下才关,拖动不关;有没存的改动时不关):每次打开后隔一轮才挂上 ──
+ let armTimer: ReturnType<typeof setTimeout> | null = null
+ /** 面板外的这一次按下:按在哪(视口坐标)、那时开着的是第几次打开的面板、焦点原来在面板里的哪一处(不在为 null)、
+  *  是不是不算「点面板外」的按下(滚动条、带 data-feedback-keep 的控件:松手也不关) */
+@@ -589,16 +597,23 @@ function onDocDown(e: MouseEvent) {
+   press = { x: e.clientX, y: e.clientY, opens: fb.opens, keep,
+             focus: a instanceof HTMLElement && root.value?.contains(a) ? a : null }
+ }
+-/** 松手:没拖开(按下处 DRAG_PX 以内)就是点了面板外,关;拖开了不关,焦点还回面板。期间又开了别的面板就不管。 */
++/** 松手:没拖开(按下处 DRAG_PX 以内)就是点了面板外,没有没存的改动就关,有就留着(焦点随他点的地方走);拖开了不关,焦点还回
++ *  面板。期间又开了别的面板就不管。 */
+ function onDocUp(e: MouseEvent) {
+   const pr = press
+   press = null
+   if (!pr || fb.opens !== pr.opens) return
+-  if (!pr.keep && !isDrag(pr.x, pr.y, e.clientX, e.clientY)) { fb.close(); return }
++  if (!pr.keep && !isDrag(pr.x, pr.y, e.clientX, e.clientY)) { if (fb.dirty) leavePanel(); else fb.close(); return }
+   const a = document.activeElement
+   const away = !a || !(root.value?.contains(a) ?? false)
+   if (pr.focus?.isConnected && away && !typesText(a as HTMLElement | null)) pr.focus.focus({ preventScroll: true })
+ }
++/** 点了面板外、面板因为有没存的留着:光标不再停在面板里(图上按下鼠标不夺焦点,要自己放掉),这样 Enter 不会顺手把半句存了 */
++function leavePanel() {
++  const a = document.activeElement
++  if (a instanceof HTMLElement && root.value?.contains(a)) a.blur()
++  guard.stay()
++}
+ function disarm() {
+   if (armTimer) { clearTimeout(armTimer); armTimer = null }
+   press = null
+@@ -620,6 +635,8 @@ function editable(el: HTMLElement | null): boolean {
+ }
+ function onKey(e: KeyboardEvent) {
+   const t = e.target instanceof HTMLElement ? e.target : null
++  // 有没存的留着、他已经走开:Enter 不当保存,Esc 先退后开始的(./panelAway.ts)
++  if (!fb.escTop && !(root.value?.contains(t) ?? false) && passesPanel(e.key)) return
+   // 原话编辑器里 def 打开的定义面板(./DefinitionPanel.vue,DOM 上在面板里)写定义的那一格同面板外的框:Enter 换行、Esc 放弃
+   // 这次改动都归那一格
+   const inDefPanel = !!t?.closest('[data-def-panel]')
+diff --git a/path2_web_ui/src/components/KlineChart.ts b/path2_web_ui/src/components/KlineChart.ts
+index 6c539880..3c16b18c 100644
+--- a/path2_web_ui/src/components/KlineChart.ts
++++ b/path2_web_ui/src/components/KlineChart.ts
+@@ -169,8 +169,8 @@ export function answerableAt(p: ChartClickPayload): boolean {
+  * 打开反馈面板。只接能作答的那几样(answerableAt);双击 event、样本、框、K 线、成交量不做事,不管之前选中着什么。
+  * 打开前按 payload 再选中一次:两下 click 通常已经选中了它(同一个东西点两次,选中不变),再选一次不变;万一那两下
+  * 被别的手势接走,也不会对着之前选中的那一个打开。
+- * 面板开着时双击图上另一个(双击落在面板里的到不了图):第一下松手时「点面板外就关」已把旧的关掉(不存),
+- * 双击再对它打开;那次关只认按下时开着的那个面板,期间开了新面板就不关(components/FeedbackPanel.vue),
++ * 面板开着时双击图上另一个(双击落在面板里的到不了图):第一下松手时「点面板外就关」已把旧的关掉,
++ * 双击再对它打开(旧的有没存的改动时不关,打开前先问,stores/draftGuard.ts);那次关只认按下时开着的那个面板,期间开了新面板就不关(components/FeedbackPanel.vue),
+  * 所以连击再快也落在新面板上。
+  * 不接:不在 compare、app 还没跑完、按着 Shift / Ctrl / Alt / Meta(Shift+点记号是配对查询)。返回开没开。
+  */
+diff --git a/path2_web_ui/src/components/KlineChart.vue b/path2_web_ui/src/components/KlineChart.vue
+index 34949d1e..c6157d8d 100644
+--- a/path2_web_ui/src/components/KlineChart.vue
++++ b/path2_web_ui/src/components/KlineChart.vue
+@@ -144,6 +144,7 @@ import { useQuestionsStore } from '../stores/questions'
+ import { isDay } from '../annotate/questions'
+ import { storedStretch } from '../annotate/draftLines'
+ import { useBandCutStore } from '../stores/bandCut'
++import { useDraftGuardStore } from '../stores/draftGuard'
+ import { storedBars, type CutBar } from '../annotate/cutBars'
+ import type { HeadEnd } from '../annotate/headCuts'
+ import {
+@@ -277,6 +278,7 @@ const askedSeries = () => askedDaysSeries(bars.value, shownAskedDays.value,
+ // 不在编辑的画虚线、细一号(compare 里一直画)。正在编辑的是哪一份:副图上起的切法记录(bandCut)开着就是它,
+ // 否则作答面板,否则样本的 note(selection 页选中的样本);都要对着图上这只股票
+ const bandCut = useBandCutStore()
++const draftGuard = useDraftGuardStore()
+ /** 正在编辑的那一份草稿:它的横杠、正在改或显示着的切法记录、把一头拨到某天;没有为 null */
+ interface BarHost { bars: CutBar[]; held: ReadonlySet<string>; dialTo: (i: number, j: number, which: HeadEnd, day: string) => void }
+ const barHost = computed<BarHost | null>(() => {
+@@ -480,11 +482,12 @@ const walkFeedback = computed<WalkFeedbackState | undefined>(() => {
+ function openSelectedFeedback(): boolean {
+   return compareReady.value && (fb.openSelected() || bandCut.openSelected())
+ }
+-/** 显示栏的 feedback 按钮:面板开着就关(不存),没开就对选中的那一个打开 */
++/** 显示栏的 feedback 按钮:面板开着就关(不存;有没存的先问,stores/draftGuard.ts),没开就对选中的那一个打开 */
+ function toggleFeedbackPanel() {
+-  if (fb.panel) fb.close()
+-  else if (bandCut.draft) bandCut.close()
+-  else openSelectedFeedback()
++  if (!fb.panel && !bandCut.draft) { openSelectedFeedback(); return }
++  if (!draftGuard.leave()) return
++  fb.close()
++  bandCut.close()
+ }
+ const walkBarRef = ref<InstanceType<typeof WalkStatusBar> | null>(null)
+ /** 面板默认落点要用的几样(视口坐标):竖带露在图区里的左右、显示栏的上沿、图表区的左右。面板开着时,
+@@ -1285,12 +1288,15 @@ function onKeyDown(e: KeyboardEvent) {
+   }
+   // Enter(compare 下):选中的那一个能作答时,对它打开反馈面板(stores/feedback.ts 的 selTarget);选中的是副图 band
+   // 上的一个事件时打开切法记录的 cut 面板(stores/bandCut.ts 的 target)。
+-  // 面板开着时 Enter 归面板(保存),在捕获阶段就被截下,走不到这里。焦点停在别处的按钮、链接上(多半是刚用鼠标
++  // 面板开着时 Enter 归面板(保存),在捕获阶段就被截下,走不到这里(有没存的留着、他已经走开的除外,./panelAway.ts)。焦点停在别处的按钮、链接上(多半是刚用鼠标
+   // 点过的:图上按下鼠标不夺焦点)也照样开面板,并截下浏览器默认的「Enter 点按钮」、放掉那个焦点;
+   // 不能作答时不接,按钮照常吃 Enter。下拉框里的 Enter 归下拉框(输入框、文本区开头已整体放行);对话框、
+   // pattern 选择框、右键菜单里的按钮也归它们自己(多半是用 Tab 走过去的,Enter 就是要点它)
+   if (comparing.value && isFeedbackOpenKey(e) && t?.tagName !== 'SELECT' && !t?.closest?.(ENTER_KEEPS)) {
+-    if (fb.panel || bandCut.draft || !compareReady.value || (!fb.selTarget && !bandCut.target)) return
++    // 面板因为有没存的留着、他已经走开:照样对选中的打开(打开前先问);没有能打开的,焦点也不在别处,就回到面板里接着写
++    const can = compareReady.value && (!!fb.selTarget || !!bandCut.target)
++    if (!can && draftGuard.away && (!t || t === document.body)) { e.preventDefault(); draftGuard.comeBack(); return }
++    if (((fb.panel || bandCut.draft) && !draftGuard.away) || !can) return
+     e.preventDefault()
+     if (t && t !== document.body) t.blur()
+     openSelectedFeedback()
+diff --git a/path2_web_ui/src/components/LinesEditor.vue b/path2_web_ui/src/components/LinesEditor.vue
+index 8a98d9b4..317f61d8 100644
+--- a/path2_web_ui/src/components/LinesEditor.vue
++++ b/path2_web_ui/src/components/LinesEditor.vue
+@@ -2,7 +2,7 @@
+   <div ref="root" class="ln-list" :data-testid="`${tid}-lines`">
+     <div v-for="(line, i) in lines" :key="ids[i] ?? `x${i}`" :class="['ln', { cur: i === cur }]" :data-testid="`${tid}-line`"
+          :data-line="i">
+-      <span v-if="lines.length > 1" class="ann-sym ln-no" :title="tipText(LINE_NO_TIP)">{{ i + 1 }}</span>
++      <span v-if="lines.length > 1" class="ann-sym ln-no" :title="tipText(lineNoText(line.text, i) ? LINE_NO_TIP : null)">{{ lineNoText(line.text, i) }}</span>
+       <div class="ln-body">
+         <div v-if="line.nodes.length || line.stretch" class="ann-row ln-head" :data-testid="`${tid}-head`"
+              :title="tipText(headHint(line))">
+@@ -189,7 +189,7 @@
+  * - ↑ 在一行开头、↓ 在一行末尾:换到上一行末尾、下一行开头。
+  * 粘贴带换行的字按换行拆成几行(光标落在粘贴的字之后;粘进来的都是普通字,原子不随剪贴板走)。
+  * Enter、Esc 归装它的一方(反馈面板在 window 捕获阶段截下)。
+- * 行号只是显示、不存,只有一行时不显示。focusLine(i, caret) 把光标放进第 i 行(caret 不给为行末)。
++ * 行号只是显示、不存,只有一行时不显示;他在行首自己打的序号就是这个数时也不写(annotate/draftLines.ts 的 lineNoText)。focusLine(i, caret) 把光标放进第 i 行(caret 不给为行末)。
+  * single(副图上起的切法记录那句话):只有一行、只写字——Shift+Enter 不另起行,粘贴、拖进来的换行换成空格,
+  * 没有 `to feature`、`to text`,Alt+M 不标原子。
+  *
+@@ -328,7 +328,7 @@
+  * 行下的 `<tid>-foreign`(data-line)与里面的股票 `<tid>-foreign-symbol`。
+  */
+ import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+-import type { DraftLine, DraftStretch } from '../annotate/draftLines'
++import { lineNoText, type DraftLine, type DraftStretch } from '../annotate/draftLines'
+ import {
+   featureMarks, foreignDates, formerFeature, glossOf, hintQuery, matchParts, nodeHints, reuseOf, seenOf, triggerHints,
+   triggerQuery, typedHints,
+diff --git a/path2_web_ui/src/components/QuestionRow.vue b/path2_web_ui/src/components/QuestionRow.vue
+index a2e1fb22..b76eea53 100644
+--- a/path2_web_ui/src/components/QuestionRow.vue
++++ b/path2_web_ui/src/components/QuestionRow.vue
+@@ -43,7 +43,7 @@
+         </div>
+         <div class="opts">
+           <button v-for="o in optionOrder(q)" :key="o.key" type="button"
+-                  :class="['ann-btn', 'word', 'opt', { on: qs.draft.choice === 'option' && qs.draft.option === o.key }]"
++                  :class="['ann-btn', 'opt', { on: qs.draft.choice === 'option' && qs.draft.option === o.key }]"
+                   :data-testid="`question-option-${o.key}`" :title="tipText(OPTION_TIP)"
+                   @click="qs.chooseOption(o.key)">{{ o.text }}<span v-if="o.key === q.recommendation" class="rec"
+                                                                    data-testid="question-rec" :title="tipText(REC_TIP)">rec</span></button>
+@@ -244,6 +244,7 @@
+  *     不看当前 app 买不买。同一条反馈的几天并成一行(days):一天一排,编号同图上的(render/askedDays.ts),点日期竖线挪过去、图窗
+  *     不动,点 upheld / cleared 定这一天;rest 那一排给没点的几天一起定;存时没定的几天照旧摆着(left);
+  *   都有一句可附的话(写到特征的名字就算引用它,refs 列出认到的特征);save 存,缺什么在旁边标出;
++ * - 选择题的选项白底带边、题面浅灰底:能点的靠白底带边认(用户 2026-12-23 说两样都灰分不开);
+  * - 选中的那个答法深底白字(用户 2026-12-20 定,是「文字一律黑」的例外)。答过的题点开就是存着的答案,点别的答法当场存,
+  *   下面一行写改之前答的(was)、可 undo;没有没存的改动时标 saved;改附的话要点 save,会丢掉他在侧栏里写的话的改法也要(标 need save);在对话里答的,原话列在 said;起草题
+  *   已经写进定义的标 written、不让改;
+@@ -526,9 +527,11 @@ const refs = computed<string[]>(() => {
+   margin-left: 4px; padding: 0 2px; border: 1px solid currentColor; border-radius: 2px;
+   font-family: var(--mono); font-size: 10px;
+ }
+-/* 选择题的选项:会话写的白话(.ann-btn.word:正常字体、浅灰底),一行一个,长的折行 */
++/* 选择题的选项:会话写的白话,正常字体;白底带边,同题面里能点的股票日期和别的按钮(题面是浅灰底、不能点),一行一个,
++   长的折行 */
+ .opts { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
+-.opt { max-width: 36em; text-align: left; white-space: normal; }
++.opt { max-width: 36em; text-align: left; white-space: normal; font-family: inherit; font-size: 13px; }
++.opt:hover { border-color: var(--ink); }
+ /* 起草题:每一处一块,每条改动之间留一点空;会话加的字加底线(字仍是黑的,不靠颜色) */
+ .part { display: flex; flex-direction: column; gap: 3px; padding: 3px 0; border-top: 1px solid var(--line-soft); }
+ .piece { display: flex; flex-direction: column; gap: 2px; padding-left: 8px; }
+diff --git a/path2_web_ui/src/components/SidebarScanPanel.vue b/path2_web_ui/src/components/SidebarScanPanel.vue
+index 42effd45..5bf8bd13 100644
+--- a/path2_web_ui/src/components/SidebarScanPanel.vue
++++ b/path2_web_ui/src/components/SidebarScanPanel.vue
+@@ -13,6 +13,7 @@
+       <template v-if="lastDone.cancelled">扫描已取消</template>
+       <template v-else-if="lastDone.error">扫描失败: {{ lastDone.error }}</template>
+       <span v-else class="sym" :title="tipText(DONE_HIT_STOCKS_TIP)">done: hit_stocks {{ lastDone.hit_stocks }} / errors {{ lastDone.errors }}</span>
++      <span v-if="notOpened" class="sym" data-testid="scan-not-opened" :title="tipText(NOT_OPENED_TIP)">not_opened</span>
+     </div>
+ 
+     <!-- 弹窗盖在整页上,不算栏里的字:左栏的字放大着时反过来缩回 1(textScale.ts),在弹窗上滚轮也不改栏里的字 -->
+@@ -37,11 +38,13 @@ import { bi, tipText } from '../i18n/tipText'
+ 
+ const HIT_STOCKS_TIP = bi('number of symbols with a hit', '有 hit 的股票数')
+ const DONE_HIT_STOCKS_TIP = bi('hit_stocks: number of symbols with a hit', 'hit_stocks：有 hit 的股票数')
++const NOT_OPENED_TIP = bi('not_opened: this 扫描 was not opened by itself, because you had changes that were not saved in a panel; '
++  + 'open it from 打开历史 …', 'not_opened：扫完时你在面板里有没存的改动，没有自动打开这次扫描；从「打开历史 …」里打开')
+ /** 扫描 ⚙ 点不了时的悬停 */
+ const RUNNING_TIP = bi('a 扫描 is running; wait for it to finish, or stop it below', '正在扫描；等它跑完，或在下面停止')
+ 
+ const scan = useScanStore()
+-const { progress, lastDone } = storeToRefs(scan)
++const { progress, lastDone, notOpened } = storeToRefs(scan)
+ 
+ const scanDialogOpen = ref(false)
+ const historyDialogOpen = ref(false)
+diff --git a/path2_web_ui/src/components/SymbolRandomRow.vue b/path2_web_ui/src/components/SymbolRandomRow.vue
+index e73dea71..0be8ee33 100644
+--- a/path2_web_ui/src/components/SymbolRandomRow.vue
++++ b/path2_web_ui/src/components/SymbolRandomRow.vue
+@@ -48,6 +48,7 @@
+ import { computed, onMounted, ref, watch } from 'vue'
+ import { storeToRefs } from 'pinia'
+ import { getRandom, getSymbols } from '../api'
++import { useDraftGuardStore } from '../stores/draftGuard'
+ import { useViewStore } from '../stores/view'
+ import { useFinderStore } from '../stores/finder'
+ import { resolveSymbolInput } from '../annotate/symbolInput'
+@@ -68,6 +69,7 @@ const RANDOM_HINT: Record<RandomStatus, Bi> = {
+ }
+ 
+ const view = useViewStore()
++const draftGuard = useDraftGuardStore()
+ const { symbol } = storeToRefs(view)
+ const finder = useFinderStore()
+ 
+@@ -94,16 +96,18 @@ function onEnter() {
+   if (r.kind === 'empty') return
+   clearStatus()
+   if (r.kind === 'not_found') { status.value = 'not_found'; return }
+-  draft.value = r.symbol
+-  view.openSymbol(r.symbol)
++  // 开着的面板里有没存的、他要留下:图没换,代码框写回现在这只
++  draft.value = view.openSymbol(r.symbol) ? r.symbol : view.symbol ?? ''
+ }
+ 
+ async function onRandom() {
++  if (!draftGuard.leave()) return            // 开着的面板里有没存的、他要留下:不抽
+   clearStatus()
+   randomStatus.value = 'loading'
+   try {
+     const w = await getRandom()
+     randomStatus.value = null
++    if (w.symbol !== view.symbol && !draftGuard.leave()) return            // 抽图那几秒里又写了没存的:再问,留下就不添进清单
+     finder.addDraw(w)
+     view.openSymbol(w.symbol, { start: w.start, end: w.end })
+   } catch (e: any) {
+diff --git a/path2_web_ui/src/components/TopologyWindow.vue b/path2_web_ui/src/components/TopologyWindow.vue
+index f1ab72fc..7e031373 100644
+--- a/path2_web_ui/src/components/TopologyWindow.vue
++++ b/path2_web_ui/src/components/TopologyWindow.vue
+@@ -33,7 +33,7 @@
+  * - 不打断作答面板(作答面板、cut 面板点外面就关):窗头(拖动)、`×`、右下角把手、节点(点节点切显隐)带
+  *   data-feedback-keep,开着面板时按它们不算「点面板外」,面板不关、松手后焦点还回面板。拉诊断的两样照拓扑面板在图上方
+  *   时的规矩:边标签和窗里空白处不带,点它们照旧算点面板外、关面板;双击节点(节点带着 keep,两下按下都不关)由这里在
+- *   dblclick 时关掉面板(不存),和点面板外一样。
++ *   dblclick 时关掉面板,和点面板外一样(有没存的改动时不关)。
+  * - 不进 Esc 一层层往外退的那条链,也不归弹层的开关规矩(stores/popovers.ts)管:它是特意开着参照的,只用 `×` 或
+  *   display 弹层里的勾选关。所以这里不接任何按键,根上也不挡按键,窗开着时页面的全局快捷键照常走。
+  * - 层级(z-index 90):压过图上的东西(主图、副图、跟着鼠标的读数 70),低于图上的右键菜单、扫描的对话框(1000)、
+@@ -112,13 +112,13 @@ function onResize(e: PointerEvent) {
+ 
+ function close() { panels.showTopology = false }
+ 
+-// 双击节点拉诊断:作答面板、cut 面板照点面板外关掉(不存),同拓扑面板在图上方时
++// 双击节点拉诊断:作答面板、cut 面板照点面板外关掉(有没存的改动时不关),同拓扑面板在图上方时
+ const fb = useFeedbackStore()
+ const cut = useBandCutStore()
+ function onDblClick(e: MouseEvent) {
+   if (!(e.target instanceof Element) || !e.target.closest('[data-node-id]')) return
+-  fb.close()
+-  cut.close()
++  if (!fb.dirty) fb.close()
++  if (!cut.unsaved) cut.close()
+ }
+ </script>
+ 
+diff --git a/path2_web_ui/src/components/WalkStatusBar.vue b/path2_web_ui/src/components/WalkStatusBar.vue
+index 44733450..cd496da9 100644
+--- a/path2_web_ui/src/components/WalkStatusBar.vue
++++ b/path2_web_ui/src/components/WalkStatusBar.vue
+@@ -44,6 +44,7 @@ import { useViewStore } from '../stores/view'
+ import { useAnnotationStore } from '../stores/annotation'
+ import { useFeedbackStore } from '../stores/feedback'
+ import { useBandCutStore } from '../stores/bandCut'
++import { startedSinceAway } from './panelAway'
+ import { WALK_KEY_LABEL as KEY, type WalkFeedbackState } from './walkKey'
+ import { ESC_LAYER_TIP } from '../annotate/escLayers'
+ import { BAR_LABELS as L, PATH_SEP, SEL_NA as NA, SEL_NONE as NONE, slotText } from '../render/selSnapshot'
+@@ -52,7 +53,7 @@ import { bi, biJoin, tipText, type Bi } from '../i18n/tipText'
+ 
+ const props = defineProps<{ feedback?: WalkFeedbackState }>()
+ const emit = defineEmits<{ (e: 'feedback'): void }>()
+-const FB_TIP: Record<WalkFeedbackState, Bi> = {
++const FB_TIP: Record<WalkFeedbackState | 'unsaved', Bi> = {
+   on: bi('give feedback on what is selected (Enter, or double-click it on the chart)',
+          '对选中的那一个写 feedback（Enter，或在图上双击它）'),
+   off: bi('select a buy point, a hit on it, a family of hits, or a feedback to give feedback on it; '
+@@ -60,12 +61,16 @@ const FB_TIP: Record<WalkFeedbackState, Bi> = {
+           '选一个 buy point、它上面的一个 hit、一族 hit 或一条 feedback，才能对它写 feedback；'
+     + '或选 band 上的一个事件，说它该怎么切'),
+   open: bi('close the feedback panel (Esc)', '关掉 feedback 面板（Esc）'),
++  unsaved: bi('close the feedback panel; it has changes that are not saved, so it asks first (Esc drops them without asking)',
++              '关掉 feedback 面板；里面有没存的改动，会先问一句（Esc 不问，直接丢掉）'),
+ }
+ /** 选中的是副图 band 上的事件(开的是 `cut` 面板)、或 `cut` 面板开着时的悬停;waiting:`cut` 面板正等你在主图上拖一段
+  *  (补认的日期),这时按 Esc 只退出等待 */
+ const CUT_TIP = {
+   on: bi('say how to cut the selected 事件 (Enter)', '说选中的事件该怎么切（Enter）'),
+   open: bi('close the cut panel (Esc)', '关掉 cut 面板（Esc）'),
++  unsaved: bi('close the cut panel; it has changes that are not saved, so it asks first (Esc drops them without asking)',
++              '关掉 cut 面板；里面有没存的改动，会先问一句（Esc 不问，直接丢掉）'),
+   waiting: bi('close the cut panel (Esc twice: the first only stops waiting for a drag on the chart)',
+               '关掉 cut 面板（按两次 Esc：第一次只是不再等你在图上拖一段）'),
+ } as const
+@@ -88,7 +93,9 @@ const bandCut = useBandCutStore()
+ const fbTip = computed<Bi | null>(() => {
+   const st = props.feedback
+   if (!st) return null
+-  if (st === 'open' && !fb.panel && bandCut.draft) return bandCut.escTop === 'await_drag' ? CUT_TIP.waiting : CUT_TIP.open
++  if (st === 'open' && !fb.panel && bandCut.draft) return bandCut.unsaved ? CUT_TIP.unsaved
++    : bandCut.escTop === 'await_drag' ? CUT_TIP.waiting : CUT_TIP.open
++  if (st === 'open' && fb.dirty) return FB_TIP.unsaved
+   if (st === 'on' && !fb.selTarget && bandCut.target) return CUT_TIP.on
+   return FB_TIP[st]
+ })
+@@ -149,13 +156,18 @@ const stackTip = computed(() => slotTip(KEY.stack, info.value?.stack ?? null,
+                                         bi('the vertical line stays on the same day', '竖线停在同一天')))
+ const escActive = computed(() => !!info.value || !!fb.panel || !!bandCut.draft || (view.annotating && !!ann.tool)
+   || view.shiftPairPending)
++const TOOL_ESC = bi('Esc: turn off the tool', 'Esc：关掉工具')
++const PAIR_ESC = bi('Esc: cancel the pair query', 'Esc：取消 pair 查询')
+ const escTip = computed<Bi>(() => {
+   if (fb.escTop) return ESC_LAYER_TIP[fb.escTop]
++  if (!bandCut.escTop && startedSinceAway()) return ann.tool ? TOOL_ESC : PAIR_ESC
++  if (fb.panel && fb.dirty) return bi('Esc: close the feedback panel and drop the changes that are not saved', 'Esc：关掉 feedback 面板，没存的改动丢掉')
+   if (fb.panel) return bi('Esc: close the feedback panel', 'Esc：关掉 feedback 面板')
+   if (bandCut.escTop) return ESC_LAYER_TIP[bandCut.escTop]
++  if (bandCut.unsaved) return bi('Esc: close the cut panel and drop the changes that are not saved', 'Esc：关掉 cut 面板，没存的改动丢掉')
+   if (bandCut.draft) return bi('Esc: close the cut panel', 'Esc：关掉 cut 面板')
+-  if (view.annotating && ann.tool) return bi('Esc: turn off the tool', 'Esc：关掉工具')
+-  if (view.shiftPairPending) return bi('Esc: cancel the pair query', 'Esc：取消 pair 查询')
++  if (view.annotating && ann.tool) return TOOL_ESC
++  if (view.shiftPairPending) return PAIR_ESC
+   if (info.value) {
+     const to = info.value.escTo
+     return to ? bi(`Esc: up: ${to}`, `Esc：退到 ${to}`) : bi('Esc: clear', 'Esc：清掉选中')
+diff --git a/path2_web_ui/src/components/panelAway.ts b/path2_web_ui/src/components/panelAway.ts
+new file mode 100644
+index 00000000..6e900852
+--- /dev/null
++++ b/path2_web_ui/src/components/panelAway.ts
+@@ -0,0 +1,19 @@
++/**
++ * 反馈面板、cut 面板因为有没存的留着、他已经走开时(stores/draftGuard.ts 的 away),焦点在面板外的按键归谁:
++ * - Enter 不当保存:归图表,对选中的那一个打开面板(打开前先问;就是正在写的那一个时回到面板里接着写);
++ * - Esc 先退走开以后才开始的(亮着的工具、进行到一半的 Shift 配对),没有了才归面板。
++ * 两个面板(FeedbackPanel.vue、CutPanel.vue)接按键、显示栏(WalkStatusBar.vue)写 Esc 的悬停共用。
++ */
++import { useAnnotationStore } from '../stores/annotation'
++import { useDraftGuardStore } from '../stores/draftGuard'
++import { useViewStore } from '../stores/view'
++
++/** 走开以后又开始的东西(Esc 先退它)还在不在 */
++export function startedSinceAway(): boolean {
++  const view = useViewStore()
++  return useDraftGuardStore().away && ((view.annotating && !!useAnnotationStore().tool) || !!view.shiftPairPending)
++}
++/** 焦点在面板外的这一下按键是不是不归面板 */
++export function passesPanel(key: string): boolean {
++  return key === 'Enter' ? useDraftGuardStore().away : key === 'Escape' && startedSinceAway()
++}
+diff --git a/path2_web_ui/src/stores/annotation.ts b/path2_web_ui/src/stores/annotation.ts
+index 1daa5085..565c1d2c 100644
+--- a/path2_web_ui/src/stores/annotation.ts
++++ b/path2_web_ui/src/stores/annotation.ts
+@@ -112,6 +112,10 @@
+  * false;那个说法还没有特征记录、也没有哪个特征叫过它时,连同关着的开关建一条),撤销时连同开关一起恢复(只重新打开
+  * 那次关掉的);reopenAutoMatch 在特征页、侧栏组头上重新打开(同名的几条一起开)。
+  *
++ * 标注读不到之后(status 为 unavailable / load_failed:页头写着、图上的画图工具灰着):后端好了要自己恢复,不用刷新页面。
++ * 存成一次、重读成一次就是好了;另外窗口重新拿到焦点时、页面看得见时每 RETRY_MS 悄悄再读一次(retry)。存被拒的原因
++ * (saveError)照旧等他点 ok。
++ *
+  * 冲突提示一次:读结果里每条冲突以 later.ref 为准,看过的记在浏览器里,之后不再弹出。
+  *
+  * 升级时的同名(sameName,D34):这个浏览器第一次读到标注时,数一遍主动引用的字和已有特征同名的(规则见
+@@ -119,7 +123,7 @@
+  * 都没有时当场记下。换一个浏览器会重新数一次。
+  */
+ import { defineStore } from 'pinia'
+-import { computed, nextTick, ref, shallowRef } from 'vue'
++import { computed, nextTick, onScopeDispose, ref, shallowRef, watch } from 'vue'
+ import { AnnotationSaveError, getAnnotations, postAnnotationBatch } from '../api'
+ import {
+   applyOps, baseOf, boxValue, chartOf, copyAnnLine, copyNoteExits, cutValue, featureByName, featureValue, feedbackValue, findBox,
+@@ -153,11 +157,15 @@ import {
+   autoMatchOps, backfillNames, backfillOps, canDelete, featuresOfWord, nameTakenByOther, toTextWords, upgradeSameName, usedBy,
+   wordIsNew, type SameName,
+ } from '../annotate/featureRecords'
++import { useDraftGuardStore } from './draftGuard'
+ import { useViewStore } from './view'
+ 
+ /** 一个动作:拿到读结果,给出要保存的这一批操作(没什么要改时给空数组)。 */
+ export type Intent = (r: AnnRead) => AnnOp[]
+ 
++/** 标注读不到时多久悄悄再读一次(毫秒;待验证) */
++export const RETRY_MS = 10_000
++
+ export type LoadStatus = 'idle' | 'loading' | 'ready' | 'unavailable' | 'load_failed'
+ /** 侧栏页签;四页 annotate、compare 下都有(components/AnnotationSidebar.vue)。 */
+ export type SidebarTab = 'selection' | 'features' | 'pattern' | 'feedback'
+@@ -593,26 +601,67 @@ export const useAnnotationStore = defineStore('annotation', () => {
+     (server.value?.conflicts ?? []).filter(c => !ack.value.has(c.later.ref)))
+   const fingerprint = computed(() => server.value?.fingerprint ?? null)
+ 
++  /** 换上后端刚回来的读结果。读成、存成都说明标注目录在:状态回到 ready(见模块说明「标注读不到之后」)。 */
++  function take(r: AnnRead): void {
++    server.value = r
++    status.value = 'ready'
++    loadError.value = null
++  }
++  /** 头一回读到标注之后要做的:数一遍升级时的同名;记着的当前 pattern 已经没有了就换成 unsorted。 */
++  function firstRead(r: AnnRead): void {
++    if (sameName.value === null && !sameNameSeen()) {
++      const list = upgradeSameName(r.state)
++      if (list.length) sameName.value = list
++      else markSameNameSeen()
++    }
++    if (currentPattern.value !== null && !r.state.patterns.some(p => p.name === currentPattern.value)) {
++      setCurrentPattern(null)
++    }
++  }
++  function readFailed(e: any): void {
++    status.value = e?.status === 503 ? 'unavailable' : 'load_failed'
++    loadError.value = String(e?.message ?? e)
++  }
++
+   async function load(): Promise<void> {
+     status.value = 'loading'
+     try {
+-      server.value = await getAnnotations()
+-      status.value = 'ready'
+-      loadError.value = null
+-      if (sameName.value === null && !sameNameSeen()) {
+-        const list = upgradeSameName(server.value.state)
+-        if (list.length) sameName.value = list
+-        else markSameNameSeen()
+-      }
+-      if (currentPattern.value !== null && !server.value.state.patterns.some(p => p.name === currentPattern.value)) {
+-        setCurrentPattern(null)
+-      }
++      take(await getAnnotations())
++      firstRead(server.value!)
+     } catch (e: any) {
+-      status.value = e?.status === 503 ? 'unavailable' : 'load_failed'
+-      loadError.value = String(e?.message ?? e)
++      readFailed(e)
+     }
+   }
+ 
++  /** 标注这会儿读不到(页头写着 annotations unavailable / load_failed)。 */
++  const broken = computed(() => status.value === 'unavailable' || status.value === 'load_failed')
++  let retrying = false
++  /** 读不到时悄悄再读一次,读到就恢复,读不到照旧写着。正在存时不读(存成了自己会恢复);等结果时别处存成了、重读了的,
++   *  这份比它旧,不要。 */
++  async function retry(): Promise<void> {
++    if (!broken.value || retrying || saving.value) return
++    retrying = true
++    const before = server.value
++    try {
++      const r = await getAnnotations()
++      if (!broken.value || saving.value || server.value !== before) return
++      take(r)
++      if (!before) firstRead(r)
++    } catch (e: any) {
++      if (broken.value) readFailed(e)
++    } finally {
++      retrying = false
++    }
++  }
++  const onFocus = () => { void retry() }
++  window.addEventListener('focus', onFocus)
++  let retryTimer: number | undefined
++  watch(broken, (bad) => {
++    window.clearInterval(retryTimer)
++    if (bad) retryTimer = window.setInterval(() => { if (document.visibilityState === 'visible') void retry() }, RETRY_MS)
++  }, { flush: 'sync' })
++  onScopeDispose(() => { window.removeEventListener('focus', onFocus); window.clearInterval(retryTimer) })
++
+   async function pump(): Promise<void> {
+     if (saving.value) return
+     saving.value = true
+@@ -628,7 +677,7 @@ export const useAnnotationStore = defineStore('annotation', () => {
+         pendingRenames.delete(it)
+         let failed = !ops.length                                                    // 改名保存时已改不了也算没保存成
+         try {
+-          if (ops.length) server.value = await postAnnotationBatch(ops)
++          if (ops.length) take(await postAnnotationBatch(ops))
+         } catch (e: any) {
+           failed = true
+           if (lastDeletion.value?.intent === it) lastDeletion.value = null     // 删除没保存成:没什么可撤
+@@ -636,7 +685,7 @@ export const useAnnotationStore = defineStore('annotation', () => {
+           if (lastMerge.value?.intent === it) lastMerge.value = null           // 合并没保存成:没什么可撤
+           saveError.value = e instanceof AnnotationSaveError ? e.reasons
+             : [{ code: 'save_failed', message: String(e?.message ?? e) }]
+-          if (e?.status === 503) status.value = 'unavailable'
++          if (e?.status === 503) readFailed(e)
+           else if (e?.status === 400) await reread()
+         }
+         reserved.delete(it)
+@@ -651,7 +700,7 @@ export const useAnnotationStore = defineStore('annotation', () => {
+ 
+   /** 保存被拒后重读一次:显示后端眼下的状态(比如另一台机器同步来的修改)。读不到就留着原来的。 */
+   async function reread(): Promise<void> {
+-    try { server.value = await getAnnotations() } catch { /* 读不到:留着原来的读结果 */ }
++    try { take(await getAnnotations()) } catch { /* 读不到:留着原来的读结果 */ }
+   }
+ 
+   /** 记下一个动作:马上显示,按顺序保存。这一批要补建特征记录的,此刻按当前显示的状态预留序号(接在这一批自己的编号
+@@ -694,6 +743,21 @@ export const useAnnotationStore = defineStore('annotation', () => {
+     return { id, create: { id, name: name.trim() } }
+   }
+ 
++  /** features 页 `+ new` 的名字建不了的原因:空着(或带换行)、已有特征叫它;建得了为 null。 */
++  function newFeatureProblem(name: string): 'empty' | 'name_taken' | null {
++    const t = trimName(name)
++    if (!t || /[\r\n]/.test(t)) return 'empty'
++    return state.value && nameTakenByOther(state.value, '', t) ? 'name_taken' : null
++  }
++  /** 新建一条只有名字的特征(features 页的 `+ new`),返回它的编号;建不了(newFeatureProblem)、标注还没读到时不建,返回 null。
++   *  保存时别处已建了同名的,就不再建第二条。 */
++  function createFeature(name: string): string | null {
++    if (!machine.value || newFeatureProblem(name)) return null
++    const f: AnnFeature = { id: newId('w', machine.value, takeSeqs(1)[0]), name: trimName(name) }
++    commit(r => (nameTakenByOther(r.state, f.id, f.name) ? [] : createIfMissing(r, f)))
++    return f.id
++  }
++
+   /** 新词还不在读结果里时,给出新建它的操作(同一批里先建词、再让框用它)。 */
+   function createIfMissing(r: AnnRead, create: AnnFeature | null): AnnOp[] {
+     return create && !r.state.features.some(f => f.id === create.id)
+@@ -925,10 +989,11 @@ export const useAnnotationStore = defineStore('annotation', () => {
+     if (currentSampleId.value === sampleId) makeCurrent(null)
+   }
+ 
+-  /** 顶栏换当前 pattern(新放的样本归它);名字是新的就新建这个 pattern。 */
++  /** 顶栏换当前 pattern(新放的样本归它);名字是新的就新建这个 pattern。换 pattern 会换走开着的反馈面板、cut 面板:里面有没存的
++   *  先问(stores/draftGuard.ts),他要留下就什么都不动。 */
+   function setCurrentPattern(name: string | null): void {
+     const p = name === null ? null : name.trim()
+-    if (p === '') return
++    if (p === '' || (p !== currentPattern.value && !useDraftGuardStore().leave())) return
+     if (p !== null && state.value && !state.value.patterns.some(x => x.name === p)) commit(r => patternIfMissing(r, p))
+     if (currentPattern.value !== p) openCount.value = null
+     currentPattern.value = p
+@@ -1386,11 +1451,12 @@ export const useAnnotationStore = defineStore('annotation', () => {
+   /**
+    * 按编号找样本,打开它所在的图(图窗停在样本的跨度上)并选中它;找不到返回 false。
+    * 样本链接(stores/directLinks.ts)和 pattern 页的样本卡都走这一处。keepTab 同 selectSample。
++   * 开着的面板里有没存的、他要留下时不换图也不选中,照样返回 true(找得到)。
+    */
+   async function openSample(id: string, opts: { keepTab?: boolean } = {}): Promise<boolean> {
+     const hit = state.value ? findSample(state.value, id) : null
+     if (!hit) return false
+-    useViewStore().openSymbol(hit.chart.symbol, sampleWindow(hit))
++    if (!useViewStore().openSymbol(hit.chart.symbol, sampleWindow(hit))) return true
+     await nextTick()               // 换图会清掉选中(KlineChart 的 symbol 监听),等它跑完再选中
+     selectSample(id, opts)
+     return true
+@@ -1478,7 +1544,7 @@ export const useAnnotationStore = defineStore('annotation', () => {
+     registerDraftHost,
+     applyMerge, unmerge, selectBox,
+     placeSample, toggleMember, setJudgment, saveSampleNote, saveCuts, setSamplePattern, moveSamples, savePatternDefinition,
+-    deleteSample, setCurrentPattern, saveFeedback, deleteFeedback, setBlindExits, feedbackOf, feedbackOfPattern,
++    deleteSample, setCurrentPattern, createFeature, newFeatureProblem, saveFeedback, deleteFeedback, setBlindExits, feedbackOf, feedbackOfPattern,
+     saveAnswer, saveReplies, swapAnswers, deleteAnswer,
+     lastDeletion, undoDeletion, deleteFeature, lastToText, atomToText, undoToText, lastMerge, undoMerge, toCurrentName, selectSample, openSample, clearSelection, ackConflicts, setDays,
+     editDefinition, writeDefinition, toggleDefinitionExit, reopenAutoMatch, sameName, ackSameName,
+diff --git a/path2_web_ui/src/stores/appLink.ts b/path2_web_ui/src/stores/appLink.ts
+index 9463dddf..e08c4e3e 100644
+--- a/path2_web_ui/src/stores/appLink.ts
++++ b/path2_web_ui/src/stores/appLink.ts
+@@ -3,7 +3,8 @@
+  *
+  * - 哪个 app、哪个 node 认哪个特征:读后端 /mappings(path2_apps/<app>/mapping.yaml,由会话为 V-S1 手工写,
+  *   格式见 path2_web/mapping.py)。页头当前 pattern 恰好有一个没有问题的 mapping,就算「有 app」(mapping)。
+- *   页面启动时读一次,之后每次窗口重新拿到焦点再读一次(会话写完 mapping、用户切回浏览器就生效);正在读时
++ *   页面启动时读一次,之后每次窗口重新拿到焦点再读一次(会话写完 mapping、用户切回浏览器就生效;反馈面板、cut 面板里有没存的
++ *   时等存了、关了再读);正在读时
+  *   再要读就等这一次读完。loaded():等 mapping 读到(页面刚打开时还是 null;直达链接要落在 compare 时先等它);
+  * - compare / app 两种看法只在有 app、且切过去时落的那只股票不为空时可用(available;扫描块里按回标注块时落的那只,
+  *   view.frontTierSymbol);切过去走 view.enterLinked;
+@@ -22,6 +23,7 @@ import { getMappings, getPreview } from '../api'
+ import type { AppMapping, FeedbackVerdict } from '../types'
+ import { TRAIN_END } from '../annotate/directLinks'
+ import { bi, biJoin, type Bi } from '../i18n/tipText'
++import { useDraftGuardStore } from './draftGuard'
+ import { useAnnotationStore } from './annotation'
+ import { useHintPoolStore } from './hintPool'
+ import { useViewStore, type ViewMode } from './view'
+@@ -125,8 +127,12 @@ export const useAppLinkStore = defineStore('appLink', () => {
+     void run()
+   })
+ 
+-  function onFocus() { void load() }
++  // 重读 mapping 可能换掉 app、连带关掉开着的面板:面板里有没存的时先不读,存了或关了再读
++  const guard = useDraftGuardStore()
++  let owed = false
++  function onFocus() { if (guard.held) owed = true; else void load() }
+   window.addEventListener('focus', onFocus)
++  watch(() => guard.held, (held) => { if (!held && owed) { owed = false; void load() } })
+ 
+   return { mappings, entries, mapping, problem, available, runStatus, load, loaded, setMode, enterAnnotationBlock }
+ })
+diff --git a/path2_web_ui/src/stores/bandCut.ts b/path2_web_ui/src/stores/bandCut.ts
+index d927564e..1ea933f2 100644
+--- a/path2_web_ui/src/stores/bandCut.ts
++++ b/path2_web_ui/src/stores/bandCut.ts
+@@ -25,8 +25,9 @@
+  * 没有那几份时存不了(problems 的 end);拨到、补认的日期和同一个 node 上另一份相交时存不了(cut);两头都回到没动、否认也点掉了,
+  * 就删掉已有的那份;补认点掉了,就删掉已有的那份补认(另一份不动)。只改了那句话(和打开时预填的不同)时,块对着的
+  * 已有那几份里原来就是预填那句话的重写 note(两份各写一句不同的话时,没显示出来的那句不动)。只写切法记录,不碰反馈、样本(stores/annotation.ts 的 saveCuts)。存了关面板。
+- * 关:Esc 逐层退(先退出等你在主图上拖一段,再关面板;escTop 是此刻 Esc 会退的那一层,显示栏的悬停用)、点面板外
+- * (等你拖一段时按在主图上不算)、换股票、换模式、app 重跑、开了反馈面板、按键把选中挪离这个事件时关,没存的丢掉。
++ * 关:Esc 逐层退(先退出等你在主图上拖一段,再关面板;escTop 是此刻 Esc 会退的那一层,显示栏的悬停用)、cancel,没存的丢掉;
++ * 点面板外(等你拖一段时按在主图上不算)、按键把选中挪离这个事件,没有没存的才关;换股票、换模式、app 重跑、开了反馈面板或
++ * 另一个事件的,也关,有没存的(unsaved)动手前先问(stores/draftGuard.ts)。
+  */
+ import { defineStore } from 'pinia'
+ import { computed, ref, watch } from 'vue'
+@@ -37,6 +38,7 @@ import { createEscLayers, type EscLayer } from '../annotate/escLayers'
+ import { useAtomPeekStore } from './atomPeek'
+ import type { HeadOps, LinesOps } from '../components/LinesEditor.vue'
+ import { useAnnotationStore, type CutWrite } from './annotation'
++import { useDraftGuardStore } from './draftGuard'
+ import { useFeedbackStore } from './feedback'
+ import { useLineDraft, type LineDraftCore } from './lineDraft'
+ import { useViewStore } from './view'
+@@ -57,6 +59,7 @@ export const useBandCutStore = defineStore('bandCut', () => {
+   const ann = useAnnotationStore()
+   const view = useViewStore()
+   const fb = useFeedbackStore()
++  const guard = useDraftGuardStore()
+ 
+   const draft = ref<BandCutDraft | null>(null)
+   /** 每打开一次加一(面板据此清掉保存提示、回到默认位置,编辑器清空撤销栈) */
+@@ -109,7 +112,8 @@ export const useBandCutStore = defineStore('bandCut', () => {
+     return last?.kind === 'event' && eventHere(last.instanceId) ? last.instanceId : null
+   })
+ 
+-  /** 对一个事件打开面板(规则见模块说明);开不了返回 false。开着反馈面板时先关掉它(同时只开一个)。 */
++  /** 对一个事件打开面板(规则见模块说明);开不了返回 false。开着反馈面板时先关掉它(同时只开一个);开着的那个有没存的先问,他要
++   *  留下就不开。对着的就是正在写的那个事件时照旧留着。 */
+   function open(instanceId: string): boolean {
+     const here = eventHere(instanceId)
+     if (!here) return false
+@@ -119,6 +123,8 @@ export const useBandCutStore = defineStore('bandCut', () => {
+     const place = eventPlace(shapes, cands, ev)
+     const block = headBlock(shapes, place, ev.node, null, ver, 0, { candidates: cands })
+     if (!block.seen.length) return false
++    if (draft.value?.instanceId === instanceId && unsaved.value) { guard.comeBack(); return true }
++    if (!guard.leave()) return false
+     fb.close()
+     draft.value = { symbol: sym, lines: [{ text: '', nodes: [block] }], cur: 0, cuts: [], place, instanceId, notePrefilled: '' }
+     // 这一块对着的已有那几份(lineDraft 的认法;拨的那份先,它没写过话时取补认的)的那句话预填进来
+@@ -140,10 +146,10 @@ export const useBandCutStore = defineStore('bandCut', () => {
+   // 换股票、换模式、app 重跑:关(块里的日期是那一次现算结果的);开了反馈面板:关(同时只开一个)
+   watch([() => view.symbol, () => view.mode, () => view.linkedRun], () => close())
+   watch(() => fb.opens, () => close())
+-  // 按键挪了选中(← / →、↑ / ↓),选中的已不是这个事件:关(同作答面板走出它对着的那一块就收起)
++  // 按键挪了选中(← / →、↑ / ↓),选中的已不是这个事件:关(同作答面板走出它对着的那一块就收起);有没存的不关
+   watch(() => view.moveSeq, () => {
+     const d = draft.value, last = view.selLast
+-    if (d && !(last?.kind === 'event' && last.instanceId === d.instanceId)) close()
++    if (d && !(last?.kind === 'event' && last.instanceId === d.instanceId)) { if (unsaved.value) guard.stay(); else close() }
+   })
+ 
+   /** 这一块对着的切法(拨过、认可、否认的那种)与补认:各是草稿里的,或已有的那份。 */
+@@ -180,9 +186,11 @@ export const useBandCutStore = defineStore('bandCut', () => {
+   }
+   /** 有没存的改动 */
+   const dirty = computed(() => (draft.value ? writes(draft.value).length > 0 : false))
+-  /** 刷新页面会丢的(stores/unsaved.ts):没存的改动,或写了那句话、切法还没拨(还存不了,字也会丢) */
++  /** 刷新页面、换走面板会丢的(stores/unsaved.ts、stores/draftGuard.ts):没存的改动,或写了那句话、切法还没拨(还存不了,字也会丢) */
+   const unsaved = computed(() => dirty.value || (!!draft.value && noteOf(draft.value) !== draft.value.notePrefilled))
+ 
++  guard.register('cut', { unsaved: () => unsaved.value, close })
++
+   /** 存:条件满足才存,存了关面板;没有改动时什么都不写、照样关。返回存没存。 */
+   function save(): boolean {
+     const d = draft.value
+diff --git a/path2_web_ui/src/stores/directLinks.ts b/path2_web_ui/src/stores/directLinks.ts
+index c9ecda66..ddff56f7 100644
+--- a/path2_web_ui/src/stores/directLinks.ts
++++ b/path2_web_ui/src/stores/directLinks.ts
+@@ -22,6 +22,7 @@ import { ref, watch } from 'vue'
+ import { getSymbols } from '../api'
+ import { TRAIN_END, chartLinkWindow, parseLink, type DirectLink } from '../annotate/directLinks'
+ import { resolveSymbolInput } from '../annotate/symbolInput'
++import { useDraftGuardStore } from './draftGuard'
+ import { useAnnotationStore } from './annotation'
+ import { useAppLinkStore } from './appLink'
+ import { useLandingStore } from './landing'
+@@ -67,6 +68,8 @@ export const useDirectLinkStore = defineStore('directLinks', () => {
+     if (r.kind !== 'ok') return { code: 'not_found', kind: 'symbol', id: link.symbol }
+     await annotationsSettled()
+     const ann = useAnnotationStore()
++    // 动手之前先问一次:开着的面板里有没存的、他要留下,就什么都不动(也不算没落成)
++    if ((view.symbol !== r.symbol || ann.currentPattern !== link.pattern || !view.comparing) && !useDraftGuardStore().leave()) return null
+     if (ann.state && !ann.state.patterns.some(p => p.name === link.pattern)) {
+       view.openSymbol(r.symbol, win)
+       return { code: 'not_found', kind: 'pattern', id: link.pattern }
+@@ -105,6 +108,7 @@ export const useDirectLinkStore = defineStore('directLinks', () => {
+     if (!link) return
+     history.replaceState(null, '', location.pathname + location.search)
+     problem.value = null
++    if (link.kind !== 'compare' && !useDraftGuardStore().leave()) return          // 都会离开 compare:面板里有没存的先问
+     problem.value = await open(link)
+     // 落在 compare 的链接跟成时已经在 compare;其余跟成时打开图已经落在 annotate;没跟成也落在这里
+     if (link.kind === 'compare' && !problem.value) return
+diff --git a/path2_web_ui/src/stores/draftGuard.ts b/path2_web_ui/src/stores/draftGuard.ts
+new file mode 100644
+index 00000000..f1790bf7
+--- /dev/null
++++ b/path2_web_ui/src/stores/draftGuard.ts
+@@ -0,0 +1,55 @@
++/**
++ * 反馈面板、cut 面板里写了没存的,离开之前先问(用户 2026-12-23 定):点面板外面不关、字留着;换股票、换看法、换 pattern、打开
++ * 另一条这些会换走它的,动手前问一句,不要就什么都不动;Esc、cancel 才是不要了,不问。
++ *
++ * - 两个面板的 store(stores/feedback.ts、stores/bandCut.ts)各自登记(register):此刻有没有没存的、怎么关。这里不认得它们
++ *   是谁,所以 stores/view.ts、stores/annotation.ts 也用得了它,不用反过来 import 面板的 store;
++ * - leave():要换走面板的动作在动手前调。没有没存的直接放行;有就用浏览器自己的确认框问(同刷新页面前的那一句,见
++ *   components/App.vue;同步的,各入口不用改成异步)。他选丢掉,就关上面板、返回 true;选留下返回 false,调用的一方什么都不做。
++ *   一个动作里一连换几样(先换 pattern 再换股票)只问得到一次:答应之后面板已经关了;
++ * - held:此刻有没有没存的。不是他动手、却会换走面板的(切回窗口时重读 mapping,可能换掉 app),等它为假再做(stores/appLink.ts)。
++ * - away:面板因为有没存的留着、他已经走开(点了面板外 stay()、按键把选中挪走 stay());焦点或鼠标回到面板里 back(),存了、关了也
++ *   就不算了。走开以后按键怎么归见 components/panelAway.ts。comeBack():对着的就是正在写的那一个时,回到面板里接着写
++ *   (returns 加一,面板组件据此把光标放回去)。
++ * 刷新、关页面的那一问另在 stores/unsaved.ts(多管样本 note、题、各输入框)。
++ */
++import { defineStore } from 'pinia'
++import { computed, ref, shallowReactive, watch } from 'vue'
++import { bi, tipText, type Bi } from '../i18n/tipText'
++
++export type GuardedDraft = 'feedback' | 'cut'
++interface Host { unsaved: () => boolean; close: () => void }
++
++const ASK: Record<GuardedDraft, Bi> = {
++  feedback: bi('The feedback panel has changes that are not saved. OK: drop them and do what you just clicked. Cancel: nothing changes, keep writing',
++               'feedback 面板里有没存的改动。确定：丢掉这些改动，照你刚才点的做；取消：什么都不动，接着写'),
++  cut: bi('The cut panel has changes that are not saved. OK: drop them and do what you just clicked. Cancel: nothing changes, keep writing',
++          'cut 面板里有没存的改动。确定：丢掉这些改动，照你刚才点的做；取消：什么都不动，接着写'),
++}
++
++export const useDraftGuardStore = defineStore('draftGuard', () => {
++  const hosts = shallowReactive(new Map<GuardedDraft, Host>())
++  function register(kind: GuardedDraft, host: Host): void { hosts.set(kind, host) }
++
++  const held = computed(() => [...hosts.values()].some(h => h.unsaved()))
++
++  const left = ref(false)
++  const returns = ref(0)
++  const away = computed(() => left.value && held.value)
++  watch(held, (h) => { if (!h) left.value = false }, { flush: 'sync' })
++  function stay(): void { left.value = true }
++  function back(): void { left.value = false }
++  function comeBack(): void { left.value = false; returns.value++ }
++
++  /** 要换走面板之前调:能走(没有没存的,或他答应丢掉、面板已关上)返回 true;他要留下返回 false。 */
++  function leave(): boolean {
++    for (const [kind, h] of hosts) {
++      if (!h.unsaved()) continue
++      if (!window.confirm(tipText(ASK[kind]))) return false
++      h.close()
++    }
++    return true
++  }
++
++  return { register, held, leave, away, returns, stay, back, comeBack }
++})
+diff --git a/path2_web_ui/src/stores/feedback.ts b/path2_web_ui/src/stores/feedback.ts
+index d16f20b3..bccd8916 100644
+--- a/path2_web_ui/src/stores/feedback.ts
++++ b/path2_web_ui/src/stores/feedback.ts
+@@ -21,7 +21,8 @@
+  *   那条(防重复);新建一天、一段的反馈在这里现取基准 event 起止(这段日期里在买的 hit 的,referenceIn;整族的由
+  *   selTarget 从这一族的 hit 取好);open({id}):打开已有的那条(预填,editingId 为它的编号)。盲看标记、不属于
+  *   当前 pattern 的不打开。
+- *   面板开着时再 open 就是关旧开新(switchTo 是它的别名),不存;
++ *   面板开着时再 open 就是关旧开新(switchTo 是它的别名),不存:旧的有没存的改动时先问,他要留下就不开;打开的就是正在写的
++ *   那一条(那一段)时照旧留着,不重来;
+  * - 面板没有「先选答案」这一步:一打开就能点 node、写字。草稿一行一行写(lines,行的规则见 annotate/draftLines.ts):
+  *   每行是行首挂的 node 与现象时段加原话;cur 是当前行(光标在哪一行,focusLine 设;打开时是最后一行)。点 node 按钮
+  *   (toggleNode)、改字、整行挑来(pickLine)、行首的日期拨两头与 deny / add、补认等你在主图上拖一段(awaiting、
+@@ -61,9 +62,10 @@
+  *   要问 all / only_this 而 choice 没给时不存。all 把那个 issue(旧形状)或那一行(新形状)的各处在同一批里一起改;
+  * - resize(id, start, end):改一条已有反馈的起止(点亮 feedback 工具、拖选中那条竖带的左右边;手势在
+  *   components/annotateGestures.ts),note、node、所属的 issue 不变,不经面板直接存;说明见函数;
+- * - close():关掉不存。换股票、换模式、app 重跑时自动关;点面板外(点一下,拖动不算)由界面调 close();
+- *   按键挪了选中、当前那个出了面板对着的那一块时也关(见下面对 view.moveSeq 的 watch)。平移、缩放、副图滚动、
+- *   主图上按住 Shift 复制都不关(面板组件与 components/KlineChart.vue);
++ * - close():关掉不存(Esc、cancel)。没有没存的改动时,换股票、换模式、app 重跑自动关;点面板外(点一下,拖动不算)由界面调
++ *   close();按键挪了选中、当前那个出了面板对着的那一块时也关(见下面对 view.moveSeq 的 watch)。有没存的(dirty)时这几样
++ *   都不悄悄关:点面板外、按键走开,面板留着;换股票、换模式、换 pattern、打开另一条,动手前先问(stores/draftGuard.ts)。
++ *   平移、缩放、副图滚动、主图上按住 Shift 复制都不关(面板组件与 components/KlineChart.vue);
+  * - Esc 逐层退(annotate/escLayers.ts):面板上临时叠着的层(提示列表、等你在图上拖一段)
+  *   由叠上它的那一处 holdEsc(layer, exit) 登记(提示列表由原话编辑器登记)、自己收起时调返回的函数撤下;escape() 是面板上按一下 Esc:
+  *   退掉最上面那一层,一层都没有才 close()。escTop 是此刻 Esc 会退的那一层(显示栏的 Esc 悬停用)。
+@@ -102,6 +104,7 @@ import { useAtomPeekStore } from './atomPeek'
+ import type { AnnFeedback, FeedbackReference } from '../annotate/model'
+ import type { CutCheck, HitDict } from '../types'
+ import { useAnnotationStore } from './annotation'
++import { useDraftGuardStore } from './draftGuard'
+ import { coveredIds, saidOn } from '../annotate/saidSamples'
+ import { useLineDraft } from './lineDraft'
+ import { useViewStore } from './view'
+@@ -162,6 +165,7 @@ export type ResizeResult = 'saved' | 'same' | 'panel'
+ export const useFeedbackStore = defineStore('feedback', () => {
+   const view = useViewStore()
+   const ann = useAnnotationStore()
++  const guard = useDraftGuardStore()
+ 
+   const statusById = shallowRef<Record<string, FeedbackStatusOf>>({})
+   /** 当前 pattern 每份切法记录在当前 app 下的核对事实(状态接口的 cuts;读不到行情时为 null):存后的 `≠app` 照它 */
+@@ -329,10 +333,16 @@ export const useFeedbackStore = defineStore('feedback', () => {
+    */
+   function open(what: FeedbackRange | { id: string }): boolean {
+     if (!view.comparing || !ann.state) return false
+-    openedFrom = null
+     if ('id' in what) return openRecord(what.id)
+     const same = findSameRange(chartOf(ann.state, what.symbol), ann.currentPattern, what.start, what.end)
+     if (same) return openRecord(same.id)
++    const p = panel.value
++    if (p && !p.editingId && dirty.value && p.symbol === what.symbol && p.start === what.start && p.end === what.end) {
++      guard.comeBack()
++      return true
++    }
++    if (!guard.leave()) return false
++    openedFrom = null
+     const base: FeedbackPanel = { symbol: what.symbol, start: what.start, end: what.end, target: what.target,
+                                   lines: [blankLine()], cur: 0, legacy: [], cuts: [] }
+     if (what.target === 'family' && what.family_start) base.family_start = what.family_start
+@@ -348,9 +358,11 @@ export const useFeedbackStore = defineStore('feedback', () => {
+    *  记录上以前存下的 answer、dag 不进面板(保存后那条就不再带它们);整族反馈存下的
+    *  family_start,和三种反馈存下的 reference 原样带着(不按当前版 app 重算,没存过的不补)。 */
+   function openRecord(id: string): boolean {
+-    openedFrom = null
+     const hit = ann.state ? findFeedback(ann.state, id) : null
+     if (!hit || !isOwnFeedback(hit.feedback) || hit.feedback.pattern !== ann.currentPattern) return false
++    if (panel.value?.editingId === id && dirty.value) { guard.comeBack(); return true }
++    if (!guard.leave()) return false
++    openedFrom = null
+     panel.value = panelOf(hit.chart.symbol, hit.feedback)
+     opens.value++
+     return true
+@@ -413,6 +425,8 @@ export const useFeedbackStore = defineStore('feedback', () => {
+     return contentOf(p) !== contentOf(saved) || lineDraft.cutWrites(p).length > 0
+   })
+ 
++  guard.register('feedback', { unsaved: () => dirty.value, close })
++
+   /** 面板改的是题带出的作答(答「不是」的那条):附的话可以不写(面板上 note 的占位字随它)。 */
+   const panelAsked = computed(() => !!panel.value && editingRecord(panel.value)?.source === 'asked')
+ 
+@@ -458,8 +472,10 @@ export const useFeedbackStore = defineStore('feedback', () => {
+     return true
+   }
+ 
+-  /** 删一条反馈(面板里的 delete、侧栏行上的 delete 都走这里):面板正开着它就关掉,选中的是它就清掉。 */
++  /** 删一条反馈(面板里的 delete、侧栏行上的 delete、Delete 键都走这里):面板正开着它就关掉(有没存的先问,他要留下就不删:
++   *  undo 只找得回存过的),选中的是它就清掉。 */
+   function remove(id: string): void {
++    if (panel.value?.editingId === id && !guard.leave()) return
+     ann.deleteFeedback(id)
+     if (panel.value?.editingId === id) panel.value = null
+     if (selectedId.value === id) selectedId.value = null
+@@ -476,7 +492,8 @@ export const useFeedbackStore = defineStore('feedback', () => {
+    * - 'panel':那条是以前存下的、没写 note 的,直接存不了:打开它的面板,范围已换成新的,补上 note 再存;
+    * - null:存不了(不在 compare、找不到那条、不是用户的反馈、不属于当前 pattern、这只股票还没有现算结果、
+    *   新范围里取不出基准 event 起止)。
+-   * 范围里有没有 app 的买点由调用方先查(要现算结果,在图表组件里)。面板正开着这一条时关掉,不存面板里的草稿。
++   * 范围里有没有 app 的买点由调用方先查(要现算结果,在图表组件里)。面板正开着这一条时关掉,不存面板里的草稿(有没存的先问,
++   * 他要留下就不改,返回 null)。
+    */
+   function resize(id: string, start: string, end: string): ResizeResult | null {
+     if (!view.comparing || !ann.state) return null
+@@ -499,7 +516,10 @@ export const useFeedbackStore = defineStore('feedback', () => {
+       panel.value = { ...rest, start, end, target: 'range', reference }
+       return 'panel'
+     }
+-    if (panel.value?.editingId === id) panel.value = null
++    if (panel.value?.editingId === id) {
++      if (!guard.leave()) return null
++      panel.value = null
++    }
+     return ann.saveFeedback(draft) ? 'saved' : null
+   }
+ 
+@@ -624,7 +644,7 @@ export const useFeedbackStore = defineStore('feedback', () => {
+   // 换股票、换模式:关面板、作废还没接下的 edit;app 重跑(含开始重跑时清掉旧结果):关面板
+   watch([() => view.symbol, () => view.mode], () => { panel.value = null; editRequest.value = null })
+   // 按键挪了选中(← / →、↑ / ↓):面板对着的那一块(point 是那一天;family 是这一族;点记号打开的是那条反馈
+-  // 收进来的那些 hit;拖出来的一段是那段日期)还包含当前那个就留着,出去了就关(没存的字丢掉,和 Esc、点别处一样)
++  // 收进来的那些 hit;拖出来的一段是那段日期)还包含当前那个就留着,出去了就关(有没存的不关,同点别处)
+   watch(() => view.moveSeq, () => {
+     const p = panel.value
+     if (!p) return
+@@ -644,7 +664,7 @@ export const useFeedbackStore = defineStore('feedback', () => {
+       ? now.feedback !== openedFrom.feedback || now.family !== openedFrom.family
+       : (!!p.editingId && now.feedback !== null && now.feedback !== p.editingId)
+         || (p.target === 'family' && !!p.family_start && famStart !== null && famStart !== p.family_start)
+-    if (!covered || left) panel.value = null
++    if (!covered || left) { if (dirty.value) guard.stay(); else panel.value = null }
+   })
+   watch(() => view.linkedRun, () => { panel.value = null })
+ 
+diff --git a/path2_web_ui/src/stores/landing.ts b/path2_web_ui/src/stores/landing.ts
+index 3743322a..cb2c7b55 100644
+--- a/path2_web_ui/src/stores/landing.ts
++++ b/path2_web_ui/src/stores/landing.ts
+@@ -17,6 +17,7 @@
+ import { defineStore } from 'pinia'
+ import { watch } from 'vue'
+ import type { ViewWindow } from '../types'
++import { useDraftGuardStore } from './draftGuard'
+ import { useAppLinkStore } from './appLink'
+ import { useFeedbackStore } from './feedback'
+ import { useViewStore } from './view'
+@@ -59,8 +60,10 @@ export const useLandingStore = defineStore('landing', () => {
+     p.onLanded?.()
+   }
+ 
+-  /** 打开那只股票、落在 compare,记下待落的那天;返回落没落进 compare(没落进就什么都不记)。 */
++  /** 打开那只股票、落在 compare,记下待落的那天;返回落没落进 compare(没落进就什么都不记)。要换图、开着的面板里有没存的先问
++   *  (stores/draftGuard.ts),他要留下就什么都不动。 */
+   function land(symbol: string, win: ViewWindow, day: string, onLanded?: () => void): boolean {
++    if (symbol !== view.symbol && !useDraftGuardStore().leave()) return false
+     cancel()
+     const appLink = useAppLinkStore()
+     const before = view.barDates
+diff --git a/path2_web_ui/src/stores/questions.ts b/path2_web_ui/src/stores/questions.ts
+index c0f8b903..e0288cca 100644
+--- a/path2_web_ui/src/stores/questions.ts
++++ b/path2_web_ui/src/stores/questions.ts
+@@ -38,6 +38,7 @@ import {
+   type OutdatedQuestion, type Question, type QuestionChoice,
+   type QuestionScope, type RowOf, type SavedAnswer,
+ } from '../annotate/questions'
++import { useDraftGuardStore } from './draftGuard'
+ import { useAnnotationStore } from './annotation'
+ import { useDirectLinkStore, type LinkProblem } from './directLinks'
+ import { useViewStore } from './view'
+@@ -178,6 +179,9 @@ export const useQuestionsStore = defineStore('questions', () => {
+   async function select(q: Question): Promise<void> {
+     const key = openKey(q)
+     const shut = isCurrent(q)
++    // 会换走开着的反馈面板、cut 面板的:里面有没存的先问,他要留下就不开这道题
++    const to = shut ? null : landingOf(q, outdatedOf(q))
++    if (to && (view.symbol !== to.symbol || ann.currentPattern !== q.pattern || !view.comparing) && !useDraftGuardStore().leave()) return
+     held.value = new Set()
+     if (shut) { currentKey.value = null; return }
+     fromWithdrawn.value = withdrawn.value.includes(q)
+diff --git a/path2_web_ui/src/stores/scan.ts b/path2_web_ui/src/stores/scan.ts
+index e1809a3a..977b6c32 100644
+--- a/path2_web_ui/src/stores/scan.ts
++++ b/path2_web_ui/src/stores/scan.ts
+@@ -2,12 +2,15 @@ import { defineStore } from 'pinia'
+ import { ref } from 'vue'
+ import type { ScanProgress, ScanDone, ScanHistoryEntry } from '../types'
+ import { startScan, streamScan, listScans, loadScan, deleteScan, cancelScan, renameScan, type ScanReq } from '../api'
++import { useDraftGuardStore } from './draftGuard'
+ import { useViewStore } from './view'
+ 
+ export const useScanStore = defineStore('scan', () => {
+   const progress = ref<ScanProgress | null>(null)
+   const running = ref(false)
+   const lastDone = ref<ScanDone | null>(null)
++  /** 上一次扫完没自动打开(见 openDone) */
++  const notOpened = ref(false)
+   const history = ref<ScanHistoryEntry[]>([])
+   const currentScanId = ref<string | null>(null)
+   const cancelling = ref(false)
+@@ -42,6 +45,7 @@ export const useScanStore = defineStore('scan', () => {
+     running.value = true
+     progress.value = null
+     lastDone.value = null
++    notOpened.value = false
+     let id: string
+     try {
+       id = await startScan(req)
+@@ -58,7 +62,7 @@ export const useScanStore = defineStore('scan', () => {
+         if (!done.error && !done.cancelled) {
+           settleWcAfterDone({ partial: !!done.partial })   // Task 12 · 先 settle 再 open(open 会重置 workingCopy)
+           void refreshHistory()
+-          if (done.name) void open(done.name)
++          if (done.name) void openDone(done.name)
+         }
+       } else if (!cancelling.value) {
+         progress.value = e as ScanProgress
+@@ -76,6 +80,15 @@ export const useScanStore = defineStore('scan', () => {
+     useViewStore().loadScanFile(f)
+   }
+ 
++  /** 扫完、停下存好以后自动打开:会换到扫描块,标注那边的面板里有没存的时不打开(不是他这一下动手的,不弹框),记下 notOpened,
++   *  从扫描历史里开。读文件要一会儿,读完再看一次。 */
++  async function openDone(name: string) {
++    const guard = useDraftGuardStore()
++    const f = guard.held ? null : await loadScan(name)
++    if (!f || guard.held) { notOpened.value = true; return }
++    useViewStore().loadScanFile(f)
++  }
++
+   async function remove(name: string) {
+     await deleteScan(name)
+   }
+@@ -102,7 +115,7 @@ export const useScanStore = defineStore('scan', () => {
+           const entry = list.find(e => e.scan_ts === scanId)
+           if (entry) {
+             history.value = list
+-            await open(scanId)
++            await openDone(scanId)
+             lastDone.value = { type: 'done', hit_stocks: entry.hit_stocks ?? 0, errors: 0,
+                                total: entry.total ?? 0, partial: true,
+                                scan_ts: scanId }
+@@ -120,7 +133,7 @@ export const useScanStore = defineStore('scan', () => {
+     }
+   }
+ 
+-  return { progress, running, lastDone, history, currentScanId,
++  return { progress, running, lastDone, notOpened, history, currentScanId,
+            run, refreshHistory, open, remove, rename, cancel,
+            markWcLaunch, settleWcAfterDone }
+ })
+diff --git a/path2_web_ui/src/stores/view.ts b/path2_web_ui/src/stores/view.ts
+index 7b1528d7..672581c8 100644
+--- a/path2_web_ui/src/stores/view.ts
++++ b/path2_web_ui/src/stores/view.ts
+@@ -191,6 +191,7 @@ import { snapshotOf as selSnapshotOf, type SnapCtx, type Snapshot } from '../ren
+ import { feedbackHits } from '../annotate/feedback'
+ import type { AnnCut, FeedbackReference, FeedbackTarget } from '../annotate/model'
+ import { getDiagnose, getPreview, getTimeDiagnose, getPairDiagnose, saveWcMirror, clearWcMirror, type PreviewResp } from '../api'
++import { useDraftGuardStore } from './draftGuard'
+ import { useConfigStore } from './config'
+ 
+ // shift+click 累积器条目(入口 D · KlineChart.ts::handleShiftClick 消费/写入)。
+@@ -753,7 +754,7 @@ export const useViewStore = defineStore('view', () => {
+   /** 页头切到扫描块(scan 页签):当前股票在扫描文件里就留着,不在就回到扫描列表上次停的那只;没加载扫描时是 no_scan,
+    *  股票不带过去(图清空)。已在 scan 档就什么都不做。 */
+   function enterScan() {
+-    if (scanView.value) return
++    if (scanView.value || !useDraftGuardStore().leave()) return
+     const f = scanFile.value
+     const s = !f ? null : inScanFile(f, symbol.value) ? symbol.value : scanListSymbol.value
+     noteScanEntry()
+@@ -774,15 +775,18 @@ export const useViewStore = defineStore('view', () => {
+   /** 按代码打开(左栏顶行 symbol、random,pattern 页的样本卡,链接):不动扫描与 activePatternId。
+    *  落点:在 compare 下换图留在 compare(决策票 01:换图不退出 compare),别的模式(含 scan 档)落在 annotate;
+    *  链接跟完一律回到 annotate(stores/directLinks.ts)。
+-   *  win 给了就让图停在那段上,不给按默认缩放。代码是否存在由调用方先核过。 */
+-  function openSymbol(s: string, win: ViewWindow | null = null) {
++   *  win 给了就让图停在那段上,不给按默认缩放。代码是否存在由调用方先核过。
++   *  换到别的股票会换走开着的反馈面板、cut 面板:里面有没存的先问(stores/draftGuard.ts),他要留下就什么都不动,返回 false。 */
++  function openSymbol(s: string, win: ViewWindow | null = null): boolean {
++    if (s !== symbol.value && !useDraftGuardStore().leave()) return false
+     if (mode.value !== 'compare') mode.value = 'annotate'
+     showChart(s, win)
++    return true
+   }
+   /** 从左栏找图清单换图(点一行、PageUp / PageDown):换图不换档,annotate、compare、现算的 app 都留在原档
+-   *  (app 对新股票重跑,stores/appLink.ts)。清单只在前三档出现,scan 档里什么都不做。 */
++   *  (app 对新股票重跑,stores/appLink.ts)。清单只在前三档出现,scan 档里什么都不做。面板里有没存的先问,同 openSymbol。 */
+   function openFromFinder(s: string, win: ViewWindow | null = null) {
+-    if (scanView.value) return
++    if (scanView.value || (s !== symbol.value && !useDraftGuardStore().leave())) return
+     showChart(s, win)
+   }
+   /** 换上这只股票的图(不动模式):win 给了就停在那段上,不给按默认缩放;进 scan 前的记账清零。 */
+@@ -794,9 +798,10 @@ export const useViewStore = defineStore('view', () => {
+     resetChartState()
+   }
+   /** 切到 annotate(直达链接没跟成时也落在这里);已在 annotate 就什么都不做。
+-   *  前三档之间切图不换;从 scan 档过来时股票照 leaveScan 换回。 */
++   *  前三档之间切图不换;从 scan 档过来时股票照 leaveScan 换回。离开 compare 会换走开着的面板:有没存的先问,同 openSymbol
++   *  (下面 enterLinked、enterScan 一样)。 */
+   function enterAnnotate() {
+-    if (mode.value === 'annotate') return
++    if (mode.value === 'annotate' || !useDraftGuardStore().leave()) return
+     leaveScan()
+     mode.value = 'annotate'
+     resetChartState()
+@@ -806,6 +811,7 @@ export const useViewStore = defineStore('view', () => {
+    *  能不能切由调用方先核过(当前 pattern 有能用的 mapping、回去落的那只股票不为空)。 */
+   function enterLinked(m: 'compare' | 'app') {
+     if (mode.value === m && appSource.value === 'linked') return
++    if (!useDraftGuardStore().leave()) return
+     leaveScan()
+     mode.value = m
+     appSource.value = 'linked'
+diff --git a/path2_web_ui/tests/annotate.draft-lines.spec.ts b/path2_web_ui/tests/annotate.draft-lines.spec.ts
+index 15cac1cd..0d116ff5 100644
+--- a/path2_web_ui/tests/annotate.draft-lines.spec.ts
++++ b/path2_web_ui/tests/annotate.draft-lines.spec.ts
+@@ -5,7 +5,7 @@
+ import { describe, it, expect } from 'vitest'
+ import {
+   blankLine, draftNodes, draftStretch, draftText, fromNote, fromStored, hasHeads, mergeUp, needsLines, optionalNoteContent,
+-  placeStretch, saveable, setStretch, setText, splitLine, storedStretch, toggleNode, toStoredLines, linesToStore,
++  placeStretch, saveable, setStretch, setText, splitLine, storedStretch, toggleNode, toStoredLines, linesToStore, lineNoText, typedNo,
+   type DraftLine,
+ } from '../src/annotate/draftLines'
+ import { linesNote, type AnnLine, type AnnLineNode } from '../src/annotate/model'
+@@ -218,3 +218,17 @@ describe('现象时段(行首的另一种槽)', () => {
+       .toEqual([{ body: ['x'], stretch: { start: '2025-01-02', to_day: true } }])
+   })
+ })
++
++describe('行号:他自己打了同一个序号的那行不写', () => {
++  it('认得出几种写法的序号;小数、日期、时刻、没跟标点的数不算', () => {
++    expect(['1. 高', '2、高', ' 3)高', '（4）高', '(5) 高', '⑥高', '七、高', '（八）高', '9：高', '10．高'].map(typedNo))
++      .toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
++    expect(['', '高', '1.5 倍', '08-01 后', '2025-01-02', '1:2 的比', '3 天后', '第 1. 条', '一直跌'].map(typedNo))
++      .toEqual(Array(9).fill(null))
++  })
++
++  it('打的号正好是第几行才不写;打的是别的数、没打的照写', () => {
++    expect(['1. 高', '阴跌', '3. 量小'].map(lineNoText)).toEqual(['', '2', ''])
++    expect(['两点：', '1. 高', '2. 量小'].map(lineNoText)).toEqual(['1', '2', '3'])
++  })
++})
+diff --git a/path2_web_ui/tests/components.atom-peek.spec.ts b/path2_web_ui/tests/components.atom-peek.spec.ts
+index 8369472c..df5453f7 100644
+--- a/path2_web_ui/tests/components.atom-peek.spec.ts
++++ b/path2_web_ui/tests/components.atom-peek.spec.ts
+@@ -132,6 +132,18 @@ describe('打开与页头', () => {
+     expect(get('peek-meta').attributes()).toMatchObject({ 'data-pattern': 'q', 'data-status': '' })
+     expect(get('peek-meta').attributes('title')).toContain('pattern q')
+   })
++
++  it('列了几行时左边写行号;他自己打了同一个序号的那行不写', async () => {
++    const { peek } = await setup((r) => {
++      const f = r.state.charts[0].feedback![0]
++      f.lines = [{ body: ['1. ', { atom: X }] }, { body: ['第二行'] }, { body: [{ atom: X }, '太久'] }, { body: ['4、', { atom: X }] }] as any
++      f.note = `1. ${X}\n第二行\n${X}太久\n4、${X}`
++    })
++    peek.open(X)
++    await flushPromises()
++    expect(get('peek').attributes('data-id')).toBe('f-pc-1')
++    expect(w!.findAll('.peek-no').map(x => x.text())).toEqual(['', '3', ''])
++  })
+ })
+ 
+ describe('种类:题带出的作答写 asked', () => {
+diff --git a/path2_web_ui/tests/components.features-new.spec.ts b/path2_web_ui/tests/components.features-new.spec.ts
+new file mode 100644
+index 00000000..6dae90dd
+--- /dev/null
++++ b/path2_web_ui/tests/components.features-new.spec.ts
+@@ -0,0 +1,144 @@
++// features 页的 `+ new`(components/FeaturesPanel.vue、stores/annotation.ts 的 createFeature):填名字就存下一条只有名字的
++// 特征,摆在最上面、展开、光标进它的定义,写完不挪走;重名、空名建不了;输入法组字中的 Enter 不建;Esc 不建;看得见已有的点了
++// 翻到那个特征;以前的名字还有引用写着时告知几处。后端换成内存里的假实现;别的读请求一律挂起。
++import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
++import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
++import { setActivePinia, createPinia } from 'pinia'
++import type { AnnOp, AnnRead } from '../src/annotate/model'
++
++const fake = vi.hoisted(() => ({ read: null as any, batches: [] as any[] }))
++
++vi.mock('../src/api', async (orig) => {
++  const m: Record<string, any> = await orig()
++  const model = await vi.importActual<typeof import('../src/annotate/model')>('../src/annotate/model')
++  const out: Record<string, any> = Object.fromEntries(Object.entries(m).map(([k, v]) =>
++    [k, typeof v === 'function' && /^[a-z]/.test(k) ? vi.fn(() => new Promise(() => {})) : v]))
++  return {
++    ...out,
++    getAnnotations: async () => structuredClone(fake.read),
++    postAnnotationBatch: async (ops: AnnOp[]) => {
++      fake.batches.push(structuredClone(ops))
++      const next = model.applyOps(fake.read, ops)
++      fake.read = { ...next }
++      return { file: 'x.json', ...structuredClone(fake.read) }
++    },
++  }
++})
++
++import FeaturesPanel from '../src/components/FeaturesPanel.vue'
++import { useAnnotationStore } from '../src/stores/annotation'
++import { unsavedNow } from '../src/stores/unsaved'
++
++// 横盘:有定义,以前叫「窄幅」,有一条反馈还写着旧名
++function annRead(): AnnRead {
++  return {
++    state: {
++      machine: 'pc', data_fingerprint: null,
++      features: [{ id: 'w-pc-9', name: '横盘', definition: '价格在窄幅里走' }],
++      patterns: [{ name: 'p' }],
++      charts: [{ symbol: 'AAA', boxes: [], samples: [], feedback: [
++        { id: 'f-pc-1', pattern: 'p', app_id: 'a', app_ver: 'v', source: 'picked', start: '2025-01-06', end: '2025-01-06', target: 'point',
++          note: '窄幅太久', lines: [{ body: [{ atom: '窄幅' }, '太久'] }] }] }],
++    },
++    conflicts: [], unsynced: [], violations: [],
++    fingerprint: { local: 'fp', local_error: null, recorded: [], consistent: true }, merges: [],
++    name_history: { features: [{ id: 'w-pc-9', former_names: ['窄幅'] }], by_name: { 窄幅: ['w-pc-9'] } },
++    revs: { feature: {}, pattern: {}, box: {}, sample: {}, feedback: {} }, next_seq: 10, ignored_files: [],
++    membership: { gap: 20, near: 40 }, match: { pos: 3, neg: 1, sub: 2 },
++  } as any
++}
++
++let w: VueWrapper<any>
++async function setup() {
++  const ann = useAnnotationStore()
++  await ann.load()
++  w = mount(FeaturesPanel, { attachTo: document.body })
++  await flushPromises()
++  return ann
++}
++const get = (id: string) => w.get(`[data-testid="${id}"]`)
++const has = (id: string) => w.find(`[data-testid="${id}"]`).exists()
++/** 开新建那一行、填名字 */
++async function typeName(name: string) {
++  await get('feature-new').trigger('click')
++  await get('feature-new-name').setValue(name)
++}
++
++beforeEach(() => {
++  setActivePinia(createPinia())
++  fake.read = annRead()
++  fake.batches = []
++  localStorage.clear()
++  document.body.innerHTML = ''
++})
++afterEach(() => { w.unmount() })
++
++describe('features 页:+ new', () => {
++  it('填名字按 Enter:存一条只有名字的特征,摆在最上面、展开、光标在定义里;写下定义也不挪走;离开再回来归到下面', async () => {
++    const ann = await setup()
++    await get('feature-new').trigger('click')
++    await flushPromises()
++    expect(document.activeElement).toBe(get('feature-new-name').element)
++    await get('feature-new-name').setValue(' 高位出货 ')
++    await get('feature-new-name').trigger('keydown', { key: 'Enter' })
++    await ann.flushed(); await flushPromises()
++    expect(fake.batches).toEqual([[{ kind: 'feature', id: 'w-pc-10', base: null, value: { id: 'w-pc-10', name: '高位出货' } }]])
++    expect(has('feature-new-row')).toBe(false)
++    const order = () => w.findAll('[data-segment]').map(x => [x.attributes('data-segment'), x.attributes('data-fid')])
++    expect(order()).toEqual([['new', 'w-pc-10'], ['words', 'w-pc-9']])
++    const blk = get('feature-高位出货')
++    expect(blk.attributes('data-collapsed')).toBe('false')
++    expect(blk.find('[data-testid="feature-delete"]').exists()).toBe(true)              // 空着的能删,和 empty 段一样
++    const area = blk.get('[data-testid="definition-input"]')
++    expect(document.activeElement).toBe(area.element)
++    await area.setValue('高位放量不涨')
++    await area.trigger('blur')
++    await ann.flushed(); await flushPromises()
++    expect(ann.definitionOf('w-pc-10')).toBe('高位放量不涨')
++    expect(order()).toEqual([['new', 'w-pc-10'], ['words', 'w-pc-9']])
++    w.unmount()
++    w = mount(FeaturesPanel, { attachTo: document.body })
++    await flushPromises()
++    expect(order()).toEqual([['words', 'w-pc-9'], ['words', 'w-pc-10']])
++  })
++
++  it('空名、重名建不了,悬停说原因;重名的列在下面,点它展开、不新建;Esc、组字中的 Enter 不建', async () => {
++    const ann = await setup()
++    await typeName('  ')
++    expect(get('feature-new-create').attributes('disabled')).toBeDefined()
++    expect(get('feature-new-create').attributes('title')).toBe('type a name first')
++    await get('feature-new-name').setValue('横盘 ')
++    expect(get('feature-new-create').attributes('disabled')).toBeDefined()
++    expect(get('feature-new-create').attributes('title')).toContain('already exists')
++    await get('feature-new-name').trigger('keydown', { key: 'Enter' })
++    expect(get('feature-new-seen-row').attributes('data-seen')).toBe('same_name')
++    await get('feature-new-seen-pick').trigger('click')
++    expect(has('feature-new-row')).toBe(false)
++    expect(get('feature-横盘').attributes('data-collapsed')).toBe('false')
++    await typeName('派发')
++    await get('feature-new-name').trigger('keydown', { key: 'Enter', isComposing: true, keyCode: 229 })
++    await get('feature-new-name').trigger('keydown', { key: 'Escape' })
++    expect(has('feature-new-row')).toBe(false)
++    await ann.flushed()
++    expect(fake.batches).toEqual([])
++  })
++
++  it('名字是别的特征以前的名字、还有引用写着它:告知有几处,不拦', async () => {
++    await setup()
++    await typeName('窄幅')
++    expect(get('feature-new-seen-row').attributes('data-seen')).toBe('former_name')
++    expect(get('feature-new-seen-reuse-places').text()).toBe('words×1')
++    expect(get('feature-new-create').attributes('disabled')).toBeUndefined()
++  })
++
++  it('一个特征都没有时也能新建;打了名字没建,刷新前会被问', async () => {
++    fake.read.state = { ...fake.read.state, features: [], charts: [] }
++    fake.read.name_history = undefined
++    await setup()
++    expect(w.text()).toContain('empty')
++    await typeName('派发')
++    expect(unsavedNow()).toEqual(['input'])
++    await get('feature-new-cancel').trigger('click')
++    expect(unsavedNow()).toEqual([])
++  })
++})
+diff --git a/path2_web_ui/tests/components.feedback-clicks.spec.ts b/path2_web_ui/tests/components.feedback-clicks.spec.ts
+index 06a18eaa..0412832b 100644
+--- a/path2_web_ui/tests/components.feedback-clicks.spec.ts
++++ b/path2_web_ui/tests/components.feedback-clicks.spec.ts
+@@ -282,12 +282,17 @@ describe('双击 = 点一下选中、再按 Enter:对双击的那一个打开面
+     expect(fb.panel).toBeNull()
+   })
+ 
+-  it('面板开着时双击另一个 ▼:关旧开新(不存),面板换成那一天的', async () => {
++  it('面板开着时双击另一个 ▼:有没存的先问,留下就不开;丢掉就关旧开新(不存),面板换成那一天的', async () => {
+     const { view, fb } = await setup()
+     compareDblClick(click('brackets', buyRec(5)), view, fb)
+     fb.setLineText(0, 'draft')
+     const n = fb.opens
++    const ask = vi.spyOn(window, 'confirm').mockReturnValue(false)
++    expect(compareDblClick(click('brackets', buyRec(4)), view, fb)).toBe(false)
++    expect(fb.panel).toMatchObject({ start: DATES[5], lines: [{ text: 'draft' }] })
++    ask.mockReturnValue(true)
+     expect(compareDblClick(click('brackets', buyRec(4)), view, fb)).toBe(true)
++    ask.mockRestore()
+     expect(fb.opens).toBe(n + 1)
+     expect(fb.panel).toEqual({ symbol: 'AAA', start: DATES[4], end: DATES[4], target: 'point', lines: [{ text: '', nodes: [] }], cur: 0, legacy: [], cuts: [] })
+   })
+diff --git a/path2_web_ui/tests/components/FeedbackPanel.spec.ts b/path2_web_ui/tests/components/FeedbackPanel.spec.ts
+index 27ca9716..0c9e3854 100644
+--- a/path2_web_ui/tests/components/FeedbackPanel.spec.ts
++++ b/path2_web_ui/tests/components/FeedbackPanel.spec.ts
+@@ -4,7 +4,7 @@
+ // 已有记录多 delete、日期范围的悬停写怎么改起止,pos sample inside、app 还在跑时写 app running;
+ // 按键(Enter 保存、Shift+Enter 不截、Esc 逐层退、输入法组字不截、焦点在按钮上 Enter 也是保存;焦点在面板里时
+ // 按键不往页面的全局快捷键传、空格在按钮上不「点」);
+-// 点面板外就关:点一下才关、拖开不关(拖完焦点还回面板),滚动条与带 data-feedback-keep 的控件上按不算
++// 点面板外就关:有没存的改动时不关、字留着;没有的点一下才关、拖开不关(拖完焦点还回面板),滚动条与带 data-feedback-keep 的控件上按不算
+ // (每次打开后隔一轮才挂上;显示栏的 feedback 按钮除外)、不抢焦点;
+ // 位置(默认靠在竖带旁、底边贴住显示栏上沿;按住页头拖动、整块留在视口里;重新打开回默认位置;没拖过时跟着 anchor 走)。
+ // 后端换成内存里的假实现(同 stores.feedback.spec.ts)。
+@@ -338,6 +338,17 @@ describe('FeedbackPanel · 样子', () => {
+     expect(noteOf(fb)).toBe('第一行\n第二行')
+   })
+ 
++  it('他自己在行首编了号:页面不再另写同一个号;存的字一字不动', async () => {
++    const { fb } = await setup()
++    fb.open(RANGE)
++    await mountPanel()
++    await w!.get('[data-testid="feedback-note"]').setValue('1. 前高\n阴跌\n3. 量小')
++    await flushPromises()
++    expect(w!.findAll('.ln-no').map(x => x.text())).toEqual(['', '2', ''])
++    expect(w!.findAll('.ln-no').map(x => x.attributes('title'))).toEqual(['', expect.stringContaining('line number'), ''])
++    expect(noteOf(fb)).toBe('1. 前高\n阴跌\n3. 量小')
++  })
++
+   it('条件都满足却没存成:兜底写 not saved;草稿一改就撤掉', async () => {
+     const { fb, ann } = await setup()
+     fb.open(RANGE)
+@@ -1085,8 +1096,47 @@ describe('FeedbackPanel · 点面板外就关', () => {
+     press(document.body, 'mouseup', 160, 100)
+     await tick()
+     expect(noteOf(fb)).toBe('写了半句')
+-    tap(document.body, 200, 200)                            // 再点一下才关
++  })
++
++  it('有没存的改动:点面板外不关,字留着,焦点不抢回来;改回没动的样子,再点就关;不弹确认框', async () => {
++    const ask = vi.spyOn(window, 'confirm')
++    const { fb } = await setup()
++    fb.open(RANGE)
++    await mountPanel()
++    await tick()
++    const note = w!.get('[data-testid="feedback-note"]')
++    ;(note.element as HTMLTextAreaElement).focus()
++    await note.setValue('写了半句')
++    const side = document.createElement('button')
++    document.body.appendChild(side)
++    press(side, 'mousedown')
++    side.focus()
++    press(side, 'mouseup')
++    await tick()
++    expect(noteOf(fb)).toBe('写了半句')
++    expect(document.activeElement).toBe(side)
++    // 走开以后 Enter 不归面板(不存);焦点回到面板里,Enter 照旧归它
++    const key = (el: Element) => {
++      const e = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })
++      el.dispatchEvent(e)
++      return e.defaultPrevented
++    }
++    expect(key(side)).toBe(false)
++    expect(noteOf(fb)).toBe('写了半句')
++    await note.setValue('')
++    tap(document.body)
+     expect(fb.panel).toBeNull()
++    fb.open(RANGE)
++    await tick()
++    const again = w!.get('[data-testid="feedback-note"]')
++    await again.setValue('写完了')
++    tap(document.body)
++    ;(again.element as HTMLTextAreaElement).focus()
++    expect(key(again.element)).toBe(true)
++    await tick()
++    expect(fb.panel).toBeNull()                             // 存了
++    expect(ask).not.toHaveBeenCalled()
++    ask.mockRestore()
+   })
+ 
+   it('拖完:按下时焦点在面板里、拖动中被拿走(落到 body 或按钮上),还给面板里原来那一处;落进别的输入框不抢', async () => {
+diff --git a/path2_web_ui/tests/components/KlineChart.feedback-open.spec.ts b/path2_web_ui/tests/components/KlineChart.feedback-open.spec.ts
+index 3f5eba81..32338031 100644
+--- a/path2_web_ui/tests/components/KlineChart.feedback-open.spec.ts
++++ b/path2_web_ui/tests/components/KlineChart.feedback-open.spec.ts
+@@ -378,7 +378,7 @@ describe('KlineChart · 对选中的那一个打开反馈面板', () => {
+     expect(fb.opens).toBe(n)
+   })
+ 
+-  it('显示栏的 feedback 按钮:点了打开,再点关掉(不存)', async () => {
++  it('显示栏的 feedback 按钮:点了打开,再点关掉(不存);有没存的先问,留下就不关', async () => {
+     const { ann, view, fb } = await setup()
+     view.clickBuyDay('hits@0', 8)
+     await settle()
+@@ -386,8 +386,14 @@ describe('KlineChart · 对选中的那一个打开反馈面板', () => {
+     expect(fb.panel).toMatchObject({ start: DATES[8], end: DATES[8], target: 'point' })
+     fb.setLineText(0, '草稿')
+     await settle()
++    const ask = vi.spyOn(window, 'confirm').mockReturnValue(false)
+     await btn().trigger('click')
++    expect(fb.panel?.lines[0].text).toBe('草稿')
++    ask.mockReturnValue(true)
++    await btn().trigger('click')
++    expect(ask).toHaveBeenCalledTimes(2)
+     expect(fb.panel).toBeNull()
++    ask.mockRestore()
+     await ann.flushed()
+     expect(ann.state!.charts[0].feedback).toHaveLength(2)      // 没存(还是预置的那两条)
+   })
+diff --git a/path2_web_ui/tests/components/SidebarScanPanel.spec.ts b/path2_web_ui/tests/components/SidebarScanPanel.spec.ts
+index ce37e3f3..233b2a29 100644
+--- a/path2_web_ui/tests/components/SidebarScanPanel.spec.ts
++++ b/path2_web_ui/tests/components/SidebarScanPanel.spec.ts
+@@ -55,6 +55,16 @@ describe('SidebarScanPanel — topbar', () => {
+     expect(w.text()).toContain('3')
+   })
+ 
++  it('扫完没自动打开时写 not_opened,悬停说原因;自动打开了不写', async () => {
++    const scan = useScanStore()
++    ;(scan as any).lastDone = { type: 'done', hit_stocks: 1, errors: 0, total: 2 }
++    const w = mount(SidebarScanPanel)
++    expect(w.find('[data-testid="scan-not-opened"]').exists()).toBe(false)
++    ;(scan as any).notOpened = true
++    await w.vm.$nextTick()
++    expect(w.get('[data-testid="scan-not-opened"]').attributes('title')).toMatch(/打开历史/)
++  })
++
+   it('click [扫描 ⚙] mounts ScanConfigDialog', async () => {
+     const w = mount(SidebarScanPanel)
+     await flushPromises()
+diff --git a/path2_web_ui/tests/components/TopologyWindow.spec.ts b/path2_web_ui/tests/components/TopologyWindow.spec.ts
+index c821c342..0563a478 100644
+--- a/path2_web_ui/tests/components/TopologyWindow.spec.ts
++++ b/path2_web_ui/tests/components/TopologyWindow.spec.ts
+@@ -144,6 +144,10 @@ describe('TopologyWindow', () => {
+     expect(v.expandedNodeIds.has('bo')).toBe(true)
+     expect(fbClose).toHaveBeenCalledTimes(1)
+     expect(cutClose).toHaveBeenCalledTimes(1)
++    // 有没存的改动:不关
++    vi.spyOn(useFeedbackStore(), 'dirty', 'get').mockReturnValue(true)
++    await wrapper.get('[data-node-id="bo"]').trigger('dblclick')
++    expect(fbClose).toHaveBeenCalledTimes(1)
+     wrapper.unmount()
+   })
+ 
+diff --git a/path2_web_ui/tests/stores.annotation.spec.ts b/path2_web_ui/tests/stores.annotation.spec.ts
+index 08e69fb1..4875861d 100644
+--- a/path2_web_ui/tests/stores.annotation.spec.ts
++++ b/path2_web_ui/tests/stores.annotation.spec.ts
+@@ -1,7 +1,7 @@
+ // 标注 store:每个动作送出的那一批操作(base 取最新的 revs、新编号带机器名)、属性回到 null 存的是「没有键」、
+ // 改名一处生效、合并先预览再改、拆回恢复原样、删框连带样本成员、保存被拒时退回、冲突只提示一次。
+ // 后端换成内存里的假实现:收到一批就套到状态上,给每条操作记一个引用,和真后端的 revs 一样。
+-import { describe, it, expect, beforeEach, vi } from 'vitest'
++import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+ import { setActivePinia, createPinia } from 'pinia'
+ import { applyOps, weekdaysCovering, type AnnOp, type AnnRead, type AnnState } from '../src/annotate/model'
+ 
+@@ -9,6 +9,8 @@ const fake = vi.hoisted(() => ({
+   read: null as any,
+   batches: [] as any[],
+   reject: null as any,
++  down: null as any,                       // 给了就是后端这会儿出的错(标注目录不在是 503)
++  readGate: null as Promise<void> | null,
+   n: 0,
+ }))
+ 
+@@ -19,8 +21,14 @@ vi.mock('../src/api', async () => {
+   }
+   return {
+     AnnotationSaveError,
+-    getAnnotations: async () => structuredClone(fake.read),
++    getAnnotations: async () => {
++      if (fake.down) throw fake.down
++      const r = structuredClone(fake.read)
++      if (fake.readGate) await fake.readGate
++      return r
++    },
+     postAnnotationBatch: async (ops: AnnOp[]) => {
++      if (fake.down) throw fake.down
+       fake.batches.push(structuredClone(ops))
+       if (fake.reject) throw new AnnotationSaveError('rejected', 400, fake.reject)
+       const stem = `pc-batch-${++fake.n}`
+@@ -35,7 +43,7 @@ vi.mock('../src/api', async () => {
+   }
+ })
+ 
+-import { useAnnotationStore } from '../src/stores/annotation'
++import { RETRY_MS, useAnnotationStore } from '../src/stores/annotation'
+ import { mergeSides } from '../src/annotate/featureMerge'
+ import { useViewStore } from '../src/stores/view'
+ 
+@@ -61,6 +69,8 @@ beforeEach(() => {
+   setActivePinia(createPinia())
+   fake.batches = []
+   fake.reject = null
++  fake.down = null
++  fake.readGate = null
+   fake.n = 0
+   localStorage.clear()
+ })
+@@ -949,3 +959,68 @@ describe('删样本带框与撤销删除', () => {
+ it('applyOps 被假后端用到(防止 mock 与真实现走样)', () => {
+   expect(applyOps(emptyRead(), []).next_seq).toBe(1)
+ })
++
++describe('标注读不到之后自己恢复', () => {
++  const DOWN = () => Object.assign(new Error('标注目录不存在'), { status: 503 })
++  const s1 = () => ready(emptyRead({ patterns: [{ name: 'p' }] }))
++  afterEach(() => { vi.useRealTimers() })
++
++  it('存被拒写 unavailable;后端好了再存成一次就回到 ready,被拒的原因照旧等他点 ok', async () => {
++    const s = await s1()
++    fake.down = DOWN()
++    s.createBox('AAA', '2025-01-06', '2025-01-10', null)
++    await s.flushed()
++    expect([s.status, s.loadError]).toEqual(['unavailable', '标注目录不存在'])
++    fake.down = null
++    s.createBox('AAA', '2025-01-06', '2025-01-10', null)
++    await s.flushed()
++    expect([s.status, s.loadError]).toEqual(['ready', null])
++    expect(s.saveError).toEqual([{ code: 'save_failed', message: '标注目录不存在' }])
++  })
++
++  it('不存、不刷新:隔一阵悄悄再读,没好照旧写着,好了回到 ready;好了以后不再读', async () => {
++    const s = await s1()
++    vi.useFakeTimers()
++    fake.down = DOWN()
++    await s.load()
++    expect(s.status).toBe('unavailable')
++    await vi.advanceTimersByTimeAsync(RETRY_MS)
++    expect(s.status).toBe('unavailable')
++    fake.down = null
++    await vi.advanceTimersByTimeAsync(RETRY_MS)
++    expect(s.status).toBe('ready')
++    fake.down = DOWN()
++    await vi.advanceTimersByTimeAsync(RETRY_MS * 3)
++    expect(s.status).toBe('ready')
++  })
++
++  it('打开页面时就读不到:切回这个窗口时再读到,照头一回读到的做(没有了的当前 pattern 换成 unsorted)', async () => {
++    fake.read = emptyRead({ patterns: [{ name: 'p' }] })
++    fake.down = DOWN()
++    const s = useAnnotationStore()
++    s.setCurrentPattern('已经没有了')
++    await s.load()
++    expect([s.status, s.state]).toEqual(['unavailable', null])
++    fake.down = null
++    window.dispatchEvent(new Event('focus'))
++    await vi.waitFor(() => expect(s.status).toBe('ready'))
++    expect(s.state!.patterns).toEqual([{ name: 'p' }])
++    expect(s.currentPattern).toBeNull()
++  })
++
++  it('再读的结果回来之前别处已经存成了:旧的那份不盖掉刚存的', async () => {
++    const s = await s1()
++    fake.down = DOWN()
++    s.createBox('AAA', '2025-01-06', '2025-01-10', null)
++    await s.flushed()
++    fake.down = null
++    let open = () => {}
++    fake.readGate = new Promise((r) => { open = () => r() })
++    window.dispatchEvent(new Event('focus'))                               // 这一份是存之前读的
++    s.createBox('AAA', '2025-02-03', '2025-02-07', null)
++    await s.flushed()
++    open()
++    await new Promise(r => setTimeout(r, 0))
++    expect(s.state!.charts[0].boxes.map(b => b.start)).toEqual(['2025-02-03'])
++  })
++})
+diff --git a/path2_web_ui/tests/stores.band-cut.spec.ts b/path2_web_ui/tests/stores.band-cut.spec.ts
+index e28fbdb8..fdc18cb8 100644
+--- a/path2_web_ui/tests/stores.band-cut.spec.ts
++++ b/path2_web_ui/tests/stores.band-cut.spec.ts
+@@ -120,16 +120,21 @@ describe('选中一个事件才开', () => {
+     expect(bc.heads[0][0].start?.state).toBe('app')
+   })
+ 
+-  it('按键把选中挪离这个事件就关(没存的丢掉);挪了还在它上面不关', async () => {
++  it('按键把选中挪离这个事件就关(有没存的不关);挪了还在它上面不关', async () => {
+     const { view, bc } = await setup()
+     view.focusMark([S1.instance_id])
+     bc.openSelected()
+     view.moveSeq++
+     await nextTick()
+     expect(bc.draft).not.toBeNull()
++    bc.lineOps.setText(0, '该从这里起', [], [])
+     view.focusMark([S5.instance_id])
+     view.moveSeq++
+     await nextTick()
++    expect(bc.draft!.lines[0].text).toBe('该从这里起')
++    bc.lineOps.setText(0, '', [], [])
++    view.moveSeq++
++    await nextTick()
+     expect(bc.draft).toBeNull()
+   })
+ 
+diff --git a/path2_web_ui/tests/stores.draft-guard.spec.ts b/path2_web_ui/tests/stores.draft-guard.spec.ts
+new file mode 100644
+index 00000000..7baf3504
+--- /dev/null
++++ b/path2_web_ui/tests/stores.draft-guard.spec.ts
+@@ -0,0 +1,325 @@
++// 反馈面板、cut 面板里有没存的时,要换走它的动作动手前先问(stores/draftGuard.ts):
++// - 换股票(按代码、找图清单、链接、样本)、换看法(annotate、app、扫描块)、换 pattern、点开一道题、打开另一条反馈、另一个事件:
++//   选留下,股票、看法、pattern、开着的题、面板里的字都不动;选丢掉,面板关上、照常走,一个动作只问一次;
++// - 不问的:没有没存的、目的地就是现在这张图、打开的就是正在写的那条、Esc 与 cancel;
++// - 走开(面板留着、焦点不在里面)与回来;删正在改的那条同样先问;
++// - 不是他动手的(切回窗口重读 mapping、扫描跑完自动打开)不弹框:前一样等存了、关了再读,后一样不打开。
++// 后端换成内存里的假实现(同 stores.band-cut.spec.ts)。
++import { describe, it, expect, beforeEach, afterEach, vi, type MockInstance } from 'vitest'
++import { nextTick } from 'vue'
++import { setActivePinia, createPinia } from 'pinia'
++import type { AnnOp, AnnRead } from '../src/annotate/model'
++import type { EventDict, HitDict } from '../src/types'
++
++const fake = vi.hoisted(() => ({ read: null as any, mappingReads: 0, onScan: null as null | ((e: any) => void), scans: [] as string[], pending: null as null | Promise<any> }))
++
++vi.mock('../src/api', async (orig) => {
++  const m: Record<string, any> = await orig()
++  const model = await vi.importActual<typeof import('../src/annotate/model')>('../src/annotate/model')
++  const out: Record<string, any> = Object.fromEntries(Object.entries(m).map(([k, v]) =>
++    [k, typeof v === 'function' && /^[a-z]/.test(k) ? vi.fn(() => new Promise(() => {})) : v]))
++  return {
++    ...out,
++    getAnnotations: async () => structuredClone(fake.read),
++    postAnnotationBatch: async (ops: AnnOp[]) => {
++      fake.read = { ...model.applyOps(fake.read, ops) }
++      return { file: 'x.json', ...structuredClone(fake.read) }
++    },
++    getFeedbackStatus: async () => ({ app: 'app1', app_ver: 'v1', items: [], reason: null }),
++    getSymbols: async () => ['AAA', 'BBB'],
++    getMappings: async () => {
++      fake.mappingReads++
++      return ['p', 'q'].map(pattern => ({ app: `app-${pattern}`, pattern, problem: null, reference: 'step', features: {}, notes: {} }))
++    },
++    startScan: async () => 'scan-1',
++    streamScan: (_id: string, on: (e: any) => void) => { fake.onScan = on; return { close: () => {} } },
++    listScans: async () => [],
++    loadScan: async (name: string) => { fake.scans.push(name); return fake.pending ?? new Promise(() => {}) },
++  }
++})
++
++import { useAnnotationStore } from '../src/stores/annotation'
++import { useAppLinkStore } from '../src/stores/appLink'
++import { useBandCutStore } from '../src/stores/bandCut'
++import { useDirectLinkStore } from '../src/stores/directLinks'
++import { useDraftGuardStore } from '../src/stores/draftGuard'
++import { useFeedbackStore } from '../src/stores/feedback'
++import { useQuestionsStore } from '../src/stores/questions'
++import { useScanStore } from '../src/stores/scan'
++import { useViewStore } from '../src/stores/view'
++import { tipLang } from '../src/i18n/tipText'
++
++const DATES = ['2025-01-02', '2025-01-03', '2025-01-06', '2025-01-07', '2025-01-08', '2025-01-09', '2025-01-10']
++const ev = (node: string, s: number, e: number, child_refs: Record<string, string[]> = {}): EventDict =>
++  ({ instance_id: `${node}_${s}_${e}#0`, node_id: node, instance_idx: 0, start_idx: s, end_idx: e, child_refs })
++const S1 = ev('step', 1, 2), T4 = ev('today', 4, 4), S5 = ev('step', 5, 5)
++const P0 = ev('plateau', 0, 4, { step: [S1.instance_id], today: [T4.instance_id] })
++const RUN = {
++  symbol: 'AAA', app: 'app-p',
++  analysis: { events: [S1, T4, P0, S5],
++              hits: [{ hit_id: 'h4', start_idx: 0, end_idx: 4, node_index: { plateau: P0.instance_id }, children: [] } as HitDict] },
++  pattern_spec: { pattern_id: 'app-p', event_styles: {}, debug_enabled_nodes: [], topology: { edges: [], nodes: [
++    { node_id: 'plateau', where_rules: [] },
++    { node_id: 'step', where_rules: [], parent_refs: [['plateau', 'step']] },
++    { node_id: 'today', where_rules: [], is_point: true, parent_refs: [['plateau', 'today']] },
++  ] } },
++  scan: { end_node: 'plateau.today', app_ver: 'v1' },
++} as any
++
++function annRead(): AnnRead {
++  const fb = (id: string, day: string, note: string) => ({ id, pattern: 'p', app_id: 'app-p', app_ver: 'v1', source: 'picked', start: day, end: day,
++                                                           target: 'point', note, reference: { node: 'step', spans: [['2025-01-03', '2025-01-06']] } })
++  return {
++    state: { machine: 'pc', data_fingerprint: null, features: [], patterns: [{ name: 'p' }, { name: 'q' }], charts: [
++      { symbol: 'AAA', boxes: [], samples: [], feedback: [fb('f-pc-1', '2025-01-08', '太高'), fb('f-pc-2', '2025-01-09', '太早')] },
++      { symbol: 'BBB', boxes: [], feedback: [], samples: [{ id: 's-pc-3', date: '2025-01-08', pattern: 'p', judgment: 'pos', members: [] }] },
++    ] },
++    conflicts: [], unsynced: [], violations: [],
++    fingerprint: { local: 'fp', local_error: null, recorded: [], consistent: true }, merges: [],
++    revs: { feature: {}, pattern: {}, box: {}, sample: {}, feedback: {}, annotated_cut: {} },
++    next_seq: 10, ignored_files: [], membership: { gap: 20, near: 40 }, match: { pos: 3, neg: 1, sub: 2 },
++  } as any
++}
++
++const settle = async () => { for (let i = 0; i < 8; i++) await new Promise(r => setTimeout(r, 0)) }
++let ask: MockInstance<typeof window.confirm>
++let added: MockInstance<typeof window.addEventListener>
++
++async function setup() {
++  fake.read = annRead()
++  const ann = useAnnotationStore()
++  await ann.load()
++  ann.setCurrentPattern('p')
++  const view = useViewStore()
++  const app = useAppLinkStore()
++  await app.load()
++  const fb = useFeedbackStore(), bc = useBandCutStore()
++  view.symbol = 'AAA'
++  view.barDates = DATES
++  app.setMode('compare')
++  await nextTick()
++  view.setLinkedRun(RUN)
++  await settle()
++  expect([view.symbol, view.mode, ann.currentPattern]).toEqual(['AAA', 'compare', 'p'])
++  return { ann, view, app, fb, bc, qs: useQuestionsStore(), links: useDirectLinkStore() }
++}
++type S = Awaited<ReturnType<typeof setup>>
++
++/** 开一条已有的反馈,改了字没存 */
++function writeFeedback(s: S) {
++  expect(s.fb.open({ id: 'f-pc-1' })).toBe(true)
++  s.fb.setLineText(0, '写了一半')
++}
++/** 对 band 上的 step 开 cut 面板,只写了那句话 */
++function writeCut(s: S) {
++  expect(s.bc.open(S1.instance_id)).toBe(true)
++  s.bc.lineOps.setText(0, '该从这里起', [], [])
++}
++const words = (s: S) => s.fb.panel?.lines[0].text ?? s.bc.draft?.lines[0].text ?? null
++const where = (s: S) => [s.view.symbol, s.view.scanView ? 'scan' : s.view.mode, s.ann.currentPattern]
++
++beforeEach(() => {
++  setActivePinia(createPinia())
++  localStorage.clear()
++  fake.mappingReads = 0
++  fake.scans = []
++  fake.pending = null
++  ask = vi.spyOn(window, 'confirm')
++  added = vi.spyOn(window, 'addEventListener')
++})
++afterEach(() => {
++  // 上一例的 store 还挂着「窗口拿到焦点就重读」,撤下来免得混进下一例的次数
++  for (const [type, fn] of added.mock.calls) if (type === 'focus') window.removeEventListener('focus', fn as EventListener)
++  added.mockRestore(); ask.mockRestore()
++  tipLang.value = 'en'
++})
++
++const QUESTION = { schema: 1, id: 'q-pc-1', pattern: 'p', created: '20250101T000000.000Z', machine: 'pc', rank: 1, type: 'buy', symbol: 'BBB',
++                   date: '2025-01-08', text: '该买吗' } as any
++/** 每个会换走面板的动作:做什么、选丢掉之后落到哪 */
++const LEAVES: [string, (s: S) => unknown, (string | null)[]][] = [
++  ['按代码打开另一只股票', s => s.view.openSymbol('BBB'), ['BBB', 'compare', 'p']],
++  ['找图清单换图', s => s.view.openFromFinder('BBB'), ['BBB', 'compare', 'p']],
++  ['换到 annotate', s => s.app.setMode('annotate'), ['AAA', 'annotate', 'p']],
++  ['换到 app', s => s.app.setMode('app'), ['AAA', 'app', 'p']],
++  ['换到扫描块', s => s.view.enterScan(), [null, 'scan', 'p']],
++  ['换 pattern', s => s.ann.setCurrentPattern('q'), ['AAA', 'compare', 'q']],
++  ['新建 pattern', s => s.ann.setCurrentPattern('全新的'), ['AAA', 'annotate', '全新的']],
++  ['打开别的股票上的样本', s => s.ann.openSample('s-pc-3'), ['BBB', 'compare', 'p']],
++  ['落到另一张图的 compare', s => s.links.openCompare({ kind: 'compare', symbol: 'BBB', date: '2025-01-08', pattern: 'q' }), ['BBB', 'compare', 'q']],
++  ['跟一个图的链接', s => s.links.follow('#symbol=BBB&date=2025-01-08'), ['BBB', 'annotate', 'p']],
++  ['点开贴着另一张图的题', s => s.qs.select(QUESTION), ['BBB', 'compare', 'p']],
++]
++
++describe.each([['feedback', writeFeedback, '写了一半'], ['cut', writeCut, '该从这里起']] as const)('%s 面板里有没存的', (kind, write, text) => {
++  it.each(LEAVES)('%s:留下 → 什么都不动;丢掉 → 面板关上、照常走,只问一次', async (_name, act, to) => {
++    const s = await setup()
++    s.qs.all = [QUESTION]
++    write(s)
++    ask.mockReturnValue(false)
++    await act(s)
++    await settle()
++    expect(words(s)).toBe(text)
++    expect(where(s)).toEqual(['AAA', 'compare', 'p'])
++    expect(s.qs.current).toBeNull()
++    expect(s.links.problem).toBeNull()
++    expect(ask).toHaveBeenCalledTimes(1)
++    expect(ask.mock.calls[0][0]).toMatch(new RegExp(`^The ${kind} panel has changes that are not saved`))
++    tipLang.value = 'zh'
++    ask.mockReset().mockReturnValue(true)
++    await act(s)
++    await settle()
++    expect(ask).toHaveBeenCalledTimes(1)
++    expect(ask.mock.calls[0][0]).toMatch(new RegExp(`^${kind} 面板里有没存的改动`))
++    expect(words(s)).toBeNull()
++    expect(where(s)).toEqual(to)
++  })
++
++  it('打开另一条反馈、另一个事件同样先问;关掉(cancel、Esc)不问', async () => {
++    const s = await setup()
++    for (const open of [() => s.fb.open({ id: 'f-pc-2' }), () => s.bc.open(S5.instance_id),
++                        () => s.fb.open({ symbol: 'AAA', start: '2025-01-07', end: '2025-01-08', target: 'range' })]) {
++      write(s)
++      ask.mockReset().mockReturnValue(false)
++      expect(open()).toBe(false)
++      expect(words(s)).toBe(text)
++      ask.mockReturnValue(true)
++      expect(open()).toBe(true)
++      expect(ask).toHaveBeenCalledTimes(2)
++      expect(words(s)).not.toBe(text)
++      s.fb.close(); s.bc.close()
++    }
++    write(s)
++    ask.mockReset()
++    if (kind === 'feedback') s.fb.escape(); else s.bc.escape()
++    expect(words(s)).toBeNull()
++    expect(ask).not.toHaveBeenCalled()
++  })
++
++  it('不问的:目的地就是现在这张图;再开正在写的那一个,字留着', async () => {
++    const s = await setup()
++    write(s)
++    s.view.openSymbol('AAA', { start: '2025-01-02', end: '2025-01-08' })
++    s.view.openFromFinder('AAA')
++    s.app.setMode('compare')
++    s.ann.setCurrentPattern('p')
++    await s.links.openCompare({ kind: 'compare', symbol: 'AAA', date: '2025-01-08', pattern: 'p' })
++    expect(kind === 'feedback' ? s.fb.open({ id: 'f-pc-1' }) : s.bc.open(S1.instance_id)).toBe(true)
++    await settle()
++    expect(words(s)).toBe(text)
++    expect(ask).not.toHaveBeenCalled()
++  })
++
++  it('走开(按键把选中挪走):面板留着、算走开;对着正在写的又打开一次就回来;关了不算', async () => {
++    const s = await setup()
++    const guard = useDraftGuardStore()
++    write(s)
++    expect(guard.away).toBe(false)
++    s.view.currentDay = 0
++    ;(s.view as any).selPath = [{ kind: 'event', instanceId: S5.instance_id }]
++    s.view.moveSeq++
++    await nextTick()
++    expect([words(s), guard.away]).toEqual([text, true])
++    const n = guard.returns
++    expect(kind === 'feedback' ? s.fb.open({ id: 'f-pc-1' }) : s.bc.open(S1.instance_id)).toBe(true)
++    expect([guard.away, guard.returns, words(s)]).toEqual([false, n + 1, text])
++    guard.stay()
++    s.fb.close(); s.bc.close()
++    expect(guard.away).toBe(false)
++    write(s)
++    expect(guard.away).toBe(false)
++    expect(ask).not.toHaveBeenCalled()
++  })
++
++  it('链接里的 pattern 不存在:只问一次;留下什么都不动', async () => {
++    const s = await setup()
++    write(s)
++    const hash = '#symbol=BBB&date=2025-01-08&pattern=' + encodeURIComponent('没有的') + '&mode=compare'
++    ask.mockReturnValue(false)
++    await s.links.follow(hash)
++    await settle()
++    expect(ask).toHaveBeenCalledTimes(1)
++    expect([words(s), ...where(s), s.links.problem]).toEqual([text, 'AAA', 'compare', 'p', null])
++  })
++
++  it('切回窗口:有没存的先不重读 mapping,关了再读', async () => {
++    const s = await setup()
++    write(s)
++    const n = fake.mappingReads
++    window.dispatchEvent(new Event('focus'))
++    await settle()
++    expect(fake.mappingReads).toBe(n)
++    s.fb.close(); s.bc.close()
++    await settle()
++    expect(fake.mappingReads).toBe(n + 1)
++    window.dispatchEvent(new Event('focus'))
++    expect(fake.mappingReads).toBe(n + 2)
++  })
++})
++
++it('没有没存的:照旧直接换、不问', async () => {
++  const s = await setup()
++  s.fb.open({ id: 'f-pc-1' })
++  s.view.openSymbol('BBB')
++  await settle()
++  expect([s.view.symbol, s.fb.panel]).toEqual(['BBB', null])
++  expect(ask).not.toHaveBeenCalled()
++})
++
++it('新拖的一段写了字,又拖出同一段:照旧留着,不重来也不问', async () => {
++  const s = await setup()
++  const range = { symbol: 'AAA', start: '2025-01-07', end: '2025-01-08', target: 'range' } as const
++  s.fb.open(range)
++  s.fb.setLineText(0, '写了一半')
++  expect(s.fb.open(range)).toBe(true)
++  expect(words(s)).toBe('写了一半')
++  expect(ask).not.toHaveBeenCalled()
++})
++
++it('删正在改的那条:有没存的先问,留下就不删;删别的条、没有没存的不问', async () => {
++  const s = await setup()
++  const ids = () => (s.ann.state!.charts.find(c => c.symbol === 'AAA')?.feedback ?? []).map(f => f.id)
++  writeFeedback(s)
++  ask.mockReturnValue(false)
++  s.fb.remove('f-pc-1')
++  await settle()
++  expect([ids(), words(s)]).toEqual([['f-pc-1', 'f-pc-2'], '写了一半'])
++  s.fb.remove('f-pc-2')
++  await settle()
++  expect([ids(), words(s)]).toEqual([['f-pc-1'], '写了一半'])
++  expect(ask).toHaveBeenCalledTimes(1)
++  ask.mockReturnValue(true)
++  s.fb.remove('f-pc-1')
++  await settle()
++  expect([ids(), words(s)]).toEqual([[], null])
++  expect(ask).toHaveBeenCalledTimes(2)
++})
++
++it('扫描跑完、正在读文件时他开始写:读完也不打开', async () => {
++  const s = await setup()
++  const scan = useScanStore()
++  await scan.run({} as any)
++  const load = vi.spyOn(s.view, 'loadScanFile').mockImplementation(() => {})
++  let got!: (f: any) => void
++  fake.pending = new Promise(r => { got = r })
++  fake.onScan!({ type: 'done', name: 'x', hit_stocks: 0, errors: 0, total: 0 })
++  writeFeedback(s)
++  got({})
++  await settle()
++  expect([load.mock.calls.length, scan.notOpened, words(s)]).toEqual([0, true, '写了一半'])
++})
++
++it('扫描在他写反馈时跑完:不打开、不弹框;没有没存的照旧打开', async () => {
++  const s = await setup()
++  const scan = useScanStore()
++  await scan.run({} as any)
++  writeFeedback(s)
++  fake.onScan!({ type: 'done', name: 'x', hit_stocks: 0, errors: 0, total: 0 })
++  await settle()
++  expect([fake.scans, words(s), scan.notOpened]).toEqual([[], '写了一半', true])
++  s.fb.close()
++  fake.onScan!({ type: 'done', name: 'y', hit_stocks: 0, errors: 0, total: 0 })
++  expect(fake.scans).toEqual(['y'])
++  expect(ask).not.toHaveBeenCalled()
++  expect(useDraftGuardStore().held).toBe(false)
++})
+diff --git a/path2_web_ui/tests/stores.feedback-deny-add.spec.ts b/path2_web_ui/tests/stores.feedback-deny-add.spec.ts
+index 6594e22e..5e518ba4 100644
+--- a/path2_web_ui/tests/stores.feedback-deny-add.spec.ts
++++ b/path2_web_ui/tests/stores.feedback-deny-add.spec.ts
+@@ -320,6 +320,7 @@ describe('这一处当前版已不买时:见到的段的退路', () => {
+     fb.toggleNode('step')
+     expect(fb.panel!.lines[0].nodes).toEqual([{ node: 'step', seen: STEP_SEEN, ver: 'v0', ref: REF, seen_from: 'old' }])
+     expect(fb.panelHeads[0][0]).toMatchObject({ from: 'old', dialable: true, groups: 1, group: 0 })
++    fb.close()                                                         // 有没存的,不先关会问
+     fb.open({ id: 'f-pc-2' })
+     expect(fb.panelHeads.map(l => l[0].from)).toEqual(['hit', null])   // 存下的块原样显示
+     fb.toggleNode('mark')                                              // 当前行(第二行)写了字:照样挂在这一行
+diff --git a/path2_web_ui/tests/stores.feedback.spec.ts b/path2_web_ui/tests/stores.feedback.spec.ts
+index f16ed3f4..7f766bd4 100644
+--- a/path2_web_ui/tests/stores.feedback.spec.ts
++++ b/path2_web_ui/tests/stores.feedback.spec.ts
+@@ -396,6 +396,7 @@ describe('作答面板', () => {
+     expect(fb.panel?.reference).toEqual({ node: 'other', spans: [] })
+     expect(fb.problems).toEqual(['reference'])
+     expect(fb.save()).toBe(false)
++    fb.close()
+     view.setSelSources({ referenceNode: () => 'step' })
+     // 改已有的:存下的原样带着(不按当前版重算);没有的不补
+     expect(fb.open({ id: 'f-pc-1' })).toBe(true)
+@@ -593,7 +594,7 @@ describe('作答面板', () => {
+     expect(fb.editRequest).toBeNull()
+   })
+ 
+-  it('resize:note、node 不变,同编号覆盖,target 改 range、去掉 family_start、reference 按当前版重取;面板正开着这一条时关掉、草稿不存', async () => {
++  it('resize:note、node 不变,同编号覆盖,target 改 range、去掉 family_start、reference 按当前版重取;面板正开着这一条、有没存的时先问:留下就不改,丢掉就关掉、草稿不存', async () => {
+     const r = twoRecords()
+     r.state.charts[0].feedback![0] = { ...r.state.charts[0].feedback![0], note: '不像' }
+     r.revs.feedback = { 'f-pc-1': 'pc-batch-0#0' }
+@@ -601,7 +602,13 @@ describe('作答面板', () => {
+     await enterCompare(view)
+     fb.open({ id: 'f-pc-1' })
+     setNote(fb, '草稿里改的字')
++    const ask = vi.spyOn(window, 'confirm').mockReturnValue(false)
++    expect(fb.resize('f-pc-1', '2025-01-07', '2025-01-10')).toBeNull()
++    expect(noteOf(fb)).toBe('草稿里改的字')
++    expect(fake.batches).toEqual([])
++    ask.mockReturnValue(true)
+     expect(fb.resize('f-pc-1', '2025-01-07', '2025-01-10')).toBe('saved')
++    ask.mockRestore()
+     expect(fb.panel).toBeNull()
+     await ann.flushed()
+     expect(fake.batches).toEqual([[{ kind: 'feedback', id: 'f-pc-1', base: 'pc-batch-0#0', value: {
+@@ -670,6 +677,7 @@ describe('作答面板', () => {
+     // 这一处没有它的事件:见到的段为空,ref 取这一处存下的第一段基准 event 起止(补认靠它对回这一块)
+     expect(fb.panel?.lines[0].nodes).toEqual([{ node: 'gone', seen: [], ver: 'v1', ref: fb.panel!.reference!.spans[0] }])
+     expect(fb.panelNodes).toEqual([...ALL, 'gone'])
++    fb.close()
+     fb.open({ symbol: 'AAA', start: '2025-01-02', end: '2025-01-07', target: 'range' })
+     expect(fb.panelNodes).toEqual(ALL)
+     fb.open({ id: 'f-pc-1' })                                                // 旧形状:原来点出的 node 也算

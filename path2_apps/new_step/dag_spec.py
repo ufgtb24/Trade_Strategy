@@ -6,9 +6,9 @@ pattern 的意思(取自标注里 new_step 的定义与样本):像跃迁函数�
 明显缩量。阶跃是一串 K 线:最高价还在创新高就没结束,最高价回落了、但收盘还在大涨创新高的也算,两样都没有的
 那天完成(用户第 4 轮试走时定:「最高点」按收盘看);停顿后又够猛地创新高算续上;
 抬高了多少按收盘算(用户第 1 轮交报告后谈定)。买入理由:没追涨、波动小、守住新平台、收阳线、企稳。
-除「旧平台平 / 大涨幅 / 比两侧强 / 平台交界放量 / 阶跃最高点没被前高压制」五条形态条件(读已定型的段,决定这一次算不算)与
-「高位派发作废」(用户明说:冲高后几天之内把阶跃涨幅吃掉大半,这一次就失败)外,其余都只读当天或
-最近一段,不满足的日子不买、之后满足了同一次阶跃照样买(setback)。
+除「旧平台平 / 大涨幅 / 比两侧强 / 平台交界放量 / 阶跃最高点没被前高压制」五条形态条件(读已定型的段,决定这一次算不算)外,
+其余都是暂时利空(setback):不满足的日子不买、之后满足了同一次阶跃照样买。派发也是(用户明说:「应该让派发也作为一个
+setback」),阶跃之后过多久都不算这一次失败(用户明说),max_days 只是往后看多远的技术上限。
 
 拓扑:
   节点: plateau(唯一有 detector 的 node:PlateauDetector,只吃 K 线;复合事件,一天一个实例)
@@ -25,7 +25,7 @@ pattern 的意思(取自标注里 new_step 的定义与样本):像跃迁函数�
 约束归宿(用户的词 → where 名 / 读的字段;阈值全在 params 的 plateau section):
   旧平台 / 阶跃 / 新平台 / 当天怎么切     -> PlateauDetector(old_window, strong_k, back_k, close_k, max_step_bars,
                                             max_pause, max_days;字段窗口 overhead_window / calm_window /
-                                            dump_window)
+                                            stand_window / trend_window)
   旧平台平                               -> where old_flat   : plateau.old_flat_ratio <= old_flat_max
   大涨幅                                 -> where step_big   : step.rise >= step_rise_min
   阶跃比两侧(左右)的波动都强             -> where step_strong: step.vs_left >= vs_left_min
@@ -42,11 +42,20 @@ pattern 的意思(取自标注里 new_step 的定义与样本):像跃迁函数�
     最大那天)
   企稳(新平台最近几天没再创新低)         -> where settled    : not (plateau.low_age < settle_bars)
                                                               (low_age 为 None = 没创过新低,判满足)
-  阶跃涨幅过大的,先在新平台站稳几天       -> where big_wait   : step.rise < big_rise 或 days >= big_wait
-  高位派发作废(阶跃涨幅几天之内被吃掉   -> where no_dump    : not (plateau.dump_ratio >= dump_max)
-    大半,这一次之后不再买;invalidation)                       (dump_ratio 为 None = 没有快速回落,判满足)
+  机构已经派发获利(左侧逐渐涨到高点、之后 -> where no_dump    : plateau.dump_ratio < dump_max
+    涨幅被吃掉大半;靠一两根冲上去的不算;                      或 step.climb_top2 >= spike_min
+    大反弹之后照样买)                                          或 plateau.dump_rebound >= rebound_min
+  平台超涨(比刚站上新平台时涨得太多;跌回 -> where no_overheat: plateau.over_rise < over_rise_max
+    那时的价位重新走平照样买)
+  大涨转下跌(新平台里先大涨一波、再跌下来;-> where no_surge_fall: plateau.surge < surge_max
+    涨回那波的高点照样买)                                      或 plateau.surge_drop < surge_drop_max
+  阶跃后时间较长并且近期没有明显上涨趋势 -> where late_rising: plateau.days <= late_days
+    (重新涨起来照样买)                                         或 plateau.recent_rise >= trend_min
+  支撑不稳(还在跌,或跌后第一天涨得弱;    -> where firm_support: plateau.fall_depth < fall_min
+    涨得有力的第一天照样买)                                    或 today.change >= firm_up_min
   回撤不大(当天收盘从阶跃以来最高收盘    -> where small_pullback: plateau.pullback <= pullback_max
-    回落不超过阶跃高度的几成;涨回来照样买)
+    回落不超过阶跃高度的几成;涨回来照样买)                    或 past_over_rise >= over_rise_max 且
+    平台超涨之后跌回刚站上时的价位的,从跌回那天重新量              plateau.fresh_pullback <= pullback_max
 
 where 全挂在 plateau(决定能否命中);子结构 node step / today 另挂诊断层 where(只影响带子档位显示,
 不进求解),与父 where 共用同一谓词对象:step 挂 step_big / vs_left(step_strong 的左侧那半)/ step_vol,
@@ -90,10 +99,19 @@ def build_pattern(params: Params) -> PatternSpec:
                      ("no_overhead", W.attr("overhead", "<=", p.overhead_max)),
                      ("new_shrink",  W.attr("vol_shrink", "<=", p.shrink_max)),
                      ("settled",     W.not_(W.attr("low_age", "<", p.settle_bars))),
-                     ("big_wait",    W.any(W.child("step", W.attr("rise", "<", p.big_rise)),
-                                           W.attr("days", ">=", p.big_wait))),
-                     ("no_dump",     W.not_(W.attr("dump_ratio", ">=", p.dump_max))),
-                     ("small_pullback", W.attr("pullback", "<=", p.pullback_max)),
+                     ("no_dump",     W.any(W.attr("dump_ratio", "<", p.dump_max),
+                                           W.child("step", W.attr("climb_top2", ">=", p.spike_min)),
+                                           W.attr("dump_rebound", ">=", p.rebound_min))),
+                     ("no_overheat", W.attr("over_rise", "<", p.over_rise_max)),
+                     ("no_surge_fall", W.any(W.attr("surge", "<", p.surge_max),
+                                             W.attr("surge_drop", "<", p.surge_drop_max))),
+                     ("late_rising", W.any(W.attr("days", "<=", p.late_days),
+                                           W.attr("recent_rise", ">=", p.trend_min))),
+                     ("firm_support", W.any(W.attr("fall_depth", "<", p.fall_min),
+                                            W.child("today", W.attr("change", ">=", p.firm_up_min)))),
+                     ("small_pullback", W.any(W.attr("pullback", "<=", p.pullback_max),
+                                              W.all(W.attr("past_over_rise", ">=", p.over_rise_max),
+                                                    W.attr("fresh_pullback", "<=", p.pullback_max)))),
                  ),
                  children={"old": "old_plat", "step": "step", "new": "new_plat", "today": "today"}),
         NodeSpec("old_plat", event_cls=OldPlatform),

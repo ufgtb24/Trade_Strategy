@@ -23,12 +23,13 @@ def test_default_plateau_defaults():
     assert pl.strong_k == 3.0
     assert pl.back_k == 1.0
     assert pl.close_k == 1.0
-    assert pl.max_step_bars == 30
+    assert pl.max_step_bars == 60
     assert pl.max_pause == 1
-    assert pl.max_days == 40
+    assert pl.max_days == 60
     assert pl.overhead_window == 60
     assert pl.calm_window == 10
-    assert pl.dump_window == 10
+    assert pl.stand_window == 5
+    assert pl.trend_window == 10
     # where 阈值
     assert pl.old_flat_max == 1.0
     assert pl.step_rise_min == 0.8
@@ -42,9 +43,16 @@ def test_default_plateau_defaults():
     assert pl.overhead_max == 1.0
     assert pl.shrink_max == 0.41
     assert pl.settle_bars == 1
-    assert pl.big_rise == 3.0
-    assert pl.big_wait == 5
-    assert pl.dump_max == 0.7
+    assert pl.dump_max == 0.55
+    assert pl.spike_min == 0.75
+    assert pl.rebound_min == 0.2
+    assert pl.over_rise_max == 0.6
+    assert pl.surge_max == 0.6
+    assert pl.surge_drop_max == 0.1
+    assert pl.late_days == 20
+    assert pl.trend_min == 0.1
+    assert pl.fall_min == 0.1
+    assert pl.firm_up_min == 0.02
     assert pl.pullback_max == 0.3
 
 
@@ -61,7 +69,8 @@ def test_plateau_kwargs_match_detector_signature():
     kw = Params.default().plateau_kwargs()
     sig = set(inspect.signature(PlateauDetector.__init__).parameters) - {"self"}
     assert set(kw) == sig == {"old_window", "strong_k", "back_k", "close_k", "max_step_bars",
-                              "max_pause", "max_days", "overhead_window", "calm_window", "dump_window"}
+                              "max_pause", "max_days", "overhead_window", "calm_window",
+                              "stand_window", "trend_window"}
     PlateauDetector(**kw)
 
 

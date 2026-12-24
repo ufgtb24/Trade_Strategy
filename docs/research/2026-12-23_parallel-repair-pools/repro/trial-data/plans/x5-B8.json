@@ -1,0 +1,15 @@
+{"files":[
+ {"path":"path2_web_ui/src/components/LinesEditor.vue","where":"END_FOLLOWS_SAYS（删掉这句和它的注释）、dateTitle（不再补这句）","kind":"src","new":false,"sure":"yes"},
+ {"path":"path2_web_ui/src/components/FeedbackPanel.vue","where":"WHICH_TIP（nodes 的悬停里「开头或结尾切错了」那一行，中英两版）","kind":"src","new":false,"sure":"yes"},
+ {"path":".claude/skills/annotation-round/references/line-heads.md","where":"第 3 节第 1 条、第 4 节表格「跟着买点日走」一行","kind":"rule","new":false,"sure":"yes"},
+ {"path":"path2_web_ui/tests/components.lines-editor-tips.spec.ts","where":"「行首一块、一头日期在说什么」里结束那一头在几个 hit 里不同天的一例","kind":"test","new":false,"sure":"yes"},
+ {"path":"path2_web_ui/tests/components/FeedbackPanel.spec.ts","where":"「固定文字的悬停：nodes 先列想说哪一种就用哪个操作」一例","kind":"test","new":false,"sure":"yes"}
+],"uses":[
+ "path2_web_ui/src/annotate/headCuts.ts",
+ "path2_web/annotation/cut_check.py",
+ "path2_web/annotation/revision.py",
+ "path2_web/annotation/version_diff.py",
+ ".claude/skills/annotation-round/SKILL.md",
+ ".claude/skills/annotation-fix/scripts/rules.py",
+ "path2_web/GLOSSARY.md"
+]}

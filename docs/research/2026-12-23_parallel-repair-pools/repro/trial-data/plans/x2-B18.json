@@ -1,0 +1,24 @@
+{"files":[
+ {"path":"path2_web_ui/src/components/FeaturesPanel.vue","where":"页头(+ feature 按钮、起名那一行)、segments(新建的那块排在最前的 new 段)、delete 按钮的条件、模块说明、样式","kind":"src","new":false,"sure":"yes"},
+ {"path":"path2_web_ui/src/stores/annotation.ts","where":"新动作 createFeature(放在 editDefinition 前)、store 的 return 清单、模块说明里补一条","kind":"src","new":false,"sure":"yes"},
+ {"path":".claude/skills/annotation-round/scripts/write_feature_definition.py","where":"模块说明「用法」里 --new 那一句(页面上又建不出来时用)","kind":"rule","new":false,"sure":"yes"},
+ {"path":"path2_web_ui/tests/components.features-new.spec.ts","where":"整份:features 页新建特征","kind":"test","new":true,"sure":"yes"},
+ {"path":"path2_web_ui/e2e/feature-page-tidy.spec.ts","where":"文件头说明、末尾加一条新建特征的测试","kind":"e2e","new":false,"sure":"yes"},
+ {"path":"path2_web_ui/tests/components.features-delete.spec.ts","where":"分段与 delete 的断言","kind":"test","new":false,"sure":"maybe"},
+ {"path":"path2_web_ui/tests/components.features-collapse.spec.ts","where":"页头按钮的断言","kind":"test","new":false,"sure":"maybe"}
+],
+"uses":[
+ "path2_web_ui/src/annotate/featureRecords.ts",
+ "path2_web_ui/src/annotate/mentions.ts",
+ "path2_web_ui/src/annotate/model.ts",
+ "path2_web_ui/src/components/FeatureNameDef.vue",
+ "path2_web_ui/src/components/DefinitionField.vue",
+ "path2_web_ui/src/components/seenTips.ts",
+ "path2_web_ui/src/components/feedbackPanel.ts",
+ "path2_web_ui/src/components/annotationPanel.css",
+ "path2_web_ui/src/stores/itemCollapse.ts",
+ "path2_web_ui/src/i18n/tipText.ts",
+ "path2_web_ui/e2e/annotateHelpers.ts",
+ "path2_web/annotation/store.py",
+ ".claude/skills/annotation-round/references/between-rounds.md"
+]}

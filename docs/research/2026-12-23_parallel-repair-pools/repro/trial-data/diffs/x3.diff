@@ -1,0 +1,1621 @@
+commit 17bfaa5c4a793a30014ed381272e0c8ce25a7e8c
+Author: ufgtb24 <dev@example.invalid>
+Date:   Wed Dec 23 05:40:21 2026 -0500
+
+    答题页自动标出：题问到的反馈，出题之后他改过
+    
+    他改了反馈，摆着的题还照旧话问，页面看不出来，只能他到对话里说。原因：除逐天题外，题里没记问的是哪几条反馈、
+    当时怎么写的；逐天题记了，也没有地方拿它和现在的标注比。
+    
+    不用模型，程序逐字比：
+    - 摆题时把问到的反馈连同当时的原话写进题里（新字段 asks）：照题面的股票、日期与图认，起草题照出处里的编号认，
+      认错、漏了的用 --feedback 指定；
+    - 没带 asks 的旧题，GET /questions 照题面补认，原话取摆题那一刻标注里的样子，题文件不动；
+    - 页面在改过的题上标 feedback_changed，点开列出旧话 old 与新话 new（删了的写 deleted），折起来的写在 more 的括号里。
+      只标不关题：盖没盖掉要读懂新话，留给会话；
+    - questions.py open 同样标出来，并打印怎么判这道题还成不成立。
+    
+    规则文字加的两句，用同一份里删并的句子抵，总量没超上限。feedback-skill-days 里手写的逐天题原来和它问的反馈对不上，
+    补成一致。带 asks 的题，没更新代码的那台机器会报读不出，两台要一起更新。
+    
+    Tool-Bug: upc-20261220T153908.223Z
+    下次看：他改了反馈之后，还用不用到对话里问「这道题怎么办」；写稿时打印的「问到的反馈」有没有认错、漏认
+
+diff --git a/.claude/agents/annotation-fact-check.md b/.claude/agents/annotation-fact-check.md
+index 83f8a143..600b4c71 100644
+--- a/.claude/agents/annotation-fact-check.md
++++ b/.claude/agents/annotation-fact-check.md
+@@ -19,7 +19,7 @@ model: opus
+ 
+ ## 读什么
+ 
+-- 稿：`show` 打印的那一份。题的 `text`、`about`、`topic`、`options` 是写给他看的字，`symbol`、`date` 是题贴着的那张图；说明的 `read`、`change`、`text` 是写给他看的字，`question` / `feedback` / `sample` / `symbol`+`date` 是它贴在哪，`readings`、`conditions`、`stocks`、`days` 是会话报的这句还碰到什么。
++- 稿：`show` 打印的那一份。题的 `text`、`about`、`topic`、`options` 是写给他看的字，`symbol`、`date` 是题贴着的那张图，`asks` 是脚本填的、不核；说明的 `read`、`change`、`text` 是写给他看的字，`question` / `feedback` / `sample` / `symbol`+`date` 是它贴在哪，`readings`、`conditions`、`stocks`、`days` 是会话报的这句还碰到什么。
+ - 用户的原话、定义、账本、各处的状态：把摘要打印到你的草稿目录再 grep，不整读——`uv run python -c "from path2_web.annotation.revision import round_digest; print(round_digest('<P>', '<R>'))" > <草稿目录>/digest.md`。「还没评」是按每条反馈算的（`path2_web/GLOSSARY.md` 的 upheld、cleared、unjudged 词条）：在别的反馈里标过的日子，对这一条照样是还没评。
+ - 题里引「第 N 轮你选过 / 答过」的：题与回答用 `uv run python .claude/skills/annotation-round/scripts/questions.py answers <P>` 核出处。
+ - app 的声明与参数：`path2_apps/<app>/dag_spec.py`、`params.yaml`、`mapping.yaml`。会话定的上限、门槛只在这里查得到；mapping 里的说明是会话写的，不算用户的话。
+diff --git a/.claude/skills/annotation-round/references/questions.md b/.claude/skills/annotation-round/references/questions.md
+index 09104503..1b209865 100644
+--- a/.claude/skills/annotation-round/references/questions.md
++++ b/.claude/skills/annotation-round/references/questions.md
+@@ -7,7 +7,7 @@ P=.claude/skills/annotation-round/scripts/questions.py
+ uv run python $P place <P> --symbol S --date D [--about 题问的毛病] [--text 题干补一句] [--unannotated] [--recommendation yes|no] [--rank N] [--round <R 去掉 .json>] --hold <稿>
+ uv run python $P place <P> --type <来源> --topic 关于哪件事 --text 题干 --option 选项 --option 选项 [--option 选项] --recommendation a|b|c [--symbol S --date D] [--rank N] [--round R] --hold <稿>
+ uv run python $P place <P> --from <稿> --factcheck <核对结果> [--factcheck <核对结果> …]   # 核过再摆
+-uv run python $P open <P>          # 还摆着的题
++uv run python $P open <P>          # 还摆着的题；问到的反馈他改过的标「改过」
+ uv run python $P answers <P>       # 已答的题与现在的作答
+ ```
+ 
+@@ -16,11 +16,11 @@ uv run python $P answers <P>       # 已答的题与现在的作答
+ 两类题：「该不该买」问某只股票某天该不该买，那天是 app 的一个买点日；选择题是其余要他定的事（见下面「选择题」）。写进定义前的起草题（`draft`）另有一套，摆法与读回见 [between-rounds.md](between-rounds.md)「写进定义」。
+ 
+ - **题干**：页面已经显示股票、日期、pattern，并在图上标出那一根，`--text` 只补他答题要的那一句（如「新一版在这天新买了」），不写工具哪次改过、不写内部词。
+-- **问的是哪个毛病**：题是冲着某个毛病问的，写进 `--about`（一句白话，用他的说法）；页面上就多一个 `other`——「不该买，但不是这个毛病、是别的」，他在附话里写是什么。没冲着哪个毛病问的不带 `--about`，他答 `no` 时附话就是理由。这样每道题都有「不是这个毛病、但有别的毛病」的去处，他不被逼着在不对的选项里挑。
++- **问的是哪个毛病**：题是冲着某个毛病问的，写进 `--about`（一句白话，用他的说法）；页面上就多一个 `other`——「不该买，但不是这个毛病、是别的」，他在附话里写是什么，免得被逼着在不对的选项里挑。没冲着哪个毛病问的不带 `--about`，他答 `no` 时附话就是理由。
+ - **没标过的买点**：带 `--unannotated`。其余题有推荐的带 `--recommendation`，页面上推荐的排第一、标 `rec`。
+-- **要紧程度**：`--rank` 1 最要紧；挡着别的事的、会动他东西的、碰到他正样本的给小的数，没那么要紧的给大的。页面按它排，前几道摆开、其余折起，不设题数上限。
++- **要紧程度**：`--rank` 1 最要紧；挡着别的事的、会动他东西的、碰到他正样本的给小的数。页面按它排，前几道摆开、其余折起，不设题数上限。
+ - **关于某条反馈的题，贴着它那几天里的一天**（`--symbol`、`--date` 落在这条反馈的起止里）：交还前的检查按图认一道题牵涉哪条反馈，不带图的题不算牵涉任何一条。
+-- **还摆着的不重摆**：题跨轮常驻，上一轮没答的照旧在页面上；摆之前先 `open` 看一遍，同一件事已经有题摆着就不再摆一道。
++- **还摆着的不重摆**：题跨轮常驻；摆之前先 `open` 看一遍，标着「改过」的照它打印的判，同一件事已经有题摆着就不再摆一道。
+ 
+ ## 选择题
+ 
+diff --git a/.claude/skills/annotation-round/scripts/questions.py b/.claude/skills/annotation-round/scripts/questions.py
+index abc2c90e..7f33a1d6 100644
+--- a/.claude/skills/annotation-round/scripts/questions.py
++++ b/.claude/skills/annotation-round/scripts/questions.py
+@@ -3,13 +3,13 @@ path2_web/annotation/questions.py 的模块说明里;这里只是外壳。
+ 
+     P=.claude/skills/annotation-round/scripts/questions.py
+     uv run python $P place <pattern> --symbol S --date YYYY-MM-DD [--unannotated] [--recommendation yes|no]
+-                         [--about 题问的毛病] [--text 题干补一句] [--rank N] [--round R] --hold 稿.json
++                         [--about 题问的毛病] [--text 题干补一句] [--rank N] [--round R] [--feedback 编号 …] --hold 稿.json
+     uv run python $P place <pattern> --type <选择题的来源> --topic 关于哪件事 --text 题干 --option 选项 --option 选项
+                          [--option 选项] --recommendation a|b|c [--symbol S --date YYYY-MM-DD] [--rank N] [--round R]
+-                         --hold 稿.json
++                         [--feedback 编号 …] --hold 稿.json
+     uv run python $P place <pattern> --from 稿.json --factcheck 核对结果.md [--factcheck 核对结果.md …]
+     uv run python $P place <pattern> --type draft --draft 起草.yaml [--transcript 对话记录.jsonl …] [--text 补一句]
+-                         [--rank N] [--round R]
++                         [--rank N] [--round R] [--feedback 编号 …]
+     uv run python $P open    <pattern> [--json]
+     uv run python $P answers <pattern> [--json]
+ 
+@@ -41,11 +41,15 @@ path2_web/annotation/questions.py 的模块说明里;这里只是外壳。
+   · 逐天题(day)不在这里摆:用 days.py ask(材料照标注备齐,不带推荐)。
+   · --rank:要紧程度,1 最要紧(缺省 1);--round:哪一轮摆的(round 文件名去掉 .json;
+     缺省是开着的那一轮),两轮之间摆的不带。
+-- open:列这个 pattern 还没答的题(页面上摆着的就是它们),按页面上的先后。
++  · --feedback:这道题问到他哪条反馈(可给几次)。写稿时(起草题是摆的时候)连同那条反馈这时的原话写进题里,他后来改了
++    它,页面和 open 就标得出来;不给就照题面的股票、日期与图认(起草题照出处里的编号),认成哪几条写稿时打印出来。
++    给了就只记给的这几条;标注里没有的编号拒摆。认法见 path2_web/annotation/asks.py。没标过的买点不认。
++- open:列这个 pattern 还没答的题(页面上摆着的就是它们),按页面上的先后。题问到的反馈出题之后改过、删了的,下面
++  另起几行写哪条、什么时候改的、出题时与现在的原话,末尾写怎么判这道题还成不成立;命令不替你关题。
+ - answers:列这个 pattern 已答的题与现在的作答:是 / 不是(这一天 / 这一族 / 拖成的一段、别的毛病)、选了哪个选项
+   (连同选项原文)、起草题的好 / 不好、逐天题的还带 / 不带、不问了、先放着,附的话,时刻(到秒)与机器名。答「不是」的那条在页面侧栏里是一条反馈,他可能
+   改过,这里读的是现在的样子。他在页面上改过答案的(答过的题随时能改),下面另起一行写先前答的是什么、什么时候答的。
+-- --json:打印成 JSON(open 是题的数组;answers 是 [{question: 题, answer: 作答, earlier?: 先前答的几次}])。
++- --json:打印成 JSON(open 是题的数组,问到的反馈改过的那几道另带 changed,形状见 asks.py 的 changed;answers 是 [{question: 题, answer: 作答, earlier?: 先前答的几次}])。
+ - 试跑用:--rounds-dir(轮次目录,缺省是本仓库的 outputs/annotation_rounds,与页面后端同一份)、--annotation-dir
+   (标注目录,缺省是配置里的;读回回答读它)。
+ 
+@@ -99,6 +103,8 @@ def _parser() -> argparse.ArgumentParser:
+                    help="起草题:核「账本 …」出处时直接给某个 pattern 的 mapping 文件(试跑用)")
+     p.add_argument("--rank", type=int, default=1, help="要紧程度,1 最要紧")
+     p.add_argument("--round", help="哪一轮摆的(round 文件名去掉 .json;缺省是这个 pattern 开着的那一轮,两轮之间不记)")
++    p.add_argument("--feedback", action="append", default=[], metavar="编号",
++                   help="这道题问到他哪条反馈(可给几次;不给就照题面的股票、日期与图认)")
+     p.add_argument("--hold", metavar="稿", help="该不该买的题与选择题:不摆,写成稿交给事实核对")
+     p.add_argument("--from", dest="from_hold", metavar="稿", help="照这份核过的稿摆(配 --factcheck)")
+     p.add_argument("--factcheck", action="append", default=[], metavar="结果",
+@@ -153,6 +159,40 @@ def _show(q: dict) -> str:
+     return "  ".join(bits)
+ 
+ 
++def _span(marked) -> str:
++    """他标的那几天写成一段(同一天只写一个)。"""
++    return marked[0] if marked[0] == marked[1] else f"{marked[0]}～{marked[1]}"
++
++
++def _words(w: dict) -> str:
++    """一条反馈的样子写成一行:他标的那几天,每行原话「…」连同行首挂的阶段与现象时段。"""
++    out = []
++    for ln in w["lines"]:
++        st = ln.get("stretch")
++        tail = (["阶段 " + "、".join(ln["nodes"])] if ln.get("nodes") else []) + (
++            [f"现象时段 {st['start']}～{'买点当天' if st.get('to_day') else st['end']}"] if st else [])
++        out.append(f"「{ln['body']}」" + (f"（{'；'.join(tail)}）" if tail else ""))
++    return f"{_span(w['marked'])} " + " / ".join(out)
++
++
++def _show_changed(rows: list) -> str:
++    """一道题问到的反馈改了什么(asks.changed 的结果),接在这道题下面的几行。"""
++    return "".join(f"\n      改过：{c['feedback']}（{c['symbol']}）{c['at']} {'改的' if c['now'] else '删的'}"
++                   f"\n        出题时 {_words(c['then'])}\n        现在   {_words(c['now']) if c['now'] else '删掉了'}"
++                   for c in rows)
++
++
++def _judge_changed(pattern: str) -> str:
++    """列完没答的题、有标着「改过」的时,教会话怎么判。"""
++    return (
++        "标着「改过」的，题面还是照旧话写的，读他现在的话判这道题还成不成立：\n"
++        "- 新话盖掉了题问的那句 → uv run python .claude/skills/annotation-round/scripts/question_end.py superseded "
++        f"{pattern} <题号> --quote \"<他现在的话>\" --said <他改的日子> --record <反馈编号>，再告诉他一句；"
++        "还有要问的，照新话另摆一道\n"
++        "- 照样要问、答案不受影响 → 不动，等他答\n"
++        "- 反馈删掉了、或看不出 → 在会话里问他这道题还要不要，不替他关")
++
++
+ _VALUE = {"yes": "是（该买）", "no": "不是（不该买）", "drop": "不问了", "later": "先放着", "choice": "选了",
+           "approve": "好（照这稿写）", "reject": "不好", "upheld": "还带着这个毛病（还算）", "cleared": "不带（不算）"}
+ _SCOPE = {"point": "这一天", "family": "这一族", "range": "一段"}
+@@ -201,15 +241,32 @@ def _draft_parts(spec: dict, state: dict) -> list[dict]:
+     return out
+ 
+ 
++def _with_asks(a, cfg: dict, q: dict) -> tuple:
++    """把这道题问到的反馈与现在的原话写进题里(asks.put)。返回 (题, 打印给会话看的一句);摆不下去时题为 None、那一句是
++    原因。没标过的买点不照题认。"""
++    from path2_web.annotation import asks
++    from path2_web.annotation.store import feedback_writes
++    if q.get("unannotated") and not a.feedback:
++        return q, ""
++    try:
++        q, missing = asks.put(q, a.pattern, feedback_writes(cfg), a.feedback)
++    except (OSError, ValueError) as e:
++        return None, f"没摆：标注读不出，记不下这道题问到的反馈（{e}）"
++    if missing:
++        return None, f"没摆：标注里没有反馈 {'、'.join(missing)}"
++    if "asks" not in q:
++        return q, "没认出这道题问到他哪条反馈：是冲着某条问的，加 --feedback <编号>（可给几次）重来，他后来改了它才标得出"
++    return q, ("记下这道题问到的反馈：" + "；".join(f"{x['feedback']} {x['symbol']} {_words(x)}" for x in q["asks"])
++               + "。认错、漏了的，用 --feedback <编号>（可给几次，只记给的）重来")
++
++
+ # check: verdict
+ def _place_draft(a, cfg: dict, rounds: Path, Q) -> int:
+     """摆一道起草题:各处先过规则二,过了才摆(模块说明 place 的 --type draft)。"""
+     import yaml
+     from path2_web.annotation import draft
+     from path2_web.annotation.store import read_annotations
+-    from path2_web.config import machine_name, with_annotation_dir
+-    if a.annotation_dir is not None:
+-        cfg = with_annotation_dir(cfg, a.annotation_dir)
++    from path2_web.config import machine_name
+     if not a.draft:
+         print("没摆：起草题要给 --draft（写着各处改动的 YAML）")
+         return 1
+@@ -239,6 +296,10 @@ def _place_draft(a, cfg: dict, rounds: Path, Q) -> int:
+     if words:
+         print(f"没摆：题面里{words}")
+         return 1
++    q, said = _with_asks(a, cfg, q)
++    if q is None:
++        print(said)
++        return 1
+     try:
+         made = Q.place(rounds, a.pattern, q, machine=machine_name(cfg))
+     except Q.Refused as e:
+@@ -248,15 +309,21 @@ def _place_draft(a, cfg: dict, rounds: Path, Q) -> int:
+     return 0
+ 
+ 
+-def _hold(a, q: dict, Q) -> int:
++def _hold(a, cfg: dict, q: dict, Q) -> int:
+     """不摆,把这道题写成稿交给事实核对(字段先核过,摆不下去的不写稿)。"""
+     from path2_web.annotation import factcheck as FC
+     reasons = Q.check(a.pattern, q)
+     if reasons:
+         print("没摆：" + "；".join(reasons))       # 摆不下去的不写稿
+         return 1
++    q, said = _with_asks(a, cfg, q)
++    if q is None:
++        print(said)
++        return 1
+     h = FC.write_hold(Path(a.hold), "question", a.pattern, Q.checked_content(q))
+     print(f"稿写好了：{a.hold}（指纹 {h.stamp}，还没摆：派核对员照稿核，核过再 --from 摆）")
++    if said:
++        print(said)
+     return 0
+ 
+ 
+@@ -305,6 +372,8 @@ def main(argv=None) -> int:
+     from path2_web.annotation import questions as Q
+     from path2_web.config import load_config, rounds_dir, with_annotation_dir
+     cfg = load_config()
++    if a.annotation_dir is not None:
++        cfg = with_annotation_dir(cfg, a.annotation_dir)
+     rounds = Path(a.rounds_dir).resolve() if a.rounds_dir else rounds_dir(cfg)
+     if a.cmd == "place" and a.round is None:      # 题上没记轮次的不算这一轮摆的:开轮那条消息、页面上的数都会少算
+         from path2_web.annotation.round_step import open_rounds
+@@ -342,7 +411,7 @@ def main(argv=None) -> int:
+                   "核过再 place <pattern> --from <稿> --factcheck <结果>")
+             return 1
+         if a.hold:
+-            return _hold(a, q, Q)
++            return _hold(a, cfg, q, Q)
+         try:
+             made = Q.place(rounds, a.pattern, q, machine=machine_name(cfg))
+         except Q.Refused as e:
+@@ -351,10 +420,8 @@ def main(argv=None) -> int:
+         print(f"摆好了：{_show(made)}")
+         return 0
+     reading = Q.read(rounds, a.pattern)
+-    if a.annotation_dir is not None:
+-        cfg = with_annotation_dir(cfg, a.annotation_dir)
+-    from path2_web.annotation import draft
+-    from path2_web.annotation.store import answer_writes, read_annotations
++    from path2_web.annotation import asks, draft
++    from path2_web.annotation.store import answer_writes, feedback_writes, read_annotations
+     try:
+         session = draft.ledger_of(a.mapping)(a.pattern)
+     except (draft.Refused, LookupError, ValueError, OSError) as e:
+@@ -362,13 +429,18 @@ def main(argv=None) -> int:
+         session = None
+     answered = Q.current_answers(read_annotations(cfg), session, a.pattern, reading.questions)
+     if a.cmd == "open":
+-        rows = Q.unanswered(reading.questions, answered)
++        rows, writes = Q.unanswered(reading.questions, answered), feedback_writes(cfg)
++        edits = [asks.changed(q, writes) for q in rows]
+         if a.json:
+-            print(json.dumps(rows, ensure_ascii=False, indent=1))
++            print(json.dumps([{**q, "changed": c} if c else q for q, c in zip(rows, edits)], ensure_ascii=False, indent=1))
+         else:
+-            print(f"{a.pattern} 还没答的题 {len(rows)} 道" + ("：" if rows else ""))
+-            for q in rows:
+-                print("  " + _show(q))
++            n = sum(map(bool, edits))
++            print(f"{a.pattern} 还没答的题 {len(rows)} 道" + (f"，其中 {n} 道问到的反馈出题之后改过" if n else "")
++                  + ("：" if rows else ""))
++            for q, c in zip(rows, edits):
++                print("  " + _show(q) + _show_changed(c))
++            if n:
++                print(_judge_changed(a.pattern))
+     else:
+         rows = [(q, answered[(q["pattern"], q["id"])]) for q in reading.questions
+                 if (q["pattern"], q["id"]) in answered]
+diff --git a/path2_web/annotation/asks.py b/path2_web/annotation/asks.py
+new file mode 100644
+index 00000000..098e887b
+--- /dev/null
++++ b/path2_web/annotation/asks.py
+@@ -0,0 +1,140 @@
++"""题问到的反馈,出题之后改没改:答题那一块里还摆着的题,问的是他某几条反馈;他后来改了那条反馈,题面还是照旧话写的。
++这里只比字、报事实(哪条、出题时怎么写、现在怎么写),题还成不成立由会话读新话判:不关题、不改题。
++
++题问到哪几条反馈,当时怎么写(of)
++--------------------------------
++一条写成 {feedback, symbol, marked, lines}:反馈编号、股票、他标的那几天 [起, 止]、他的原话一行一个(形状同逐天题的
++lines,skill_days.lines_of)。取法:
++- 逐天题(day):题里本来就带着;
++- 其余题:摆题时写进题里的 asks(put;摆题的命令带 --feedback 就照给的,没给就照下面认);
++- 没带 asks 的旧题:照下面认,原话取摆题那一刻标注里的样子(store.feedback_writes 里不晚于 created 的最后一次)。
++
++照题认(recognise)
++-----------------
++只认这个 pattern 的、算他的反馈的(store.own_feedback)。起草题:出处里写着的反馈编号。其余题,三样有一样就算:
++- 题贴着的图落在这条反馈的起止里(backlog.covers,和交还前的检查同一个认法);
++- 题面里这只股票后面(到下一个股票代码为止)写着的日子落在它的起止里。日子的各种写法都认,没写年的照这条反馈的年
++  (ledger.names_day);
++- 题面提到这只股票、一处都没写日子、题也没贴着它的图,而他在这只股票上只有这一条反馈。
++认不出的不猜:漏一条只是少标一处,认错会把不相干的改动标到题上。
++
++改没改(changed)
++---------------
++他标的那几天、每行的字、行首挂的阶段、现象时段有一样和出题时不同就是改过,删掉了也是(now 为 None);把字标成引用、
++改特征名这类不动字的不算。改回原样就不再算改过。标注里从没有过的编号(那台机器的文件还没同步到)不报。
++页面照同一个判法自己比(path2_web_ui/src/annotate/questions.ts 的 changedAsks):他在页面上一改就标出来,不等重新取题。
++"""
++from __future__ import annotations
++
++import datetime as dt
++import re
++from typing import Mapping, Optional, Sequence
++
++from path2_web.annotation import ledger as L
++from path2_web.annotation import questions as Q
++from path2_web.annotation import store
++from path2_web.annotation.backlog import covers
++from path2_web.annotation.skill_days import lines_of
++from path2_web.config import MACHINE_PATTERN
++
++_FID = re.compile(rf"(?<![\w-])f-{MACHINE_PATTERN}-[1-9]\d*(?!\d)")
++_SYMBOL = re.compile(r"(?<![A-Za-z0-9_.^-])\^?[A-Z]{1,5}(?:[.-][A-Z]{1,2})?(?![A-Za-z0-9_])")
++_DATED = re.compile(r"\d{1,2}\s*[-/月]\s*\d{1,2}")
++
++
++def values_at(writes: Mapping, at: Optional[str] = None) -> dict:
++    """{反馈编号: 值}:writes 是 store.feedback_writes 的结果;at(UTC,到秒)给了就取不晚于它的最后一次,不给取现在的;
++    那时还没有、已经删了的不在里面。"""
++    out = {}
++    for fid, ws in writes.items():
++        seen = [v for ref, v in ws if at is None or Q.written(ref)[0] <= at]
++        if seen and seen[-1] is not None:
++            out[fid] = seen[-1]
++    return out
++
++
++def ask(v: Mapping) -> dict:
++    """一条反馈(带 symbol 的值)写成题里的一条(模块说明「题问到哪几条反馈,当时怎么写」)。"""
++    return {"feedback": v["id"], "symbol": v["symbol"], "marked": [v["start"], v["end"]], "lines": lines_of(v)}
++
++
++def recognise(q: Mapping, pattern: str, values: Mapping) -> list:
++    """照题认出它问到的反馈编号(模块说明「照题认」);values 是 values_at 的结果。"""
++    if q["type"] == Q.DRAFT:
++        cited = "\n".join(s for p in q["parts"] for x in (p, *p["pieces"]) for s in x.get("sources") or ())
++        return [fid for fid in dict.fromkeys(_FID.findall(cited)) if fid in values]
++    mine = {fid: v for fid, v in values.items() if v["pattern"] == pattern and store.own_feedback(v)}
++    known = [v["symbol"] for v in mine.values()]
++    after = _after_symbols("\n".join([*(q.get(k) or "" for k in ("topic", "text", "about")), *(q.get("options") or ())]),
++                           known)
++    out = []
++    for fid, v in mine.items():
++        said = after.get(v["symbol"], ())
++        undated = said and q.get("symbol") != v["symbol"] and not any(_DATED.search(s) for s in said)
++        if covers(v, q) or any(_names_a_day(s, v) for s in said) or (undated and known.count(v["symbol"]) == 1):
++            out.append(fid)
++    return out
++
++
++def _after_symbols(text: str, known: Sequence[str]) -> dict:
++    """{股票代码: [它每次出现后面到下一个代码为止的那段字]};单个大写字母(「K 线」)只有他标过的股票里有才算代码。"""
++    ms = [m for m in _SYMBOL.finditer(text) if len(m.group()) > 1 or m.group() in known]
++    out: dict = {}
++    for m, nxt in zip(ms, [*ms[1:], None]):
++        out.setdefault(m.group(), []).append(text[m.end():nxt.start() if nxt else None])
++    return out
++
++
++def _names_a_day(text: str, v: Mapping) -> bool:
++    """这段字点没点到反馈 v 起止里的某一天。"""
++    d, end = dt.date.fromisoformat(v["start"]), dt.date.fromisoformat(v["end"])
++    while d <= end:
++        if L.names_day(text, d.isoformat()):
++            return True
++        d += dt.timedelta(days=1)
++    return False
++
++
++def put(q: Mapping, pattern: str, writes: Mapping, only: Sequence[str] = ()) -> tuple[dict, list]:
++    """摆题时把问到的反馈与现在的原话写进题里:only 给了就只写这几条,没给就照题认。返回 (带上 asks 的题, only 里标注
++    没有的编号);一条都没有的题不带 asks。"""
++    values = values_at(writes)
++    missing = [fid for fid in only if fid not in values]
++    fids = [fid for fid in dict.fromkeys(only) if fid in values] if only else recognise(q, pattern, values)
++    return ({**q, "asks": [ask(values[fid]) for fid in fids]} if fids else dict(q)), missing
++
++
++def of(q: Mapping, writes: Mapping) -> list:
++    """题 q(questions.read 读出的)问到的反馈与出题时的原话(模块说明「题问到哪几条反馈,当时怎么写」)。"""
++    if q["type"] == Q.DAY:
++        return [{k: q[k] for k in ("feedback", "symbol", "marked", "lines")}]
++    if "asks" in q:
++        return q["asks"]
++    values = values_at(writes, q["created"])
++    return [ask(values[fid]) for fid in recognise(q, q["pattern"], values)]
++
++
++def fill(questions: Sequence[Mapping], cfg: dict) -> list:
++    """给没带 asks 的旧题补上认得出的(GET /questions 用;页面拿它和现在的反馈比),别的题原样。只在内存里,不改题文件。"""
++    if all("asks" in q or q["type"] == Q.DAY for q in questions):
++        return list(questions)
++    writes = store.feedback_writes(cfg)
++    return [{**q, "asks": found} if q["type"] != Q.DAY and "asks" not in q and (found := of(q, writes)) else q
++            for q in questions]
++
++
++def changed(q: Mapping, writes: Mapping) -> list:
++    """题 q 问到的反馈里出题之后改过的(模块说明「改没改」):[{feedback, symbol, then: {marked, lines}, now: {marked,
++    lines} 或 None, at}],at 是最后一次改它的时刻(UTC,到秒)。"""
++    now, out = values_at(writes), []
++    for a in of(q, writes):
++        fid = a["feedback"]
++        if fid not in writes:
++            continue
++        then = {"marked": a["marked"], "lines": a["lines"]}
++        b = ask(now[fid]) if fid in now else None
++        cur = b and {"marked": b["marked"], "lines": b["lines"]}
++        if cur != then:
++            out.append({"feedback": fid, "symbol": a["symbol"], "then": then, "now": cur,
++                        "at": Q.written(writes[fid][-1][0])[0]})
++    return out
+diff --git a/path2_web/annotation/questions.py b/path2_web/annotation/questions.py
+index d6d7655e..a9f19ec9 100644
+--- a/path2_web/annotation/questions.py
++++ b/path2_web/annotation/questions.py
+@@ -14,9 +14,9 @@
+ 
+ 一道题的字段
+     各题型共有        {schema, id, pattern, type, created, machine, rank, round?, text?}
+-    buy(该不该买)另有 {symbol, date, unannotated, about?, recommendation?}
+-    选择题另有        {topic, options, recommendation, symbol?, date?},text 必有
+-    draft(起草题)另有 {topic, parts, transcripts?}
++    buy(该不该买)另有 {symbol, date, unannotated, about?, recommendation?, asks?}
++    选择题另有        {topic, options, recommendation, symbol?, date?, asks?},text 必有
++    draft(起草题)另有 {topic, parts, transcripts?, asks?}
+     day(逐天题)另有   {symbol, date, feedback, marked, lines, features?}
+ - schema:格式版本(SCHEMA);type:题型,buy、一种选择题(见下面「选择题」)、draft 或 day,以后的题型往 TYPES 里加,
+   并加它自己的字段;
+@@ -24,6 +24,9 @@
+   前几道摆开、其余折起(挡着别的事的、会动他东西的、碰到他正样本的给小的数,逐天题给大的);
+ - round:哪一轮摆的(round 文件名去掉 .json,如 2026-12-14-1),两轮之间摆的不带;text:题干补一句(可选,比如
+   「新一版在这天新买了」),不写工具哪次改过;
++- asks:这道题问到他哪几条反馈、出题时怎么写的,[{feedback, symbol, marked, lines}](各项同逐天题的 feedback、symbol、
++  marked、lines),由摆题的命令写(path2_web/annotation/asks.py;没问到哪条就不带)。他后来改了那条反馈,页面和列没答的题
++  的命令照它标出来。逐天题自己带着这几样,不另带 asks;
+ - buy:问 symbol 这只股票 date 这天该不该买,date 是 app 的一个买点日(页面打开 compare、当前日竖线停在这天)。
+   unannotated 为真表示这是他没标过的买点(从没标过的股票里抽的):不带推荐(防推荐等于替他在自己的话里挑一句),
+   题面只给哪只、哪天、那一根;about 是题问的那个毛病(可选,一句白话,如「阶跃放量够不够」),带了它页面上多一个
+@@ -156,10 +159,10 @@ FACTCHECKED = ("buy",) + tuple(t for t in CHOICE_TYPES if t != "fix")
+ BUY_ANSWERS = ("yes", "no")                    # 推荐的答法、回答的取值(该不该买)
+ MIN_OPTIONS = 2                                # 选择题两三个选项(最多 len(OPTION_KEYS) 个)
+ _COMMON_KEYS = (("schema", "id", "pattern", "type", "created", "machine", "rank"), ("round", "text"))
+-_CHOICE_KEYS = (("text", "topic", "options", "recommendation"), ("symbol", "date"))    # text 在选择题里必有
+-_TYPE_KEYS = {"buy": (("symbol", "date", "unannotated"), ("about", "recommendation")),
++_CHOICE_KEYS = (("text", "topic", "options", "recommendation"), ("symbol", "date", "asks"))    # text 在选择题里必有
++_TYPE_KEYS = {"buy": (("symbol", "date", "unannotated"), ("about", "recommendation", "asks")),
+               **{t: _CHOICE_KEYS for t in CHOICE_TYPES},
+-              DRAFT: (("topic", "parts"), ("transcripts",)),
++              DRAFT: (("topic", "parts"), ("transcripts", "asks")),
+               DAY: (("symbol", "date", "feedback", "marked", "lines"), ("features",))}
+ _ID_RE = re.compile(rf"q-({MACHINE_PATTERN})-([1-9]\d*)")
+ _FILE_RE = re.compile(rf"(\d{{4}}-\d{{2}}-\d{{2}})-(q-{MACHINE_PATTERN}-[1-9]\d*)\.json")
+@@ -387,6 +390,14 @@ def problems(q: Mapping, *, check_id: bool = True) -> list[str]:
+     for key in ("round", "text", "about", "topic"):
+         if key in q and not (isinstance(q[key], str) and q[key].strip()):
+             out.append(f"{key} 应为非空字符串,没有就不带这个键")
++    asks = q.get("asks", [])
++    if "asks" in q and not (isinstance(asks, list) and asks and all(
++            isinstance(a, dict) and set(a) == {"feedback", "symbol", "marked", "lines"} and isinstance(a["symbol"], str)
++            for a in asks)):
++        out.append("asks 应为非空数组,每项 {feedback, symbol, marked, lines};没问到哪条反馈就不带这个键")
++    else:
++        for i, a in enumerate(asks, 1):
++            _day_problems(a, out, f"asks 第 {i} 项的 ")
+     if q["type"] in CHOICE_TYPES:
+         _choice_problems(q, out)
+         return out
+@@ -447,16 +458,16 @@ def _is_date(d) -> bool:
+ 
+ 
+ # check: form
+-def _day_problems(q: Mapping, out: list) -> None:
+-    """逐天题自己的字段(模块说明「逐天题」):只查形状。"""
++def _day_problems(q: Mapping, out: list, at: str = "") -> None:
++    """逐天题自己的字段(模块说明「逐天题」):只查形状。别的题的 asks 每一项也照它查,at 是报原因时的开头。"""
+     if not (isinstance(q["feedback"], str) and re.fullmatch(rf"f-{MACHINE_PATTERN}-[1-9]\d*", q["feedback"])):
+-        out.append(f"feedback 应为反馈编号 f-<机器名>-<序号>,实为 {q['feedback']!r}")
++        out.append(f"{at}feedback 应为反馈编号 f-<机器名>-<序号>,实为 {q['feedback']!r}")
+     m = q["marked"]
+     if not (isinstance(m, list) and len(m) == 2 and all(_is_date(x) for x in m) and m[0] <= m[1]):
+-        out.append(f"marked 应为他标的那几天 [起, 止](YYYY-MM-DD,起不晚于止),实为 {m!r}")
++        out.append(f"{at}marked 应为他标的那几天 [起, 止](YYYY-MM-DD,起不晚于止),实为 {m!r}")
+     lines = q["lines"]
+     if not isinstance(lines, list) or not lines:
+-        out.append("lines 应为非空数组(这条反馈他的原话,一行一个)")
++        out.append(f"{at}lines 应为非空数组(这条反馈他的原话,一行一个)")
+     else:
+         for i, ln in enumerate(lines, 1):
+             ok = isinstance(ln, dict) and "body" in ln and not set(ln) - {"body", "nodes", "stretch"} \
+@@ -467,7 +478,7 @@ def _day_problems(q: Mapping, out: list) -> None:
+                     (set(st) == {"start", "end"} and _is_date(st["end"]) and st["start"] <= st["end"])
+                     or (set(st) == {"start", "to_day"} and st["to_day"] is True))
+             if not ok:
+-                out.append(f"lines 第 {i} 行应为 {{body, nodes?, stretch?}}(nodes 是 node 名的数组,stretch 是 "
++                out.append(f"{at}lines 第 {i} 行应为 {{body, nodes?, stretch?}}(nodes 是 node 名的数组,stretch 是 "
+                            "{start, end} 或 {start, to_day: true})")
+     if "features" in q:
+         fs = q["features"]
+diff --git a/path2_web/annotation/store.py b/path2_web/annotation/store.py
+index e5391d70..293dac6c 100644
+--- a/path2_web/annotation/store.py
++++ b/path2_web/annotation/store.py
+@@ -585,6 +585,18 @@ def answer_writes(cfg: dict) -> dict:
+     return out
+ 
+ 
++def feedback_writes(cfg: dict) -> dict:
++    """每条反馈先后写下过的值:{反馈编号: [(修改引用, 值), …]},按重放先后;值的形状同批次文件(带 symbol),删掉的那次为
++    None。题问到的反馈出题之后改没改由它看(path2_web/annotation/asks.py)。只读,不写任何文件。"""
++    batches, _ = _load_batches(annotation_dir(cfg))
++    out: dict = {}
++    for b in batches:
++        for i, op in enumerate(b.ops):
++            if op["kind"] == "feedback":
++                out.setdefault(op["id"], []).append((f"{b.stem}#{i}", op["value"]))
++    return out
++
++
+ def _machines(batches: list[_Batch]) -> dict:
+     """{机器名: {"through": n}}:n 是这台机器的批次序号从 1 起连续到齐的最大值(缺 1 号时为 0),按机器名排。
+ 
+diff --git a/path2_web/api.py b/path2_web/api.py
+index 261ecbf6..a4acac23 100644
+--- a/path2_web/api.py
++++ b/path2_web/api.py
+@@ -44,6 +44,7 @@ from path2_web.annotation import membership as annotation_membership
+ from path2_web.annotation import match as annotation_match
+ from path2_web.annotation.cut_check import check_cut
+ from path2_web.annotation import store as annotation_store
++from path2_web.annotation import asks as annotation_asks
+ from path2_web.annotation import questions as annotation_questions
+ from path2_web.annotation import remarks as annotation_remarks
+ from path2_web.annotation import round_step as annotation_round_step
+@@ -907,14 +908,20 @@ def build_router(*, registry, config_path, get_config, set_config,
+     def questions_read():
+         """annotation-round 摆在轮次目录里的全部题(path2_web/annotation/questions.py,只读投影;题只经会话侧脚本写):
+         {questions: [题…], chat_answers: [对话里答过的…], problems: [读不出的文件「位置：原因」…], problems_bi: [同一条的
+-        悬停两版…]}。questions 按 pattern、rank、摆题时刻、题号排,这里不筛;答没答由页面判:标注里的作答(同
++        悬停两版…]}。questions 按 pattern、rank、摆题时刻、题号排,这里不筛;没带 asks 的旧题补上照题认得出的(题问到
++        他哪几条反馈、出题时怎么写的,asks.fill;标注读不出时不补),页面拿它和现在的反馈比;答没答由页面判:标注里的作答(同
+         questions.answers),加上 chat_answers。chat_answers 是会话在对话里替他记下作答的题(写在账本里、不在标注里):
+         [{pattern, question, value, at?, option?, scope?, other?, note?}](后几样是他答的什么,questions.said_in_chat,
+         页面上翻看答过的题用),照 ledger.question_answers 只看账本那一边(answer <题号>;逐天题另认他在对话里对那一天
+         说的 days <反馈编号> <日期>);账本从写了这个 pattern 的 app 的 mapping 会话段读(两种格式都行),读不了的只按标注。
+         problems_bi 里原因是逐字段的形状原话,两版原样(同保存被拒里的形状校验原话,path2_web/tip_text.py),只有分隔
+         换成各自那种语言的;外面那层说明由页面加。轮次目录取配置的 rounds_dir,不存在就是一道也没有。"""
+-        r = annotation_questions.read(rounds_dir(get_config()))
++        cfg = get_config()
++        r = annotation_questions.read(rounds_dir(cfg))
++        try:
++            questions = annotation_asks.fill(r.questions, cfg)
++        except (OSError, ValueError):
++            questions = r.questions
+         chat = []
+         if r.questions:
+             sessions = {m["pattern"]: m["session"] for m in read_mappings(registry)
+@@ -925,7 +932,7 @@ def build_router(*, registry, config_path, get_config, set_config,
+                 said = annotation_ledger.question_answers(session, None, pattern, mine)
+                 chat += [{"pattern": pat, "question": qid,
+                           **annotation_questions.said_in_chat(by_id[qid], said[(pat, qid)])} for pat, qid in sorted(said)]
+-        return {"questions": r.questions, "chat_answers": chat, "problems": r.problems,
++        return {"questions": questions, "chat_answers": chat, "problems": r.problems,
+                 "problems_bi": [bi(f"{where}: {why}", f"{where}：{why}") for where, why in r.unreadable]}
+ 
+     @router.get("/remarks")
+diff --git a/path2_web_ui/e2e/factchecked.py b/path2_web_ui/e2e/factchecked.py
+index f8f93dbd..c32fedb3 100644
+--- a/path2_web_ui/e2e/factchecked.py
++++ b/path2_web_ui/e2e/factchecked.py
+@@ -6,6 +6,8 @@
+     python path2_web_ui/e2e/factchecked.py remarks.py write|remark <pattern> <参数…> --rounds-dir <临时轮次目录>
+                                            [--annotation-dir <…>] [--mapping <…>]
+ 
++摆题没给 --annotation-dir 时用轮次目录旁的 annotations/(临时后端的标注目录,annotateHelpers.ts 的 startBackend)。
++
+ 由测试调起、不给人手动运行,所以从命令行取参数。打印的与直接摆、直接写时一样(多一行「稿写好了」);任一步没成以那一步
+ 的退出码退出。稿与核对结果都写进临时轮次目录的 <pattern>/factcheck/。只给临时轮次目录用。
+ """
+@@ -42,6 +44,8 @@ def main() -> int:
+     if rounds is None:
+         print("要给 --rounds-dir(临时轮次目录)")
+         return 2
++    if script == "questions.py" and "--annotation-dir" not in argv:      # 摆题要读标注:用临时后端的那份,不读真标注
++        argv += ["--annotation-dir", str(Path(rounds).parent / "annotations")]
+     pattern, mod = argv[1], _load(f"_e2e_{Path(script).stem}", SCRIPTS / script)
+     folder = FC.folder(Path(rounds), pattern)          # 稿和核对结果放一处(同 skill 的约定)
+     folder.mkdir(parents=True, exist_ok=True)
+diff --git a/path2_web_ui/e2e/feedback-skill-days.spec.ts b/path2_web_ui/e2e/feedback-skill-days.spec.ts
+index e77c0120..c1a1da8a 100644
+--- a/path2_web_ui/e2e/feedback-skill-days.spec.ts
++++ b/path2_web_ui/e2e/feedback-skill-days.spec.ts
+@@ -233,6 +233,11 @@ test.describe('skill 判的逐天(new_step + 手写 mapping,CRNC)', () => {
+     writeMapping(backend!, open, open.slice(0, -1))
+     const body = '阶跃相对旧平台放量不够'
+     const definition = '阶跃那几天的量比之前一段大得多'
++    // 题里的原话由脚本照反馈备齐:反馈那一行也挂上同一个阶段与现象时段(对不上的,页面当成出题之后他改过)
++    const ann = await (await fetch(`${backend!.base}/annotations`)).json()
++    const { note: _n, ...own } = ann.state.charts.flatMap((c: any) => c.feedback ?? []).find((f: any) => f.id === S)
++    await postOps(backend!, [{ kind: 'feedback', id: S, base: ann.revs.feedback[S], value: { ...own, symbol: SYMBOL, note: body, nodes: ['step'],
++      lines: [{ body: [body], nodes: [{ node: 'step', seen: [[marked, marked]], ver: own.app_ver }], stretch: { start: marked, end: marked } }] } }])
+     const qid = place({ type: 'day', symbol: SYMBOL, date: last, feedback: S, marked: [marked, marked], rank: 5,
+                         lines: [{ body, nodes: ['step'], stretch: { start: marked, end: marked } }],
+                         features: [{ id: 'w-e2e-1', name: '放量', definition }] })
+diff --git a/path2_web_ui/e2e/questions-feedback-changed.spec.ts b/path2_web_ui/e2e/questions-feedback-changed.spec.ts
+new file mode 100644
+index 00000000..6d628b01
+--- /dev/null
++++ b/path2_web_ui/e2e/questions-feedback-changed.spec.ts
+@@ -0,0 +1,155 @@
++import { test, expect, type Locator, type Page, type TestInfo } from '@playwright/test'
++import { execFileSync } from 'node:child_process'
++import { copyFileSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
++import { join } from 'node:path'
++import { MACHINE, REPO, routeTo, settled, startBackend, stopBackend, type Backend } from './annotateHelpers'
++
++/**
++ * 题问到的反馈,出题之后他改了:页面在那道题上标出来,点开列出当时与现在的样子;题照样摆着、照样能答;会话列没答的题时
++ * 同样标出来(判法见 path2_web/annotation/asks.py)。
++ *
++ * 临时后端 + 临时标注目录 + 临时轮次目录(e2e/annotationBackend.py),app 用现成的 new_step 加一份手写的 mapping
++ * (pattern W底 → new_step),标注用 tests/path2_web/fixtures/annotation_grouping_v1 的例子批次,另放两条反馈(CRNC、AAPL)。
++ * 摆四道:选择题(题面写着 CRNC 那天,不带图,摆题的命令自己认出问到的反馈)、没带 asks 的旧选择题(AAPL 那天,接口照题面
++ * 补上)、逐天题(问 CRNC 那条)、不提反馈的选择题。
++ *
++ * 覆盖:没改时一道都不标;他改了 CRNC 那条的话、拖长了 AAPL 那条的日子 → 前三道标 feedback_changed、第四道不标,题一道没少;
++ * 点开:选择题列出当时、现在的原话,旧题只列日子(原话没变,只写一次),逐天题的原话换成当时与现在、答法照旧;会话侧命令
++ * 标出三道、写着怎么判;带着标记的题照样答得下。截图 question-feedback-changed.png。
++ *
++ * 环境变量 PATH2_E2E_SHOTS 给了目录时,截图另复制一份到那里(给人过目、做证据)。
++ */
++
++const PATTERN = 'W底'
++const APP = 'new_step'
++const GROUPING = join(REPO, 'tests/path2_web/fixtures/annotation_grouping_v1/batches')
++const MAPPING = [`pattern: ${PATTERN}`, 'reference: step', 'features:', '  w-pc-3: plateau', ''].join('\n')
++const F = { id: 'f-e2e-941', symbol: 'CRNC', start: '2025-01-02', end: '2025-01-06', note: '阶跃相对旧平台放量不够' }
++const G = { id: 'f-e2e-942', symbol: 'AAPL', start: '2024-05-08', end: '2024-05-10', note: '回踩太深' }
++
++let backend: Backend | null = null
++
++const rows = (page: Page) => page.getByTestId('question-row')
++const card = (page: Page) => page.getByTestId('question-card')
++const tagged = (page: Page) => rows(page).evaluateAll(els =>
++  els.map(e => !!e.querySelector('[data-testid="question-feedback-changed"]')))
++
++function py(...args: string[]): string {
++  const exe = process.env.PATH2_E2E_PYTHON ? [process.env.PATH2_E2E_PYTHON] : ['uv', 'run', 'python']
++  return execFileSync(exe[0], [...exe.slice(1), ...args], { cwd: REPO, encoding: 'utf8' })
++}
++const rounds = () => join(backend!.root, 'rounds')
++/** 照会话侧的走法摆一道选择题(e2e/factchecked.py)。 */
++function placeChoice(topic: string, text: string, rank: number): void {
++  const out = py(join(REPO, 'path2_web_ui/e2e/factchecked.py'), 'questions.py', 'place', PATTERN, '--type', 'reading', '--topic', topic,
++                 '--text', text, '--option', '按那几天看', '--option', '按整段看', '--recommendation', 'a', '--rank', String(rank),
++                 '--rounds-dir', rounds())
++  expect(out).toContain('摆好了：')
++}
++/** 直接照题的形状摆(逐天题的命令要跑整轮;没带 asks 的旧题现在的命令摆不出来)。 */
++function placeRaw(q: object): void {
++  const code = 'import json, sys; from pathlib import Path; from path2_web.annotation import questions as Q; '
++    + 'from tests.path2_web.factcheck_helpers import placed; q = json.loads(sys.argv[3]); '
++    + '(Q.place if q["type"] == "day" else placed)(Path(sys.argv[1]), sys.argv[2], q, machine=sys.argv[4])'
++  py('-c', code, rounds(), PATTERN, JSON.stringify(q), MACHINE)
++}
++
++async function write(...fbs: (typeof F)[]) {
++  const revs = (await (await fetch(`${backend!.base}/annotations`)).json()).revs.feedback ?? {}
++  const ops = fbs.map(f => ({ kind: 'feedback', id: f.id, base: revs[f.id] ?? null, value: {
++    ...f, pattern: PATTERN, app_id: APP, app_ver: 'v1', source: 'picked', target: 'range',
++    reference: { node: 'step', spans: [[f.start, f.end]] } } }))
++  const r = await fetch(`${backend!.base}/annotations/batch`, {
++    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ops }) })
++  expect(r.status, await r.clone().text()).toBe(200)
++}
++
++async function openQuestions(page: Page) {
++  await routeTo(page, backend!)
++  await page.goto('/')
++  await page.getByTestId('finder-tab-questions').click()
++  await expect(rows(page)).toHaveCount(4)
++}
++
++async function shot(testInfo: TestInfo, target: Locator, name: string) {
++  const path = testInfo.outputPath(name)
++  await target.screenshot({ path, scale: 'device' })
++  const dir = process.env.PATH2_E2E_SHOTS
++  if (dir) {
++    mkdirSync(dir, { recursive: true })
++    copyFileSync(path, join(dir, name))
++  }
++}
++
++test.use({ viewport: { width: 2560, height: 1440 } })
++
++test.describe('题问到的反馈出题之后改过(new_step + 手写 mapping)', () => {
++  test.setTimeout(300_000)
++  test.beforeAll(async () => {
++    test.setTimeout(300_000)
++    backend = await startBackend(undefined, { [APP]: MAPPING })
++    const local = (await (await fetch(`${backend.base}/annotations`)).json()).fingerprint.local
++    for (const f of readdirSync(GROUPING)) {
++      const doc = JSON.parse(readFileSync(join(GROUPING, f), 'utf8'))
++      writeFileSync(join(backend.root, 'annotations', f), JSON.stringify({ ...doc, data_fingerprint: local }))
++    }
++    await write(F, G)
++    await new Promise(ok => setTimeout(ok, 1100))      // 摆题的时刻只到秒:隔开一秒,旧题认得出这之前写的
++    placeChoice('你说的「放量不够」', 'CRNC 2025-01-03 那次，放量按哪段比？', 1)
++    placeRaw({ type: 'reading', rank: 2, topic: '你说的「回踩太深」', text: 'AAPL（2024-05-09 那条）回踩按哪段量？',
++               options: ['按那几天看', '按整段看'], recommendation: 'a' })
++    placeRaw({ type: 'day', rank: 3, symbol: 'CRNC', date: '2025-01-13', feedback: F.id, marked: [F.start, F.end], lines: [{ body: F.note }] })
++    placeChoice('看几天', '过了这几天还买不买？', 4)
++  })
++  test.afterAll(() => stopBackend(backend))
++
++  test('改了反馈:三道题标出来、列出当时与现在;题照样能答;会话列题时也标', async ({ page }, testInfo) => {
++    await openQuestions(page)
++    expect(await tagged(page)).toEqual([false, false, false, false])
++
++    await new Promise(ok => setTimeout(ok, 1100))
++    await write({ ...F, note: '放量够了，是回踩太深' }, { ...G, end: '2024-05-14' })
++    await openQuestions(page)
++    await expect.poll(() => tagged(page)).toEqual([true, true, true, false])
++    await expect(page.getByTestId('questions-count')).toHaveText('4')
++
++    // 选择题:原话变了,当时与现在各一行;标的那几天没变,只写一次
++    await rows(page).nth(0).locator('.head').click()
++    const block = card(page).getByTestId('changed-feedback')
++    await expect(block).toHaveAttribute('data-feedback', F.id)
++    await expect(block.getByTestId('changed-chart')).toHaveText(`${F.symbol} ${F.start}`)
++    await expect(block.getByTestId('changed-old')).toHaveText(/old\s*阶跃相对旧平台放量不够/)
++    await expect(block.getByTestId('changed-new')).toHaveText(/new\s*放量够了，是回踩太深/)
++    await shot(testInfo, page.getByTestId('finder-page-questions'), 'question-feedback-changed.png')
++
++    // 旧题(题里没带 asks):标的那几天变了,原话没变、只写一次
++    await rows(page).nth(1).locator('.head').click()
++    await expect(block).toHaveAttribute('data-feedback', G.id)
++    await expect(block.getByTestId('changed-old')).toHaveText(/old\s*2024-05-08 … 2024-05-10/)
++    await expect(block.getByTestId('changed-new')).toHaveText(/new\s*2024-05-08 … 2024-05-14/)
++    await expect(block.getByText(G.note)).toHaveCount(1)
++
++    // 逐天题:原话换成当时与现在,答法照旧
++    await rows(page).nth(2).locator('.head').click()
++    await expect(block.getByTestId('changed-new')).toContainText('放量够了，是回踩太深')
++    await expect(card(page).getByTestId('day-line-body')).toHaveText([F.note, '放量够了，是回踩太深'])
++    await expect(card(page).getByTestId('day-marked')).toHaveCount(0)
++    await expect(card(page).locator('[data-testid^="question-choice-"]')).toHaveText(['upheld', 'cleared', 'drop', 'later'])
++    await shot(testInfo, page.getByTestId('finder-page-questions'), 'day-question-feedback-changed.png')
++
++    // 会话侧:标出三道、写着怎么判,题照样列着
++    const listed = py(join(REPO, '.claude/skills/annotation-round/scripts/questions.py'), 'open', PATTERN, '--rounds-dir', rounds(),
++                      '--annotation-dir', join(backend!.root, 'annotations'))
++    expect(listed).toContain('还没答的题 4 道，其中 3 道问到的反馈出题之后改过')
++    expect(listed).toContain('question_end.py superseded')
++
++    // 带着标记的题照样答得下
++    await rows(page).nth(0).locator('.head').click()
++    await card(page).getByTestId('question-option-b').click()
++    await card(page).getByTestId('question-save').click()
++    await settled(page)
++    expect(await page.evaluate(() => (window as any).__e2e.ann().saveError)).toBeNull()
++    await expect(rows(page)).toHaveCount(3)
++    expect(await tagged(page)).toEqual([true, true, false])
++  })
++})
+diff --git a/path2_web_ui/src/annotate/questions.ts b/path2_web_ui/src/annotate/questions.ts
+index 77ccb193..3e42b830 100644
+--- a/path2_web_ui/src/annotate/questions.ts
++++ b/path2_web_ui/src/annotate/questions.ts
+@@ -26,13 +26,15 @@
+  *   判法,后端 questions.answers);答过的题随时能翻看、改答案(savedAnswers 读出现在答的是什么;改是原地改那条记录,
+  *   换成另一种记录时同一批删旧写新)。会话在对话里替他记下的作答也一样翻得到,在页面上改了就是页面上的作答(取晚的)。
+  * 排法(D3,待验证):按 rank(1 最要紧)、摆题时刻、题号;前 FIRST_SCREEN 道摆开,其余折起。
++ * 题问到的反馈出题之后改过的(changedAsks):逐天题自带那条反馈当时的样子,别的题在 asks 里(摆题的命令写的,没有的由后端
++ * 照题面补上,后端 path2_web/annotation/asks.py),和现在的标注比;只标出来,题照样摆着、照样答。
+  * 他没标过的买点(unannotated)的题、逐天题不显示推荐;其余题带了 recommendation 的,推荐的那个答法排在第一个(选择题
+  * 都带);起草题推荐 approve、排第一。
+  */
+ import { buyDaysOf } from '../render/fold'
+ import { referenceSpans } from './feedback'
+ import {
+-  OPTION_KEYS, feedbackValue, idSeq, isDayReply, type AnnFeedback, type AnnRead, type AnnReply, type AnnState, type DayReply,
++  OPTION_KEYS, feedbackValue, findFeedback, idSeq, isDayReply, lineText, type AnnFeedback, type AnnRead, type AnnReply, type AnnState, type DayReply,
+   type FeedbackReference, type OptionKey,
+ } from './model'
+ import type { EventDict, HitDict } from '../types'
+@@ -52,6 +54,8 @@ interface QuestionBase {
+   rank: number
+   round?: string
+   text?: string
++  /** 问到他哪几条反馈、出题时的样子(逐天题不带,它自己就有那条反馈的;取用经 asksOf) */
++  asks?: AskedFeedback[]
+ }
+ /** 该不该买:问 symbol 这只股票 date 这天(app 的一个买点日)该不该买。 */
+ export interface BuyQuestion extends QuestionBase {
+@@ -99,6 +103,10 @@ export interface DraftQuestion extends QuestionBase {
+ /** 逐天题的一行原话:body 是他写的字;nodes 是这一行挂的阶段(node 名);stretch 是这一行标的现象时段({start, end},
+  *  或标到买点当天的 {start, to_day: true})。 */
+ export interface DayLine { body: string; nodes?: string[]; stretch?: { start: string; end?: string; to_day?: true } }
++/** 一条反馈的样子:他标的那几天 [起, 止]、他的原话一行一个。 */
++export interface FeedbackLook { marked: [string, string]; lines: DayLine[] }
++/** 题问到的一条反馈,出题时的样子。 */
++export interface AskedFeedback extends FeedbackLook { feedback: string; symbol: string }
+ /** 逐天题:问 symbol 这只股票 date 这天还带不带反馈 feedback 说的毛病;marked 是他标的那几天 [起, 止];lines 是他的
+  *  原话;features 是原话引到的特征与定义原文(摆题时的)。不带推荐。 */
+ export interface DayQuestion extends QuestionBase {
+@@ -119,6 +127,43 @@ export const isDay = (q: Question): q is DayQuestion => q.type === 'day'
+ export const chartOf = (q: Question): { symbol: string; date: string } | null =>
+   'symbol' in q && q.symbol !== undefined && q.date !== undefined ? { symbol: q.symbol, date: q.date } : null
+ 
++/** 两头的日期写成一段(同一天只写一个)。 */
++export const spanOf = (a: string, b: string): string => (a === b ? a : `${a} … ${b}`)
++
++/** 题问到他哪几条反馈、出题时的样子。 */
++export const asksOf = (q: Question): AskedFeedback[] =>
++  isDay(q) ? [{ feedback: q.feedback, symbol: q.symbol, marked: q.marked, lines: q.lines }] : q.asks ?? []
++
++/** 题问到的一条反馈出题之后改了:then 出题时、now 现在(删掉了为 null);days、words 说变的是标的那几天还是原话(连同挂的
++ *  阶段、现象时段),删掉的只算 words。 */
++export interface ChangedAsk { feedback: string; symbol: string; then: FeedbackLook; now: FeedbackLook | null; days: boolean; words: boolean }
++
++/** 一条反馈现在的样子(同后端 skill_days.lines_of):旧写法是一行 note,nodes 是点出的 node。 */
++function lookOf(f: AnnFeedback): FeedbackLook {
++  const lines: DayLine[] = f.lines
++    ? f.lines.map(l => ({ body: lineText(l), ...(l.nodes?.length ? { nodes: l.nodes.map(n => n.node) } : {}),
++                          ...(l.stretch ? { stretch: { ...l.stretch } } : {}) }))
++    : [{ body: f.note ?? '', ...(f.nodes?.length ? { nodes: [...f.nodes] } : {}) }]
++  return { marked: [f.start, f.end], lines }
++}
++const wordsKey = (lines: readonly DayLine[]): string =>
++  JSON.stringify(lines.map(l => [l.body, l.nodes ?? [], l.stretch ? [l.stretch.start, l.stretch.end ?? null] : null]))
++
++/** 题问到的反馈里出题之后改过的(判法同后端 path2_web/annotation/asks.py「改没改」):只看字、挂的阶段、现象时段和标的那
++ *  几天;改回原样就不算。标注里从没有过的编号(还没同步到)不算。 */
++export function changedAsks(q: Question, read: Pick<AnnRead, 'state' | 'revs'> | null): ChangedAsk[] {
++  if (!read) return []
++  return asksOf(q).flatMap(({ feedback, symbol, marked, lines }): ChangedAsk[] => {
++    const then = { marked, lines }
++    const found = findFeedback(read.state, feedback)
++    if (!found) return read.revs.feedback?.[feedback] ? [{ feedback, symbol, then, now: null, days: false, words: true }] : []
++    const now = lookOf(found.feedback)
++    const days = now.marked[0] !== marked[0] || now.marked[1] !== marked[1]
++    const words = wordsKey(now.lines) !== wordsKey(lines)
++    return days || words ? [{ feedback, symbol, then, now, days, words }] : []
++  })
++}
++
+ /** 页面上的答法:yes / no / other(该不该买)、option(选择题点了一个选项,点的哪个在草稿的 option;存成回答记录的
+  *  value choice)、approve / reject(起草题)、upheld / cleared(逐天题)、drop / later。 */
+ export type QuestionChoice = 'yes' | 'no' | 'other' | 'option' | 'approve' | 'reject' | DayReply | 'drop' | 'later'
+diff --git a/path2_web_ui/src/components/AskedFeedback.vue b/path2_web_ui/src/components/AskedFeedback.vue
+new file mode 100644
+index 00000000..5477a410
+--- /dev/null
++++ b/path2_web_ui/src/components/AskedFeedback.vue
+@@ -0,0 +1,57 @@
++<template>
++  <div class="asked" data-testid="changed-feedback" :data-feedback="change.feedback">
++    <div class="kv">
++      <span class="key" :title="tipText(FEEDBACK_TIP)">feedback</span>
++      <span><ChartRefText data-testid="changed-chart" :text="`${change.symbol} ${first}`" :pattern="pattern" /><span
++        v-if="!change.days && last !== first" class="num"> … {{ last }}</span></span>
++    </div>
++    <FeedbackWords v-if="!change.words" :lines="change.then.lines" />
++    <div class="kv" data-testid="changed-old">
++      <span class="key" :title="tipText(OLD_TIP)">old</span>
++      <div class="look">
++        <span v-if="change.days" class="num">{{ spanOf(...change.then.marked) }}</span>
++        <FeedbackWords v-if="change.words" :lines="change.then.lines" />
++      </div>
++    </div>
++    <div class="kv" data-testid="changed-new">
++      <span class="key" :title="tipText(NEW_TIP)">new</span>
++      <span v-if="!change.now" class="key">deleted</span>
++      <div v-else class="look">
++        <span v-if="change.days" class="num">{{ spanOf(...change.now.marked) }}</span>
++        <FeedbackWords v-if="change.words" :lines="change.now.lines" />
++      </div>
++    </div>
++  </div>
++</template>
++
++<script setup lang="ts">
++/**
++ * 还摆着的题里,问到的一条反馈出题之后改过(annotate/questions.ts 的 changedAsks;components/QuestionRow.vue 放在答题那一格
++ * 最上面):哪条(股票、他标的头一天,能点开那张图),摆题时的样子 old 与现在的样子 new。只写变了的那一样(标的那几天、
++ * 原话),没变的写在它们上面、只写一次;删掉了的 new 是 deleted。
++ */
++import { computed } from 'vue'
++import { spanOf, type ChangedAsk } from '../annotate/questions'
++import { bi, tipText } from '../i18n/tipText'
++import ChartRefText from './ChartRefText.vue'
++import FeedbackWords from './FeedbackWords.vue'
++
++const props = defineProps<{ change: ChangedAsk; pattern: string }>()
++
++const first = computed(() => (props.change.now ?? props.change.then).marked[0])
++const last = computed(() => (props.change.now ?? props.change.then).marked[1])
++
++const FEEDBACK_TIP = bi('feedback: this question asks about it, and you changed it after the question was put here',
++                        'feedback：这道题问到的那条，题摆出来之后你改过它')
++const OLD_TIP = bi('old: this feedback when the question was put here', 'old：摆这道题时，这条 feedback 的样子')
++const NEW_TIP = bi('new: this feedback as it is now; deleted: you deleted it', 'new：这条 feedback 现在的样子；deleted：你删掉了')
++</script>
++
++<style src="./annotationPanel.css"></style>
++<style scoped>
++.asked { display: flex; flex-direction: column; gap: 4px; padding-bottom: 4px; border-bottom: 1px solid var(--line-soft); }
++.kv { display: flex; align-items: baseline; gap: 6px; }
++.look { display: flex; flex-direction: column; gap: 4px; }
++.key { font-family: var(--mono); font-size: 12px; }
++.num { font-variant-numeric: tabular-nums; }
++</style>
+diff --git a/path2_web_ui/src/components/FeedbackWords.vue b/path2_web_ui/src/components/FeedbackWords.vue
+new file mode 100644
+index 00000000..5d921775
+--- /dev/null
++++ b/path2_web_ui/src/components/FeedbackWords.vue
+@@ -0,0 +1,35 @@
++<template>
++  <div class="words">
++    <div v-for="(ln, i) in lines" :key="i" class="line" data-testid="day-line">
++      <span class="ann-biz say" data-testid="day-line-body">{{ ln.body }}</span>
++      <span v-if="ln.nodes?.length" class="key" data-testid="day-line-nodes" :title="tipText(NODES_TIP)">nodes {{ ln.nodes.join(', ') }}</span>
++      <span v-if="ln.stretch" class="key" data-testid="day-line-stretch" :title="tipText(STRETCH_TIP)">stretch
++        <span class="num">{{ ln.stretch.to_day ? `${ln.stretch.start} …` : spanOf(ln.stretch.start, ln.stretch.end ?? ln.stretch.start) }}</span></span>
++    </div>
++  </div>
++</template>
++
++<script setup lang="ts">
++/**
++ * 题里带着的一条反馈的原话(逐天题问的那条,components/QuestionRow.vue;题问到的反馈改过时的当时与现在,
++ * components/AskedFeedback.vue):一行一个,他的字(浅灰底)后面跟行首挂的阶段 nodes 与现象时段 stretch(等宽)。
++ */
++import { spanOf, type DayLine } from '../annotate/questions'
++import { bi, tipText } from '../i18n/tipText'
++
++defineProps<{ lines: readonly DayLine[] }>()
++
++const NODES_TIP = bi('nodes: the node this line hangs on; the problem is looked for only within it',
++                     'nodes：这一行挂的 node；只在这一段里找这个毛病')
++const STRETCH_TIP = bi('stretch: the 现象时段 you marked on this line; only an example, it does not limit which days can have the problem',
++                       'stretch：这一行你标的现象时段；只是举的例子，不限定哪些日子可能带这个毛病')
++</script>
++
++<style src="./annotationPanel.css"></style>
++<style scoped>
++.words { display: flex; flex-direction: column; gap: 4px; }
++.line { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
++.say { white-space: pre-wrap; max-width: 36em; }
++.key { font-family: var(--mono); font-size: 12px; }
++.num { font-variant-numeric: tabular-nums; }
++</style>
+diff --git a/path2_web_ui/src/components/QuestionList.vue b/path2_web_ui/src/components/QuestionList.vue
+index 9af36e48..5aa4aa72 100644
+--- a/path2_web_ui/src/components/QuestionList.vue
++++ b/path2_web_ui/src/components/QuestionList.vue
+@@ -23,7 +23,8 @@
+     <QuestionRow v-for="q in qs.visible" :key="`${q.pattern}/${q.id}`" :question="q" />
+ 
+     <button v-if="qs.folded" type="button" class="more" data-testid="questions-more" :title="tipText(MORE_TIP)"
+-            @click="qs.unfolded = true">more {{ qs.folded }}</button>
++            @click="qs.unfolded = true">more {{ qs.folded }}<span v-if="qs.foldedChanged" data-testid="questions-more-changed"
++      :title="tipText(MORE_CHANGED_TIP)"> (feedback_changed {{ qs.foldedChanged }})</span></button>
+     <span v-if="qs.fileProblems.length" class="status" data-testid="questions-unreadable"
+           :title="tipText(biJoin([UNREADABLE_TIP, biJoin(qs.fileProblems, '\n')]))">unreadable {{ qs.fileProblems.length }}</span>
+ 
+@@ -58,7 +59,7 @@
+ /**
+  * 左栏 questions 页:答题那一块(状态在 stores/questions.ts,纯函数在 annotate/questions.ts;一道题的行头与答题的那一格见
+  * components/QuestionRow.vue)。
+- * - 还摆着的题一行一道,按要紧排,前几道摆开、其余折在 more 后面(D3);
++ * - 还摆着的题一行一道,按要紧排,前几道摆开、其余折在 more 后面(D3);折起来的里面有几道问到的反馈改过,写在 more 的括号里;
+  * - 刚答完那道在顶上一行 answered … undo 可撤回,点这一行就在下面答过的题里打开它;
+  * - 答过的题收在 answered N 后面(缺省收起,各轮的都在,后答的在前):点开看他答的,点别的答法就改;
+  * - annotation-round 改版时贴在页面上的说明(components/RemarkItem.vue):贴在还摆着的题旁的,画在那道题下面;其余的在题
+@@ -94,6 +95,8 @@ const EMPTY_TIP = bi('no question waiting for you: every question annotation-rou
+ const UNREADABLE_TIP = bi('unreadable: question files this page cannot read (written by newer code on another machine, or broken); they are left out:\n',
+                          'unreadable：这个页面读不出的题文件（另一台机器的新代码写的，或写坏了），没摆出来：\n')
+ const MORE_TIP = bi('more: show the less urgent questions folded here', 'more：展开折起来的、没那么要紧的题')
++const MORE_CHANGED_TIP = bi('feedback_changed: how many of the folded questions ask about a feedback you changed after they were put here',
++                            'feedback_changed：折起来的题里，有几道问到的 feedback 在题摆出来之后你改过')
+ const REMARKS_TIP = bi('remarks: what annotation-round left on the page while revising, newest first: how it read your words one step further '
+                        + '(read_as) and other remarks (remark); those beside a question still waiting sit under that question instead. '
+                        + 'Click wrong on any reading or remark that is off and it is taken back next round',
+diff --git a/path2_web_ui/src/components/QuestionRow.vue b/path2_web_ui/src/components/QuestionRow.vue
+index 29e1ca87..90457f74 100644
+--- a/path2_web_ui/src/components/QuestionRow.vue
++++ b/path2_web_ui/src/components/QuestionRow.vue
+@@ -1,5 +1,5 @@
+ <template>
+-  <div :class="['q', { current: isCurrent(q), done: !!saved }]" :data-testid="saved ? 'answered-row' : 'question-row'" :data-question="q.id"
++  <div :class="['q', { current: isCurrent(q), done: !!saved, edited: edits.length > 0 }]" :data-testid="saved ? 'answered-row' : 'question-row'" :data-question="q.id"
+        :data-symbol="chartOf(q)?.symbol" :data-date="chartOf(q)?.date">
+     <div class="head" :title="tipText(headTip(q))" @click="onHead(q)">
+       <QuestionId :id="q.id" data-testid="question-id" />
+@@ -11,12 +11,14 @@
+       </template>
+       <PatternNames :patterns="[q.pattern]" />
+       <span class="key" data-testid="question-type" :title="tipText(TYPE_TIP[q.type])">{{ q.type }}</span>
++      <span v-if="edits.length" class="key flag" data-testid="question-feedback-changed" :title="tipText(CHANGED_TIP)">feedback_changed</span>
+       <span v-if="'topic' in q && !isCurrent(q)" class="ann-biz clip" data-testid="question-head-topic">{{ q.topic }}</span>
+       <span v-if="saved && !isCurrent(q)" :class="['picked', 'clip', { key: !optionSaid }]" data-testid="question-head-answer"
+             :title="tipText(HEAD_ANSWER_TIP)">{{ optionSaid ?? saved.choice }}</span>
+     </div>
+ 
+     <div v-if="isCurrent(q)" class="card" data-testid="question-card">
++      <AskedFeedback v-for="c in edits" :key="c.feedback" :change="c" :pattern="q.pattern" />
+       <template v-if="isChoice(q)">
+         <div class="kv">
+           <span class="key" :title="tipText(TOPIC_TIP)">topic</span>
+@@ -93,16 +95,13 @@
+ 
+       <template v-else-if="isDay(q)">
+         <ChartRefText v-if="q.text" class="ann-biz say" data-testid="question-text" :text="q.text" :pattern="q.pattern" :context="wordsOf(q)" />
+-        <div class="kv">
+-          <span class="key" :title="tipText(FEEDBACK_TIP)">feedback</span>
+-          <span class="num" data-testid="day-marked" :title="tipText(MARKED_TIP)">{{ spanOf(q.marked[0], q.marked[1]) }}</span>
+-        </div>
+-        <div v-for="(ln, i) in q.lines" :key="`l${i}`" class="line" data-testid="day-line">
+-          <span class="ann-biz say" data-testid="day-line-body">{{ ln.body }}</span>
+-          <span v-if="ln.nodes?.length" class="key" data-testid="day-line-nodes" :title="tipText(NODES_TIP)">nodes {{ ln.nodes.join(', ') }}</span>
+-          <span v-if="ln.stretch" class="key" data-testid="day-line-stretch" :title="tipText(STRETCH_TIP)">stretch
+-            <span class="num">{{ ln.stretch.to_day ? `${ln.stretch.start} …` : spanOf(ln.stretch.start, ln.stretch.end ?? ln.stretch.start) }}</span></span>
+-        </div>
++        <template v-if="!edits.length">
++          <div class="kv">
++            <span class="key" :title="tipText(FEEDBACK_TIP)">feedback</span>
++            <span class="num" data-testid="day-marked" :title="tipText(MARKED_TIP)">{{ spanOf(q.marked[0], q.marked[1]) }}</span>
++          </div>
++          <FeedbackWords :lines="q.lines" />
++        </template>
+         <div v-for="w in q.features ?? []" :key="w.id" class="kv" data-testid="day-feature">
+           <span class="chip" :title="tipText(FEATURE_TIP)">{{ w.name }}</span>
+           <ChartRefText class="ann-biz say" data-testid="day-feature-definition" :text="w.definition || '—'" :pattern="q.pattern" />
+@@ -190,7 +189,9 @@
+  * annotate/questions.ts)。
+  * - 行头:题号(点一下复制,components/QuestionId.vue)、股票、题问的那天(不带图的没有这两样)、pattern、题型,选择题再跟一句
+  *   关于哪件事(题开着时这句只在答题那一格里显示整句,行头不重复);答过的题另跟他答的(选项原文或答法);
+- * - 点行头:贴着图的落到那张图(compare、当前日竖线停在那天),行下面摆开答题的那一格。
++ *   还摆着的题问到的反馈改过的,标 feedback_changed;
++ * - 点行头:贴着图的落到那张图(compare、当前日竖线停在那天),行下面摆开答题的那一格。问到的反馈改过的,最上面列出当时与
++ *   现在的样子(components/AskedFeedback.vue;逐天题的那条反馈就写在这里,下面不再写一遍);
+  *   · 该不该买:题干、题问的毛病(about)、答法(yes / no,带了 about 再加 other;推荐的排第一、标 rec,没标过的买点
+  *     不标)、drop / later;no、other 再点 point(这一天)/ family(这一族),缺省都不点;
+  *   · 选择题:关于哪件事(topic)、题干、两三个选项(会话写的白话,推荐的排第一、标 rec)、drop / later;不看图,
+@@ -214,14 +215,16 @@ import { computed, toRef } from 'vue'
+ import { counted, mentions } from '../annotate/mentions'
+ import {
+   DAY_CHOICES, DRAFT_CHOICES, addedSegs, chartOf, choiceOrder, draftRows, isChoice, isDay, isDraft, optionOrder, optionText,
+-  shownRecommendation, type AnswerProblem, type DraftPart, type Question, type QuestionChoice, type SavedAnswer,
++  shownRecommendation, spanOf, type AnswerProblem, type DraftPart, type Question, type QuestionChoice, type SavedAnswer,
+ } from '../annotate/questions'
+ import { useAnnotationStore } from '../stores/annotation'
+ import { useQuestionsStore } from '../stores/questions'
+ import { useRemarksStore } from '../stores/remarks'
+ import { useDirectLinkStore } from '../stores/directLinks'
+ import { useViewStore } from '../stores/view'
++import AskedFeedback from './AskedFeedback.vue'
+ import ChartRefText from './ChartRefText.vue'
++import FeedbackWords from './FeedbackWords.vue'
+ import { landTip } from './landTip'
+ import PatternNames from './PatternNames.vue'
+ import QuestionId from './QuestionId.vue'
+@@ -274,14 +277,13 @@ const TYPE_TIP: Record<Question['type'], Bi> = {
+ }
+ const FEEDBACK_TIP = bi('feedback: the days you marked and your words, which this question asks about', 'feedback：这道题问的那条 feedback：你标的那几天和你的原话')
+ const MARKED_TIP = bi('the days you marked this feedback on', '这条 feedback 你标的那几天')
+-const NODES_TIP = bi('nodes: the node this line hangs on; the problem is looked for only within it',
+-                     'nodes：这一行挂的 node；只在这一段里找这个毛病')
+-const STRETCH_TIP = bi('stretch: the 现象时段 you marked on this line; only an example, it does not limit which days can have the problem',
+-                       'stretch：这一行你标的现象时段；只是举的例子，不限定哪些日子可能带这个毛病')
++const CHANGED_TIP = bi('feedback_changed: you changed a feedback this question asks about after the question was put here; open it to see '
++                       + 'old and new. Nothing you must do: answer it if it still makes sense, drop it if not; left as it is, annotation-round '
++                       + 'reads your new words next round and decides whether to keep asking',
++                       'feedback_changed：这道题问到的 feedback，题摆出来之后你改过；点开看 old 和 new。不用专门处理：还说得通就答，'
++                       + '不用问了就 drop；放着不管，annotation-round 下一轮读你的新话，再看这道题还要不要问')
+ const FEATURE_TIP = bi('a 特征 your words refer to; its 定义 as it was when this question was put here',
+                        '你原话引用到的特征；后面是摆题时它的定义原文')
+-/** 两头的日期写成一段(同一天只写一个)。 */
+-const spanOf = (a: string, b: string) => (a === b ? a : `${a} … ${b}`)
+ const DRAFT_PATTERN_TIP = bi('pattern: this change goes into the 定义 of this pattern', 'pattern：这一处改的是这个 pattern 的定义')
+ const DRAFT_FEATURE_TIP = bi('feature: this change goes into the 定义 of this 特征', 'feature：这一处改的是这个特征的定义')
+ const DRAFT_NEW_TIP = bi('new_feature: this 特征 does not exist yet; approving creates it under a name you said',
+@@ -356,6 +358,8 @@ const PROBLEM_TIP: Record<AnswerProblem, Bi> = {
+ }
+ 
+ const isCurrent = qs.isCurrent
++/** 这道题问到的反馈里出题之后改过的(只看还摆着的题)。 */
++const edits = computed(() => qs.changedOf(q.value))
+ /** yes / no / other 能不能点:当前 app 在题问的那天买(图已落定)。 */
+ const bought = computed(() => !!qs.ranges?.point)
+ const isBuyChoice = (c: QuestionChoice): boolean => c === 'yes' || c === 'no' || c === 'other'
+@@ -423,6 +427,7 @@ const refs = computed<string[]>(() => {
+ .chip { padding: 0 4px; border-radius: 2px; background: var(--chip-bg); }
+ .say { white-space: pre-wrap; max-width: 36em; }
+ .key { font-family: var(--mono); font-size: 12px; }
++.flag { font-weight: 700; }   /* 只是标记、点不了:加粗、不带边,免得当成按钮 */
+ .need { padding: 0 3px; border: 1px solid var(--line-strong); border-radius: 2px; }
+ .rec {
+   margin-left: 4px; padding: 0 2px; border: 1px solid currentColor; border-radius: 2px;
+@@ -442,8 +447,7 @@ const refs = computed<string[]>(() => {
+ /* 行头里的业务字只露一截,整句在答题那一格里 */
+ .clip { max-width: 16em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+ .note { min-width: 18em; }
+-/* 逐天题的一行原话:他的字(浅灰底)后面跟行首挂的阶段与现象时段(等宽) */
+-.line { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
++.edited .head .clip { max-width: 9em; }  /* 行头多一个 feedback_changed:关于哪件事露短些,左栏不因它宽出太多 */
+ .done .head .clip { max-width: 11em; }   /* 答过的题行头多一截他答的:各露短些,左栏不因展开它们宽出太多 */
+ /* 选中的答法、行头里他答的:深底白字(色值同 .ann-tag);点不了时(如 app 这一版不在那天买)也照样看得出选的是哪个 */
+ .picked { padding: 0 4px; border-radius: 3px; background: #333; color: #fff; }
+diff --git a/path2_web_ui/src/stores/questions.ts b/path2_web_ui/src/stores/questions.ts
+index 56738895..c51d7c74 100644
+--- a/path2_web_ui/src/stores/questions.ts
++++ b/path2_web_ui/src/stores/questions.ts
+@@ -6,6 +6,8 @@
+  *   (同 stores/appLink.ts 重读 mapping 的时机:会话摆完题,切回浏览器就看得到)。只在页面内存里,不写浏览器存储。
+  * - 摆着的题(shown):还没有作答的,按 rank、摆题时刻、题号排;跨轮常驻:题只要没答就一直在,换一轮、刷新都在。
+  *   作答取当前显示的标注(含还没存完的),答完立刻不再摆;撤回、另一台机器的作答同步来了,照标注重算。
++ *   问到的反馈出题之后改过的,行上标出来(changedOf);折起来的里面有几道是 foldedChanged。照当前显示的标注比,他一改就标上,
++ *   改回去就没了;题照样摆着。
+  * - 开着的题(current):点一行就开它——贴着图的题落到它那张图上(compare、当前 pattern 换成题的 pattern、当前日竖线
+  *   停在题问的那天,走直达链接同一条路 stores/directLinks.ts 的 openCompare),行下面摆开答题的那一格;落不了 compare
+  *   的原因放在 landProblem,那一格里显示。不带图的选择题只摆开那一格,图不动。再点一次同一行收起。
+@@ -26,9 +28,9 @@ import { feedbackValue, findFeedback } from '../annotate/model'
+ import type { Bi } from '../i18n/tipText'
+ import type { OptionKey } from '../annotate/model'
+ import {
+-  FIRST_SCREEN, UNSAVED_AT, answerProblems, askedFeedback, buyRanges, chartOf, chatAnsweredKeys, draftOf, isDay, isReplyChoice, isRevised,
++  FIRST_SCREEN, UNSAVED_AT, answerProblems, askedFeedback, buyRanges, changedAsks, chartOf, chatAnsweredKeys, draftOf, isDay, isReplyChoice, isRevised,
+   isWritten, losesWords, openQuestions, questionKey, replyOf, revisedFeedback, revisionProblems, sameAnswer, savedAnswers,
+-  type AnswerDraft, type AnswerProblem, type AnswerRecord, type BuyRanges, type ChatAnswer, type Question, type QuestionChoice,
++  type AnswerDraft, type AnswerProblem, type AnswerRecord, type BuyRanges, type ChangedAsk, type ChatAnswer, type Question, type QuestionChoice,
+   type QuestionScope, type SavedAnswer,
+ } from '../annotate/questions'
+ import { useAnnotationStore } from './annotation'
+@@ -90,7 +92,12 @@ export const useQuestionsStore = defineStore('questions', () => {
+   const folded = computed(() => (unfolded.value ? 0 : Math.max(0, shown.value.length - FIRST_SCREEN)))
+   const visible = computed(() => (folded.value ? shown.value.slice(0, FIRST_SCREEN) : shown.value))
+   const keyOf = (q: Question): string => questionKey(q.pattern, q.id)
+-  const saves = computed(() => savedAnswers(all.value, ann.state ? { state: ann.state, revs: ann.server?.revs ?? {} } : null, chat.value))
++  const read = computed(() => (ann.state ? { state: ann.state, revs: ann.server?.revs ?? {} } : null))
++  const saves = computed(() => savedAnswers(all.value, read.value, chat.value))
++  /** 还摆着的题里,问到的反馈出题之后改过的 {题的键: 哪几条、改了什么}。 */
++  const changes = computed(() => new Map(shown.value.map(q => [keyOf(q), changedAsks(q, read.value)] as const).filter(([, c]) => c.length)))
++  const changedOf = (q: Question): ChangedAsk[] => changes.value.get(keyOf(q)) ?? []
++  const foldedChanged = computed(() => (folded.value ? shown.value.slice(FIRST_SCREEN).filter(q => changes.value.has(keyOf(q))).length : 0))
+   /** 这次打开页面以来第一次见到一道题答过时,它那个作答的时刻(刚答、还没存完的取此刻):列表按它排,改答案不换位置。 */
+   const firstAt = new Map<string, string>()
+   /** 答过的题(各 pattern、各轮都在),后答的在前。 */
+@@ -214,7 +221,7 @@ export const useQuestionsStore = defineStore('questions', () => {
+ 
+   return {
+     all, fileProblems, status, isCurrent, unfolded, shown, visible, folded, current, draft, landProblem, lastAnswer, ranges, problems,
+-    answered, answeredOpen, saved, revised, written, dayElsewhere, loses,
++    changedOf, foldedChanged, answered, answeredOpen, saved, revised, written, dayElsewhere, loses,
+     refresh, select, openAnswered, toggleAnswered, choose, chooseOption, setScope, setNote, save, undo, ackLast,
+   }
+ })
+diff --git a/path2_web_ui/tests/annotate.questions.spec.ts b/path2_web_ui/tests/annotate.questions.spec.ts
+index 58635097..b18aa142 100644
+--- a/path2_web_ui/tests/annotate.questions.spec.ts
++++ b/path2_web_ui/tests/annotate.questions.spec.ts
+@@ -6,10 +6,11 @@
+  * 逐天题不再摆;悬停里 skill 判的两组单列。会话在对话里替他记下作答的题(账本,后端对好)也不再摆。
+  * 翻看、改答过的题:现在答的是什么(页面上的与对话里的取晚的、几条记录都认得);改的时候缺什么;「不是」的反馈改了之后
+  * 哪些原样留着;起草题写进定义了没有。
++ * 题问到的反馈出题之后改没改(判法同后端 path2_web/annotation/asks.py):字、阶段、现象时段、标的那几天变了、删了都算。
+  */
+ import { describe, it, expect } from 'vitest'
+ import {
+-  CHOICE_TYPES, answerProblems, answeredKeys, askedFeedback, buyRanges, chartOf, chatAnsweredKeys, choiceOrder,
++  CHOICE_TYPES, answerProblems, answeredKeys, askedFeedback, buyRanges, changedAsks, chartOf, chatAnsweredKeys, choiceOrder,
+   dayVerdictReply, draftOf, isChoice, isDay, isRevised, isWritten, openQuestions, optionOrder, optionText, questionKey, replyOf,
+   revisedFeedback, revisionProblems, savedAnswers, shownRecommendation,
+   type AnswerDraft, type BuyQuestion, type ChatAnswer, type ChoiceQuestion, type DayQuestion, type DraftQuestion,
+@@ -26,6 +27,47 @@ const state = (extra: Partial<AnnState> = {}): AnnState => ({
+   machine: 'pc', data_fingerprint: null, features: [], patterns: [], charts: [], ...extra,
+ })
+ 
++describe('题问到的反馈改没改', () => {
++  const F = 'f-pc-1'
++  const fb = (extra: Partial<AnnFeedback> = {}): AnnFeedback => ({
++    id: F, pattern: 'new_step', app_id: 'new_step', app_ver: 'v1', start: '2025-01-06', end: '2025-01-08', target: 'range',
++    source: 'picked', note: '放量不够', ...extra })
++  const now = (f: AnnFeedback | null, revs: AnnRead['revs'] = { feedback: { [F]: 'pc-1#0' } }) =>
++    ({ state: state({ charts: [{ symbol: 'AAA', boxes: [], samples: [], feedback: f ? [f] : [] }] }), revs })
++  const look = { marked: ['2025-01-06', '2025-01-08'] as [string, string], lines: [{ body: '放量不够' }] }
++  const asked = q('q-pc-1', { asks: [{ feedback: F, symbol: 'AAA', ...look }] })
++  const day: DayQuestion = { schema: 1, id: 'q-pc-2', pattern: 'new_step', type: 'day', created: '2026-12-14T10:00:00Z',
++    machine: 'pc', rank: 5, symbol: 'AAA', date: '2025-01-20', feedback: F, ...look }
++
++  it('没改、只把字标成引用、没读到标注、没问到反馈的不算;逐天题用自己带着的那条', () => {
++    for (const x of [asked, day]) {
++      expect(changedAsks(x, now(fb()))).toEqual([])
++      expect(changedAsks(x, now(fb({ lines: [{ body: [{ atom: '放量' }, '不够'] }] })))).toEqual([])
++      expect(changedAsks(x, null)).toEqual([])
++    }
++    expect(changedAsks(q('q-pc-3'), now(fb({ note: '改了' })))).toEqual([])
++  })
++
++  it('字、阶段、现象时段变了算原话变了;标的那几天单算;各给当时与现在', () => {
++    const base = { feedback: F, symbol: 'AAA', then: look }
++    for (const x of [asked, day]) {
++      expect(changedAsks(x, now(fb({ note: '回踩太深' })))).toEqual([
++        { ...base, now: { ...look, lines: [{ body: '回踩太深' }] }, days: false, words: true }])
++      expect(changedAsks(x, now(fb({ end: '2025-01-10' })))).toEqual([
++        { ...base, now: { ...look, marked: ['2025-01-06', '2025-01-10'] }, days: true, words: false }])
++    }
++    const headed = fb({ lines: [{ body: ['放量不够'], nodes: [{ node: 'step', seen: [], ver: 'v1' }],
++                                  stretch: { start: '2025-01-07', to_day: true } }] })
++    expect(changedAsks(asked, now(headed))[0].now!.lines).toEqual([
++      { body: '放量不够', nodes: ['step'], stretch: { start: '2025-01-07', to_day: true } }])
++  })
++
++  it('删掉了的 now 为 null;标注里从没有过的编号(还没同步到)不报', () => {
++    expect(changedAsks(day, now(null))).toEqual([{ feedback: F, symbol: 'AAA', then: look, now: null, days: false, words: true }])
++    expect(changedAsks(day, now(null, {}))).toEqual([])
++  })
++})
++
+ describe('摆着的题', () => {
+   it('有作答(题带出的作答或回答记录)的不再摆;别的 pattern 同号的题照摆;按 rank、摆题时刻、题号排', () => {
+     const qs = [q('q-pc-1', { rank: 2 }), q('q-pc-2'), q('q-pc-3', { created: '2026-12-14T09:00:00Z' }), q('q-pc-10'),
+diff --git a/path2_web_ui/tests/stores.questions.spec.ts b/path2_web_ui/tests/stores.questions.spec.ts
+index 5a5abbd5..9b2a903a 100644
+--- a/path2_web_ui/tests/stores.questions.spec.ts
++++ b/path2_web_ui/tests/stores.questions.spec.ts
+@@ -2,7 +2,8 @@
+  * 答题那一块的 store(src/stores/questions.ts)里答过的题:点开就是存着的答案;点别的选项当场原地改那条记录(编号不变、只有
+  * 一条);undo 退回改之前;附的话要 save 才存;第一次答的照旧关上那一格、undo 又摆回来;对话里答的在页面上改成页面记录;
+  * 没存成的退回存着的答案;写进定义的起草题不让改;改答案不换位置;「不是」的反馈在侧栏里写过的,改成别的要 save 才存;
+- * 逐天题的答案是在反馈面板上改判的,只能在还算 / 不算之间改。后端换成内存里的假实现(同 stores.feedback-deny-add.spec.ts)。
++ * 逐天题的答案是在反馈面板上改判的,只能在还算 / 不算之间改。还摆着的题问到的反馈改过:标在那道题上,折起来的数得出,题照
++ * 样摆着,答了就不标;说明两版。后端换成内存里的假实现(同 stores.feedback-deny-add.spec.ts)。
+  */
+ import { describe, it, expect, beforeEach, vi } from 'vitest'
+ import { setActivePinia, createPinia } from 'pinia'
+@@ -33,6 +34,9 @@ vi.mock('../src/api', async (orig) => {
+   }
+ })
+ 
++import { mount } from '@vue/test-utils'
++import QuestionList from '../src/components/QuestionList.vue'
++import { setTipLang } from '../src/i18n/tipText'
+ import { useAnnotationStore } from '../src/stores/annotation'
+ import { useQuestionsStore } from '../src/stores/questions'
+ 
+@@ -177,3 +181,45 @@ describe('答过的题', () => {
+     expect(replies()).toEqual([{ ...verdict, question: 'q-pc-8', value: 'upheld' }])
+   })
+ })
++
++describe('问到的反馈出题之后改过', () => {
++  const look = { marked: ['2025-01-06', '2025-01-08'], lines: [{ body: '放量不够', nodes: ['step'] }] }
++  const fb = (n: number, note: string) => ({ id: `f-pc-${n}`, pattern: P, app_id: P, app_ver: 'v1', start: '2025-01-06',
++    end: '2025-01-08', target: 'range', source: 'picked', note, nodes: ['step'] })
++  const asking = (n: number) => ({ ...choice(n), asks: [{ feedback: `f-pc-${n}`, symbol: 'AAA', ...look }] })
++  const open = () => setup({ questions: [1, 2, 3, 4, 5, 6].map(asking), revs: { feedback: { 'f-pc-1': rev(10), 'f-pc-6': rev(11) } },
++    charts: [{ symbol: 'AAA', boxes: [], samples: [], feedback: [fb(1, '回踩太深'), fb(2, '放量不够'), fb(6, '放量够了')] }] })
++
++  it('标在改过的那道上;折起来的数得出;题照样摆着;答了就不标', async () => {
++    const { ann, qs } = await open()
++    expect(qs.shown.filter(q => qs.changedOf(q).length).map(q => q.id)).toEqual(['q-pc-1', 'q-pc-6'])
++    expect([qs.shown.length, qs.folded, qs.foldedChanged]).toEqual([6, 1, 1])
++    await qs.select(qs.shown[0])
++    qs.chooseOption('b')
++    expect(qs.save()).toBe(true)
++    await ann.flushed()
++    expect(qs.changedOf(qs.all[0])).toEqual([])
++    expect([qs.folded, qs.foldedChanged]).toEqual([0, 0])
++  })
++
++  it('页面上:行头标 feedback_changed;点开列出当时与现在,没变的那几天只写一次;说明有中文版', async () => {
++    const { qs } = await open()
++    const w = mount(QuestionList)
++    await w.vm.$nextTick()
++    const rows = w.findAll('[data-testid="question-row"]')
++    expect(rows.map(r => r.find('[data-testid="question-feedback-changed"]').exists())).toEqual([true, false, false, false, false])
++    expect(w.get('[data-testid="questions-more-changed"]').text()).toBe('(feedback_changed 1)')
++    await qs.select(qs.shown[0])
++    await w.vm.$nextTick()
++    const block = w.get('[data-testid="changed-feedback"]')
++    expect(block.get('[data-testid="changed-chart"]').text()).toBe('AAA 2025-01-06')
++    expect(block.get('[data-testid="changed-old"]').text()).toContain('放量不够')
++    expect(block.get('[data-testid="changed-new"]').text()).toContain('回踩太深')
++    expect(block.text().match(/2025-01-08/g)).toHaveLength(1)
++    setTipLang('zh')
++    await w.vm.$nextTick()
++    expect(w.get('[data-testid="question-feedback-changed"]').attributes('title')).toContain('题摆出来之后你改过')
++    setTipLang('en')
++    w.unmount()
++  })
++})
+diff --git a/tests/path2_web/factcheck_helpers.py b/tests/path2_web/factcheck_helpers.py
+index fb3c2e64..87b5aae1 100644
+--- a/tests/path2_web/factcheck_helpers.py
++++ b/tests/path2_web/factcheck_helpers.py
+@@ -51,6 +51,10 @@ def _hold_and_vouch(main: Callable, argv: Sequence[str], rounds_dir: Path, tmp:
+ def cli_place(main: Callable, argv: Sequence[str], rounds_dir: Path, tmp: Path) -> int:
+     """命令行摆一道要核的题(questions.py place):带 --hold 写稿、替核对员核过、再 --from 摆。返回退出码(稿没写成就是
+     写稿那一步的)。argv 是不带 --hold 时摆这道题的参数。"""
++    if "--annotation-dir" not in argv:                 # 摆题要读标注(asks.py):没给就用空的,不读真标注
++        empty = Path(tmp) / "no-annotations"
++        empty.mkdir(exist_ok=True)
++        argv = [*argv, "--annotation-dir", str(empty)]
+     code, hold, res = _hold_and_vouch(main, argv, rounds_dir, tmp)
+     if code != 0:
+         return code
+diff --git a/tests/path2_web/test_annotation_api.py b/tests/path2_web/test_annotation_api.py
+index ebab769e..ad56e0cc 100644
+--- a/tests/path2_web/test_annotation_api.py
++++ b/tests/path2_web/test_annotation_api.py
+@@ -11,6 +11,7 @@
+ """
+ from __future__ import annotations
+ 
++import datetime as dt
+ import json
+ import re
+ 
+@@ -781,6 +782,31 @@ def test_questions_route_projects_question_files(snapshot, adir, tmp_path):
+     assert sorted(p.name for p in (rounds / "p" / "questions").iterdir()) == before
+ 
+ 
++def test_questions_route_fills_in_the_feedback_an_old_question_asks(snapshot, tmp_path):
++    """没带 asks 的旧题,GET /questions 补上照题认得出的反馈与摆题那一刻的原话(他后来改的不算),题文件不动;标注读不出时题
++    照样列、不补。"""
++    rounds, adir = tmp_path / "rounds", tmp_path / "ann"
++    adir.mkdir()
++    cfg = {**data_cfg(snapshot), "annotation_dir": str(adir), "machine": "pc", "rounds_dir": str(rounds)}
++    at = lambda hh: dt.datetime(2026, 12, 14, hh, tzinfo=dt.timezone.utc)      # noqa: E731
++
++    def write(note, hh, base=None):
++        store.append_batch(cfg, [{"kind": "feedback", "id": "f-pc-1", "base": base, "value": {
++            "id": "f-pc-1", "symbol": "AAA", "pattern": "p", "app_id": "a", "app_ver": "v1", "start": "2025-12-02",
++            "end": "2025-12-04", "target": "range", "source": "picked", "note": note,
++            "reference": {"node": "bo", "spans": [["2025-12-01", "2025-12-02"]]}}}], now=at(hh))
++    write("放量不够", 8)
++    q = placed(rounds, "p", {"symbol": "AAA", "date": "2025-12-03", "unannotated": False}, machine="pc", now=at(9))
++    write("放量够了", 10, store.read_annotations(cfg)["revs"]["feedback"]["f-pc-1"])
++    client = TestClient(create_app(config_override=cfg, outputs_root=str(tmp_path / "outputs")))
++    assert client.get("/questions").json()["questions"] == [{**q, "asks": [
++        {"feedback": "f-pc-1", "symbol": "AAA", "marked": ["2025-12-02", "2025-12-04"], "lines": [{"body": "放量不够"}]}]}]
++    (f,) = (rounds / "p" / "questions").iterdir()
++    assert json.loads(f.read_text(encoding="utf-8")) == q
++    (adir / "pc-20261214T110000.000Z-3.json").write_text("{", encoding="utf-8")
++    assert client.get("/questions").json()["questions"] == [q]
++
++
+ def test_questions_route_lists_answers_said_in_chat(snapshot, adir, tmp_path, mapping_file):
+     """GET /questions 另带 chat_answers:写了这个 pattern 的 app 的账本里,会话在对话里替他记下的作答(answer <题号>),
+     页面拿它把这几道当答过、翻看时显示他答的是什么;账本写坏了为空,题照常列。"""
+diff --git a/tests/path2_web/test_annotation_asks.py b/tests/path2_web/test_annotation_asks.py
+new file mode 100644
+index 00000000..e07f28e8
+--- /dev/null
++++ b/tests/path2_web/test_annotation_asks.py
+@@ -0,0 +1,148 @@
++"""题问到的反馈,出题之后改没改(path2_web/annotation/asks.py)。
++
++钉住的要求:
++- 照题认:贴着的图落在反馈的起止里;题面里股票后面写着的日子(带年、不带年、几月几日、一段)落在起止里;只提股票、没写
++  日子而他在这只股票上只有一条的;别的 pattern 的、盲看标记、答「是」的、日子对不上的不认;起草题照出处里的编号认;
++- 摆题时写进题里的是那一刻的原话;--feedback 给了就只写给的,标注里没有的编号报出来;
++- 没带 asks 的旧题照题认、原话取摆题那一刻的;逐天题用自己带着的;
++- 改没改:字、阶段、标的那几天变了、删了都算;把字标成引用、改回原样不算;没同步到的编号不报。
++"""
++from __future__ import annotations
++
++import datetime as dt
++
++import pytest
++
++from path2_web.annotation import asks as A
++from path2_web.annotation import questions as Q
++from path2_web.annotation import store
++from tests.path2_web.factcheck_helpers import placed
++
++P = "new_step"
++UTC = dt.timezone.utc
++REF = {"node": "step", "spans": [["2023-01-20", "2023-01-27"]]}
++
++
++def _at(hh: int, mm: int = 0) -> dt.datetime:
++    return dt.datetime(2026, 12, 14, hh, mm, tzinfo=UTC)
++
++
++def _fb(oid: str, symbol: str = "CBUS", start: str = "2023-01-20", end: str = "2023-02-03", note: str = "放量不够",
++        **extra) -> dict:
++    return {"id": oid, "symbol": symbol, "pattern": P, "app_id": P, "app_ver": "v1", "start": start, "end": end,
++            "target": "range", "source": "picked", "reference": REF, "note": note, **extra}
++
++
++@pytest.fixture
++def cfg(tmp_path):
++    adir = tmp_path / "annotations"
++    adir.mkdir()
++    return {"annotation_dir": str(adir), "machine": "pc"}
++
++
++def _write(cfg: dict, *values, at: dt.datetime, gone=()):
++    """写一批反馈;gone 是要删的编号。base 照标注里现在的。"""
++    revs = store.read_annotations(cfg)["revs"]["feedback"]
++    ops = [{"kind": "feedback", "id": v["id"], "base": revs.get(v["id"]), "value": v} for v in values]
++    ops += [{"kind": "feedback", "id": i, "base": revs[i], "value": None} for i in gone]
++    store.append_batch(cfg, ops, now=at)
++
++
++def _choice(**extra) -> dict:
++    return {"type": "reading", "topic": "放量这句", "text": "按哪段看？", "options": ["甲", "乙"], "recommendation": "a",
++            **extra}
++
++
++@pytest.mark.parametrize("q, want", [
++    (_choice(symbol="CBUS", date="2023-01-25"), ["f-pc-1"]),                           # 图落在起止里
++    (_choice(symbol="CBUS", date="2023-02-06"), []),
++    (_choice(text="CBUS 2023-01-25 那次按哪段看？"), ["f-pc-1"]),
++    (_choice(text="GOVX（9 月 9 日那条）按哪段看？"), ["f-pc-2"]),                      # 日期写法不同
++    (_choice(text="CBUS 这一版认的阶跃 01-30 算不算？"), ["f-pc-1"]),                   # 没写年、隔着字
++    (_choice(text="CBUS 2022-12-01～2023-01-21 这段算不算？"), ["f-pc-1"]),
++    (_choice(options=["照 CBUS 2023/1/20 那句", "乙"]), ["f-pc-1"]),                   # 选项里提到的也算
++    (_choice(text="CBUS 2024-01-25 那次按哪段看？"), []),                               # 年份对不上
++    (_choice(text="GOVX 那条说的还算不算？"), ["f-pc-2"]),                              # 没写日子,这只股票只有一条
++    (_choice(text="CBUS 那条说的还算不算？", topic="CPOP 2025-03-04 那句"), ["f-pc-3"]),   # CBUS 上有两条,不猜
++    (_choice(text="GOVX 和 CPOP 2025-03-04 比"), ["f-pc-2", "f-pc-3"]),                # 日子跟着最近的那只
++    (_choice(text="GOVX 那天算不算？", symbol="GOVX", date="2022-10-20"), []),           # 图已经说了是哪天
++    (_choice(text="前高按哪段看？"), []),
++    ({"type": "buy", "symbol": "CBUS", "date": "2023-01-20", "unannotated": False}, ["f-pc-1"]),
++])
++def test_recognise(cfg, q, want):
++    _write(cfg, _fb("f-pc-1"), _fb("f-pc-2", "GOVX", "2022-09-08", "2022-09-12"), _fb("f-pc-3", "CPOP", "2025-03-04", "2025-03-04"),
++           _fb("f-pc-4", start="2023-08-01", end="2023-08-04"),
++           _fb("f-pc-5", pattern="bb"), _fb("f-pc-6", source="asked", answer="pos", question="q-pc-9", target="point",
++                                             start="2023-01-25", end="2023-01-25"), at=_at(8))
++    assert A.recognise(q, P, A.values_at(store.feedback_writes(cfg))) == want
++
++
++def test_draft_questions_go_by_the_ids_in_their_sources(cfg):
++    """起草题照出处里写着的编号认(pattern 定义的在这一处上,特征定义的在每条改动上);不看题面。"""
++    _write(cfg, _fb("f-pc-1"), _fb("f-pc-11"), _fb("f-pc-2", "GOVX"), at=_at(8))
++    parts = [{"sources": ["f-pc-1「放量不够」"], "pieces": [{"new": "x"}]},
++             {"pieces": [{"new": "y", "sources": ["f-pc-2「放量不够」", "对话 2026-12-14「某句」", "f-pc-99「没了的」"]}]}]
++    q = {"type": "draft", "topic": "CBUS 那句写进定义", "parts": parts}
++    assert A.recognise(q, P, A.values_at(store.feedback_writes(cfg))) == ["f-pc-1", "f-pc-2"]
++
++
++def test_put_writes_the_words_of_that_moment(cfg):
++    """写进题里的是这一刻的样子;only 给了就只写那几条,标注里没有的编号报出来;没认出的不带 asks。写出的题过得了校验。"""
++    lines = [{"body": ["阶跃", {"atom": "放量"}, "不够"], "nodes": [{"node": "step", "seen": [], "ver": "v1"}],
++              "stretch": {"start": "2023-01-24", "to_day": True}}]
++    new = _fb("f-pc-1", lines=lines, nodes=["step"], note="阶跃放量不够")
++    _write(cfg, new, _fb("f-pc-2", "GOVX"), at=_at(8))
++    w = store.feedback_writes(cfg)
++    q, missing = A.put(_choice(text="CBUS 2023-01-25 那次？"), P, w)
++    assert missing == [] and q["asks"] == [{
++        "feedback": "f-pc-1", "symbol": "CBUS", "marked": ["2023-01-20", "2023-02-03"],
++        "lines": [{"body": "阶跃放量不够", "nodes": ["step"], "stretch": {"start": "2023-01-24", "to_day": True}}]}]
++    assert Q.check(P, q) == []
++    q, missing = A.put(_choice(text="CBUS 2023-01-25 那次？"), P, w, ["f-pc-2", "f-pc-8"])
++    assert [a["feedback"] for a in q["asks"]] == ["f-pc-2"] and missing == ["f-pc-8"]
++    assert "asks" not in A.put(_choice(), P, w)[0]
++
++
++def test_changed_words_days_and_deleted(cfg, tmp_path):
++    """带着 asks 的题:字、标的那几天变了、删了各报一条,带改的时刻;把字标成引用、改回原样不算;没同步到的不报。"""
++    _write(cfg, _fb("f-pc-1"), at=_at(8))
++    w = store.feedback_writes(cfg)
++    q = placed(tmp_path / "rounds", P, A.put(_choice(text="CBUS 2023-01-25 那次？"), P, w)[0], machine="pc", now=_at(9))
++    assert A.changed(q, w) == []
++    then = {"marked": ["2023-01-20", "2023-02-03"], "lines": [{"body": "放量不够"}]}
++    _write(cfg, _fb("f-pc-1", lines=[{"body": [{"atom": "放量"}, "不够"]}]), at=_at(10))
++    assert A.changed(q, store.feedback_writes(cfg)) == []
++    _write(cfg, _fb("f-pc-1", note="放量够了，是回踩太深", nodes=["pullback"]), at=_at(11))
++    assert A.changed(q, store.feedback_writes(cfg)) == [{
++        "feedback": "f-pc-1", "symbol": "CBUS", "then": then, "at": "2026-12-14T11:00:00Z",
++        "now": {"marked": then["marked"], "lines": [{"body": "放量够了，是回踩太深", "nodes": ["pullback"]}]}}]
++    _write(cfg, _fb("f-pc-1", end="2023-02-10"), at=_at(12))
++    (c,) = A.changed(q, store.feedback_writes(cfg))
++    assert c["now"] == {"marked": ["2023-01-20", "2023-02-10"], "lines": then["lines"]}
++    _write(cfg, _fb("f-pc-1"), at=_at(13))
++    assert A.changed(q, store.feedback_writes(cfg)) == []
++    _write(cfg, gone=["f-pc-1"], at=_at(14))
++    (c,) = A.changed(q, store.feedback_writes(cfg))
++    assert c["now"] is None and c["at"] == "2026-12-14T14:00:00Z"
++    assert A.changed(q, {}) == []
++
++
++def test_old_questions_take_the_words_when_they_were_placed(cfg, tmp_path):
++    """没带 asks 的旧题:照摆题那一刻的标注认、原话也取那一刻的(之后才写的反馈不算);fill 只补认得出的,题文件不动;
++    逐天题用自己带着的。"""
++    rounds = tmp_path / "rounds"
++    _write(cfg, _fb("f-pc-1", note="头一稿"), at=_at(7))
++    _write(cfg, _fb("f-pc-1"), at=_at(8))
++    old = placed(rounds, P, _choice(text="CBUS 2023-01-25 那次？"), machine="pc", now=_at(9))
++    none = placed(rounds, P, _choice(), machine="pc", now=_at(9))
++    day = Q.place(rounds, P, {"type": "day", "symbol": "CBUS", "date": "2023-02-08", "feedback": "f-pc-1",
++                              "marked": ["2023-01-20", "2023-02-03"], "lines": [{"body": "放量不够"}]}, machine="pc")
++    _write(cfg, _fb("f-pc-1", note="放量够了"), _fb("f-pc-2", start="2023-01-24", end="2023-01-26"), at=_at(10))
++    w = store.feedback_writes(cfg)
++    want = {"feedback": "f-pc-1", "symbol": "CBUS", "marked": ["2023-01-20", "2023-02-03"], "lines": [{"body": "放量不够"}]}
++    assert A.of(old, w) == A.of(day, w) == [want]
++    assert A.fill([old, none, day], cfg) == [{**old, "asks": [want]}, none, day]
++    assert [q.get("asks") for q in Q.read(rounds, P).questions] == [None] * 3
++    for q in (old, day):
++        (c,) = A.changed(q, w)
++        assert c["now"]["lines"] == [{"body": "放量够了"}]
+diff --git a/tests/path2_web/test_annotation_factcheck.py b/tests/path2_web/test_annotation_factcheck.py
+index d2aedaa4..0999dd18 100644
+--- a/tests/path2_web/test_annotation_factcheck.py
++++ b/tests/path2_web/test_annotation_factcheck.py
+@@ -131,7 +131,9 @@ def test_cli_hold_check_fix_and_place(tmp_path, capsys):
+     重写稿(指纹变了)→ 旧结果不算;重核之后摆得下。"""
+     cli, show = _script("questions"), _script("factcheck")
+     rounds = tmp_path / "rounds"
+-    q = ["place", P, "--symbol", "AAPL", "--date", "2024-03-08", "--text", "这天阶跃放量不够", "--rounds-dir", str(rounds)]
++    (tmp_path / "annotations").mkdir()
++    q = ["place", P, "--symbol", "AAPL", "--date", "2024-03-08", "--text", "这天阶跃放量不够", "--rounds-dir", str(rounds),
++         "--annotation-dir", str(tmp_path / "annotations")]
+     assert cli.main(q) == 1
+     assert "没摆：该不该买的题与选择题摆之前要过事实核对" in capsys.readouterr().out
+     hold = FC.folder(rounds, P) / "稿-1.json"
+diff --git a/tests/path2_web/test_annotation_questions.py b/tests/path2_web/test_annotation_questions.py
+index b57bc673..dc18d8b6 100644
+--- a/tests/path2_web/test_annotation_questions.py
++++ b/tests/path2_web/test_annotation_questions.py
+@@ -11,7 +11,8 @@
+ - 选择题(票 06):每种来源都摆得出、字段相同,可带图可不带;两三个不重复的选项、推荐必有且是其中一个、图要么带全
+   要么不带、没有「该不该买」专有的字段;点了一个选项读回成 choice、带选项键与题里那个选项的原文;
+ - 会话侧命令:摆两种题、列没答的、读回作答(会话在对话里替他记下的作答也算答过,和页面上的取晚的);每种题型都有
+-  中文名;他改过答案的,读回时写出先前答的是什么、什么时候答的。
++  中文名;他改过答案的,读回时写出先前答的是什么、什么时候答的;
++- 题问到的反馈:写稿时连同这时的原话记进题里、打印认成了哪几条;他后来改了,列没答的题时标出旧话新话,题照样列着。
+ """
+ from __future__ import annotations
+ 
+@@ -65,6 +66,10 @@ def test_place_writes_one_file_per_question(tmp_path):
+     (_buy(color="red"), "多出 ['color']"),
+     ({"symbol": "AAPL", "date": "2024-03-08"}, "缺少 ['unannotated']"),
+     (_buy(id="q-pc-9"), "由摆题的脚本填"),
++    (_buy(asks=[]), "asks 应为非空数组"),
++    (_buy(asks=[{"feedback": "f-pc-1"}]), "asks 应为非空数组,每项 {feedback, symbol, marked, lines}"),
++    (_buy(asks=[{"feedback": "x", "symbol": "AAPL", "marked": ["2024-03-08", "2024-03-01"], "lines": []}]),
++     "asks 第 1 项的 marked 应为"),
+ ])
+ def test_place_refuses_bad_questions(tmp_path, question, fragment):
+     with pytest.raises(Q.Refused) as e:
+@@ -305,7 +310,7 @@ def test_cli_place_takes_the_open_round_by_default(tmp_path, capsys):
+ 
+     def rnd(*extra):
+         assert cli.main(["place", "new_step", "--symbol", "AAPL", "--date", "2024-03-08", "--rounds-dir", str(rounds),
+-                         "--hold", str(hold), *extra]) == 0, capsys.readouterr().out
++                         "--annotation-dir", str(tmp_path), "--hold", str(hold), *extra]) == 0, capsys.readouterr().out
+         return json.loads(hold.read_text(encoding="utf-8"))["content"].get("round")
+     assert rnd() is None
+     R = rounds / "new_step" / "2026-12-14-1.json"
+@@ -407,3 +412,51 @@ def test_cli_place_refuses_internal_words(tmp_path, capsys):
+                      "--option", "算", "--option", "不算", *base], rounds, tmp_path) == 0
+     assert cli_place(cli.main, ["place", "new_step", *choice, "--text", "new_step 里这种还算不算？",
+                      "--option", "算", "--option", "不算", *base], rounds, tmp_path) == 0, capsys.readouterr().out
++
++
++def test_cli_marks_questions_whose_feedback_changed(tmp_path, capsys):
++    """写稿时照图认出问到的反馈、连同这时的原话记进题里并打印;--feedback 给了就只记给的,标注里没有的编号拒摆;他改了那条
++    之后 open 标出是哪条、旧话新话、怎么判,题照样列着;--json 另带 changed。没标过的买点不认。"""
++    from path2_web.config import load_config, machine_name
++    cli, me = _cli(), machine_name(load_config())
++    rounds, adir, hold = tmp_path / "rounds", tmp_path / "annotations", tmp_path / "x.json"
++    adir.mkdir()
++    cfg = {"annotation_dir": str(adir), "machine": "pc"}
++    base = ["--rounds-dir", str(rounds), "--annotation-dir", str(adir)]
++
++    def picked(note, base_ref=None, oid="f-pc-1", symbol="AAPL"):
++        v = {"id": oid, "symbol": symbol, "pattern": "new_step", "app_id": "new_step", "app_ver": "v1", "start": "2024-03-06",
++             "end": "2024-03-08", "target": "range", "source": "picked", "reference": REF, "note": note}
++        return {"kind": "feedback", "id": oid, "base": base_ref, "value": v}
++    # 摆题记的是真时刻:改动写在它之后才算出题之后改的
++    store.append_batch(cfg, [picked("阶跃放量不够"), picked("回踩太深", oid="f-pc-2", symbol="MSFT")], now=_at(8))
++    buy = ["place", "new_step", "--symbol", "AAPL", "--date", "2024-03-08", *base]
++    assert cli.main([*buy, "--hold", str(hold)]) == 0
++    assert "记下这道题问到的反馈：f-pc-1 AAPL 2024-03-06～2024-03-08 「阶跃放量不够」。" in capsys.readouterr().out
++    assert json.loads(hold.read_text(encoding="utf-8"))["content"]["asks"][0]["lines"] == [{"body": "阶跃放量不够"}]
++    assert cli.main([*buy, "--feedback", "f-pc-2", "--hold", str(hold)]) == 0
++    assert "f-pc-2 MSFT" in capsys.readouterr().out
++    assert cli.main([*buy, "--feedback", "f-pc-7", "--hold", str(tmp_path / "no.json")]) == 1
++    assert "没摆：标注里没有反馈 f-pc-7" in capsys.readouterr().out and not (tmp_path / "no.json").exists()
++    assert cli.main([*buy, "--unannotated", "--hold", str(hold)]) == 0
++    assert "反馈" not in capsys.readouterr().out and "asks" not in json.loads(hold.read_text(encoding="utf-8"))["content"]
++    assert cli.main(["place", "new_step", "--type", "cap", "--topic", "看几天", "--text", "过了还买不买？", "--option", "买",
++                     "--option", "不买", "--recommendation", "a", *base, "--hold", str(hold)]) == 0
++    assert "没认出这道题问到他哪条反馈" in capsys.readouterr().out
++
++    assert cli_place(cli.main, buy, rounds, tmp_path) == 0
++    assert cli_place(cli.main, [*buy[:2], "--symbol", "MSFT", "--date", "2024-03-07", *base], rounds, tmp_path) == 0
++    capsys.readouterr()
++    assert cli.main(["open", "new_step", *base]) == 0
++    assert "改过" not in capsys.readouterr().out
++    refs = store.read_annotations(cfg)["revs"]["feedback"]
++    store.append_batch(cfg, [picked("放量够了，是回踩太深", refs["f-pc-1"])])
++    assert cli.main(["open", "new_step", *base]) == 0
++    out = capsys.readouterr().out
++    assert out.startswith("new_step 还没答的题 2 道，其中 1 道问到的反馈出题之后改过：\n") and f"q-{me}-2  MSFT" in out
++    assert out.count("改过：") == 2 and "改过：f-pc-1（AAPL）" in out                      # 开头那句一次、这道题一次
++    assert "出题时 2024-03-06～2024-03-08 「阶跃放量不够」" in out and "2024-03-08 「放量够了，是回踩太深」" in out
++    assert "question_end.py superseded new_step <题号>" in out
++    assert cli.main(["open", "new_step", "--json", *base]) == 0
++    a, b = json.loads(capsys.readouterr().out)
++    assert [c["feedback"] for c in a["changed"]] == ["f-pc-1"] and "changed" not in b

@@ -1,0 +1,106 @@
+diff --git a/.claude/skills/annotation-round/scripts/check.py b/.claude/skills/annotation-round/scripts/check.py
+index 9a735d45..6089d745 100644
+--- a/.claude/skills/annotation-round/scripts/check.py
++++ b/.claude/skills/annotation-round/scripts/check.py
+@@ -96,7 +96,8 @@ def _tool_line(R: Path, done: bool) -> str:
+     b = F.look(rounds, lambda: main, machine)
+     if done:
+         tb.put(rounds, [e["id"] for e in F.unanswered(b)], raised=tb._iso(tb._now(None)))
+-    return "" if done else F.handback_line(b)
++    from path2_web.annotation import look_over
++    return "" if done else F.handback_line(b) + look_over.line(R)
+ 
+ 
+ def _print_handback(out, tool: str = "", own=None) -> int:
+diff --git a/.claude/skills/annotation-round/scripts/round_step.py b/.claude/skills/annotation-round/scripts/round_step.py
+index 6165aab5..c4252f7e 100644
+--- a/.claude/skills/annotation-round/scripts/round_step.py
++++ b/.claude/skills/annotation-round/scripts/round_step.py
+@@ -185,6 +185,9 @@ def main(argv=None) -> int:
+         R = Path(a.round)
+         entry = S.record(R, a.cmd, machine=machine_name(cfg))
+         print(f"{'记下' if entry else '已经记过'}：{R.stem} {a.cmd},{words(S.Status(step=S.STEP_OF[a.cmd]))}")
++        if a.cmd == "answered" and entry:
++            from path2_web.annotation import look_over
++            look_over.start(R)
+         if a.cmd == "asked":
+             said, when = _how_many(cfg, R.resolve())
+             print(said)
+diff --git a/path2_web/annotation/fix_window.py b/path2_web/annotation/fix_window.py
+index 01d705e3..f10aacac 100644
+--- a/path2_web/annotation/fix_window.py
++++ b/path2_web/annotation/fix_window.py
+@@ -408,7 +408,7 @@ def standing_line(b: Board) -> Optional[str]:
+ def handback_line(b: Board) -> str:
+     """交还那几句里工具的事:先不修的提一次、停着的大件提一句,再问要不要从头看一遍。"""
+     lines = [*_aside_lines(b), *halted_lines(b)]
+-    return "".join(["工具那边还有没好的。" if lines else "", *lines]) + "要不要我把这一轮的对话从头看一遍，找出工具让你不顺、你却没提的地方？列给你挑，你点头才改。"
++    return "".join(["工具那边还有没好的。" if lines else "", *lines])
+ 
+ 
+ def before_opening(b: Board, pattern: str, *, repo: Callable[[], Path], transcript: Optional[Path],
+diff --git a/path2_web/annotation/look_over.py b/path2_web/annotation/look_over.py
+new file mode 100644
+index 00000000..b100f17d
+--- /dev/null
++++ b/path2_web/annotation/look_over.py
+@@ -0,0 +1,59 @@
++"""样机:他说答完了那一刻,后台另起一个不带上下文的会话看一遍这一轮,至多推一处;交还时由 handback_line 带出来。
++结果存 <R>.advice.json(没跑完、没成、没有够格的,交还时都一个字不多)。"""
++from __future__ import annotations
++
++import json
++import os
++import subprocess
++import sys
++from pathlib import Path
++
++ASK = """你在替一个人看他用「看图标注」工具的过程。下面是这一轮的对话时间线,和现在页面上没答的题(每行一道)。
++判断标注工具和流程(出题、规则、页面、脚本)里有没有一处眼下最该改、改了能明显省他力气的,至多一处。
++要有他的话或数得出来的数撑着;不够格就 null,宁可不说。选股程序买得对不对不算。
++只输出一个 JSON:{"recommend": null 或 {"what": "...", "why": "...", "saves": "..."}}
++"""
++
++
++def path_of(R: Path) -> Path:
++    return R.with_name(R.stem + ".advice.json")
++
++
++def start(R: Path) -> None:
++    """脱离这个会话起一个进程:会话关了照样跑完;起不来不碍事。"""
++    log = open(R.with_name(R.stem + ".advice.log"), "w")
++    subprocess.Popen([sys.executable, __file__, str(R.resolve())], stdin=subprocess.DEVNULL, stdout=log, stderr=log,
++                     start_new_session=True, cwd=str(R.resolve().parent))
++
++
++def line(R: Path) -> str:
++    """交还那几句里的一句;没有为空。"""
++    try:
++        got = json.loads(path_of(R).read_text(encoding="utf-8"))["recommend"]
++    except (OSError, ValueError, KeyError, TypeError):
++        return ""
++    return f"看了这一轮，最该改的一处：{got['what']}（{got['why']}；{got['saves']}）。要改就说一声。" if got else ""
++
++
++def run(R: Path) -> None:
++    root = Path(__file__).resolve().parents[2]
++    f = os.environ.get("LOOK_OVER_TRANSCRIPT") or next(iter(
++        Path.home().glob(f".claude/projects/*/{os.environ.get('CLAUDE_CODE_SESSION_ID')}.jsonl")), None)
++    script = root / ".claude/skills/annotation-round/scripts/transcript.py"
++    told = subprocess.run([sys.executable, str(script), str(f), "--rounds-dir", str(R.parent.parent)], cwd=root,
++                          capture_output=True, text=True).stdout
++    asked = []
++    for q in sorted((R.parent / "questions").glob("*.json")):
++        d = json.loads(q.read_text(encoding="utf-8"))
++        if "type" in d:
++            asked.append(" | ".join(str(d.get(k)) for k in ("type", "id", "symbol", "date", "feedback")))
++    r = subprocess.run(["claude", "-p", "--model", "opus", "--safe-mode", "--strict-mcp-config", "--no-session-persistence",
++                        "--tools", "", "--output-format", "json"], input="\n\n".join([ASK, told, "\n".join(asked)]),
++                       capture_output=True, text=True, timeout=900)
++    out = json.loads(r.stdout)
++    print(json.dumps({k: out.get(k) for k in ("duration_ms", "total_cost_usd", "is_error")}))
++    path_of(R).write_text(out["result"][out["result"].index("{"):out["result"].rindex("}") + 1], encoding="utf-8")
++
++
++if __name__ == "__main__":
++    run(Path(sys.argv[1]))
