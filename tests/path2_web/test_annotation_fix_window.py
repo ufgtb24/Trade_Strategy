@@ -969,6 +969,29 @@ def test_told_to_stop_while_merging_it_finishes_first(window, repo, home, suite,
     assert not (repo / ".git/parallel-tickets.lock").exists() and "**修好换上了，刷新页面就是新的：**「拨不到 1-31」" in p.said()
 
 
+@pytest.mark.skipif(not TICKETS.is_dir(), reason="这台没装 parallel-tickets")
+@pytest.mark.parametrize("change, why", [("他改口", "他还没点头的：拨不到 1-31"), ("又加提交", "正要合的时候 fix-1 上又加了提交，没审过、没测过"),
+                                         ("又开一轮", "先不合：有开着的轮"), ("又合进来", "work 上有这个分支还没有的提交")])
+def test_what_changed_while_waiting_for_the_lock(window, repo, home, suite, monkeypatch, capsys, change, why):
+    """有票正往主目录合,land 测好了在等锁;这时变了的,拿到锁以后都再核一次,不合。"""
+    a = window.three[0]
+    (home / ".claude/skills/parallel-tickets").symlink_to(TICKETS)
+    _fix(repo, window.copy, "fix-1", a, path=RULE)
+    assert window.main(["show", "fix-1"]) == window.main(["ok", "fix-1"]) == 0
+    lock = [sys.executable, str(TICKETS / "scripts/ticket_lock.py"), "-C", str(repo)]
+    subprocess.run([*lock, "acquire", "06", "--who", "ticket-06", "--op", "merge"], check=True, capture_output=True)
+
+    def meanwhile(_) -> None:
+        subprocess.run([*lock, "release", "06"], check=True, capture_output=True)
+        {"他改口": lambda: window.main(["here", a["id"], "--redo"]), "又加提交": lambda: _fix(repo, window.copy, "fix-1", a, path=RULE),
+         "又开一轮": lambda: _open_round(repo), "又合进来": lambda: _commit(repo, "x.py", "x")}[change]()
+    monkeypatch.setattr(window.time, "sleep", meanwhile)
+    capsys.readouterr()
+    assert window.main(["land", "fix-1", "--reviewed", "没有要改的"]) == 1 and len(suite()) == 1
+    assert why in capsys.readouterr().out and _now(repo, a)["status"] == tb.RECORDED and not (repo / RULE).exists()
+    assert not (repo / ".git/parallel-tickets.lock").exists()
+
+
 def _commit(repo, name, text, subject="别的对话提交的") -> None:
     (repo / name).parent.mkdir(parents=True, exist_ok=True)
     (repo / name).write_text(text, encoding="utf-8")
@@ -1016,11 +1039,11 @@ def test_the_branch_moved_while_testing(window, repo, home, suite, capsys):
     _fix(repo, window.copy, "fix-1", a)
     assert window.main(["show", "fix-1"]) == window.main(["ok", "fix-1"]) == 0
     (home / "during").write_text(f"git -C {repo} commit -q --allow-empty -m 做大件的票合进来一张; touch {repo}/x.py; git -C {repo} add x.py; "
-                                 f"git -C {repo} commit -qm 又一张; rm $HOME/during", encoding="utf-8")
+                                 f'git -C {repo} commit -qm 又一张; rm "${{HOME:?}}/during"', encoding="utf-8")
     capsys.readouterr()
     assert window.main(["land", "fix-1", "--reviewed", "指出 2 处，都改了"]) == 1
     out = capsys.readouterr().out
-    assert "没合：测试过了，可测着的时候 work 又动了（又一张；做大件的票合进来一张）" in out and out.endswith(f"现在就重跑 {_land('fix-1', reviewed=True)}\n")
+    assert "没合：测试过了，可测着的时候 work 又动了（又一张、做大件的票合进来一张）" in out and out.endswith(f"现在就重跑 {_land('fix-1', reviewed=True)}\n")
     assert _now(repo, a)["status"] == tb.RECORDED
     assert window.main(["land", "fix-1"]) == 0 and len(suite()) == 2 and _now(repo, a)["status"] == tb.FIXED
     assert "审查：指出 2 处，都改了" in _git(repo, "log", "-1", "--format=%B")
@@ -1081,7 +1104,7 @@ def test_a_failure_is_reported_once(window, repo, home, suite, capsys):
     _fix(repo, window.copy, "fix-1", window.three[0])
     (home / "broken").touch()
     assert window.main(["land", "fix-1", "--reviewed", "没有要改的"]) == 1
-    assert "没合，测试没过：全量没过：tests/test_a.py。" in capsys.readouterr().out and len(suite()) == 1
+    assert "没合：全量没过：tests/test_a.py。" in capsys.readouterr().out and len(suite()) == 1
 
 
 def test_nothing_is_sent_to_the_talk_he_annotates_in(window, repo, home, suite, capsys):
@@ -1108,7 +1131,7 @@ def real_suite(window, repo, home, tmp_path, monkeypatch):
     head = f"python {sys.executable}\nrunner pytest\n"
     for name, text in (("tests/__init__.py", ""), ("tests/test_a.py", "ONE = 1\n\n\ndef test_a():\n    pass\n"),
                        ("tests/test_b.py", "from tests.test_a import ONE\n\n\ndef test_b():\n    assert ONE == 1\n"),
-                       ("tests/test_c.py", "def test_c():\n    pass\n"), (".test-suite", f"{head}unread docs\n"),
+                       ("tests/test_c.py", "def test_c():\n    pass\n"), (READS_TESTS, "def test_all():\n    pass\n"), (".test-suite", f"{head}unread docs\n"),
                        (".gitignore", "__pycache__\n.pytest_cache\n/.claude/worktrees\n"), ("path2_web_ui/x.txt", ""),
                        (F.PAGE_TESTS, f"{head}start path2_web_ui\n" + "".join(
                            f"command {x} {w} {cmd}\n" for x, w, cmd in (
@@ -1125,6 +1148,7 @@ def _asked(out) -> list[str]:
     return [re.sub(r"^python3 \S+/", "", x) for x in re.findall("^在 .+ 里跑 `(.+)`$", out, re.M)]
 
 
+READS_TESTS = "tests/test_no_research_refs.py"                     # 把测试文件当文字读的,挑测试的看不出来
 PAGES = f"select_tests.py --manifest {F.PAGE_TESTS} --run"
 
 
@@ -1160,8 +1184,8 @@ def test_the_page_tests_wait_for_the_one_already_running(window, repo, home, rea
 
 @pytest.mark.skipif(not SUITE.is_dir(), reason="这台没装 test-suite")
 def test_touching_only_a_test_does_not_void_the_run(window, repo, home, real_suite, tmp_path, capfd):
-    """测完只改了一份测试文件:那遍照算,只补跑它和引用它的(页面测试的,是它自己那个单元)。工作分支上只多了票务记录、测试不读的文件,并进来
-    也不重测。改了别的,照旧整遍重来。"""
+    """测完只改了一份测试文件:那遍照算,只补跑它、引用它的、把测试文件当文字读的(页面测试的,是它自己那个单元)。工作分支上只多了票务记录、测试
+    不读的文件,并进来也不重测。改了别的,或并进来的有测试读得到的,哪怕只是一份测试,照旧整遍重来。"""
     a = window.three[0]
     (tmp_path / "好了").touch()
     _fix(repo, window.copy, "fix-1", a)
@@ -1177,19 +1201,28 @@ def test_touching_only_a_test_does_not_void_the_run(window, repo, home, real_sui
     assert land() == ["run_suite.py run", PAGES] and land() == []
     touch("tests/test_a.py", "ONE = 1\n\n\ndef test_a():\n    assert ONE\n")
     assert window.main(["ok", "fix-1"]) == 0 and window.main(["merge", "fix-1", "--reviewed", "没有要改的"]) == 1
-    assert "- 全量过了，后来动到的测试还没补跑：tests/test_a.py、tests/test_b.py\n" in capfd.readouterr().out
+    assert f"- 全量过了，后来动到的测试还没补跑：tests/test_a.py、tests/test_b.py、{READS_TESTS}\n" in capfd.readouterr().out
     tb.put(tb.rounds_dir_of(repo), [a["id"]], window={**_now(repo, a)["window"], "waits": tb.LOOK})      # 不让它合进去,接着看
-    assert land() == ["run_suite.py run --only tests/test_a.py tests/test_b.py"]
+    assert land() == [f"run_suite.py run --only tests/test_a.py tests/test_b.py {READS_TESTS}"]
     touch("path2_web_ui/e2e/a.spec.ts", "// 新的一份\n")
     touch("tests/test_c.py", "def test_c():\n    assert True\n")
-    assert land() == ["run_suite.py run --only tests/test_c.py",
+    assert land() == [f"run_suite.py run --only tests/test_c.py {READS_TESTS}",
                       f"run_suite.py --manifest {F.PAGE_TESTS} run --only cmd:e2e-a"]
     _commit(repo, ".scratch/x/issues/01-x.md", "认领")
     _commit(repo, "docs/x.md", "x")
     assert land() == []
+    assert window.main(["ok", "fix-1"]) == 0
+
+    def all_over() -> bool:
+        capfd.readouterr()
+        assert window.main(["merge", "fix-1", "--reviewed", "没有要改的"]) == 1
+        return bool(re.search("- 全量没跑过.+\n- 页面测试没跑过", capfd.readouterr().out))
     touch("path2_web_ui/src/a.ts", "改了别的\n")
-    assert window.main(["ok", "fix-1"]) == 0 and window.main(["merge", "fix-1", "--reviewed", "没有要改的"]) == 1
-    assert re.search("- 全量没跑过.+\n- 页面测试没跑过", capfd.readouterr().out)
+    assert all_over()
+    _git(window.copy, "reset", "-q", "--hard", "HEAD~1")
+    _commit(repo, "tests/test_d.py", "def test_d():\n    pass\n")
+    _git(window.copy, "merge", "-q", "--no-edit", "work")
+    assert all_over()
 
 
 # ---------------------------------------------------------------- 大件:拆成票,交给调度窗口
