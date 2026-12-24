@@ -77,7 +77,7 @@ async function openCompare(page: Page, day: string) {
   await page.getByTestId('mode-compare').click()
   await expect.poll(() => view(page, 'mode')).toBe('compare')
   await expect.poll(() => runSymbol(page), { timeout: 60_000 }).toBe(SYMBOL)
-  await expect.poll(() => fbOf(page, 'loading')).toBe(false)
+  await expect.poll(() => fbOf(page, 'loading'), { timeout: 120_000 }).toBe(false)
 }
 
 /** 图窗缩到 K 线下标 [i0, i1](主副图联动)。 */

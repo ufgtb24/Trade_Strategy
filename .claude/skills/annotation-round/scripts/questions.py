@@ -24,7 +24,7 @@ path2_web/annotation/questions.py 的模块说明里;这里只是外壳。
     --unannotated:这是他没标过的买点(不许带 --recommendation、--text、--about:题面只给哪只、哪天、那一根);--about:题问的是哪个毛病,带了页面上多一个
     「不是这个毛病、是别的」;
   · --type 是一种选择题的来源(各是什么见 place --help 的 --type,TYPE_FROM)。题面分格,页面自上而下是:哪类题(照下面两边
-    自动写)、--topic 一句关于哪件事、几条事实、--app 现状、--text 问话、--option 照先后两三个选项(键依次是 a、b、c;
+    自动写)、--topic 一句关于哪件事(不写 app 现在买不买:app 一改就错了)、几条事实、--app 现状、--text 问话、--option 照先后两三个选项(键依次是 a、b、c;
     --recommendation 推荐的那个键)。--text 只写一句问话;他说过什么写成 --items 里的条,app 怎样写进 --app。
     --items 是一份 YAML(一两条的可直接写成 '[{ref: f-pc-110}]'),每条用 role 写在哪边,页面在两边中间隔一行 VS。三种样子:
       他标了不该买、又标了该买,app 分不开(拿来比的例子写 compare;不写 role 就是要他判的 asked):
@@ -326,6 +326,7 @@ def _answer_use(q: dict, a, history: dict) -> list[str]:
                   for t in then if t["role"] == "compare" and t["outdated"]]
 
 
+_BOUGHT = re.compile(r"(?:还在|又|不再|已经不|现在不)买")      # --topic 里写着 app 买不买
 _COUNTED = re.compile(r"[这那](?:[两几三四]|[一二三四五六七八九十]+)(?:[条处段张天次句只]|个(?:例子|样本|买点|反馈|地方))")
 _CHART = re.compile(r"[A-Z]{1,5}\s*[（(]?\s*(?:\d{4}-)?\d{2}-\d{2}")
 
@@ -392,6 +393,8 @@ def _reminders(a, q: dict, cfg: dict) -> list[str]:
     out = ["要他判的：" + "、".join(map(_ref, asked))] if asked else []
     if len({x.get("quote") for x in asked if "was" in x}) > 1:
         out.append("这几条他写的话不一样：说的不是同一个毛病，就分开各摆一道。并在一起的，选项管不到每一条")
+    if m := _BOUGHT.search(q["topic"]):
+        out.append(f"--topic 里写着「{m.group()}」：app 一改这句就错了。买不买写进 --app，--topic 只说是他说的哪件事")
     words = "\n".join([q["topic"], q.get("app", ""), q["text"], *q["options"]])
     if m := _COUNTED.search(words):
         out.append(f"写着「{m.group()}」：他改掉一条，数就对不上了，也看不出是哪几只，问话和 app 里换成 {{asked}}")

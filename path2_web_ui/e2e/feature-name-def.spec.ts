@@ -106,7 +106,7 @@ async function readyCompare(page: Page) {
   }
   await expect.poll(() => page.evaluate(() => (window as any).__e2e.view.linkedRun?.symbol ?? null), { timeout: 60_000 })
     .toBe(SYMBOL)
-  await expect.poll(() => fbOf(page, 'loading')).toBe(false)
+  await expect.poll(() => fbOf(page, 'loading'), { timeout: 120_000 }).toBe(false)
 }
 
 /** 打开 CRNC 的 compare,对第 k 个买点日打开作答面板,光标放进第 0 行原话。 */

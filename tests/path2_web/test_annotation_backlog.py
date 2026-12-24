@@ -135,7 +135,7 @@ def test_end_record_hides_the_question(tmp_path):
 
 
 def test_replaced_needs_a_newer_question_about_the_same_thing(tmp_path):
-    """换图的接替题要问同一件事:题型一样、比它晚摆;读法题「关于哪件事」一字不差,该不该买的题同一只股票、同一个
+    """换图的接替题要问同一件事:题型一样、比它晚摆;没分条的读法题「关于哪件事」一字不差,该不该买的题同一只股票、同一个
     毛病。随手拿一道别的题接替(等于会话自己关题)不写。"""
     def at(k):
         return EARLY + dt.timedelta(minutes=k)
@@ -143,7 +143,7 @@ def test_replaced_needs_a_newer_question_about_the_same_thing(tmp_path):
     old = placed(tmp_path, P, _reading_q(symbol="AAA", date=DAY), machine="pc", now=at(1))
     other = placed(tmp_path, P, _reading_q(topic="别的事", symbol="AAA", date=DAY), machine="pc", now=at(2))
     buy = placed(tmp_path, P, {"symbol": "AAA", "date": DAY, "unannotated": False}, machine="pc", now=at(3))
-    for by, words in ((earlier, "比它摆得早"), (other, "一字不差"), (buy, "题型要一样")):
+    for by, words in ((earlier, "比它摆得早"), (other, "同一件事"), (buy, "题型要一样")):
         with pytest.raises(Q.Refused, match=words):
             Q.end_question(tmp_path, P, old["id"], Q.REPLACED, {"by": by["id"]}, machine="pc")
     new = placed(tmp_path, P, _reading_q(symbol="AAA", date=D[21]), machine="pc", now=at(4))
@@ -154,6 +154,68 @@ def test_replaced_needs_a_newer_question_about_the_same_thing(tmp_path):
     moved = placed(tmp_path, P, {"symbol": "AAA", "date": D[21], "unannotated": False}, machine="pc", now=at(6))
     Q.end_question(tmp_path, P, buy["id"], Q.REPLACED, {"by": moved["id"]}, machine="pc")
     assert [q["id"] for q, _e in Q.read(tmp_path, P).ended] == [old["id"], buy["id"]]
+
+
+def test_a_rewritten_question_replaces_the_old_one_when_it_quotes_the_same_words(env):
+    """题面写着「还在买」、这一版已经不买:新题引同一条反馈的同一句原话,关于哪件事、拿来比的都改写了也接替得上;引别的
+    反馈、同一条反馈里的别的话、漏了要他判的一条的,接替不上。"""
+    _setup(env)
+    _save(env, _fb("f-pc-1", "AAA", DAY, note="先涨后跌，能量变弱。才经历大阴线"), _fb("f-pc-2", "AAA", D[21], note="放量不够"))
+    said = {"ref": "f-pc-1", "quote": "先涨后跌"}
+
+    def put(k, *rows, topic="你标的「先涨后跌」"):
+        return _place(env, now=EARLY + dt.timedelta(minutes=k), **_items_q(env, *rows, topic=topic))
+
+    def swap(old, by):
+        return B.replace(_rounds(env), P, old["id"], by["id"], machine="pc")
+    old = put(0, said, topic="你标的「先涨后跌」改过 app 还在买")
+    two = put(1, said, {"ref": "f-pc-2"}, topic="你标的「先涨后跌」和另一处")
+    for by in (put(2, {"ref": "f-pc-2"}), put(3, {"ref": "f-pc-1", "quote": "才经历大阴线"})):
+        with pytest.raises(Q.Refused, match="问的要是同一件事"):
+            swap(old, by)
+    new = put(4, said, {"ref": "f-pc-2", "role": "compare"})
+    with pytest.raises(Q.Refused, match="问的要是同一件事"):
+        swap(two, new)
+    assert swap(old, new)["by"] == new["id"]
+    assert old["id"] not in [q["id"] for q in Q.read(_rounds(env), P).questions]
+    # 引的是整条(没写 quote):一条里写着两个毛病,靠「关于哪件事」里引的字认;没引字的认不出,接替不上
+    first = put(5, {"ref": "f-pc-1"}, topic="你标的「先涨后跌」改过 app 还在买")
+    vague = put(6, {"ref": "f-pc-1"}, topic="这一处改过 app 还在买")
+    second = put(7, {"ref": "f-pc-1"}, topic="你标的「才经历大阴线」")
+    same = put(8, {"ref": "f-pc-1"}, topic="你标的「先涨后跌」")
+    for q, by in ((first, second), (vague, same)):
+        with pytest.raises(Q.Refused, match="问的要是同一件事"):
+            swap(q, by)
+    assert swap(first, same)["by"] == same["id"]
+
+
+def test_replacing_an_unanswered_question_does_not_let_the_change_through(env, monkeypatch):
+    """题摆着没答就拿掉它问的那一条,再照这一版另摆一道接替它 → 仍拦(他还没答);先拿掉、再出题、再换图 → 放,而且
+    记完账才摆的题不再叫换图(换一道又列一道,没有尽头)。"""
+    _setup(env)
+    _save(env, _fb("f-pc-1", "AAA", DAY, note="涨幅过大"))
+    _cond(where="bo.a")
+    _cond(where="bo.b")
+    now = dt.datetime.now(UTC)
+
+    def remove(where, minutes):
+        monkeypatch.setattr(L, "_now", lambda: (now + dt.timedelta(minutes=minutes)).strftime("%Y-%m-%dT%H:%M:%SZ"))
+        L.remove_condition(_mfile(), where)
+
+    def put(minutes):
+        return _place(env, now=now + dt.timedelta(minutes=minutes), **_items_q(env, {"ref": "f-pc-1", "quote": "涨幅过大"}))
+    R, _msg = _freeze(env, "2026-12-14-1")
+    remove("bo.a", 1)
+    env.app.buys["AAA"] = _buys({D[18]: [D[21]]})
+    first, second = put(2), put(3)
+    B.replace(_rounds(env), P, first["id"], second["id"], machine="pc")
+    out = _check(env, R)
+    assert not _has(out.problems, "这一轮不改") and not _has(out.todo, "举的图")
+    remove("bo.b", 4)
+    third = put(5)
+    B.replace(_rounds(env), P, second["id"], third["id"], machine="pc")
+    held = [x for x in _check(env, R).problems if "这一轮不改" in x]
+    assert len(held) == 1 and third["id"] in held[0] and "bo.b" in held[0] and "bo.a" not in held[0]
 
 # ───────────────────────── 交还前的检查 ─────────────────────────
 def test_lost_questions_from_the_opening_are_stopped(env):
@@ -190,6 +252,35 @@ def test_changing_the_place_of_an_unanswered_question_is_stopped(env, qtype):
                                   "value": {"id": "r-pc-1", "pattern": P, "question": q["id"], "value": "choice",
                                             "option": "a"}}])
     assert not _has(_check(env, R).problems, "这一轮不改")
+
+
+@pytest.mark.parametrize("what", ["condition", "reading"])
+def test_a_question_about_what_a_removal_did_is_not_held(env, monkeypatch, what):
+    """照他的话先拿掉一条条件(或读法),再就后果出题问他 → 放;题摆着没答又拿掉一条 → 拦;账本没记下什么时候拿掉的
+    (手改的、旧账本)当作在那之后 → 拦。"""
+    _setup(env)
+    _save(env, _fb("f-pc-1", "AAA", DAY, note="涨幅过大"))
+    names = ("bo.wait", "bo.other") if what == "condition" else ("f-pc-1/1",)
+    for k in names:
+        _cond(where=k) if what == "condition" else L.set_reading(_mfile(), "f-pc-1", 1, "先站几天",
+                                                                 records={"f-pc-1": {"note": "涨幅过大"}})
+    R, _msg = _freeze(env, "2026-12-14-1")
+    remove = L.remove_condition if what == "condition" else L.remove_reading
+    now = dt.datetime.now(UTC)
+    monkeypatch.setattr(L, "_now", lambda: (now - dt.timedelta(minutes=20)).strftime("%Y-%m-%dT%H:%M:%SZ"))
+    remove(_mfile(), names[0])
+    q = _place(env, now=now, **_reading_q(type="escalation", symbol="AAA", date=DAY))
+    assert not _has(_check(env, R).problems, "这一轮不改")
+    kept = _mfile().read_text(encoding="utf-8")
+    if what == "condition":
+        monkeypatch.setattr(L, "_now", lambda: (now + dt.timedelta(minutes=5)).strftime("%Y-%m-%dT%H:%M:%SZ"))
+        remove(_mfile(), names[1])
+        held = [x for x in _check(env, R).problems if "这一轮不改" in x]
+        assert len(held) == 1 and q["id"] in held[0] and "bo.other" in held[0] and "bo.wait" not in held[0]
+    text = "\n".join(x for x in kept.split("\n") if "removed" not in x)
+    assert text != kept
+    _mfile().write_text(text, encoding="utf-8")
+    assert _has(_check(env, R).problems, q["id"], names[0], "这一轮不改")
 
 
 def _items_q(env, *rows, **extra) -> dict:
@@ -296,7 +387,35 @@ def test_every_item_is_watched_for_a_chart_that_changed(env):
     q = _place(env, **_items_q(env, {"ref": "f-pc-1"}, {"ref": "f-pc-2"}))
     R, _msg = _freeze(env, "2026-12-14-1")
     env.app.buys["BBB"] = _buys({D[18]: [D[20]]})
-    assert _has(_check(env, R).todo, q["id"], f"BBB {D[21]} 改之前买、现在不买")
+    assert _has(_check(env, R).todo, q["id"], f"BBB {D[21]} 改之前买、现在不买", "照这一版改写")
+
+
+def test_the_day_a_question_opens_on_is_watched_too(env):
+    """引的那一段里别的日子还在买,题贴着的那天这一版不买了:也列(LUMN 2024-08-13 那种)。"""
+    _setup(env)
+    _save(env, _fb("f-pc-1", "AAA", DAY, end=D[21], target="range"))
+    q = _place(env, **_items_q(env, {"ref": "f-pc-1"}))
+    R, _msg = _freeze(env, "2026-12-14-1")
+    assert not _has(_check(env, R).todo, q["id"], "举的图")
+    env.app.buys["AAA"] = _buys({D[18]: [D[21]]})
+    assert _has(_check(env, R).todo, q["id"], f"AAA {DAY} 改之前买、现在不买")
+
+
+@pytest.mark.parametrize("says", [{"topic": "你标的「放量」改过 app 还在买"}, {"app": "{asked} 这一版又买了"}])
+def test_a_question_still_saying_it_buys_is_named_when_the_next_round_opens(env, says):
+    """上一轮改了 app、题面没跟着换:下一轮定格时点名;题面没写还在买的、真的还在买的不点;只做一件事的一轮不催。"""
+    _setup(env)
+    _save(env, _fb("f-pc-1", "AAA", DAY), _fb("f-pc-2", "AAA", D[21]))
+    q = _place(env, **{**_items_q(env, {"ref": "f-pc-1"}), "app": "没有哪条看这个", **says})
+    for app in ("{asked} 不买，别的都买", "{asked} 上一版还在买，这一版已经不买了"):
+        _place(env, **{**_items_q(env, {"ref": "f-pc-1"}), "topic": "你标的「放量」", "app": app})
+    _place(env, **{**_items_q(env, {"ref": "f-pc-2"}), "app": "没有哪条看这个", **says})
+    env.app.buys["AAA"] = _buys({D[18]: [D[21]]})
+    R, msg = _freeze(env, "2026-12-14-1")
+    bl = json.loads(R.read_text(encoding="utf-8"))["backlog"]
+    assert [(x[0], x[2]) for x in bl["stale"]] == [(q["id"], f"AAA {DAY}")]
+    assert f"{q['id']}（" in msg and "这一版其实已经不买的题" in msg
+    assert not _has(B.opening_lines({**bl, "single_task": "cut"}, []), "其实已经不买")
 
 
 def test_a_day_question_is_closed_and_the_day_is_judged_again(env):

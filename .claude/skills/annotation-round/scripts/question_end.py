@@ -13,7 +13,8 @@ handback)自己写,分了条的题、逐天题引的标注他全改过的由定�
   原话,--said 是他说这话的日子;原话在这次对话里说的给 --transcript(在他打的字里逐字找),在页面上写的给 --record
   (那条反馈、样本、框、特征或 pattern 现在的文字里逐字找)。找不到就不写。
 - outdated:没分条的旧题、该不该买的题,引的标注他全改过或删了,不用再问;脚本核过真的全改过才写。
-- replaced:题举的图这一版变了,另摆好接替它的题(questions.py place)之后,写这道题由它接替;接替的题要还摆着。
+- replaced:题举的图这一版变了,另摆好接替它的题(questions.py place)之后,写这道题由它接替;接替的题要还摆着,引着
+  同样几条标注的同样几句原话(或关于哪件事一字不差)。
 - --round:哪一轮写的(round 文件名去掉 .json);两轮之间写的不带。
 - 试跑用:--rounds-dir(轮次目录,缺省是本仓库的 outputs/annotation_rounds)、--annotation-dir(标注目录,--record
   在它里面找)。

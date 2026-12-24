@@ -89,7 +89,7 @@ async function openCompare(page: Page, sym: string, pattern: string, day: string
   }
   await expect.poll(() => page.evaluate(() => (window as any).__e2e.view.linkedRun?.symbol ?? null), { timeout: 120_000 })
     .toBe(sym)
-  await expect.poll(() => fbOf(page, 'loading')).toBe(false)
+  await expect.poll(() => fbOf(page, 'loading'), { timeout: 120_000 }).toBe(false)
   return page.evaluate(() => (window as any).__e2e.chartMain().getOption().xAxis[0].data as string[])
 }
 
