@@ -314,7 +314,7 @@ def test_cli_days_of_one_feedback_read_as_one_question(tmp_path, capsys):
                              for i, (q, v) in enumerate(zip(qs, ("upheld", "cleared")))], now=_at(10, 6))
     assert cli.main(["answers", "new_step", *base]) == 0
     out = capsys.readouterr().out
-    assert out.count("附话「看着像」") == 1 and out.count("附话同上") == 1
+    assert out.count("附话「看着像」") == 1 and out.count(f"附话同 {qs[0]['id']}（") == 1
 
 
 def test_cli_place_takes_the_open_round_by_default(tmp_path, capsys):

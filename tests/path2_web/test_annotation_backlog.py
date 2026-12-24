@@ -347,6 +347,9 @@ def test_days_put_aside_together_need_one_todo(env):
                                 "value": {"id": f"r-pc-{n}", "pattern": P, "question": q["id"], "value": "later", "note": note}}
     store.append_batch(env.cfg, [later(1, a, "等改完切法再说"), later(2, b, "等改完切法再说")])
     store.append_batch(env.cfg, [later(3, c, "这天另说")])
+    out = _check(env, R)
+    [both] = [p for p in out.problems if a["id"] in p]                 # 一起放下的几天合成一行,叫它把几天都写进待办
+    assert "另 1 天" in both and f"写全这 2 天:{D[21]}、{D[22]}" in both and not _has(out.problems, b["id"])
     L.add_todo(_mfile(), "改完切法再问", "等改完切法再说", "next", question=a["id"])
     out = _check(env, R)
     assert not _has(out.problems, a["id"], "没进待办") and not _has(out.problems, b["id"], "没进待办")

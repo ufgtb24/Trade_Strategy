@@ -200,13 +200,13 @@ def _what(a) -> str:
     return f"{_VALUE[a.value]} {a.option}" + (f"「{a.option_text}」" if a.option_text is not None else "（题里没有这个选项）")
 
 
-def _show_answer(q: dict, a, was=(), again: bool = False) -> str:
-    """一道题现在的作答;was 是改答案之前答的那几次(Q.earlier_answers);again:几天逐天题一起答、只附了一句,前面已经列过。"""
+def _show_answer(q: dict, a, was=(), same_as: str | None = None) -> str:
+    """一道题现在的作答;was 是改答案之前答的那几次(Q.earlier_answers);same_as:几天逐天题一起答、只附了一句,那句已经在哪道题下列过。"""
     out = f"{_head(q)}  → {_what(a)}"
     if a.scope is not None:
         out += f"（{_SCOPE[a.scope]} {a.start}～{a.end}" + ("，不是题里说的毛病、是别的" if a.other else "") + "）"
     if a.note:
-        out += "  附话同上（几天一起答的，只有这一句）" if again else f"  附话「{a.note}」"
+        out += f"  附话同 {same_as}（几天一起答的，只有这一句）" if same_as else f"  附话「{a.note}」"
     out += (f"  {a.at}  对话里说的（账本）" if a.kind == "chat" else f"  {a.at} {a.machine}  记录 {a.record}")
     if a.also:
         out += f"  另有 {', '.join(a.also)}（两台机器各答了一次，取晚的）"
@@ -285,10 +285,11 @@ def _place_draft(a, cfg: dict, rounds: Path, Q) -> int:
 
 def _open_help(pattern: str, rows: list, gone: list, looks: dict) -> list[str]:
     """列完没答的题之后的几句:收走的几道改了什么、还问不问;没分条的旧题什么时候、怎么换成分条的。"""
+    from path2_web.annotation import questions as Q
     from path2_web.annotation.question_refs import describe
     out = []
     if gone:
-        out.append(f"另有 {len(gone)} 道问的事他后来改没了（要他判的几条，或和它对不上的那边，全改过）：页面上收走了，下一轮定格时自动结束。照他改后的做；改的和题问的"
+        out.append(f"另有 {Q.on_page(gone)} 道问的事他后来改没了（要他判的几条，或和它对不上的那边，全改过）：页面上收走了，下一轮定格时自动结束。照他改后的做；改的和题问的"
                    "不相干、还要他定的，开轮出题时照现在的标注重摆一道：")
         out += [f"  {_head(q)}：" + "；".join(describe(x) for x in looks[q["id"]] if x["outdated"]) for q in gone]
     old = [q["id"] for q in rows if q["type"] in TYPE_FROM and q["schema"] == 1]
@@ -539,7 +540,7 @@ def main(argv=None) -> int:
             print(json.dumps(rows, ensure_ascii=False, indent=1))
         else:
             n = Q.on_page(rows)
-            print(f"{a.pattern} 还没答的题 {n} 道" + ("（逐天题同一条反馈的几天页面上并成一道，题头上只写最新摆的那天的题号：对他说几道照这个数，说哪道带上股票；下面一天一行）"
+            print(f"{a.pattern} 还没答的题 {n} 道" + ("（逐天题同一条反馈的几天页面上并成一道，题头上只写其中一天的题号：对他说几道照这个数，说哪道带上股票；下面一天一行）"
                                                  if n < len(rows) else "") + ("：" if rows else ""))
             looks = {q["id"]: R.look(q, history)["items"] for q in [*rows, *gone]}
             for q in rows:
@@ -563,11 +564,11 @@ def main(argv=None) -> int:
                              ensure_ascii=False, indent=1))
         else:
             print(f"{a.pattern} 已答的题 {len(rows)} 道" + ("：" if rows else ""))
-            listed = set()
+            listed: dict = {}
             for q, x in rows:
                 key = (Q.page_key(q), x.at, x.note)
-                print("  " + _show_answer(q, x, was.get((q["pattern"], q["id"]), ()), key in listed))
-                listed.add(key)
+                print("  " + _show_answer(q, x, was.get((q["pattern"], q["id"]), ()), listed.get(key)))
+                listed.setdefault(key, q["id"])
                 for line in _answer_use(q, x, history):
                     print(f"      {line}")
     for p in reading.problems:

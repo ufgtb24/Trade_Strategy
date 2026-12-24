@@ -336,7 +336,7 @@ def _question_counts(cfg, rounds_dir: Path, pattern: str, stem: str,
     placed = Q.on_page([q for q in [*reading.questions, *(q for q, _ in reading.ended)] if q.get("round") == stem])
     line = f"答题那一块:这个 pattern 还摆着 {Q.on_page(waiting)} 道没答;这一轮摆过 {placed} 道"
     if gone:
-        line += f";另有 {len(gone)} 道问到的标注他全改过,页面上收走了"
+        line += f";另有 {Q.on_page(gone)} 道问到的标注他全改过,页面上收走了"
     if reading.unreadable:
         line += f";读不出的题文件 {len(reading.unreadable)} 个"
     return waiting, placed, line
