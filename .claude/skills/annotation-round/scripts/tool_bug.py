@@ -13,7 +13,7 @@
   回话:修不修由他定,他不回就是攒着(2026-12-23 他定的)。--fix:他已经说了要修——存好就自己交给维修窗口
   (path2_web/annotation/fix_launch.py:弹一个、重开、或转给开着的那个,最多花 30 秒),打印一行 📝;窗口没弹成的,那行照实写,带一条
   他能粘贴的命令。看见 📝,就是真的存进去了。没带 --summary 的,📝 那行写他的原话。--context 写他当时在看什么,给修的人当线索,不打印给他。--held 写他因为这处毛病放下、要回来做
-  的事,写明他要的是什么,开轮前会先提这件;--session 缺省是跑命令的这段对话,补记别的对话里的事时另给。在维修窗口里记的直接归
+  的事,写明他要的是什么、现在存的是什么:记答题完时、开轮前会先提这件;--session 缺省是跑命令的这段对话,补记别的对话里的事时另给。在维修窗口里记的直接归
   它,不问。挪出这一轮的那一处不在这里记:用 move_out.py(同时贴页面上的旁注、认第二次,path2_web/annotation/move_out.py)。
 - 来源 counted(积压数连着涨、待办过期)由定格时的脚本自己记,不经这条命令;list、show 照常列出它。
 - update:改状态(recorded / fixed / declined / unfounded;unfounded 要带 --note 写为什么)、给他看的一句话(--summary)。--held-done:他放下的那件弄好了,以后不再提。
@@ -56,7 +56,7 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("--context", help="当时的情况:他在看什么、答案写没写、写在哪(给修的人当线索)")
     p.add_argument("--fix", action="store_true", help="他已经说了要修:不问,直接交给维修窗口")
     p.add_argument("--ask", action="store_true", help=argparse.SUPPRESS)          # 以前的写法,就是现在的缺省;手上是旧规则的对话还会带
-    p.add_argument("--held", help="他因为这处毛病放下、要回来做的事,写明他要的是什么")
+    p.add_argument("--held", help="他因为这处毛病放下、要回来做的事,写明他要的是什么、现在存的是什么")
     p.add_argument("--session", help="在哪个对话里说的(对话编号;缺省是跑命令的这段对话)")
     p = sub.add_parser("update", parents=[common], help="改状态、一句话、类")
     p.add_argument("id")

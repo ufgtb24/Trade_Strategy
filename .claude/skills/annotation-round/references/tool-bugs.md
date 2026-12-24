@@ -18,7 +18,7 @@ uv run python .claude/skills/annotation-round/scripts/move_out.py <R> --step "�
 - **他只看得到「下一轮处理」，看不到工具出了毛病**（他 2026-12-18 定）：题、样本、图的旁注在页面上是一格 `next_round`，反馈的不显示。交还时怎么说见 SKILL.md「交还」，不叫他去看这格标记。
 - 挪出去的那一处这一轮不交给他、不写进他的东西：不为它改 app、不判那天、不写说明、不出依赖它的题。
 - `--reason`、`--error` 写给修的人：哪条检查、哪个脚本、报错原样，内部词照写；他看不到。
-- 打印「没挪：」的（这一轮没开着或已交还、那一处不在），照它说的改参数，不换个地方挪来绕过。
+- 打印「没挪：」的，照它说的改参数，不换个地方挪来绕过。
 
 ### 回来的那一处
 
@@ -48,4 +48,4 @@ uv run python .claude/skills/annotation-round/scripts/move_out.py <R> --step "<�
 uv run python .claude/skills/annotation-round/scripts/move_out.py <R> --step "<第几步>" [<贴的地方>] --not-moved --reason "<为什么>" --error "<报错原样>"
 ```
 
-不贴旁注、不计数、不要题；没有贴的地方的（交还那几句被拦错）不给贴的地方。拦错的检查由修的人放宽。
+不贴旁注、不计数、不要题。

@@ -21,7 +21,8 @@ Board(look):清单命令、开轮、交还、改工具前跑的 open、开窗的
   在等他看,碍不着这件往下做。归着它的是没登记的对话时,开着就算在它手上(停着是在等他回话),关了才算断。大件不算。.claude/hooks/fix_waiting.py 只能用标准库,照抄了这几条认法:改了这里,那边一起改。
 
 开轮前停下来问他的只有两种(before_opening):他因为工具的毛病放下的事没弄好(held),和改好了在等他看的。记开轮的命令写记号之前
-跑它,记了就算开着轮,动到页面以外的修改要等到交还才能合。放下的事问过一次(raised)不再问,工具改好以后再问一次。其余没修好的只在
+跑它,记了就算开着轮,动到页面以外的修改要等到交还才能合。放下的事问过一次(raised)不再问,工具改好以后再问一次。一轮里新放下的(还没有
+raised)等不到下次开轮:记「答题完」时打印给会话,对着标注核过再改 app(held_lines),免得照着存错的改。其余没修好的只在
 开轮那条消息里报一句(standing_line),先不修的(aside)只报这一次;攒着的每次交还再提一次(handback_line)。另打印两样只给会话核、不给他看的:没写编号的提交(可能就是修好
 了哪条的)、这段对话里像在说工具毛病的话(可能漏记了)。
 
@@ -463,6 +464,16 @@ def _to_settle(b: Board) -> tuple[list[dict], list[dict]]:
         elif e["id"] in left and waits(e) == tb.LOOK:
             look.append(e)
     return held, look
+
+
+def held_lines(entries: Iterable[dict]) -> list[str]:
+    """记「答题完」之后给会话看的:这一轮里他新放下、还没了结的事,改 app 之前怎么核、核完怎么办;没有为空。只看有没有 raised:有的开轮前问过,
+    他选了照现在存的走。工具那处修没修好不管,他存的可能还是错的。"""
+    held = [e for e in entries if "held" in e and "raised" not in e and e["status"] not in (tb.UNFOUNDED, tb.DECLINED)]
+    return ["这一轮里工具的毛病让他没存成要的（只给你看）。改 app 之前逐条对着标注看现在存的是不是他要的，不去问他：",
+            *(f"    {e['id']} {e['held']}" for e in held),
+            f"- 已经是了：跑 {BUG} update <编号> --held-done，照现在存的改",
+            "- 还不是：跟它有关的地方这一轮不改，照上一版；别处照改"] if held else []
 
 
 def settle_on_opening(b: Board) -> tuple[list[str], list[str]]:
