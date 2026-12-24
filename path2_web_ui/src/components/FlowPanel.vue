@@ -46,10 +46,10 @@
     <div class="tools" data-testid="flow-tools">
       <div class="sec" data-testid="flow-waiting-head"
            :title="tipText(waitingTip(nav.toolWaiting, fixItems.waiting))">tool_needs_you {{ nav.toolWaiting }}</div>
-      <div v-for="k in waitsIn(fixItems.waiting)" :key="k" class="say" data-testid="flow-waiting-todo">{{ tipText(WAITS_TODO[k]) }}</div>
+      <div v-for="k in waitsIn(fixItems.waiting)" :key="k" class="say" data-testid="flow-waiting-todo">{{ tipText(waitsTodo(k, fixItems.waiting)) }}</div>
       <table v-if="fixItems.waiting.length" class="fixes" data-testid="flow-waiting-items">
         <tr v-for="(x, i) in fixItems.waiting" :key="i" data-testid="flow-waiting-item" :data-waits="x.waits">
-          <td class="key" :title="tipText(WAITS_TODO[x.waits])">{{ WAITS_WORD[x.waits] }}</td>
+          <td class="key" :title="tipText(waitsTodo(x.waits, [x]))">{{ WAITS_WORD[x.waits] }}</td>
           <td><span class="word" :title="tipText(fixItemTip(x))">{{ x.text }}</span></td>
         </tr>
       </table>
@@ -77,7 +77,7 @@
  *   上一轮);两轮之间摆的题另起一行;更早几轮还没答的题有就再起一行(annotate/progress.ts 的 flowNumbers)。三行的
  *   open 加起来就是导航上 questions N 的 N。changed 为 null 时写 null,悬停按开着的这一轮、已经交还的上一轮分开说
  *   为什么没有(changedTip)。
- * - tool_needs_you N:在「修标注工具」窗口里等他的工具毛病几条(为 0 也写);有就写出要他做什么(WAITS_TODO,有哪种写哪种),
+ * - tool_needs_you N:在维修窗口里等他的工具毛病几条(为 0 也写);有就写出要他做什么、去哪个窗口(waitsTodo,有哪种写哪种),
  *   下面一条一行:fixed(改好了等他看图)或 undecided(等他定)、那句话,悬停写原话和让他多花了什么(annotate/progress.ts 的
  *   WaitingItem)。只看不操作:看图、回话在那个窗口里。
  * - tool_noted N:记下、还没处理的几条,一条一行:来源、那句话;没有人在做、要他说了才动的两种,来源的位置写
@@ -89,8 +89,8 @@
  * tool_noted 两节的那句话是业务内容,正常字体加浅灰底。
  */
 import {
-  DONE_LABEL, HELD_TODO, OTHER_WAYS, WAITS_TODO, WAITS_WORD, changedTip, fixItemTip, goingText, heldIn, notedLead, notedTip, roundLabel,
-  roundLabelTip, waitingTip, waitsIn,
+  DONE_LABEL, HELD_TODO, OTHER_WAYS, WAITS_WORD, changedTip, fixItemTip, goingText, heldIn, notedLead, notedTip, roundLabel,
+  roundLabelTip, waitingTip, waitsIn, waitsTodo,
   type FixItems, type FlowNav, type FlowNumbers, type RoundNumbers,
 } from '../annotate/progress'
 import { bi, tipText, type Bi } from '../i18n/tipText'

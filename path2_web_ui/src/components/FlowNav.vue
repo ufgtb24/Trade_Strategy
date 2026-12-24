@@ -63,7 +63,7 @@
  * - questions N(answer 那步里):当前 pattern 还没答的题数,字和左栏页签同名。在哪一步都显示、都能点:点它展开左栏、
  *   切到 questions 页、滚到这个 pattern 第一道没答的题(stores/finder.ts 的 jumpToQuestions);不自动切页签(走到这一步
  *   就自动翻页,会打断正在 rally 里翻图的人)。
- * - tool_needs_you N:在「修标注工具」窗口里等他看图、等他定的工具毛病几条(排在前面;悬停分开说);
+ * - tool_needs_you N:在维修窗口里等他看图、等他定的工具毛病几条(排在前面;悬停分开说);
  *   tool_noted N:记下、还没处理的几条。为 0 都不显示。
  * - 末尾 ▾:点 pattern 下拉之后的这一整段(questions N 除外)开关流程面板(FlowPanel.vue):从导航往下展开,非模态,
  *   照弹层共用的开关规矩(stores/popovers.ts,key flow):一个时刻只开一个(开它会关掉显示设置、通知下拉)、Esc 只关它、

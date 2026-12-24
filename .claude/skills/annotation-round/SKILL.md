@@ -191,11 +191,11 @@ description: 照用户在标注工具里的标注、反馈和答的题，一轮�
 
 他说到标注工具（流程、规则、脚本、页面）时，先跑 `tool_bug.py list --open`：记过的、正在修的、刚修好的都在里面，不凭记忆教绕法；再答他。
 
-- **问句只答**：能不能、为什么、大概多久；有要改的，末尾问做不做，他应了才记（他 2026-12-22 定）。确是工具毛病的，当场带 `--ask` 记，打印的就是这一问。
-- **不是问句的**毛病和要求，用 `tool_bug.py said` 记，它自己交给维修窗口。又问又下令的，两样都办。
+- **问句先答**：能不能、为什么、大概多久。
+- **有要改的**，用 `tool_bug.py said` 记，它打印三选一（现在修、先攒着、撤销），照它说的贴：修不修由他定（他 2026-12-23 定）。他已经说了「修」「改掉」的带 `--fix`，不问。
 
 记错了、不急，照打印的命令办。说的是记录和维修本身的，不记，请他开普通对话谈。
 
 ```bash
-uv run python .claude/skills/annotation-round/scripts/tool_bug.py said --round <P>/<R 去掉 .json> --step "<第几步，或两轮之间>" --quote "<他的原话>" --summary "<记的是哪件事，用他看到的说，一句话>" --context "<当时的情况：他在看什么>" [--ask] [--held "<他因此放下、要回来做的事>"]
+uv run python .claude/skills/annotation-round/scripts/tool_bug.py said --round <P>/<R 去掉 .json> --step "<第几步，或两轮之间>" --quote "<他的原话>" --summary "<记的是哪件事，用他看到的说，一句话>" --context "<当时的情况：他在看什么>" [--fix] [--held "<他因此放下、要回来做的事>"]
 ```

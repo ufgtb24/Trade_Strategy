@@ -46,7 +46,7 @@ def _git(repo, *args):
 
 
 def _live(tmp_path, **status):
-    (tmp_path / "agents.json").write_text(json.dumps([{"pid": 1, "sessionId": s.replace("_", "-"), "status": st}
+    (tmp_path / "agents.json").write_text(json.dumps([{"pid": 1, "sessionId": s.replace("_", "-"), "status": st, **({"name": "改过名的"} if s == "s_named" else {})}
                                                       for s, st in status.items()]), encoding="utf-8")
 
 
@@ -55,6 +55,7 @@ def _said(main, summary, session=ME, **window):
     rounds = tb.rounds_dir_of(main)
     e = tb.record_said(rounds, rnd="r", step="s", quotes=["x"], machine="pc", summary=summary, session=session)
     if window:
+        F.register(main, FIX, "测试")
         tb.put(rounds, [e["id"]], window={"session": FIX, "machine": "pc", "at": "2026-12-20T10:00:00.000Z", **window})
     return e["id"]
 
@@ -151,3 +152,22 @@ def test_it_is_quick_and_wired_up(main, tmp_path):
     assert min(once() for _ in range(3)) < 0.2
     hooks = json.loads((REPO / ".claude/settings.json").read_text(encoding="utf-8"))["hooks"]["UserPromptSubmit"]
     assert str(HOOK) in hooks[0]["hooks"][0]["command"]
+
+
+@pytest.mark.parametrize("live, dropped", [({}, 1), ({"s_talk": "idle"}, 0), ({"s_talk": "waiting"}, 0), ({"s_talk": "busy"}, 0)])
+def test_an_ordinary_talk_keeps_its_one(main, tmp_path, live, dropped):
+    """归没登记的对话的,开着就在它手上,关了才算断;和 Board.loose 对上。"""
+    _said(main, "别的窗口的", waits="look")
+    e = _said(main, "普通对话在改的", session=ME, machine="pc")
+    tb.put(tb.rounds_dir_of(main), [e], window={"session": "s-talk", "machine": "pc", "at": "2026-12-20T10:00:00.000Z"})
+    _live(tmp_path, s_fix="busy", **live)
+    board = F.look(tb.rounds_dir_of(main), lambda: main, "pc", {s.replace("_", "-"): [{"status": st}] for s, st in {"s_fix": "busy", **live}.items()})
+    assert len(board.loose) == dropped and (e in _run(main)) == bool(dropped)
+
+
+def test_it_says_the_name_the_window_has_now(main, tmp_path):
+    e = _said(main, "改好的", waits="look")
+    F.register(main, "s-named", "测试")
+    tb.put(tb.rounds_dir_of(main), [e], window={"session": "s-named", "machine": "pc", "at": "2026-12-20T10:00:00.000Z", "waits": "look"})
+    _live(tmp_path, s_named="idle")
+    assert "（不急：「改过名的」窗口有 1 处改好了，等你看图。）" in _run(main)
