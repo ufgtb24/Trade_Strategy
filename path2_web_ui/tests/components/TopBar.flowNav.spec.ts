@@ -139,12 +139,12 @@ describe('页头 · 流程导航', () => {
     const waiting = w.get('[data-testid="flow-waiting"]')
     expect([noted.text(), waiting.text()]).toEqual(['tool_noted1', 'tool_needs_you3'])
     expect(noted.attributes('title')).toMatch(/^tool_noted: problems of the annotation tool written down/)
-    expect(waiting.attributes('title')).toBe('tool_needs_you: problems of the annotation tool waiting for you in the 「修标注工具」 window: 3'
+    expect(waiting.attributes('title')).toBe('tool_needs_you: problems of the annotation tool waiting for you in 「维修窗口」: 3'
       + '\n2 fixed, waiting for you to look at the screenshots\n1 waiting for you to say which way to change it')
     setTipLang('zh')
     await flushPromises()
     expect(noted.attributes('title')).toBe('tool_noted：记下、还没修好的标注工具毛病，在修或排着，改好了会挪到 tool_needs_you，等你看。又碰到哪里不对，在「客服」窗口说；在标注对话里说了也会记下')
-    expect(waiting.attributes('title')).toBe('tool_needs_you：标注工具有 3 处在「修标注工具」窗口里等你\n2 处改好了，等你看截图\n1 处有不止一种改法，等你定')
+    expect(waiting.attributes('title')).toBe('tool_needs_you：标注工具有 3 处在「维修窗口」里等你\n2 处改好了，等你看截图\n1 处有不止一种改法，等你定')
     setTipLang('en')
     setActivePinia(createPinia())
     const w2 = await mountIt({ p: progress(1) }, 'p', { fixes: { fixing: 0, waiting: 0 },

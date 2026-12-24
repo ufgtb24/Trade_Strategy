@@ -5,14 +5,19 @@
   一台机器最多开一个(desk_of);关掉的不占名额,他接着开那段对话,仍是客服。
 - 标注对话:正在走 annotation-round 的对话(找不到记录的也算)。它只走流程:他说到毛病,记一条(tool_bug.py said)、告诉客服一声,不查原因、不问
   修不修、不改工具;他说了修的才由它交出去。信息只往客服那边走,什么都不往回递:不发消息,清单命令也不叫它接没有人在改的、停着的大件。
-- 维修窗口:收新毛病的对话,一台机器最多开一个。登记过的才算(registered):fix_launch.py 弹出来的,和他明确同意的(window.py here
-  --agreed;关掉以后就不算了,所以登记时连进程号一起记,他改天接着开那段对话也不会又收起毛病来)。打过 /annotation-fix、归过它一条毛病、
-  标题碰巧同名,都不算。
+- 维修窗口:收新毛病的对话,一台机器最多开 MOST 个(用户 2026-12-23 定),各用各的副本同时修。登记过的才算(registered):fix_launch.py 弹出来的,
+  和他明确同意的(window.py here --agreed;关掉以后就不算了,所以登记时连进程号一起记,他改天接着开那段对话也不会又收起毛病来)。打过
+  /annotation-fix、归过它一条毛病、标题碰巧同名,都不算。
 - 普通对话:以上都不是。
 
 修不修由他定(2026-12-23):他说了要修的记下就交过去;没说的先攒着(piled),由客服问他现在修、先攒着、还是撤销,不回就是攒着。攒着的他说修才一次交
 过去,好让有关联的几件放在一起想做法。三个选项摆没摆给过他,看那一条的 offered:还没问过的(unoffered)由客服一次摆出来(tool_bug.py offer),
 标注对话记的、脚本数出来的、挪出这一轮的都在内,问过以后和他说的一样算(_he_knows)。
+
+哪件归哪个维修窗口,由客服看 window_lines 打印的来判(怎么分写在 annotation-support 的说明里)。脚本只拦两样(Board.why_full):已经开着 MOST 个;调度窗口
+活着时只留一个。调度窗口弹出来时已经开着两个的,后开的不关,只是不再收新的(Board.taking)。没指明的归先开的。
+维修窗口跑 here 时只顺手认他说了修、又从没归过谁的(Board.free):没问过他的要先征得他同意;别的窗口关掉后留下的,查好的都在原来那段对话里,由
+fix_launch.py 交回去(各回各的)。
 
 - 哪条归哪个对话,记在那一条的 window 字段(tool_bugs.py),按对话编号认:关了再重开,进程号、收信地址都变,编号不变。归着一件的不一定是维修
   窗口:他在普通对话里说「做」,就在那里只做那一件。活没活、在不在忙、叫什么名字(name_of),每次现查;别的机器上的查不到,只报机器和时刻。
@@ -55,7 +60,8 @@ from path2_web.annotation import internal_words
 from path2_web.annotation import tool_bugs as tb
 from path2_web.annotation.round_step import open_now
 
-NAME = "修标注工具"                       # 弹维修窗口时给它起的名字;他会改名,给他看的话里写 name_of 查到的,查不到才用它
+NAME = "维修窗口"                         # 弹维修窗口时给它起的名字,第二个后面加「 2」;他会改名,给他看的话里写 name_of 查到的,查不到才用它
+MOST = 2                                  # 一台机器最多开几个维修窗口;调度窗口活着时只留一个(模块说明)
 DESK_NAME, DESK_SKILL = "客服", "annotation-support"
 WINDOWS = "annotation-fix/windows.json"   # 登记过的维修窗口,在主目录的 .git 里:各副本共用、不进提交、不同步
 LISTS = {tb.DESK: "annotation-fix/desks.json", tb.REPAIR: WINDOWS}        # 两种登记各一份,两份里都有的算前一种
@@ -75,6 +81,7 @@ PAGE_TESTS = ".test-suite-e2e"            # 页面测试的清单,随页面测�
 RECENT_DAYS = 14                          # 「刚修好的」列多少天内的(待验证)
 MAX_COMMITS, MAX_SAID = 10, 30            # 开轮前给会话核的提交、像漏记的话各最多几行(待验证)
 _TOOL_PATHS = ("path2_web_ui/src", "path2_web", _ROUND)
+_FILE = re.compile(r"(?<![A-Za-z0-9_./@-])[A-Za-z0-9_./@-]*[A-Za-z0-9_-]\.(?:py|ts|vue|md|css|html|json|ya?ml|sh)(?![A-Za-z0-9_])")
 _ABOUT_TOOL = re.compile(r"❓|要不要记|要记吗|要修吗|要加吗|工具的毛病|我就(修|改|一起改|删)")
 _RECORDED = re.compile("📝|" + re.escape("你回了我才修"))          # 已经记进清单的那几行(noted_line、choice_lines;后一种是以前问他的那句)
 # 他(或弹窗时)起的名字,和自动起的标题;两样都有时窗口上显示前一种
@@ -176,8 +183,9 @@ def _last_name(transcript: Optional[Path]) -> Optional[str]:
 @dataclass
 class Board:
     """清单与维修窗口现在的样子(模块说明)。fixed 是这台的代码里修好的 {编号: 那个提交的时刻};live 是这台上活着的
-    维修窗口、手上有毛病的对话 {对话编号: agents 的几行};windows 是登记过的维修窗口;in_round 是有没有开着的轮;unreadable 是读不出的毛病记录 [(文件名, 原因)];main 是认生效看的
-    仓库(清单空着时没有);tickets 是大件的票 {编号: (要做的张数, 做完的张数)}。"""
+    维修窗口、手上有毛病的对话 {对话编号: agents 的几行};windows 是登记过的维修窗口;seats 是其中开着的,先开的在前;in_round 是有没有开着的轮;
+    unreadable 是读不出的毛病记录 [(文件名, 原因)];main 是认生效看的仓库(清单空着、又没有给活着的对话时没有);tickets 是大件的票
+    {编号: (要做的张数, 做完的张数)};running 是活着的全部对话(agents 的结果),没查、没查成为 None。"""
     machine: str
     entries: list[dict]
     left: list[dict]
@@ -188,6 +196,8 @@ class Board:
     main: Optional[Path] = None
     tickets: dict[str, tuple[int, int]] = field(default_factory=dict)
     windows: frozenset[str] = frozenset()
+    seats: list[str] = field(default_factory=list)
+    running: Optional[dict[str, list[dict]]] = None
 
     def state(self, e: dict) -> Optional[str]:
         """这一件在窗口里怎样了;没归过为 None,大件是 SPLIT。"""
@@ -233,13 +243,65 @@ class Board:
                 and self.state(e) in (None, CLOSED, STOPPED)]
 
     def free(self) -> list[dict]:
-        """维修窗口该一并认下的:还没修、没在活着的窗口手上、也不是先不修的,哪种来源都算。"""
-        return [e for e in self.left if "aside" not in e and self.state(e) in (None, CLOSED)]
+        """维修窗口该顺手认下的(模块说明):他说了修、又从没归过谁的(比如上次没弹成的)。"""
+        return [e for e in self.loose if self.state(e) is None]
 
     @cached_property
     def doing(self) -> Optional[str]:
-        """这台的调度窗口在做什么(dispatching)。"""
-        return dispatching(self.main)
+        """这台的调度窗口在做什么(dispatching);没有活着的为 None。"""
+        return dispatching(self.main, self.running) if self.main else None
+
+    @property
+    def doing_words(self) -> str:
+        """调度窗口在做哪一套,写进打印里:它可能是给别的事开的、名字也不叫这个,只说开着会找不到是哪个。"""
+        return f"在做 {self.doing}" if self.doing else "认不出在做哪一套"
+
+    @property
+    def limit(self) -> int:
+        """现在最多开几个维修窗口(模块说明)。"""
+        return MOST if self.doing is None else 1
+
+    @property
+    def taking(self) -> list[str]:
+        """还收新毛病的维修窗口,先开的在前。"""
+        return self.seats[:self.limit]
+
+    @property
+    def late(self) -> list[str]:
+        """开着、不再收新的维修窗口(模块说明)。"""
+        return self.seats[self.limit:]
+
+    def why_full(self) -> Optional[str]:
+        """不能再多一个维修窗口是为什么;能为 None。"""
+        if len(self.seats) < self.limit:
+            return None
+        return f"维修窗口已经开着 {len(self.seats)} 个，最多 {MOST} 个" if self.doing is None else f"「{BIG}」窗口开着（{self.doing_words}），这时维修窗口只留一个"
+
+    def hands(self, session: str) -> list[dict]:
+        """这个窗口手上还没修完的,他说先不修的不算。"""
+        return [e for e in self.left if owner(e) == session and e["window"]["machine"] == self.machine and "aside" not in e]
+
+    def busy(self, session: str) -> bool:
+        """再给这个窗口一件,要不要排队:手上有还没改好的(改好了等他看、等他定、等着合的不算),它正弹着选择框,或者手上没有、却在忙别的(和他说话、从头看对话)。"""
+        es = self.hands(session)
+        return self.boxed(session) or any(not waits(e) for e in es) or not es and any(
+            r.get("status") == "busy" for r in self.live.get(session, ()))
+
+    @cached_property
+    def _changed(self) -> dict[str, list[str]]:
+        """没修完的各改到了哪些文件,看还没合的分支上带编号的提交 {编号: 文件}。"""
+        commits = tb.live_fix_commits(self.main, ["--branches", "^HEAD"]) if self.main and self.left else {}
+        shown = _git(self.main, "-c", "core.quotepath=off", "show", "--format=%x1e%H", "--name-only", *commits) if commits else ""
+        out: dict[str, list[str]] = {}
+        for sha, *files in ([ln for ln in chunk.splitlines() if ln] for chunk in shown.split("\x1e")[1:]):
+            for i in commits[sha]:
+                out[i] = list(dict.fromkeys([*out.get(i, ()), *files]))
+        return out
+
+    def files(self, e: dict) -> list[str]:
+        """这一件要动、已经动了哪些文件:查原因时写进 context 的,和带它编号的提交里的。同一个文件写了几种长短的,留最全的。"""
+        names = dict.fromkeys([*_FILE.findall(e.get("context") or ""), *self._changed.get(e["id"], ())])
+        return [n for n in names if not any(x.endswith(f"/{n}") for x in names)]
 
     @cached_property
     def halted(self) -> list[dict]:
@@ -273,21 +335,28 @@ def look(rounds_dir: Path, repo: Callable[[], Path], machine: str, running: Opti
     没有哪条归过这台的窗口时不查,没查成当成一个都没开——只读的打印照常;要据此开窗、认领的,先查好再给。"""
     reading = tb.read(rounds_dir)
     entries, main, fixed, tickets = reading.entries, None, {}, {}
-    if entries:
+    mine = {e["window"]["session"] for e in entries if e.get("window", {}).get("machine") == machine}
+    if running is None and mine:
+        running = agents()
+    if entries or running:                            # 清单空着也要认得出开着的窗口,不然会弹第二个
         main = repo()
+    if entries:
         fixed = _fixed_at(main, {e["id"] for e in entries if "tickets" not in e})
     for e in entries:
         if "tickets" in e:
             tickets[e["id"]], at = tickets_of(main, e["tickets"]["dir"])
             if tickets[e["id"]][0] == tickets[e["id"]][1] > 0:
                 fixed[e["id"]] = at
-    mine = {e["window"]["session"] for e in entries if e.get("window", {}).get("machine") == machine}
-    if running is None:
-        running = mine and agents() or {}
-    windows = registered(main or (repo() if running else None), running or None)      # 清单空着也要认得出开着的窗口,不然会弹第二个
-    live = {s: rows for s, rows in running.items() if s in mine or s in windows}
+    known, windows = _known(main), registered(main, running or None)
+    live = {s: rows for s, rows in (running or {}).items() if s in mine or s in windows}
+
+    def since(s: str) -> str:
+        """几时起是开着的维修窗口:登记的时刻,和这个进程开起来的时刻里晚的那个(关掉以后他自己又接着开的,登记还是老早那次)。"""
+        started = [tb._iso(dt.datetime.fromtimestamp(r["startedAt"] / 1000, dt.timezone.utc)) for r in live[s] if r.get("startedAt")]
+        return max([known[s].get("at", ""), *started[:1]])
+    seats = sorted(windows & live.keys(), key=since)
     return Board(machine, entries, [e for e in tb.open_entries(entries) if e["id"] not in fixed], fixed, live,
-                 bool(open_now(rounds_dir)), reading.unreadable, main, tickets, windows)
+                 bool(open_now(rounds_dir)), reading.unreadable, main, tickets, windows, seats, running)
 
 
 def tickets_of(main: Path, folder: str) -> tuple[tuple[int, int], str]:
@@ -372,8 +441,8 @@ def noted_line(e: dict, manual: Optional[str] = None, *, to: str = NAME, new: bo
     text += "" if text[-1] in "？！?!" else "。"
     if manual is None:
         if boxed:
-            return f"📝 **记下了，已经交给维修窗口「{to}」，但它正弹着一个框等你**：{text}去那边点完，它马上开始这件。记错了说一声。"
-        given = f"新开了维修窗口「{to}」，已经交给它" if new else f"已经交给维修窗口「{to}」"
+            return f"📝 **记下了，已经交给「{to}」，但它正弹着一个框等你**：{text}去那边点完，它马上开始这件。记错了说一声。"
+        given = f"新开了「{to}」，已经交给它" if new else f"已经交给「{to}」"
         others = f"攒着的 {pile} 件没一起交，要修就说「一起修」。" if pile else ""
         return f"📝 **记下了，{given}**：{text}你接着标，改好了{LATER}。{others}记错了说一声。"
     return f"📝 **记下了，但窗口没弹出来**：{text}{manual}"
@@ -421,14 +490,14 @@ def _state_words(b: Board, e: dict) -> str:
         at = dt.datetime.fromisoformat(e["window"]["at"]).astimezone()
         return f"（在 {e['window']['machine']} 上{'等他回话' if w in (tb.LOOK, tb.ANSWER) else '改'}，{at:%m-%d %H:%M} 开始）"
     if w:
-        return {tb.LOOK: f"（改好了，在「{b.where(e)}」窗口等他看图）", tb.ANSWER: f"（有一处要他定，在「{b.where(e)}」窗口等他回）",
+        return {tb.LOOK: f"（改好了，在「{b.where(e)}」等他看图）", tb.ANSWER: f"（有一处要他定，在「{b.where(e)}」等他回）",
                 tb.OK: "（他点过头了，审过、测试过了、又没有开着的轮就换上）"}[w]
     if s == WAITING and b.boxed(owner(e)):
-        return f"（「{b.where(e)}」窗口正弹着一个框等他，他点完才接着做这件）"
+        return f"（「{b.where(e)}」正弹着一个框等他，他点完才接着做这件）"
     if b.in_talk(e):
         return f"（在「{b.where(e)}」对话里，等他回话）"
     if s in (WORKING, WAITING):
-        return "（正在改）"
+        return f"（在「{b.where(e)}」改）"
     return "（没有人在改）" if e in b.loose else ""
 
 
@@ -436,8 +505,31 @@ def _rows(b: Board, entries: Iterable[dict]) -> list[str]:
     return [f"- {e['id']} | {e['source']} | {e['round']} · {e['step']} | {what(e)}{_state_words(b, e)}" for e in entries]
 
 
+def seat_lines(b: Board, session: str) -> list[str]:
+    """一个开着的维修窗口:叫什么、忙不忙(Board.busy)、手上几件各是什么、到哪了、动哪些文件。"""
+    es = b.hands(session)
+    now = "正弹着一个框等他，他点完才接着做" if b.boxed(session) else "忙" if b.busy(session) else "闲着"
+    rows = [f"  - {e['id']} {what(e)}{_state_words(b, e)} | {'动 ' + '、'.join(fs) if (fs := b.files(e)) else '没写动哪些文件'}" for e in es]
+    return [f"- 「{name_of(session, b.live)}」：{now}，手上{f' {len(es)} 件' if es else '没有'}", *rows]
+
+
+def window_lines(b: Board) -> list[str]:
+    """维修窗口各怎样、还能不能再开一个、「做大件」窗口开没开着,给客服分活用(模块说明)。"""
+    if b.running is None:
+        return ["没查到开着哪些维修窗口（`claude agents --json` 没跑成）：要分给哪个窗口的，先再跑一次"]
+    big = f"「{BIG}」窗口" + ("没开" if b.doing is None else f"开着，{b.doing_words}")
+    if not b.seats:
+        return [f"维修窗口一个也没开：要修就跑 {OPEN} <编号>…，它自己弹一个。{big}"]
+    out = [f"维修窗口开着 {len(b.seats)} 个{'（先开的在前）' if len(b.seats) > 1 else ''}：", *(ln for s in b.seats for ln in seat_lines(b, s)),
+           f"归其中一个：{OPEN} <编号>… --to \"<窗口名>\"；" + (f"不能再开：{no}" if (no := b.why_full()) else f"另开一个：{OPEN} <编号>… --new")]
+    if b.late:
+        out.append(f"不再收新的、只修完手上的：{'、'.join(f'「{name_of(s, b.live)}」' for s in b.late)}")
+    return [*out, big]
+
+
 def list_lines(b: Board, *, kind: str) -> list[str]:
-    """`tool_bug.py list --open` 打印的几段:没修的各到哪了、刚修好的。kind 是跑它的对话是哪一种(kind_of);标注对话的另给记一条的那行命令。"""
+    """`tool_bug.py list --open` 打印的几段:没修的各到哪了、刚修好的;在客服里另有维修窗口各怎样,在标注对话里另有记一条的那行命令。kind 是跑它的
+    对话是哪一种(kind_of)。"""
     out = [f"没修的 {len(b.left)} 条", *_rows(b, b.left)]
     if b.left and kind != tb.REPAIR:
         out.append("他说的就是其中哪条的：不另记，也不贴「📝 记下了」，告诉他这件早记着、现在到哪了")
@@ -448,13 +540,15 @@ def list_lines(b: Board, *, kind: str) -> list[str]:
         if new := unoffered(b) if kind == tb.DESK else []:
             out.append(f"还没问过他修不修的 {len(new)} 条（{' '.join(e['id'] for e in new)}）：先查原因、写进记录，再跑 {BUG} offer 一次摆给他（他在聊别的，等聊完）")
         if b.loose:
-            out.append(f"没有人在改的，现在就交过去：{OPEN} {' '.join(e['id'] for e in b.loose)}")
+            out.append(f"没有人在改的，现在就交过去（各回原来的窗口）：{OPEN} {' '.join(e['id'] for e in b.loose)}")
         if pile := [e for e in piled(b) if e not in new]:
             out.append(f"攒着的，他说修、一起修：{OPEN} {' '.join(e['id'] for e in pile)}（他只要其中几件的，只写那几件）")
         if any("aside" in e and e not in pile and e not in new for e in b.left):
             out.append(f"别的先不修的，他应了、或直接说要改：{OPEN} <编号>")
     if kind != tb.MARKING:
         out += resume_lines(b)
+    if kind == tb.DESK:
+        out += window_lines(b)
     since = tb._iso(dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=RECENT_DAYS))
     done = [e for e in b.entries if b.done(e) > since]
     if done:
@@ -504,7 +598,7 @@ def _told(e: dict) -> str:
 # ---------------------------------------------------------------- 开轮前问一次
 
 # 放下的事旁边,工具那处到哪了;%s 是那个窗口的名字
-_TOOL_NOW = {tb.LOOK: "工具这处改好了，在「%s」窗口等你看图", tb.ANSWER: "工具这处要你定一下，在「%s」窗口等你回",
+_TOOL_NOW = {tb.LOOK: "工具这处改好了，在「%s」等你看图", tb.ANSWER: "工具这处要你定一下，在「%s」等你回",
              tb.OK: "工具这处你点过头了，测试过了就换上", "done": "工具已经改好换上了，刷新页面就能弄（弄不了的话，多半是这台还没更新代码，先在这台拉一次代码）",
              "aside": "工具这处还没修，你说要修就修"}
 
@@ -581,7 +675,7 @@ def before_opening(b: Board, pattern: str, *, repo: Callable[[], Path], transcri
                   f"用绕法存好就开——存好回来说「新一轮」 → 他回来后对着标注逐条核 {'、'.join(e['id'] for e in held)}：都弄好了的，各跑一次 {BUG} "
                   f"update <编号> --held-done，再{go}；有没弄好的，{again}。没有绕法的，这一项写「直接开——照现在存的走」 → {go}")
     if look:
-        asked.append(f"{'、'.join(dict.fromkeys(f'「{b.where(e)}」' for e in look))}窗口有 {len(look)} 处改好了，等你看图：{_listed([named(e) + _on(b, e) for e in look])}。")
+        asked.append(f"{'、'.join(dict.fromkeys(f'「{b.where(e)}」' for e in look))}有 {len(look)} 处改好了，等你看图：{_listed([named(e) + _on(b, e) for e in look])}。")
         if not held:
             rules = sum("beyond" in e["window"] for e in look)
             first = "先看再开（推荐）——去那边看图、回「好」，等它说换上了，再回来说「新一轮」，这一轮就用新的"

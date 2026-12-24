@@ -335,7 +335,7 @@ def test_cli_round_trip(tmp_path, repo, capsys):
     assert cli.main(["said", *base, "--round", "r", "--step", "s", "--quote", "deny / add 是啥意思", "--fix"]) == 0
     out = capsys.readouterr().out
     bug = out.split("记下：")[1].split()[0]
-    assert "\n📝 **记下了，已经交给维修窗口「修标注工具」**：「deny / add 是啥意思」。你接着标，" in out and "试跑：不交给维修窗口" in out
+    assert "\n📝 **记下了，已经交给「维修窗口」**：「deny / add 是啥意思」。你接着标，" in out and "试跑：不交给维修窗口" in out
     assert cli.main(["update", *base, bug, "--status", "fixed"]) == 0
     assert capsys.readouterr().out == f"改好：{bug} 状态 fixed\n"
     assert cli.main(["list", *base, "--open"]) == 0
@@ -371,8 +371,8 @@ def test_cli_said_hands_it_over_and_prints_the_line_for_him(tmp_path, repo, caps
     out = capsys.readouterr().out
     assert handed == [[("题号想点一下就复制。", repo)]]                       # 交的时候已经存好了
     assert next(x for x in out.splitlines() if x.startswith("📝")) == (
-        "📝 **记下了，已经交给维修窗口「修标注工具」**：题号想点一下就复制。你接着标，改好了弹桌面提醒，请你去那边看图，你回「好」才换上。记错了说一声。")
-    assert "\n用 SendMessage 发给 X\n" in out and "修」" not in out.replace("「修标注工具」", "") and "「不算」" not in out
+        "📝 **记下了，已经交给「维修窗口」**：题号想点一下就复制。你接着标，改好了弹桌面提醒，请你去那边看图，你回「好」才换上。记错了说一声。")
+    assert "\n用 SendMessage 发给 X\n" in out and "修」" not in out.replace("「维修窗口」", "") and "「不算」" not in out
     bug = out.split("记下：")[1].split()[0]
     e = tb.get(rounds, bug)
     assert e["context"] == "他在看 questions 页；题号旁没写能点" and "questions 页" not in out    # 给修的人,不给他看
@@ -469,7 +469,7 @@ def test_cli_said_in_the_window_itself_and_stopping_it(tmp_path, repo, capsys, m
     big = _said(rounds, summary="大件")
     tb.put(rounds, [big["id"]], tickets={"dir": ".scratch/x-implementation", "machine": machine})
     for doing, told in ((None, False), (".scratch/别的-implementation", False), (".scratch/x-implementation", True)):
-        monkeypatch.setattr(fix_window, "dispatching", lambda main, doing=doing: doing)
+        monkeypatch.setattr(fix_window, "dispatching", lambda main, running=None, doing=doing: doing)
         assert cli.main(["update", *base, big["id"], "--aside", "--note", "在走\n wayfinder"]) == 0
         assert fix_window.aside_why(tb.get(rounds, big["id"])) == "在走 wayfinder"
         assert ("请到那边说「暂停」" in capsys.readouterr().out) == told

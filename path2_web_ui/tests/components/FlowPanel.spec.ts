@@ -301,13 +301,13 @@ describe('页头 · 流程面板', () => {
       .toEqual(['noted as: 现在我该干啥\ncost: 多问一句', 'cost: not recorded'])
     setTipLang('zh')
     await flushPromises()
-    expect(todo()[1]).toBe('undecided：有不止一种改法，等你定。到「修标注工具」窗口里说要哪种')
+    expect(todo()[1]).toBe('undecided：有不止一种改法，等你定。到「维修窗口」里说要哪种')
     // 写他现在给窗口起的名字;分在两个窗口里的,各说各的
     const at = (waits: 'look' | 'answer', window: string) => ({ source: 'said', text: 't', quote: null, cost: null, waits, window }) as const
     const two = [at('look', '改过名的'), at('answer', '另一个')]
-    expect(waitsTodo('look', two).zh).toContain('到「改过名的」窗口看截图')
-    expect(waitsTodo('answer', two).en).toContain('Say in the 「另一个」 window')
-    expect(waitingTip(2, two).zh).toMatch(/^tool_needs_you：标注工具有 2 处在「改过名的」、「另一个」窗口里等你/)
+    expect(waitsTodo('look', two).zh).toContain('到「改过名的」看截图')
+    expect(waitsTodo('answer', two).en).toContain('Say in 「另一个」 which one')
+    expect(waitingTip(2, two).zh).toMatch(/^tool_needs_you：标注工具有 2 处在「改过名的」、「另一个」里等你/)
     setTipLang('en')
     w.unmount()
     setActivePinia(createPinia())

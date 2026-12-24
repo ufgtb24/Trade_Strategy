@@ -12,7 +12,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-NAME = "修标注工具"                       # 查不到窗口现在的名字时用它
+NAME = "维修窗口"                         # 查不到窗口现在的名字时用它(fix_window.py 的 NAME)
 OPEN = "uv run python .claude/skills/annotation-fix/scripts/window.py open"
 
 
@@ -111,7 +111,7 @@ def lines(main: Path, me: str) -> list:
     for at, name in dict.fromkeys(map(seat, look + answer)):                             # 在另一台的,写明是哪台
         n, m = (sum(seat(e) == (at, name) for e in es) for es in (look, answer))
         parts = [f"有 {n} 处改好了，等你看图"] * bool(n) + [f"有 {m} 处要你定"] * bool(m)
-        what.append(f"{'' if at == here else f'{at} 上的'}「{name}」窗口{'，'.join(parts)}")
+        what.append(f"{'' if at == here else f'{at} 上的'}「{name}」{'，'.join(parts)}")
     if what:
         out.append(f"（自动看到的，不是用户说的）这条回话的结尾带半句：（不急：{'；'.join(what)}。）")
     if broken:
