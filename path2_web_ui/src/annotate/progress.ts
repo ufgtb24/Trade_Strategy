@@ -100,15 +100,21 @@ const STEP_BRIEF: Record<StepNo, Bi> = {
 }
 const CLICK_FOR_PANEL = bi('; click to see the whole description', '；点一下看完整说明')
 
-/** 几种别的做法与各适合什么情况(面板 steps 节末尾),分两行:在图上标的(下次开轮时读进去)、在会话里说的(当场就办,不等开轮)。 */
+/** 几种别的做法与各适合什么情况(面板 steps 节末尾),分三行:在图上标的(下次开轮时读进去);在标注对话里说的、在客服说的(当场就办,
+ *  不等开轮)。 */
 export const OTHER_WAYS = bi(
   'At any time: you see a problem the skill did not ask about → write feedback on the chart yourself; the app does not '
   + 'buy where you think it should → place a positive sample. They are read in when the next round starts.\n'
-  + 'In the session: you disagree with a day the skill judged → say so to change it; the tool or the skill gets in your '
-  + 'way → just say what is wrong; it is noted down, and you are asked: fix now, or hold and fix several together.',
+  + 'In the annotation session: you disagree with a day the skill judged → say so to change it.\n'
+  + 'In the 「客服」 window (it pops up when a round starts; if you closed it, open a new session and type '
+  + '/annotation-support): the tool or the skill gets in your way, or you want to know why it works this way → say so; '
+  + 'it finds the cause and asks you: fix now, or hold and fix several together. Said in the annotation session, it is '
+  + 'noted down and passed on too.',
   '任何时候都能做：skill 没问到的毛病你看见了 → 自己在图上写 feedback；app 没买、你觉得该买 → 放 positive sample。'
   + '下次开轮时读进去。\n'
-  + '在会话里说：skill 判的某天你不同意 → 说一句改掉；工具或 skill 不顺手 → 直接说哪里不对，它记下，问你现在修还是先攒着。')
+  + '在标注对话里说：skill 判的某天你不同意 → 说一句改掉。\n'
+  + '在「客服」窗口说（开轮时它自己弹出来；关掉了的，另开一个对话打 /annotation-support）：工具或 skill 不顺手、想问为什么'
+  + '这样 → 直接说，它查出原因，问你现在修还是先攒着。在标注对话里说了，也会记下、转给它。')
 
 /** /progress 顶层 fixes:fixing 是记下、还没修好的条数(页面上写 tool_noted);waiting 是在维修窗口里等他看图、等他定的条数
  *  (页面上写 tool_needs_you;旧后端没有)。两个数不重叠。 */
@@ -169,11 +175,11 @@ const HELD_WORD: Record<FixHeld, string> = { aside: 'not_fixing', paused: 'pause
 /** 两种各怎么让它动起来(面板 tool_noted 节里写出来,也是那一行行首的悬停)。 */
 export const HELD_TODO: Record<FixHeld, Bi> = {
   aside: bi('not_fixing: nobody is fixing this one; it gets fixed only when you say so. To have it fixed, say so in the '
-            + 'annotation session; to have several fixed together, say "fix them together"',
-            'not_fixing：这处没在修，你说要修才修。想修，在标注对话里说一声；几处一起修，说「一起修」'),
+            + '「客服」 window (the annotation session will do too); to have several fixed together, say "fix them together"',
+            'not_fixing：这处没在修，你说要修才修。想修，在「客服」窗口说一声，在标注对话里说也行；几处一起修，说「一起修」'),
   paused: bi('paused: a big one, done in several steps; not all of them are done and nobody is working on it now. To go on '
-             + 'with it, say so in the annotation session',
-             'paused：这件大，分成几步做，还没做完，先停着。想接着做，在标注对话里说一声'),
+             + 'with it, say so in the 「客服」 window',
+             'paused：这件大，分成几步做，还没做完，先停着。想接着做，在「客服」窗口说一声'),
 }
 /** 记下的几条里有这两种的哪几种(aside 在前)。 */
 export const heldIn = (items: readonly FixItem[]): FixHeld[] =>
@@ -206,8 +212,8 @@ export function notedTip(items: readonly FixItem[]): Bi {
     paused ? bi(`paused: ${paused}, goes on only when you say so`, `paused 的 ${paused} 处停着，你说一声才接着做`) : null,
     held && going ? bi('; ', '；') : null,
     going,
-    bi('. When something else in the tool is wrong, just say so in the annotation session',
-       '。又碰到哪里不对，在标注对话里直接说就行'),
+    bi('. When something else in the tool is wrong, say so in the 「客服」 window; said in the annotation session, it is noted down too',
+       '。又碰到哪里不对，在「客服」窗口说；在标注对话里说了也会记下'),
   ])
 }
 

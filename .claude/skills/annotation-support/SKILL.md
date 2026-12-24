@@ -23,6 +23,7 @@ disable-model-invocation: true
 - **问工具为什么这样、怎么用**：先看现在是哪一轮哪一步（`round_step.py show <pattern>`），同一个按钮在不同的步里不一样；看不出他说的是哪张图、哪一块，请他贴图。用法在 `.claude/skills/annotation-round/README.md` 和页面的悬停说明里。只答，末尾问一句要不要改。
 - **说哪里不对**：先跑 `tool_bug.py list --open`，记过的告诉他到哪了，不另记。没记过的，他已经说了修的，`said --fix`；没说的，查完原因再 `said`（原因写进 `--context`），它一记就打印三个选项。
 - **说修、一起修、只修哪几件**：跑刚才打印的 `open`。
+- **说「从头看一遍」、想找他没说出口的不顺**：跑 `uv run python .claude/skills/annotation-fix/scripts/window.py open`，不带编号，照它打印的做。由维修窗口去读标注时的对话、挑几处讲给他，你不读、不列。
 - **问那几件到哪了**：照 `list --open` 答；在等他看图、等他定的，说清去哪个窗口。
 
 ## 查原因
