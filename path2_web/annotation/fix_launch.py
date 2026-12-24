@@ -397,7 +397,7 @@ def _open(b: F.Board, old: Optional[str], fresh: str, es: list[dict], main: Path
     finally:
         if manual:
             for e in es:
-                tb.put(rounds, [e["id"]], window=e.get("window"))
+                tb.put(rounds, [e["id"]], window=e.get("window"), to_desk=e.get("to_desk"))
     if manual:
         return Sent(manual=manual)
     return Sent([f"{'重开' if old else '弹出'}了「{name}」（在 {b.machine} 上）", *_stop_there(b, es, session, name)],

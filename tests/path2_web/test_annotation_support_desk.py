@@ -705,6 +705,21 @@ def test_carried_with_fix_but_no_desk_goes_straight_to_repair(bug, repo, four, h
     assert "已经交给「修着的」" in out and e["window"]["session"] == FIX and not {"to_desk", "aside"} & e.keys()
 
 
+def test_a_window_that_did_not_come_up_can_be_tried_again(bug, cli, repo, four, home, monkeypatch, capsys):
+    """客服安排的那件,弹维修窗口时没弹成:仍是等它安排的,再跑同一条就交得出去,不说成他改了主意。"""
+    monkeypatch.setattr(L, "STILL", 0.0)
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", MARK)
+    e, _ = _say(bug, capsys, "拨不到 1-31", "--fix")
+    _alive(home, (MARK, "busy"), (DESK, "busy", "我的客服"))
+    was = (home / ".bashrc").read_text(encoding="utf-8")
+    (home / ".bashrc").write_text("export https_proxy=http://127.0.0.1:1\n", encoding="utf-8")
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", DESK)
+    assert "代理没开" in _run(cli, capsys, "open", e["id"], "--arranged", code=1) and _arranging(repo) == ["拨不到 1-31"]
+    (home / ".bashrc").write_text(was, encoding="utf-8")
+    assert "弹出了「维修窗口」" in _run(cli, capsys, "open", e["id"], "--arranged")
+    assert _owner_of(repo, e) and "to_desk" not in _now(repo, e)
+
+
 def test_two_talks_at_once_pop_one_desk(repo, home):
     """两个对话几乎同时打命令,窗口又弹得慢:后一个等前一个弹完再查,只弹一个,自己说已经开着了。"""
     for s in (MARK, TALK):
