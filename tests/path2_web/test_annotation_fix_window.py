@@ -388,7 +388,7 @@ def test_here_claims_and_says_where_each_one_is(cli, repo, home, monkeypatch, ca
     assert cli.main(["here"]) == 0
     out = capsys.readouterr().out
     assert [_owner_of(repo, e) for e in (a, b, moved, other, far, aside)] == [ME, OLD, None, "33333333-x", "44444444-x", None]
-    assert f"别的维修窗口手上的：\n- 「维修窗口」：忙，手上 1 件\n  - {other['id']} 归别的窗口的（在修或排队，在「维修窗口」：那边在忙，没记是哪件） | 没写动哪些文件\n" in out
+    assert f"别的维修窗口手上的：\n- 「维修窗口」：忙，手上 1 件\n  - {other['id']} 归别的窗口的（在修或排队，在「维修窗口」：那个窗口在忙，没记是哪件在修） | 没写动哪些文件\n" in out
     assert str(seen) in out and "CBUS 要拨到 01-31" in out and "归这个窗口的 1 条" in out and "没有开着的轮" in out
     copy = repo / ".claude/worktrees/fix-11111111"
     assert f"worktree add {copy} -b <分支> <从哪长出来>`" in out and f"- {a['id']} 甲 | 还没动\n" in out
@@ -1403,8 +1403,8 @@ def test_board_sorts_the_list_by_commits_and_by_window(repo, home, monkeypatch):
     assert b.windows == {"s-busy", "s-gone"} and set(b.live) == {"s-busy"}
     text = "\n".join(F.list_lines(b, kind=tb.OTHER))
     assert text.startswith("没修的 7 条\n")
-    for row in ("没归过（没人在修：还没交到维修窗口，去「客服」说一声）", "在做（在修或排队，在「维修窗口」：那边在忙，没记是哪件）",
-                "等他看（看改好的图，在「维修窗口」：改好了，等你看图）", "关了（没人在修：「维修窗口」关了，去「客服」说一声）",
+    for row in ("没归过（没人在修：还没交到维修窗口，去「客服」说一声接着修）", "在做（在修或排队，在「维修窗口」：那个窗口在忙，没记是哪件在修）",
+                "等他看（看改好的图，在「维修窗口」：改好了，等你看图）", "关了（没人在修：「维修窗口」关了，去「客服」说一声接着修）",
                 "别处（另一台在修：在 upc 上）", "不急的（攒着："):
         assert f"| {row}" in text, row
     assert "告诉他这件早记着、现在到哪了" in text and "刷新了还是旧的，多半是这台没更新代码" in text and "存好" not in text

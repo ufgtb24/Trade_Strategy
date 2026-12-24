@@ -6,6 +6,7 @@
       <button ref="openerEl" type="button" class="needs" data-testid="needs-you" :aria-expanded="open"
               :title="tipText(needsTip)" @click="press">needs you {{ yours.length }}</button>
       <div v-if="open" ref="panelEl" class="pop" data-testid="needs-you-list" :style="{ left: `${shift}px` }">
+        <SeatNote v-if="told?.key === ''" class="note top" :say="tipText(told.seat.say)" :paste="null" />
         <template v-for="(r, i) in yours" :key="i">
           <button type="button" class="row" data-testid="needs-you-row" :data-kind="r.kind" :title="tipText(rowTip(r))"
                   @click="r.to && repairs.go(keyOf(r), r.to)">
@@ -111,4 +112,5 @@ onBeforeUnmount(() => { for (const off of offs) off() })
 .row:hover .chip { background: #fff; }
 .to { white-space: nowrap; }
 .note { padding: 2px 12px 8px 88px; }
+.note.top { padding: 6px 12px; }
 </style>

@@ -70,7 +70,7 @@ export function seatsOf(rows: readonly RepairRow[]): Seat[] {
 /** 点之前就知道去不成的,不用问后端,直接写怎么办 */
 export const canGo = (s: Seat): boolean => s.session !== null && (s.how === 'jump' || s.how === 'tab')
 
-/** 点了去,后端说看板上已经没有哪一件在它那里 */
-export const MOVED_ON = bi('this one has just moved on; look at the list again', '这一件刚变了，再看一眼单子')
+/** 点了去,后端说看板上已经没有哪一件在它那里(同时重取,单子随即换成新的) */
+export const MOVED_ON = bi('not switched: this one has just changed; the list below is up to date', '没切过去：这一件刚变了，下面已经是新的')
 /** 点了去,没问成后端 */
-export const NOT_REACHED = bi('could not reach the backend of the annotation tool', '标注工具的后端没应答')
+export const NOT_REACHED = bi('not switched: the backend of the annotation tool did not answer', '没切过去：标注工具的后端没应答')

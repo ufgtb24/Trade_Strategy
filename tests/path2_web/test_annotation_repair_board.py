@@ -170,17 +170,17 @@ def test_each_row_of_the_table(repo, home, monkeypatch):
     assert where == {
         "看图的": (F.YOURS, "review", "等了 12 分钟"), "选改法的": (F.YOURS, "decide", "等了 3 小时"),
         "弹着框的": (F.YOURS, "dialog", "那边弹着一个框，你点完它才接着做"), "停在对话里的": (F.YOURS, "reply", "停在那个对话里，你回一句才接着做"),
-        "窗口关了的": (F.YOURS, "stalled", "「维修窗口」关了，去「客服」说一声"), "没交成的": (F.YOURS, "stalled", "还没交到维修窗口，去「客服」说一声"),
+        "窗口关了的": (F.YOURS, "stalled", "「维修窗口」关了，去「客服」说一声接着修"), "没交成的": (F.YOURS, "stalled", "还没交到维修窗口，去「客服」说一声接着修"),
         "答题时的 note 换成原话框": (F.GOING, "fixing", "修了 8 分钟"), "改过没给看的": (F.GOING, "fixing", "改过了，还没给你看"),
         "排着的": (F.GOING, "queued", "排在「答题时的 note …」后面"),
         "等测试的": (F.GOING, "agreed", f"{at:%H:%M} 你点过头，在等测试"),
         "昨天点头等交还的": (F.GOING, "agreed", "昨天你点过头，等这轮新版 app 交给你"),
         "别的机器上的": (F.GOING, "away", "在 upc 上"),
-        "攒着的": (F.HELD, "piled", "12-03 起先攒着"), "没问过的": (F.HELD, "unasked", "12-03 你在标注对话里说的"),
+        "攒着的": (F.HELD, "piled", "12-03 起先攒着"), "没问过的": (F.HELD, "unasked", "12-03 你说到的，没说要不要修"),
         "数出来的": (F.HELD, "unasked", "开轮时数出来的"), "检查判错": (F.HELD, "unasked", "标注时自动记下的"),
         "先放着的": (F.HELD, "later", "在走 wayfinder"),
         "今天换上的": (F.LANDED, "landed", where["今天换上的"][2])}
-    assert re.fullmatch(r"\d\d:\d\d 换上", where["今天换上的"][2])
+    assert re.fullmatch(r"\d\d:\d\d 换上，刷新标注页面就是新的", where["今天换上的"][2])
     assert [p.kind for _, p in F.by_turn(_board(repo))[F.YOURS]] == ["review", "decide", "dialog", "reply", "stalled", "stalled"]
 
 
@@ -267,7 +267,7 @@ def test_when_each_step_began(cli, repo, home, monkeypatch, capsys):
         assert cli.main(list(args)) == code
         return capsys.readouterr().out
     assert "开始改哪件，就跑" in run("here") and [step(x) for x in (a, b, c)] == [(None, False)] * 3
-    assert _where(repo)["甲"][1:] == ("unnoted", "那边在忙，没记是哪件")
+    assert _where(repo)["甲"][1:] == ("unnoted", "那个窗口在忙，没记是哪件在修")
     assert "要带编号" in run("here", "--start", code=1)
     out = run("here", a["id"], b["id"], "--start")
     assert "开始改哪件" not in out and f"- {a['id']} 甲 | 正在改\n" in out and "sock" not in out
@@ -383,7 +383,9 @@ def test_going_to_a_window(client, repo, home, desktop):
         "别处的": "在另一台机器 upc 上，到那边的「维修窗口」去", "没交成的": "「客服」没开着；要开它，另开一个终端，粘贴这一行："}
     assert seats["没交成的"]["paste"] == f"cd {repo} && {L.DESK_CMD}"
     assert desktop.went() == []                                            # 只看,没动
-    assert _jump(client, ONE).json() == {"to": seats["能去的"]} and _jump(client, TWO, f"http://127.0.0.1:{PORT}").json() == {"to": seats["同一个窗口的"]}
+    assert _jump(client, ONE).json() == {"to": seats["能去的"]}
+    to = _jump(client, TWO, f"http://127.0.0.1:{PORT}").json()["to"]
+    assert to["how"] == "tab" and to["say"]["zh"] == "切到那个终端窗口了，里面开着几个对话，自己点「维修窗口 2」那个标签"
     assert desktop.went() == ["111 :7 /x/auth", "222 :7 /x/auth"]
     assert _jump(client, TALK).json()["to"]["how"] == "unknown" and len(desktop.went()) == 2
     (home / "wont").touch()                                                 # 调了,没到最前(窗口已经没了、窗口管理器没照做)

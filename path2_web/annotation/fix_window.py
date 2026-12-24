@@ -628,7 +628,7 @@ def place(b: Board, e: dict) -> Place:
     """这一件现在轮到谁动(模块说明)。b.left 里的每一件恰好有一种;不在里面的当已经换上。"""
     s, w, on, since = b.state(e), waits(e), owner(e), e.get("window", {}).get("since")
     if e not in b.left:
-        return Place("landed", f"{_when(b.landed(e))}换上")
+        return Place("landed", f"{_when(b.landed(e))}换上，刷新标注页面就是新的")
     here = f"「{b.called(on)}」" if on else ""
     unsure = s == CLOSED and b.running is None                    # 没查到开着哪些对话,不等于关了
     nobody = s in (None, STOPPED) or s == CLOSED and not unsure
@@ -647,7 +647,7 @@ def place(b: Board, e: dict) -> Place:
     if s == ELSEWHERE:
         return Place("away", f"在 {e['window']['machine']} 上{'，你点过头了' if w == tb.OK else ''}")
     if nobody:
-        return Place("stalled", f"{f'{here}关了' if s == CLOSED else f'{here}停住了' if on else '还没交到维修窗口'}，去「{b.called(tb.DESK)}」说一声", tb.DESK)
+        return Place("stalled", f"{f'{here}关了' if s == CLOSED else f'{here}停住了' if on else '还没交到维修窗口'}，去「{b.called(tb.DESK)}」说一声接着修", tb.DESK)
     if w == tb.OK:
         rest = "等这轮新版 app 交给你" if b.in_round and e["window"].get("beyond") else "在等测试"
         return Place("agreed", f"{_when(since) if since else ''}你点过头，{rest}", on)
@@ -663,7 +663,7 @@ def place(b: Board, e: dict) -> Place:
         return Place("fixing", "改过了，还没给你看", on)
     if now := [x for x in b.hands(on) if being_fixed(x)]:
         return Place("queued", f"排在「{tb.clip(title(now[0]), 10)}」{f'等 {len(now)} 件' if len(now) > 1 else ''}后面", on)
-    return Place("unnoted", "那边在忙，没记是哪件", on)
+    return Place("unnoted", "那个窗口在忙，没记是哪件在修", on)
 
 
 def _place_big(b: Board, e: dict) -> Place:
@@ -697,7 +697,7 @@ def title(e: dict) -> str:
 def _noted_how(e: dict) -> str:
     """还没问过他的这一件是怎么记下的。"""
     if e["source"] == tb.SAID:
-        return f"{_when(e['created'], day=True)}{'你在标注对话里说的' if e.get('by', tb.MARKING) == tb.MARKING else '你说的'}"
+        return f"{_when(e['created'], day=True)}你说到的，没说要不要修"
     return {tb.COUNTED: "开轮时数出来的", tb.MOVED_OUT: "标注时自动记下的", tb.SPOTTED: "从对话记录里找出来的"}[e["source"]]
 
 

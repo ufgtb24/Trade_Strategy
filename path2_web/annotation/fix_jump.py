@@ -72,9 +72,14 @@ def jump(b: F.Board, session: str) -> Optional[Seat]:
     """去 session 那段对话的窗口,返回去处(没去成的写着怎么办);看板现在没有哪一行要去它的,什么也不做,返回 None。"""
     seats = (seat_of(b, e, p) for rows in F.by_turn(b).values() for e, p in rows)
     seat = next((s for s in seats if s and s.session == session), None)
-    if not seat or seat.how not in (JUMP, TAB) or _raise(*_window_of(b.running[session])):
+    if not seat or seat.how not in (JUMP, TAB):
         return seat
-    return replace(seat, how=UNKNOWN, say=_lost(seat.name))
+    window = _window_of(b.running[session])                       # 刚退出的查不到了
+    if not (window and _raise(*window)):
+        return replace(seat, how=UNKNOWN, say=_lost(seat.name))
+    return seat if seat.how == JUMP else replace(seat, say=bi(
+        f"switched to that terminal window; it has several sessions open, click the tab 「{seat.name}」 yourself",
+        f"切到那个终端窗口了，里面开着几个对话，自己点「{seat.name}」那个标签"))
 
 
 def _lost(name: str) -> dict:

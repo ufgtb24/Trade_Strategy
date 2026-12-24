@@ -2,9 +2,10 @@
   <main class="board" data-testid="repair-board">
     <header>
       <h1>维修看板</h1>
-      <span v-if="readAt" class="read" data-testid="board-read-at">最后读取 {{ clock(readAt) }}</span>
+      <span v-if="readAt" class="read" data-testid="board-read-at" :title="tipText(READ_TIP)">最后读取 {{ clock(readAt) }}</span>
       <span v-if="failed" class="failed" data-testid="board-failed">读不到：标注工具的后端没应答{{ readAt ? '，下面是上一次读到的' : '' }}</span>
     </header>
+    <SeatNote v-if="told?.key === ''" class="top" :say="told.seat.say?.zh ?? ''" :paste="null" />
     <p v-if="readAt && !busy.length" class="none" data-testid="board-none">没有在修的，也没有等你的</p>
     <section v-for="g in shown" :key="g.group" :class="['group', g.group]" :data-testid="`board-${g.group}`">
       <h2 v-if="g.group !== 'landed'">{{ g.name }} <span class="n">{{ g.rows.length }}</span></h2>
@@ -16,7 +17,7 @@
           <div class="cells">
             <span class="word">{{ r.word }}</span>
             <span class="text" :title="rawTip(full(r))"><span class="chip">{{ r.text }}</span></span>
-            <span><button v-if="r.to" type="button" class="go" data-testid="board-go" :title="tipText(goTip(r.to))"
+            <span><button v-if="r.to" type="button" class="go" data-testid="board-go" :title="tipText(goTip(g, r.to))"
                           @click="repairs.go(keyOf(g, r), r.to)">去「{{ r.to.name }}」 ↗</button></span>
             <span class="why">{{ r.why }}</span>
           </div>
@@ -41,7 +42,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import type { RepairGroup, RepairRow, Seat } from '../annotate/repairs'
-import { bi, rawTip, tipText, type Bi } from '../i18n/tipText'
+import { bi, biJoin, rawTip, tipText, type Bi } from '../i18n/tipText'
 import { useRepairsStore } from '../stores/repairs'
 import SeatNote from './SeatNote.vue'
 
@@ -58,7 +59,10 @@ const busy = computed(() => shown.value.filter(g => g.group !== 'landed'))
 const keyOf = (g: RepairGroup, r: RepairRow) => `${g.group} ${r.kind} ${r.text}`
 /** 放不下时截掉了的整句,连同原话 */
 const full = (r: RepairRow) => (r.quote ? `${r.text}\n「${r.quote}」` : r.text)
-const goTip = (to: Seat): Bi => to.say ?? bi(`bring the window 「${to.name}」 to the front`, `把「${to.name}」窗口调到最前`)
+const goTip = (g: RepairGroup, to: Seat): Bi => biJoin([
+  to.say ?? bi(`bring the window 「${to.name}」 to the front`, `把「${to.name}」窗口调到最前`),
+  g.group === 'held' ? bi('\nto have it fixed, say there which one', '\n想修，到那边说一声要修哪件') : null])
+const READ_TIP = bi(`read again by itself every ${BOARD_MS / 1000} seconds`, `每 ${BOARD_MS / 1000} 秒自己读一次`)
 const two = (n: number) => String(n).padStart(2, '0')
 const clock = (d: Date) => `${two(d.getHours())}:${two(d.getMinutes())}:${two(d.getSeconds())}`
 
@@ -95,5 +99,6 @@ h2, .fold { margin: 0; padding: 9px 16px; font-family: inherit; font-size: 15px;
 .yours .go { font-weight: 700; color: #fff; background: var(--blue); border-color: var(--blue); }
 .why { font-size: 13px; overflow-wrap: anywhere; }
 .note { padding: 0 16px 10px 148px; }
+.top { margin-bottom: 14px; }
 .problems p { margin: 0 0 4px; font-size: 13px; }
 </style>

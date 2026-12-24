@@ -16,7 +16,7 @@ import { HERE, REPO, routeTo, startBackend, stopBackend, type Backend } from './
  * 截图挂在测试结果里(board-*.png、header-*.png);PATH2_E2E_SHOTS 给了目录时另复制一份。
  */
 
-const [ONE, TWO, DESK, OTHER] = [1, 2, 3, 4].map(i => `${i}0000000-aaaa-bbbb-cccc-000000000000`)
+const [ONE, TWO, DESK, TALK, , OTHER] = [1, 2, 3, 4, 5, 6].map(i => `${i}0000000-aaaa-bbbb-cccc-000000000000`)
 type Talk = [session: string, name: string, window: number, status: string]
 const WINDOW_1: Talk = [ONE, '维修窗口', 111, 'busy'], WINDOW_2: Talk = [TWO, '维修窗口 2', 222, 'busy'], SUPPORT: Talk = [DESK, '客服', 333, 'idle']
 
@@ -28,7 +28,7 @@ const went = () => {
 }
 
 /** 摆一套毛病记录和开着的对话(见 repairRecords.py) */
-function setUp(which: 'none' | 'one' | 'two' | 'board', talks: Talk[]) {
+function setUp(which: 'none' | 'one' | 'two' | 'board' | 'rest', talks: Talk[]) {
   const rows = talks.map(([sessionId, name, window, status], startedAt) => {
     const p = spawn('sleep', ['300'], { env: { PATH: '/usr/bin:/bin', DISPLAY: ':7', WINDOWID: String(window) }, stdio: 'ignore' })
     started.push(p)
@@ -79,7 +79,7 @@ test.describe('维修看板', () => {
     await expect.poll(went).toEqual(['111'])
     await expect(page.getByTestId('seat-note')).toHaveCount(0)
     await page.getByTestId('board-yours').getByTestId('board-go').nth(1).click()         // 窗口里还开着别的对话
-    await expect(page.getByTestId('seat-note')).toHaveText('那个终端窗口里开着几个对话，到了以后自己点「维修窗口 2」那个标签')
+    await expect(page.getByTestId('seat-note')).toHaveText('切到那个终端窗口了，里面开着几个对话，自己点「维修窗口 2」那个标签')
     expect(went()).toEqual(['111', '222'])
     await page.getByTestId('board-held').getByTestId('board-go').first().click()         // 客服没开着
     await expect(page.getByTestId('seat-paste')).toHaveText(/^cd \S+ && claude --name 客服 "\/annotation-support"$/)
@@ -90,8 +90,15 @@ test.describe('维修看板', () => {
     await page.setViewportSize({ width: 900, height: 700 })                               // 窄了:长的截短,不撑出去
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
 
+    await page.setViewportSize({ width: 1300, height: 700 })
+    setUp('rest', [WINDOW_1, [TWO, '维修窗口 2', 222, 'waiting'], SUPPORT, [TALK, '随便聊聊', 444, 'idle'], [OTHER, '做大件', 555, 'busy']])
+    await expect(page.getByTestId('board-yours').getByTestId('board-row')).toHaveCount(4, { timeout: 15_000 })     // 自己刷新
+    expect((await texts('board-yours')).map(r => [r[0], r[2]])).toEqual([
+      ['点选择框', '去「维修窗口 2」 ↗'], ['大件问你', '去「做大件」 ↗'], ['等你回话', '去「随便聊聊」 ↗'], ['没人在修', '去「客服」 ↗']])
+    await shot(page, testInfo, 'board-rest.png')
+
     setUp('none', [])
-    await expect(page.getByTestId('board-none')).toHaveText('没有在修的，也没有等你的', { timeout: 15_000 })     // 自己刷新
+    await expect(page.getByTestId('board-none')).toHaveText('没有在修的，也没有等你的', { timeout: 15_000 })
     await expect(page.getByTestId('board-yours')).toHaveCount(0)
   })
 })

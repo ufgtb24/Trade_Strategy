@@ -126,8 +126,8 @@ describe('页头 · board 与 needs you', () => {
     answer({ yours: [row('甲', seat('s-1')), row('乙', seat('s-2'))] })
     const w = await mounted(RepairsNav)
     await click(get(w, 'needs-you'))
-    for (const [err, say] of [[new HttpError('x', 404), 'this one has just moved on; look at the list again'],
-                              [new Error('断了'), 'could not reach the backend of the annotation tool']] as const) {
+    for (const [err, say] of [[new HttpError('x', 404), 'not switched: this one has just changed; the list below is up to date'],
+                              [new Error('断了'), 'not switched: the backend of the annotation tool did not answer']] as const) {
       vi.mocked(api.postRepairJump).mockRejectedValueOnce(err)
       const before = vi.mocked(api.getRepairs).mock.calls.length
       await click(w.findAll('[data-testid="needs-you-row"]')[0])
@@ -173,6 +173,8 @@ describe('维修看板', () => {
     expect(get(w, 'board-landed').text()).toBe('▸今天换上的 1')
     await click(get(w, 'board-landed-fold'))
     expect(rowsIn(w, 'landed')).toEqual(['叫法 landed乙为什么 乙'])
+    expect(get(w, 'board-going').find('[data-testid="board-go"]').exists()).toBe(false)
+    expect(get(w, 'board-read-at').attributes('title')).toBe('read again by itself every 5 seconds')
     expect(get(w, 'board-read-at').text()).toMatch(/^最后读取 \d\d:\d\d:\d\d$/)
     expect(has(w, 'board-none') || has(w, 'board-failed') || has(w, 'board-problems')).toBe(false)
   })
@@ -186,10 +188,21 @@ describe('维修看板', () => {
     await click(get(w, 'board-yours').get('[data-testid="board-go"]'))
     expect(vi.mocked(api.postRepairJump).mock.calls).toEqual([['s-1']])
     expect(has(w, 'seat-note')).toBe(false)
+    expect(get(w, 'board-held').get('[data-testid="board-go"]').attributes('title')).toBe('not open; paste this:\nto have it fixed, say there which one')
     await click(get(w, 'board-held').get('[data-testid="board-go"]'))
     expect(get(w, 'board-held').find('[data-testid="seat-note"]').exists()).toBe(true)
     await click(get(w, 'seat-copy'))
     expect([wrote, get(w, 'seat-copy').text()]).toEqual([['cd /x && claude'], 'copied'])
+  })
+
+  it('点了去、那件刚变了(404):写在最上面,那一行没了也看得到;单子换成新的', async () => {
+    answer({ yours: [row('甲', seat('s-1'))] })
+    const w = await mounted(RepairBoard)
+    answer({ going: [row('甲', seat('s-1'), 'fixing')] })
+    vi.mocked(api.postRepairJump).mockRejectedValue(new HttpError('x', 404))
+    await click(get(w, 'board-go'))
+    expect(get(w, 'seat-note').text()).toBe('没切过去：这一件刚变了，下面已经是新的')
+    expect(has(w, 'board-yours')).toBe(false)
   })
 
   it('一件都没有写一句;读不到写明、上一次的留着;读不出的记录另列', async () => {

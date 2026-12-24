@@ -2,7 +2,7 @@
  * 标注工具的毛病按轮到谁动分好的几组(annotate/repairs.ts),维修看板与标注页头共用。
  * - 取的时机由用它的组件定:watch(ms) 马上取一次,之后窗口重新拿到焦点时取、页面看得见时每隔 ms 取;返回停下的函数。
  * - 去一个窗口(go):去得成的请后端把它调到最前;去不成的、到了还要他自己点标签的,写着怎么办的那个去处记在 told,由点的那一处显示
- *   (key 是点的哪一处)。只在页面内存里。
+ *   (key 是点的哪一处;那一件已经变了的为空串,那一行可能没了,写在最上面)。只在页面内存里。
  */
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef } from 'vue'
@@ -49,8 +49,8 @@ export const useRepairsStore = defineStore('repairs', () => {
       const to = await postRepairJump(seat.session!)
       if (to.say) told.value = { key, seat: to }
     } catch (e) {
-      const say = e instanceof HttpError && e.status === 404 ? MOVED_ON : NOT_REACHED
-      told.value = { key, seat: { ...seat, how: 'unknown', say, paste: null } }
+      const moved = e instanceof HttpError && e.status === 404
+      told.value = { key: moved ? '' : key, seat: { ...seat, how: 'unknown', say: moved ? MOVED_ON : NOT_REACHED, paste: null } }
       void refresh()
     }
   }
