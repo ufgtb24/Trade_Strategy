@@ -1,0 +1,23 @@
+{
+ "弹出来的窗口": {
+  "ok": true,
+  "said": true,
+  "on_top": true,
+  "same_desktop": true,
+  "ms": 62
+ },
+ "最小化的窗口": {
+  "ok": true,
+  "said": true,
+  "on_top": true,
+  "same_desktop": true,
+  "ms": 73
+ },
+ "别的工作区的窗口": {
+  "ok": true,
+  "said": true,
+  "on_top": true,
+  "same_desktop": true,
+  "ms": 106
+ }
+}
