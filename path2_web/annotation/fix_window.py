@@ -633,9 +633,10 @@ def noted_line(e: dict, manual: Optional[str] = None, *, to: str = NAME, new: bo
 
 def kept_line(e: dict, desk: Optional[str], *, unsure: bool = False) -> str:
     """标注对话记下、没说要修的,给他看的那一行:修不修由客服问他。desk 是开着的客服现在叫什么,没开着为 None;unsure 是没查到开没开着。"""
+    pops = f"有空时在这里打 `/{DESK_SKILL}` 就弹出来（弹不出来的，粘贴它给你的那行命令）"         # 刚弹过没弹成的,看到的也是这句
     asks = (f"「{desk}」窗口会查出原因，在那边问你修不修，有空再过去看。你接着标。" if desk else
-            (f"「{DESK_NAME}」会查出原因、问你修不修；没查到它现在开没开着，没开着的话，有空时在这里打 `/{DESK_SKILL}` 就弹出来。" if unsure else
-             f"「{DESK_NAME}」没开着，有空时在这里打 `/{DESK_SKILL}` 就弹出来，它会查出原因、问你修不修。") + "你接着标；想现在就修，在这里说「修」。")
+            (f"「{DESK_NAME}」会查出原因、问你修不修；没查到它现在开没开着，没开着的话，{pops}。" if unsure else
+             f"「{DESK_NAME}」没开着，{pops}，它会查出原因、问你修不修。") + "你接着标；想现在就修，在这里说「修」。")
     text = what(e)
     return f"📝 **记下了，还没修**：{text}{'' if text[-1] in '？！?!' else '。'}{asks}"
 

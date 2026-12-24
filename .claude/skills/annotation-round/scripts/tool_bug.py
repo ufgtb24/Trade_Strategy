@@ -189,9 +189,10 @@ def _said(a, tb, rounds: Path, repo, machine: str) -> int:
     elif ask:
         _ask([e], pile, swap, "原样贴在回话末尾", "；一次记了几件的，只贴最后这份")
     else:
-        print("\n".join([PASTE, *L.tell_desk(rounds, repo(), e), f"他随后说修：{F.OPEN} {e['id']}"]))
+        print("\n".join([PASTE, *L.tell_desk(rounds, repo(), e), f"他随后说修：{F.OPEN} {e['id']}",
+                         "他随后说先不管、不急：什么都不用跑，本来就攒着，客服会问他"]))
     print(f"他{'选 3、说记错了（记了几件、没说哪件的，问一句）' if ask else '说记错了'}：{undo} --status unfounded --note \"<他的话>\""
-          f"；说了修又改口先攒着：{undo} --aside（他说了要等什么的，加 --note \"<等什么>\"）")
+          f"；说了修又改口先攒着：{undo} --aside。--note \"<等什么>\" 只在他说了要等什么时加：加了就不再问他，他说一起修也不带上")
     return 0
 
 

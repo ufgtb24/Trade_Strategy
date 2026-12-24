@@ -133,17 +133,18 @@ def test_what_the_marking_talk_records(bug, repo, four, home, monkeypatch, capsy
     assert SOCK.findall(out) == [str(PIDS[DESK])] and "归你修" not in out
     assert f"：\n清单里多了一条标注工具的毛病：{e['id']} 拨不到 1-31。请先查原因、写进记录，再问他修不修。不用回这条消息。\n" in out
     assert f"\n他随后说修：{F.OPEN} {e['id']}\n" in out and "先攒着**" not in out and "他选 " not in out
+    assert "\n他随后说先不管、不急：什么都不用跑，本来就攒着，客服会问他\n" in out and "--note \"<等什么>\" 只在他说了要等什么时加：" in out
     assert F.unoffered(_board(repo)) == [e]
     desk = {"pid": 41, "sessionId": DESK, "status": "idle", "name": "我的客服"}
     (home / "agents.json").write_text(json.dumps([desk, {**desk, "pid": 44}]), encoding="utf-8")       # 同一段对话开着两个窗口:不发
     assert not SOCK.search(_say(bug, capsys)[1])
     _alive(home, (MARK, "busy"), (FIX, "busy"))
     _, out = _say(bug, capsys, "没有 undo？")
-    assert "\n📝 **记下了，还没修**：没有 undo？「客服」没开着，有空时在这里打 `/annotation-support` 就弹出来，它会查出原因、问你修不修。你接着标；想现在就修，在这里说「修」。\n" in out
+    assert "\n📝 **记下了，还没修**：没有 undo？「客服」没开着，有空时在这里打 `/annotation-support` 就弹出来（弹不出来的，粘贴它给你的那行命令），它会查出原因、问你修不修。你接着标；想现在就修，在这里说「修」。\n" in out
     assert not SOCK.search(out) and "SendMessage" not in out
     (home / "agents.json").write_text("坏的", encoding="utf-8")                                      # 没查到开没开着:不说死
     _, out = _say(bug, capsys, "拨不到 1-31")
-    assert "没查到它现在开没开着，没开着的话，有空时在这里打 `/annotation-support` 就弹出来。你接着标；" in out and not SOCK.search(out)
+    assert "没查到它现在开没开着，没开着的话，有空时在这里打 `/annotation-support` 就弹出来（弹不出来的，粘贴它给你的那行命令）。你接着标；" in out and not SOCK.search(out)
 
 
 def test_the_message_tells_a_desk_with_old_instructions_to_reread(bug, repo, four, home, monkeypatch, capsys):
