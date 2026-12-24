@@ -615,7 +615,7 @@ def test_answered_lists_what_the_tool_stored_wrong_this_round(ask, rounds, capsy
     first, again = _answered(cli, capsys, R), _answered(cli, capsys, R)
     assert first[0].startswith("记下：2026-12-14-1 answered") and again[0].startswith("已经记过：2026-12-14-1 answered")
     assert first[1:] == again[1:] == [
-        "这一轮里工具的毛病让他没存成要的（只给你看）。改 app 之前逐条对着标注看现在存的是不是他要的，不去问他：",
+        "这一轮里工具的毛病让他没存成要的（只给你看，写的是记的时候的样子）。改 app 之前逐条从标注里重新读出现在存的，看是不是他要的，不去问他：",
         f"    {new['id']} CBUS 要的是 01-31,现在存的是 02-01",
         f"    {fixed['id']} GOVX 要补一段,现在没存上",
         f"    {piled['id']} YYAI 要两段,现在存成一段",

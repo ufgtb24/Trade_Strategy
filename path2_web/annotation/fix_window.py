@@ -470,7 +470,7 @@ def held_lines(entries: Iterable[dict]) -> list[str]:
     """记「答题完」之后给会话看的:这一轮里他新放下、还没了结的事,改 app 之前怎么核、核完怎么办;没有为空。只看有没有 raised:有的开轮前问过,
     他选了照现在存的走。工具那处修没修好不管,他存的可能还是错的。"""
     held = [e for e in entries if "held" in e and "raised" not in e and e["status"] not in (tb.UNFOUNDED, tb.DECLINED)]
-    return ["这一轮里工具的毛病让他没存成要的（只给你看）。改 app 之前逐条对着标注看现在存的是不是他要的，不去问他：",
+    return ["这一轮里工具的毛病让他没存成要的（只给你看，写的是记的时候的样子）。改 app 之前逐条从标注里重新读出现在存的，看是不是他要的，不去问他：",
             *(f"    {e['id']} {e['held']}" for e in held),
             f"- 已经是了：跑 {BUG} update <编号> --held-done，照现在存的改",
             "- 还不是：跟它有关的地方这一轮不改，照上一版；别处照改"] if held else []
