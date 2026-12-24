@@ -471,14 +471,14 @@ def _popped(repo, home) -> str:
     return re.search(r"claude --session-id (\S+) --name '客服' /annotation-support\n", script)[1]
 
 
-@pytest.mark.parametrize("me, why", [(MARK, "在走标注流程"), (FIX, "是维修窗口"), (TALK, "手上还有在改的毛病")])
+@pytest.mark.parametrize("me, why", [(MARK, "在走标注流程"), (FIX, "是维修窗口"), (TALK, "手上还有在改的毛病"), (TALK, "在调度实施票")])
 def test_the_other_kinds_pop_a_desk_and_stay_what_they_are(bug, repo, four, home, monkeypatch, capsys, me, why):
-    """标注对话、维修窗口、手上还有在改的普通对话里打了命令:另弹一个登记成客服的,自己不变(当了客服,手上那件就没有人改、也交不出去)。弹出来的
-    开着时再打一次,不开第二个,告诉他去哪个。"""
+    """标注对话、维修窗口、「做大件」窗口、手上还有在改的普通对话里打了命令:另弹一个登记成客服的,自己不变(当了客服,手上那件就没有人改、也交不出去)。
+    弹出来的开着时再打一次,不开第二个,告诉他去哪个。"""
     monkeypatch.setattr(L, "STILL", 0.0)
-    _alive(home, (MARK, "busy"), (FIX, "busy"), (TALK, "busy"))
+    _alive(home, (MARK, "busy"), (FIX, "busy"), (TALK, "busy", *[F.BIG] * (why == "在调度实施票")))
     monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", me)
-    if me == TALK:
+    if why == "手上还有在改的毛病":
         _say(bug, capsys)
     was = F.kind_of(me, repo)
     assert _run(bug, capsys, "desk") == (f"没登记：这个对话{why}，当不了客服，另弹了一个。\n"

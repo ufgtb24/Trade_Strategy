@@ -25,7 +25,7 @@
 - list:默认列全部;--status 可给几次。单给 --open 是另一种列法,他说到标注工具时先跑它:还没修的(没修完、这台的代码里也没有
   修它的提交;他说的排前面)各到哪了、刚修好的,各一段,另报这段对话手上的说明是不是旧的。在客服里另打印每个维修窗口忙不忙、
   手上几件各动哪些文件、还能不能再开一个(fix_window.window_lines)。读不出的文件在末尾逐个报出。
-- desk:这个对话在走标注流程、是维修窗口、手上还有在改的,当不了客服,另弹一个客服窗口(fix_launch.py 的 pop_desk);这台已经有一个开着的客服,不开
+- desk:这个对话在走标注流程、是维修窗口、在调度实施票(「做大件」窗口)、手上还有在改的,当不了客服,另弹一个客服窗口(fix_launch.py 的 pop_desk);这台已经有一个开着的客服,不开
   第二个。都打印怎么告诉他。压缩过、说明旧了再跑一次不碍事。
 - offer:还没问过的(fix_window.py 的 unoffered)各写上 offered,从此算他攒着的,第二次跑不再列;所以查完原因、马上要贴给他时才跑。
 - show:一条的全部字段,外加出自哪份对话记录(查原因的先去读他那时说了什么、贴了什么图;这台找不到的照实说)、它在主目录检出的分支(或 --branch)上生效没有。
@@ -219,6 +219,7 @@ def _desk(tb, rounds: Path, main: Path) -> Optional[int]:
         kind = F.kind_of(me, main, running)
         busy = any(F.owner(e) == me for e in tb.open_entries(tb.read(rounds).entries))               # 当了客服就没人改它了
         no = (None if kind == tb.DESK else "是维修窗口" if kind == tb.REPAIR else "手上还有在改的毛病" if busy else
+              "在调度实施票" if me in F.dispatchers(main, running) else
               "在走标注流程" if kind == tb.MARKING and F.transcript_of(me) else None)
         if (other := F.desk_of(main, running)) not in (None, me):
             raise tb.Refused([f"客服已经开着一个（「{F.name_of(other, running, F.DESK_NAME)}」窗口）。告诉他：请到那边说" +

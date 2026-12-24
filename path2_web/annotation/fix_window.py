@@ -311,8 +311,7 @@ class Board:
     @cached_property
     def dispatcher(self) -> Optional[str]:
         """这台的调度窗口是哪段对话(编号);没有活着的、认不出是哪段的为 None。"""
-        found = [x.rstrip("*") for x in _dispatchers(self.main, self.running) if x] if self.main else []
-        return next((s for x in found for s in self.running or {} if s and s.startswith(x)), None)
+        return next(iter(dispatchers(self.main, self.running)), None) if self.main else None
 
     def big_asks(self, e: dict) -> int:
         """这个大件有几处停下来等他定(实施目录 questions/ 里开着的)。"""
@@ -510,6 +509,12 @@ def _dispatchers(main: Path, running: Optional[dict]) -> list[Optional[str]]:
     alive = re.match(r"进程 \d+(?:，会话 (\w+))?（(?:在跑|本进程)）", shown)
     sessions = [f"{alive[1]}*" if alive[1] else None] if alive else []           # 只印编号的开头
     return sessions + [s for s, rows in (running or {}).items() if any(r.get("name") == BIG for r in rows)]
+
+
+def dispatchers(main: Path, running: Optional[dict]) -> list[str]:
+    """running(agents 的结果)里哪几段对话是这台活着的调度窗口;登记里没写是哪段的认不出。"""
+    found = [x.rstrip("*") for x in _dispatchers(main, running) if x]
+    return [s for x in found for s in running or {} if s and s.startswith(x)]
 
 
 def dispatching(main: Path, running: Optional[dict] = None) -> Optional[str]:
