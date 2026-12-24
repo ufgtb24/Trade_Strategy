@@ -249,8 +249,9 @@ def _hand_over(b: F.Board, session: str, es: list[dict], main: Path, rounds: Pat
     if dry_run:
         return Sent([f"「{name}」开着（{session}）：不弹窗，转给它 {len(es)} 件"])
     own(rounds, es, session, b.machine)
+    stop = _stop_there(b, es, session, name)
     if session == me:
-        return Sent([MINE])
+        return Sent([MINE, *stop])
     parts = []
     if F.stale_rules(F.transcript_of(session), lambda: main, "annotation-fix"):
         parts.append("你手上的说明旧了：先重读 .claude/skills/annotation-fix/SKILL.md，往后照它做。")
@@ -260,7 +261,7 @@ def _hand_over(b: F.Board, session: str, es: list[dict], main: Path, rounds: Pat
                      f"`{F.BUG} show <编号>`。" + ("一次来了几件：照说明第 3 节，先全部查完原因、分好再动手。" if len(es) > 1 else ""))
     if read_through:
         parts.append("他想让你把标注时的对话从头看一遍，找出工具让他不顺、他却没提的地方：照说明第 5 节做。")
-    return Sent([*_stop_there(b, es, session, name), *message(b, session, "\n".join(parts))], given=[Given(name, boxed=b.boxed(session))])
+    return Sent([*stop, *message(b, session, "\n".join(parts))], given=[Given(name, boxed=b.boxed(session))])
 
 
 def _stop_there(b: F.Board, es: list[dict], session: Optional[str], name: str) -> list[str]:

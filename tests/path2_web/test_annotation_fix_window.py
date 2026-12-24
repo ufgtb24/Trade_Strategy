@@ -70,6 +70,7 @@ def home(tmp_path, monkeypatch):
     monkeypatch.delenv("CLAUDE_CODE_MESSAGING_SOCKET", raising=False)
     monkeypatch.setattr(F, "agents", AGENTS)
     monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))         # 窗口里跑的脚本写在这里:假的不会去跑、不会自己删掉
+    monkeypatch.setenv("TMPDIR", str(tmp_path))                     # 另起的进程也用这里的锁,不和真的挤一把
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         s.listen()
