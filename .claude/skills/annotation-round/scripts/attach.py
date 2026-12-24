@@ -91,10 +91,19 @@ def _nth(a, lines: list):
 
 def _renamed(text: str, features: list, by_name: dict) -> list:
     """附话里写着的旧名 [(旧名, 现在的名字)]:答题时标的字存下来只剩字,特征后来改了名,认引用认不到它(没标的字只认
-    现在的名字)。只告知,挂不挂由会话判;旧名现在指向不止一个的不列。"""
+    现在的名字)。只告知,挂不挂由会话判。已经认出的名字里的字不算(「高位派发」里的「派发」),长的旧名先占;一个字的旧名、现在
+    指向几个不同名字的、又给别的特征用着的不列。"""
+    from path2_web.annotation.mentions import mentions
     now = {f["id"]: (f.get("name") or "").strip() for f in features}
-    return [(old, now[fids[0]]) for old, fids in by_name.items()
-            if len(fids) == 1 and fids[0] in now and old in text and old not in now.values()]
+    for m in mentions(text, None, features):
+        text = text[:m.s] + "\n" * (m.e - m.s) + text[m.e:]
+    out = []
+    for old in sorted(by_name, key=len, reverse=True):
+        names = {now[fid] for fid in by_name[old] if fid in now}
+        if len(old) > 1 and len(names) == 1 and old not in now.values() and old in text:
+            out.append((old, names.pop()))
+            text = text.replace(old, "\n" * len(old))
+    return out
 
 
 def _sentence(a, state: dict) -> tuple:

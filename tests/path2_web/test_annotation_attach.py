@@ -330,6 +330,16 @@ def test_cli_reads_a_line_of_an_answer_note(setup, capsys):
     assert "没有第 3 行" in capsys.readouterr().out
 
 
+def test_former_names_are_only_told_where_they_really_stand():
+    """旧名的提示:认出来的名字里的字不算、长的旧名先占、一个字的不提;几条同名一起改成同一个新名的照提。"""
+    fs = [{"id": "w-1", "name": "高位派发"}, {"id": "w-2", "name": "机构派发"}, {"id": "w-3", "name": "放量"},
+          {"id": "w-4", "name": "平台放大量"}, {"id": "w-5", "name": "平台放大量"}]
+    old = {"派发": ["w-1"], "量": ["w-3"], "大量": ["w-4", "w-5"], "放量": ["w-4"]}
+    say = lambda text: _cli()._renamed(text, fs, old)
+    assert say("高位派发了") == say("机构派发了") == say("放量那天") == say("质量不行") == []
+    assert say("派发那天有大量") == [("派发", "高位派发"), ("大量", "平台放大量")]
+
+
 def test_cli_warns_after_a_misjudged_supersede(setup, capsys):
     """毛病记录里有误盖那一类的(不是毛病的不算),开头提醒一律出题。"""
     cfg, base, rounds = setup
