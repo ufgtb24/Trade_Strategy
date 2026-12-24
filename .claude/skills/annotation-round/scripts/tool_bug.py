@@ -28,7 +28,7 @@
   修它的提交;他说的排前面)各到哪了、刚修好的,各一段,另报这段对话手上的说明是不是旧的。在客服里另打印每个维修窗口忙不忙、
   手上几件各动哪些文件、还能不能再开一个(fix_window.window_lines)。读不出的文件在末尾逐个报出。
 - desk:这个对话在走标注流程、是维修窗口、在调度实施票(「做大件」窗口)、手上还有在改的,当不了客服,另弹一个客服窗口(fix_launch.py 的 pop_desk);这台已经有一个开着的客服,不开
-  第二个:手上没有别的活的,把聊出来的毛病转给它(fix_window.carry_lines)。都打印怎么告诉他。登记上了的,打印一段开场说明(fix_window.INTRO),每次打开当场贴给他一次,不等查完原因;压缩过、说明旧了再跑一次不碍事,贴过的不再贴。
+  第二个:手上没有别的活的,把聊出来的毛病转给它(fix_window.carry_lines)。都打印怎么告诉他。登记上了的,打印一段开场说明(fix_window.INTRO),每次打开贴给他一次,有要查原因的先贴、后台的 desk --rest 再叫醒它接着查;压缩过、说明旧了再跑一次不碍事,贴过的不再贴。
 - offer:还没问过的(fix_window.py 的 unoffered)各写上 offered,从此算他攒着的,第二次跑不再列;所以查完原因、马上要贴给他时才跑。
 - show:一条的全部字段,外加出自哪份对话记录(查原因的先去读他那时说了什么、贴了什么图;这台找不到的照实说)、它在主目录检出的分支(或 --branch)上生效没有。
 - --rounds-dir(试跑用):轮次目录,缺省是主目录的 outputs/annotation_rounds。--repo(试跑用):认生效看的仓库,
@@ -43,6 +43,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 from pathlib import Path
 from typing import Optional
 
@@ -51,6 +52,7 @@ READ = ".claude/skills/annotation-round/scripts/transcript.py"
 PASTE = "这一行原样贴进给他的回话，单独成行："
 PASTE_LAST = "还有别的要转的，先接着记，这一段先不贴、不发；都记完了，把最后这一段原样贴进给他的回话："
 SEND_NOW = "下面的现在就照做，不等都记完："
+PASTE_WAIT = 60.0         # desk --rest 最多等说明贴出去多少秒(待验证)
 AS_BEFORE = "这个对话接着做原来的事：annotation-support 的说明是给那个窗口的，这里别的都不照做"
 
 
@@ -89,7 +91,8 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("--open", action="store_true", help="还没修的、在维修窗口里的、刚修好的,分段列")
     p.add_argument("--status", action="append", default=[], help="只列这些状态(可给几次)")
     p.add_argument("--place", help="只列这一处的")
-    sub.add_parser("desk", parents=[common], help="把这个对话登记成客服,接着列还没修的;有别的活的对话里另弹一个客服窗口")
+    p = sub.add_parser("desk", parents=[common], help="把这个对话登记成客服,接着列还没修的;有别的活的对话里另弹一个客服窗口")
+    p.add_argument("--rest", action="store_true", help="登记完照它打印的在后台跑:等开场说明贴给他了,再列还没修的")
     sub.add_parser("offer", parents=[common], help="还没问过他修不修的几件,连同三个选项打印成一段")
     p = sub.add_parser("show", parents=[common], help="一条的全部字段,出自哪份对话记录,和它生效没有")
     p.add_argument("id")
@@ -127,8 +130,10 @@ def run(a, tb, rounds: Path, repo, machine: str) -> int:
     if a.cmd == "list":
         return _list(a, tb, rounds, repo, machine)
     if a.cmd == "desk":
+        if a.rest:
+            return _rest(tb, rounds, repo, machine)
         code = _desk(tb, rounds, repo(), machine)
-        return _overview(tb.read(rounds), rounds, repo, machine) if code is None else code
+        return _opening(tb, rounds, repo, machine) if code is None else code
     if a.cmd == "offer":
         return _offer(tb, rounds, repo, machine)
     e = tb.get(rounds, a.id)
@@ -242,14 +247,45 @@ def _desk(tb, rounds: Path, main: Path, machine: str) -> Optional[int]:
             return 0
         if no is None:
             F.register(main, me, "他自己开的", kind=tb.DESK)
-            print("登记了：这个对话是客服。" + ("开场那段说明这次打开时贴过了，不再贴。" if F.introduced(me, running) else (
-                "现在就把两条横线之间的贴给他，一个字不改，前面不加话。贴完不停：有要查、要交的，同一条消息里紧接着调下一个工具，往下做；没有的，接着写现在就有的（停着的大件、攒着几件）：\n"
-                f"----\n{F.INTRO}\n----")))
+            print("登记了：这个对话是客服。")
             return None
         failed = L.pop_desk(rounds, main)
     print(f"没登记：这个对话{no}，当不了客服，{'另弹一个没弹成' if failed else '另弹了一个'}。\n"
           f"告诉他：{failed or f'「{F.DESK_NAME}」窗口弹出来了，工具的事到那边说；在这里说过、记下的，不用再说一遍。'}\n{AS_BEFORE}")
     return 1 if failed else 0
+
+
+def _opening(tb, rounds: Path, repo, machine: str) -> int:
+    """desk 登记上以后:叫它把开场说明(fix_window.INTRO)贴给他,再列还没修的。有要查、要交的,查完要几分钟,他打开时对着空窗口:先只贴说明、结束这一回合,后台的
+    desk --rest 等说明贴出去了再叫醒它接着做。不能叫它在回合中途贴:真对话试过三次,三次都没显示出来,它却当成贴过了。"""
+    from path2_web.annotation import fix_window as F
+    me, running = os.environ["CLAUDE_CODE_SESSION_ID"], F.agents() or {}
+    if F.introduced(repo(), me, running):
+        print("开场那段说明这次打开时贴过了，不再贴。")
+        return _overview(tb.read(rounds), rounds, repo, machine)
+    b = F.look(rounds, repo, machine, running)
+    if F.unoffered(b) or b.loose or any(map(b.arranging, b.left)) or F.talked_before(me):
+        print("这一回合只做两件事，别的都等下一回合：\n"
+              f"1. 用 Bash 工具的 run_in_background 跑 `uv run python {SELF} desk --rest`：说明贴出去以后它会叫醒你，照它打印的接着做。\n"
+              f"2. 然后把两条横线之间的贴给他，一个字不改，前后都不加话，贴完就结束这一回合。\n----\n{F.INTRO}\n----")
+        return 0
+    print(f"写给他的这一条，开头贴两条横线之间的，一个字不改，前面不加话；现在就有的（停着的大件、攒着几件）接在它后面，没有就到这段为止：\n----\n{F.INTRO}\n----")
+    return _overview(tb.read(rounds), rounds, repo, machine)
+
+
+# check: none — 只拦跑错地方的,不管内容
+def _rest(tb, rounds: Path, repo, machine: str) -> int:
+    """desk --rest(后台跑):等开场说明贴出去了(至多 PASTE_WAIT 秒),再列还没修的。没贴出去的,叫它在下一条里补上。"""
+    from path2_web.annotation import fix_window as F
+    me, running = os.environ.get("CLAUDE_CODE_SESSION_ID"), F.agents() or {}
+    if not F.is_desk(repo(), me):
+        raise tb.Refused(["这个对话不是客服：先跑 desk"])
+    end = time.monotonic() + PASTE_WAIT
+    while not (posted := F.introduced(repo(), me, running)) and time.monotonic() < end:
+        time.sleep(1)
+    print("说明贴出去了，不再贴。照客服说明「开场」接着做：" if posted else
+          f"没看到你贴过那段说明。写给他的那一条，开头补上两条横线之间的，一个字不改：\n----\n{F.INTRO}\n----")
+    return _overview(tb.read(rounds), rounds, repo, machine)
 
 
 def _offer(tb, rounds: Path, repo, machine: str) -> int:
