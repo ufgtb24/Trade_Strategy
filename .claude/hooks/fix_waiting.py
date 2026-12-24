@@ -124,7 +124,7 @@ def lines(main: Path, me: str) -> list:
                    f"{' '.join(e['id'] for e in broken)}`，照打印的做，不用跟他提")
     if told_fix:
         out.append(f"（自动看到的，不是用户说的）他在别的对话里说了修、等你安排的有 {len(told_fix)} 处：{' '.join(e['id'] for e in told_fix)}。答完他就照说明"
-                   "「别的对话发来消息」查原因、分好窗口直接交，不问他修不修")
+                   f"「别的对话发来消息」查原因、分好窗口直接交（`{OPEN} <编号> --arranged`），不问他修不修")
     if new:
         out.append(f"（自动看到的，不是用户说的）还没问过他修不修的有 {len(new)} 处：{' '.join(e['id'] for e in new)}。他在聊别的：答完，末尾加一行"
                    f"「又转来 {len(new)} 件工具毛病，聊完这件我再拿给你看」（说过的不重复）；没在聊别的：照说明查原因、摆给他")
