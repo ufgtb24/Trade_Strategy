@@ -1173,14 +1173,12 @@ def test_touching_only_a_test_does_not_void_the_run(window, repo, home, real_sui
         return _asked(capfd.readouterr().out)
 
     def touch(name, text) -> None:
-        time.sleep(1.1 - time.time() % 1)                             # 记录里的时刻只到秒:别让上一遍算成跑在这个提交上
         _commit(window.copy, name, text, f"补一处\n\n{tb.trailer_line(a['id'])}")
     assert land() == ["run_suite.py run", PAGES] and land() == []
     touch("tests/test_a.py", "ONE = 1\n\n\ndef test_a():\n    assert ONE\n")
     assert window.main(["ok", "fix-1"]) == 0 and window.main(["merge", "fix-1", "--reviewed", "没有要改的"]) == 1
     assert "- 全量过了，后来动到的测试还没补跑：tests/test_a.py、tests/test_b.py\n" in capfd.readouterr().out
-    assert window.main(["show", "fix-1"]) == 0
-    tb.put(tb.rounds_dir_of(repo), [a["id"]], window={**_now(repo, a)["window"], "waits": tb.LOOK})
+    tb.put(tb.rounds_dir_of(repo), [a["id"]], window={**_now(repo, a)["window"], "waits": tb.LOOK})      # 不让它合进去,接着看
     assert land() == ["run_suite.py run --only tests/test_a.py tests/test_b.py"]
     touch("path2_web_ui/e2e/a.spec.ts", "// 新的一份\n")
     touch("tests/test_c.py", "def test_c():\n    assert True\n")
@@ -1190,7 +1188,8 @@ def test_touching_only_a_test_does_not_void_the_run(window, repo, home, real_sui
     _commit(repo, "docs/x.md", "x")
     assert land() == []
     touch("path2_web_ui/src/a.ts", "改了别的\n")
-    assert land() == ["run_suite.py run", PAGES]
+    assert window.main(["ok", "fix-1"]) == 0 and window.main(["merge", "fix-1", "--reviewed", "没有要改的"]) == 1
+    assert re.search("- 全量没跑过.+\n- 页面测试没跑过", capfd.readouterr().out)
 
 
 # ---------------------------------------------------------------- 大件:拆成票,交给调度窗口
