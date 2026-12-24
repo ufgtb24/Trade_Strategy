@@ -13,7 +13,7 @@
       <span class="ann-k" :title="tipText(NEED_TIP)">need</span>
       <span v-for="q in shownProblems" :key="q" class="ann-sym" :data-problem="q" :title="tipText(problemHint(q))">{{ q }}</span>
     </div>
-    <div v-if="failed" class="cut-line">
+    <div v-if="bc.failed" class="cut-line">
       <span class="ann-sym" data-testid="cut-blocked" :title="tipText(NOT_SAVED_TIP)">not saved</span>
     </div>
     <div class="ann-hdr cut-foot">
@@ -50,7 +50,7 @@ import { useBandCutStore, type BandCutProblem } from '../stores/bandCut'
 import { useFeedbackStore } from '../stores/feedback'
 import { isDrag } from '../annotate/boxGeometry'
 import {
-  cannotSaveYet, clampToViewport, isOnScrollbar, keepsKeyInPanel, NOTE_MAX_H, OWN_KEYS, panelKeyAction, placePanel, typesText,
+  cannotSaveYet, clampToViewport, isOnScrollbar, keepsKeyInPanel, NOTE_MAX_H, NOT_SAVED_TIP, OWN_KEYS, panelKeyAction, placePanel, typesText,
   type PanelAnchor, type Pt, type Size,
 } from './feedbackPanel'
 import LinesEditor from './LinesEditor.vue'
@@ -69,7 +69,6 @@ const d = computed(() => bc.draft)
 const DRAG_TIP = bi('drag to move the panel', '拖动挪开面板')
 const SYMBOL_TIP = bi('symbol', '股票代码')
 const NEED_TIP = bi('missing before it can be saved', '存之前还缺这一项')
-const NOT_SAVED_TIP = bi('not saved; reload the page and try again', '没存上；刷新页面再试')
 const UNSAVED_TIP = bi('the 切法 here differs from what is saved: clicking outside keeps the panel open; Esc or cancel drops it',
   '这里的切法和存下的不一样：点面板外面不会关；按 Esc 或点 cancel 就不要了')
 const CANCEL_TIP = bi('cancel: close and drop what is not saved here (Esc closes too)',
@@ -96,12 +95,11 @@ const saveOff = computed<Bi | null>(() => (bc.problems.includes('end')
 
 // 试过保存之后才标缺什么;每打开一次清掉
 const tried = ref(false)
-const failed = ref(false)
 const shownProblems = computed<BandCutProblem[]>(() => (tried.value ? bc.problems : []))
 /** 保存(Enter、save):试过之后才标缺什么;别的都不缺却没存成时兜底写 not saved */
 function trySave() {
   tried.value = true
-  failed.value = !bc.save() && !bc.problems.length
+  bc.save()
 }
 
 // ── 位置:默认靠在竖带旁、贴住显示栏上沿;拖过就停在拖到的地方 ──
@@ -219,14 +217,12 @@ function onInsideKey(e: KeyboardEvent) {
 // 关旧开新(组件不卸载)时重挂外部点击的监听、清掉保存提示、回到默认位置
 watch(() => bc.opens, () => {
   tried.value = false
-  failed.value = false
   arm()
   endDrag()
   dragged.value = null
   void nextTick(place)
 }, { flush: 'sync' })
 watch(() => props.anchor, () => place(), { deep: true })
-watch(() => [d.value?.lines, d.value?.cuts], () => { failed.value = false })
 
 let ro: ResizeObserver | null = null
 onMounted(() => {

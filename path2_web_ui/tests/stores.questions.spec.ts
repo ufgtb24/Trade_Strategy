@@ -324,7 +324,7 @@ describe('逐天题并成一行:点过的不丢、不串', () => {
     expect(qs.save()).toBe(true)
     await ann.flushed()
     expect([replies(), qs.rows[1].days!.length]).toEqual([[], 3])
-    void qs.select(qs.rows[1].question)
+    expect(qs.isCurrent(qs.rows[1].question)).toBe(true)                // 那一行自己又开着
     expect([[...qs.answers], qs.draft.note]).toEqual([[['q-pc-11', 'cleared']], '看着像'])
     expect(qs.note.lines[0].atoms).toEqual([{ s: 2, e: 3 }])
   })

@@ -10,6 +10,8 @@
  *   next_seq 往上取。
  * - 保存没通过(后端校验拒绝、标注目录不在等):这一个意图丢掉,原因放进 saveError(界面上一直显示到点 ok;之后的
  *   保存不清掉它,再被拒就整份换成新的原因),并重读一次标注:被拒多半是另一台机器同步来的修改改变了前提,重读后显示的就是后端眼下的状态。
+ *   他写的字不跟着丢(用户 2026-12-23 定):存字的那几处用 ifLost 登记怎么放回原处;放不回去的(人已经走开)用 keepWords 留在
+ *   lostWords,和原因摆在一起,能复制,点 discard 才收起。新加存字的地方也要登记。
  *
  * 样本与成员框(成员框的规则见 annotate/membership.ts):
  * - point 工具点一根 K 线放样本,归当前 pattern、默认 pos,成员框按推断;同一 pattern 同一天已有样本就是选中它;
@@ -134,7 +136,7 @@ import type { LineShareWrite } from '../annotate/sharedLines'
 import type { SharedEscLayer } from '../annotate/escLayers'
 import { cutsOfLines } from '../annotate/headCuts'
 import { sampleMembers } from '../annotate/membership'
-import type { Bi } from '../i18n/tipText'
+import { bi, type Bi } from '../i18n/tipText'
 import { memberIds, precedence } from '../annotate/samples'
 import { sampleWindow } from '../annotate/grouping'
 import { toTextOps, toTextRecord, undoToTextOps, type ToTextRecord } from '../annotate/atomToText'
@@ -183,9 +185,19 @@ export interface DraftHost {
   reopen?: () => void
 }
 
-/** 一条保存被拒的原因:code、后端的原话(message_bi 是它的悬停说明两版;页面自己造的 save_failed 只有原话),
+/** 一条保存被拒的原因:code、后端的原话(message_bi 是它的悬停说明两版;页面自己造的是 unreachable(连不上后端)、gone(写在的那一处不在了)和 save_failed(只有原话)),
  *  以及涉及的样本、框编号(有就带)。 */
 export interface SaveProblem { code: string; message: string; message_bi?: Bi | null; sample?: string; box?: string }
+
+/** 没存成、又放不回原处的字:field 是它写在哪一格(界面上照写);at 是哪一处的(股票与日期、题号、特征或 pattern 的名字)。 */
+export interface LostWords { field: 'feedback' | 'cut' | 'note' | 'question' | 'definition'; at: string; text: string }
+/** 股票与起止写成 at。 */
+export const placeOf = (symbol: string, start: string, end = start): string =>
+  `${symbol} ${start}${end === start ? '' : ` – ${end}`}`
+
+const UNREACHABLE_TIP = bi('could not reach the backend: check that it is running, then save again', '连不上后端：看看它还开着没有，再存一次')
+const GONE_TIP = bi('what this was written on is not there any more: deleted elsewhere, or its own save failed',
+  '写在的那一处已经不在了：在别处删掉了，或者它自己那次就没存成')
 
 const ACK_KEY = 'path2_web_ui.annotation.ack_conflicts.v1'
 const SAME_NAME_KEY = 'path2_web_ui.annotation.upgrade_same_name_seen.v1'
@@ -524,6 +536,7 @@ export const useAnnotationStore = defineStore('annotation', () => {
   const status = ref<LoadStatus>('idle')
   const loadError = ref<string | null>(null)
   const saveError = ref<SaveProblem[] | null>(null)
+  const lostWords = ref<LostWords[]>([])
   const saving = ref(false)
 
   const selectedBoxId = ref<string | null>(null)
@@ -549,6 +562,8 @@ export const useAnnotationStore = defineStore('annotation', () => {
   const sameName = shallowRef<SameName[] | null>(null)               // 升级时的同名(没有或看过为 null),见模块说明
   /** 每个意图预留的补建序号(commit 时取定;保存完拿掉),见模块说明「保存时补建特征记录」 */
   const reserved = new Map<Intent, number[]>()
+  /** 存字的动作没存成时怎么把字放回去(ifLost 登记;存成了、放回了就拿掉) */
+  const putBacks = new Map<Intent, { key: string; kept: () => boolean; back: () => void }>()
   /** 登记了的草稿宿主(见 DraftHost) */
   const draftHosts: DraftHost[] = []
   /** 还没保存完的改名:意图 → 那次改名的记录(这一批没保存成时草稿换回,见模块说明「开着的草稿跟着改名」) */
@@ -631,13 +646,17 @@ export const useAnnotationStore = defineStore('annotation', () => {
         pendingRenames.delete(it)
         let failed = !ops.length                                                    // 改名保存时已改不了也算没保存成
         try {
-          if (ops.length) server.value = await postAnnotationBatch(ops)
+          if (ops.length) {
+            server.value = await postAnnotationBatch(ops)
+            if (status.value === 'unavailable') { status.value = 'ready'; loadError.value = null }
+          }
         } catch (e: any) {
           failed = true
           if (lastDeletion.value?.intent === it) lastDeletion.value = null     // 删除没保存成:没什么可撤
           if (lastToText.value?.intent === it) lastToText.value = null         // 退回没保存成:没什么可撤
           if (lastMerge.value?.intent === it) lastMerge.value = null           // 合并没保存成:没什么可撤
           saveError.value = e instanceof AnnotationSaveError ? e.reasons
+            : e instanceof TypeError ? [{ code: 'unreachable', message: e.message, message_bi: UNREACHABLE_TIP }]      // fetch 送不到时抛它
             : [{ code: 'save_failed', message: String(e?.message ?? e) }]
           if (e?.status === 503) status.value = 'unavailable'
           else if (e?.status === 400) await reread()
@@ -646,6 +665,15 @@ export const useAnnotationStore = defineStore('annotation', () => {
         queue.value = queue.value.slice(1)
         // 改名没保存成:草稿换回(这一批拿出队列之后再换,没存改动的草稿才按真正存下的重开)
         if (renamed && failed) followDrafts(d => revertDraft(d, renamed))
+        const lost = putBacks.get(it)
+        putBacks.delete(it)
+        if (lost && failed && !queue.value.some(x => putBacks.get(x)?.key === lost.key)) {
+          if (ops.length) lost.back()
+          else if (!lost.kept()) {
+            saveError.value ??= [{ code: 'gone', message: GONE_TIP.zh, message_bi: GONE_TIP }]
+            lost.back()
+          }
+        }
       }
     } finally {
       saving.value = false
@@ -670,6 +698,25 @@ export const useAnnotationStore = defineStore('annotation', () => {
     }
     queue.value = [...queue.value, it]
     void pump()
+  }
+
+  /**
+   * 刚提交的那个动作没存成时照 back 把字放回去(放不回的给 keepWords)。紧跟在提交它的那一句后面调。
+   * - key:写的是哪一处。后面还排着同一处更新的一次时,这一次的不放回:新的那次是接着它写的,放回来会盖掉。
+   * - kept:轮到保存时没什么可改的,字是不是已经在存下的里面;不在(那一处在别处被删了之类)也算没存成。
+   */
+  function ifLost(key: string, kept: () => boolean, back: () => void): void {
+    const it = queue.value.at(-1)
+    if (it) putBacks.set(it, { key, kept, back })
+  }
+  /** 放不回原处的字留在 lostWords;没写字的不留,cut 只拨了日期的也留一条,好知道是哪一处要重拨。 */
+  function keepWords(field: LostWords['field'], at: string, text: string): void {
+    if (text.trim() || field === 'cut') lostWords.value = [...lostWords.value, { field, at, text }]
+  }
+  /** 看过没存成的原因:连同留着的字一起收起。 */
+  function ackSaveError(): void {
+    saveError.value = null
+    lostWords.value = []
   }
 
   /** 看过升级时的同名提示:收起,记在浏览器里不再数。 */
@@ -769,6 +816,8 @@ export const useAnnotationStore = defineStore('annotation', () => {
       else delete next.note
       return next
     }))
+    const hit = state.value ? findBox(state.value, boxId) : null
+    ifLost(`box:${boxId}`, () => !!state.value && !!findBox(state.value, boxId), () => keepWords('note', hit ? placeOf(hit.chart.symbol, hit.box.start, hit.box.end) : '', note))
   }
 
   /** 属性三态:点 true / false;已按下的再点一下回到 null。 */
@@ -1437,6 +1486,8 @@ export const useAnnotationStore = defineStore('annotation', () => {
       if (!f || (f.definition ?? '') === t) return []
       return [{ kind: 'feature', id: fid, base: baseOf(r, 'feature', fid), value: featureValue({ ...f, definition: t || undefined }) }]
     })
+    const name = nameOf(fid) ?? ''
+    ifLost(`feature:${fid}`, () => featureById.value.has(fid), () => keepWords('definition', name, t))
   }
 
   /**
@@ -1458,6 +1509,8 @@ export const useAnnotationStore = defineStore('annotation', () => {
       const f = same.find(x => !x.definition?.trim())
       return f ? [{ kind: 'feature', id: f.id, base: baseOf(r, 'feature', f.id), value: featureValue({ ...f, definition: t }) }] : []
     })
+    ifLost(`feature:${id}`, () => !!state.value?.features.some(f => trimName(f.name) === name && f.definition === t),
+           () => keepWords('definition', name, t))
   }
 
   /** features 页新建一个特征(components/FeatureNew.vue):name 去掉首尾空白,只有名字。返回编号;名字空着、已有特征
@@ -1489,7 +1542,7 @@ export const useAnnotationStore = defineStore('annotation', () => {
   }
 
   return {
-    server, view, state, status, loadError, saveError, saving, machine, membership, match,
+    server, view, state, status, loadError, saveError, lostWords, ifLost, keepWords, ackSaveError, saving, machine, membership, match,
     selectedBoxId, selectedBox, selectedSampleId, selectedSample, currentSampleId, currentSample, currentPattern, openCount,
     tab, tool, toolEscLayer, toggleTool, renaming, nameFocus, merges, pendingMerge, daysBySymbol,
     newConflicts, fingerprint, featureById, nameOf, definitionOf,
