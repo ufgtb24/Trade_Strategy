@@ -1,5 +1,6 @@
-"""把他说到的毛病交给维修窗口(deliver):他说了修的交过去、断了的接上,都走这里;大件拆成的票交给调度窗口(dispatch)。窗口活没活、什么算断了、
-还能不能再开一个、什么是大件,认法在 fix_window.py;命令行是 .claude/skills/annotation-fix/scripts/window.py 的 open 与 dispatch。
+"""把他说到的毛病交给维修窗口(deliver):他说了修的交过去、断了的接上,都走这里;大件拆成的票交给调度窗口(dispatch);开轮时弹出客服
+(pop_desk),标注对话记下一条时告诉它(tell_desk)。窗口活没活、什么算断了、还能不能再开一个、什么是大件,认法在 fix_window.py;命令行是
+.claude/skills/annotation-fix/scripts/window.py 的 open 与 dispatch。
 
 点名的几件归哪个维修窗口:
 - 指明了哪个(to)的归它,在别的维修窗口手上正在改的也转得走,另给出叫那边停手的话;叫它开新的(new),开不了就拒绝,什么也不动(NoWay)。
@@ -18,6 +19,9 @@
 
 调度窗口同一套弹法,只是同一个仓库至多一个:已经有活着的就不弹,票留着、记在清单里。大件的票都做完了,交的时候顺手把那条标成修好
 (以后票归了档、或在另一台上看,都不会又算成没修)。
+
+客服也是这套弹法,一台机器至多一个。每次都起新的,不接着开关掉的那个:它要用的都在清单里。没弹成不碍着开轮,给他一条能粘贴的命令。标注对话
+不等客服:客服没开着,记下的也在清单里,它开场时自己会看到,所以不为一条毛病去弹它。
 
 只认主目录的轮次目录:给的是别的目录(试跑、测试)时什么也不开、不写,只说一句。
 """
@@ -50,6 +54,7 @@ BIN_ENV = "ANNOTATION_FIX_BIN"                # 设了就只用这个目录里�
 MINE = "归这个窗口了"
 NEW = "new"                                   # 归一个还没弹出来的维修窗口
 HERE = "uv run python .claude/skills/annotation-fix/scripts/window.py here"
+DESK_CMD = f'claude --name {F.DESK_NAME} "/{F.DESK_SKILL}"'       # 他自己开客服
 
 
 class NoWay(tb.Refused):
@@ -99,8 +104,13 @@ def deliver(rounds: Path, main: Path, machine: str, ids: Iterable[str] = (), *, 
         return Sent(manual=f"交的时候出错了（{e}）。你接着标，我过会儿再交一次。")
 
 
+def _trial(rounds: Path, main: Path) -> bool:
+    """用的不是这个仓库真的轮次目录:试跑或测试,不弹窗口、不发消息。"""
+    return Path(rounds).resolve() != tb.rounds_dir_of(main).resolve()
+
+
 def _deliver(rounds: Path, main: Path, machine: str, ids: set[str], to: Optional[str], new: bool, read_through: bool, dry_run: bool) -> Sent:
-    if Path(rounds).resolve() != tb.rounds_dir_of(main).resolve():
+    if _trial(rounds, main):
         return Sent(["（试跑：不交给维修窗口）"] if ids else [])
     with one_at_a_time():
         running = F.agents()
@@ -181,18 +191,47 @@ def _plan(b: F.Board, todo: list[dict], loose: list[dict], aim: Optional[str]) -
     return goes, home
 
 
-def hand_over_loose(rounds: Path, main: Path, machine: str) -> None:
-    """断了的接上(开轮、交还时跑),要会话做的打印出来;没有断了的不出声。"""
-    sent = deliver(rounds, main, machine)
-    if sent.manual:
-        print(f"有他要修、没有人在改的毛病，没交过去。把这句告诉他：{sent.manual}")
-    if sent.lines:
-        print("\n".join(["有他要修、没有人在改的毛病，接着交给维修窗口：", *sent.lines]))
+def pop_desk(rounds: Path, main: Path) -> Optional[str]:
+    """开轮时:没有开着的客服就弹一个(模块说明)。返回开轮那条消息里要带的一句(给他看的话);已经开着、只是试跑的为 None。"""
+    if _trial(rounds, main):
+        return None
+    paste = f"另开一个终端，粘贴这一行：`cd {shlex.quote(str(main))} && {DESK_CMD}`"
+    try:
+        with one_at_a_time():
+            running = F.agents()
+            if running and F.desk_of(main, running):
+                return None
+            if running is None:                       # 当成没开着,会弹出第二个
+                failed = f"没查到它开没开着。没看到那个窗口的话，{paste}"
+            else:
+                session = str(uuid.uuid4())
+                F.register(main, session, "脚本弹出来的", kind=tb.DESK)
+                failed = _pop(main, ["--session-id", session, "--name", F.DESK_NAME, f"/{F.DESK_SKILL}"], session, then=f"再{paste}")
+    except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as e:
+        failed = f"弹的时候出错了（{e}）。{paste}"
+    say = "专管标注工具：工具或 skill 不顺手、想问为什么这样，到那边说；在这里说了，我也会记下、转给它。"
+    return f"「{F.DESK_NAME}」窗口{say}它没弹出来，不急，要用时再开：{failed}" if failed else f"刚弹出来的「{F.DESK_NAME}」窗口{say}"
+
+
+def tell_desk(rounds: Path, main: Path, e: dict) -> list[str]:
+    """标注对话记下一条以后打印的:给他看的一行(fix_window.kept_line),客服开着时另有叫会话把哪句话发给它。没开着、没查到、只是试跑的不发
+    (模块说明)。"""
+    running = {} if _trial(rounds, main) else F.agents()
+    desk = F.desk_of(main, running) if running else None
+    if not desk:
+        return [F.kept_line(e, None, unsure=running is None)]
+    rows, name = running[desk], F.name_of(desk, running, F.DESK_NAME)
+    if len(rows) > 1:                                 # 同 message:发给旧的那个,对话记录会岔成两支
+        return [F.kept_line(e, name)]
+    text = f"清单里多了一条标注工具的毛病：{e['id']} {F.what(e)}。请先查原因、写进记录，再问他修不修。"
+    if F.stale_rules(F.transcript_of(desk), lambda: main, F.DESK_SKILL):
+        text = f"你手上的说明旧了：先重读 .claude/skills/{F.DESK_SKILL}/SKILL.md，往后照它做。\n{text}"
+    return [F.kept_line(e, name), *_send(rows[0], name, text, "清单里已经有了")]
 
 
 def dispatch(rounds: Path, main: Path, machine: str, ids: list[str], folder: str) -> Sent:
     """大件拆好的票交给调度窗口(模块说明):ids 从此看 folder 里的票,没有活着的调度窗口就弹一个。"""
-    if Path(rounds).resolve() != tb.rounds_dir_of(main).resolve():
+    if _trial(rounds, main):
         return Sent(["（试跑：不弹调度窗口）"])
     with one_at_a_time():
         tb.put(rounds, ids, tickets={"dir": folder, "machine": machine}, window=None, aside=None)
@@ -224,8 +263,13 @@ def message(b: F.Board, session: str, text: str) -> list[str]:
     rows, name = b.live[session], F.name_of(session, b.live)
     if len(rows) > 1:
         return [f"「{name}」那段对话同时开着两处，不发消息：清单里已经写上了，它改下一件之前会看到"]
-    return [f"用 SendMessage 发给 `uds:/run/user/{os.getuid()}/cc-socks/{rows[0]['pid']}.sock`（「{name}」），原样发（没送到也不要紧，它改下一件之前"
-            "会重看清单）：", f"{text}不用回这条消息。"]
+    return _send(rows[0], name, text, "它改下一件之前会重看清单")
+
+
+def _send(row: dict, name: str, text: str, anyway: str) -> list[str]:
+    """发给谁(row 是 agents 里它那一行)、原样发什么;anyway 是没送到也不要紧的缘由。"""
+    return [f"用 SendMessage 发给 `uds:/run/user/{os.getuid()}/cc-socks/{row['pid']}.sock`（「{name}」），原样发（没送到也不要紧，{anyway}）：",
+            f"{text}不用回这条消息。"]
 
 
 def _me() -> Optional[str]:
@@ -314,10 +358,11 @@ def one_at_a_time():
         yield
 
 
-def _pop(main: Path, args: list[str], session: str) -> Optional[str]:
-    """代理通着、等他的手停下来,弹一个跑 `claude <args>` 的窗口。弹成了为 None,没弹成是要他做的一句(给他看的话)。"""
+def _pop(main: Path, args: list[str], session: str, then: str = "再跟我说一声，我接着弹。") -> Optional[str]:
+    """代理通着、等他的手停下来,弹一个跑 `claude <args>` 的窗口。弹成了为 None,没弹成是要他做的一句(给他看的话);then 是代理没开的,他打开
+    以后做什么。"""
     if down := _proxy_down():
-        return f"{down}。请先把代理打开，再跟我说一声，我接着弹。"
+        return f"{down}。请先把代理打开，{then}"
     _hands_off()
     if failed := _launch(main, args, session):
         if args[0] == "--session-id":                # 原来那个编号这次可能已经占用了:登记过的换一个、登记成同一种,别的不带编号
@@ -375,7 +420,7 @@ def _program(name: str) -> str:
 
 
 def notify(text: str) -> None:
-    """发一条桌面提醒;发不出去不碍事(页头和标注对话也看得到)。正文认标记写法,引他的话要转义。"""
+    """发一条桌面提醒;发不出去不碍事(页头和客服也看得到)。正文认标记写法,引他的话要转义。"""
     try:
         subprocess.run([_program("notify-send"), "--", TITLE, html.escape(text, quote=False)], capture_output=True, timeout=5)
     except (OSError, subprocess.TimeoutExpired):

@@ -1,9 +1,9 @@
 """每次收到用户的话时跑(UserPromptSubmit):标注工具的毛病有改好了在等他看的、没有人在改的,递一行给会话。在客服里递全部的,不管在哪记下,
-另递还没问过他修不修的;在别的对话里只递在那里记下的。
+另递还没问过他修不修的;在普通对话里只递它自己记下的;在标注对话里什么也不递(它只走流程,工具的事归客服)。
 
 只用标准库(导入 path2_web 要一秒多,他每说一句都得等),所以毛病记录怎么读、什么算断了、什么算还没问过,照抄 path2_web/annotation/fix_window.py
-模块说明里的认法:那边改了,这里一起改,tests/path2_web/test_annotation_fix_hook.py 拿两边对。同样因为要快,是不是客服只看登记,不读对话
-记录。维修窗口自己不递。出错、超时一律什么也不打印、以 0 退出:不能因为它挡住他说话。
+模块说明里的认法:那边改了,这里一起改,tests/path2_web/test_annotation_fix_hook.py 拿两边对。同样因为要快,是哪种对话只看登记和
+那一条的 by(在哪种对话里记的),不读对话记录。维修窗口自己不递。出错、超时一律什么也不打印、以 0 退出:不能因为它挡住他说话。
 """
 import json
 import re
@@ -77,7 +77,7 @@ def lines(main: Path, me: str) -> list:
     entries = [e for e in entries if e.get("status") == "recorded"]
     new = [e for e in entries if desk and unoffered(e)]
     mine = [(e, e.get("window", {})) for e in entries if not {"aside", "tickets"} & e.keys()
-            and (desk or e.get("source") == "said" and e.get("session") == me)]
+            and (desk or e.get("source") == "said" and e.get("session") == me and e.get("by") == "other")]
     if not mine and not new:
         return []
     here = machine(main)

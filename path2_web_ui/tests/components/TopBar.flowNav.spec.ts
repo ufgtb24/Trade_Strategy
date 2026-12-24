@@ -143,7 +143,7 @@ describe('页头 · 流程导航', () => {
       + '\n2 fixed, waiting for you to look at the screenshots\n1 waiting for you to say which way to change it')
     setTipLang('zh')
     await flushPromises()
-    expect(noted.attributes('title')).toBe('tool_noted：记下、还没修好的标注工具毛病，在修或排着，改好了会挪到 tool_needs_you，等你看。又碰到哪里不对，在标注对话里直接说就行')
+    expect(noted.attributes('title')).toBe('tool_noted：记下、还没修好的标注工具毛病，在修或排着，改好了会挪到 tool_needs_you，等你看。又碰到哪里不对，在「客服」窗口说；在标注对话里说了也会记下')
     expect(waiting.attributes('title')).toBe('tool_needs_you：标注工具有 3 处在「维修窗口」里等你\n2 处改好了，等你看截图\n1 处有不止一种改法，等你定')
     setTipLang('en')
     setActivePinia(createPinia())
@@ -368,8 +368,8 @@ describe('flowNav、otherRounds', () => {
   it('一轮那一段开头的字与悬停:两轮之间写 next、说怎么开;在走的写从哪到哪', () => {
     const between = flowNav(progress(1) as any, 0), going = flowNav(progress(2) as any, 0)
     expect([roundLabel(between), roundLabel(going)]).toEqual(['next round 5', 'round 5'])
-    expect(roundLabelTip(between).en).toMatch(/^next round 5: not started; say "new round" in the session to start it\./)
-    expect(roundLabelTip(between).zh).toMatch(/^next round 5：还没开始；在会话里说一句「新一轮」就开始。/)
+    expect(roundLabelTip(between).en).toMatch(/^next round 5: not started; say "new round" in the annotation session to start it\./)
+    expect(roundLabelTip(between).zh).toMatch(/^next round 5：还没开始；在标注对话里说一句「新一轮」就开始。/)
     expect(roundLabelTip(going).zh).toMatch(/^round 5：正在走；/)
   })
 

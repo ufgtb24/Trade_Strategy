@@ -11,8 +11,9 @@
     uv run python $P desk                      # 客服开场跑:登记成客服,接着打印 list --open 的几段
     uv run python $P offer                     # 客服跑:还没问过他修不修的几件,连同三个选项打印成一段
 
-- said:记他说的,照字面、不核原话。存成什么、打印什么,看在哪种对话里跑(fix_window.py 的 kind_of),记进 by。标注对话、客服:先存成
-  攒着的,打印 📝 开头的三选一(现在修、先攒着、撤销),原样贴进给他的回话:修不修由他定,他不回就是攒着(2026-12-23 他定的)。--fix:他已经说了要修——存好就自己交给维修窗口
+- said:记他说的,照字面、不核原话。存成什么、打印什么,看在哪种对话里跑(fix_window.py 的 kind_of),记进 by。修不修由他定(2026-12-23 他定的),
+  没说的先存成攒着的。标注对话:打印给他看的一行 📝(客服会去查原因、问他修不修),客服开着的,连同发给它的那句。客服:打印 📝 开头的三选一
+  (现在修、先攒着、撤销),原样贴进给他的回话,他不回就是攒着。--fix:他已经说了要修——存好就自己交给维修窗口
   (path2_web/annotation/fix_launch.py:弹一个、重开、或转给开着的那个,最多花 30 秒),打印一行 📝;窗口没弹成的,那行照实写,带一条
   他能粘贴的命令。看见 📝,就是真的存进去了。没带 --summary 的,📝 那行写他的原话。--context 写他当时在看什么,给修的人当线索,不打印给他。--held 写他因为这处毛病放下、要回来做
   的事,写明他要的是什么、现在存的是什么:记答题完时、开轮前会先提这件;--session 缺省是跑命令的这段对话,补记别的对话里的事时另给。在维修窗口、普通对话里记的直接归
@@ -21,7 +22,7 @@
 - update:改状态(recorded / fixed / declined / unfounded;unfounded 要带 --note 写为什么)、给他看的一句话(--summary)。--held-done:他放下的那件弄好了,以后不再提。
   --aside:他说了修又改口先攒着,就回到攒着的里;要等什么的(如「在走 wayfinder」)写进 --note:写了就是「先放着」,不和攒着的一起提、一起交。撤掉、放下的那件正在维修窗口手上时,打印叫它停手的话。
 - list:默认列全部;--status 可给几次。单给 --open 是另一种列法,他说到标注工具时先跑它:还没修的(没修完、这台的代码里也没有
-  修它的提交;他说的排前面)各到哪了、刚修好的,各一段,另报这段对话手上的 annotation-round 是不是旧的。在客服里另打印每个维修窗口忙不忙、
+  修它的提交;他说的排前面)各到哪了、刚修好的,各一段,另报这段对话手上的说明是不是旧的。在客服里另打印每个维修窗口忙不忙、
   手上几件各动哪些文件、还能不能再开一个(fix_window.window_lines)。读不出的文件在末尾逐个报出。
 - desk:这台已经有一个开着的客服、或这个对话在走标注流程、是维修窗口、手上还有在改的,登记不上,打印怎么告诉他。压缩过、说明旧了再跑一次不碍事。
 - offer:还没问过的(fix_window.py 的 unoffered)各写上 offered,从此算他攒着的,第二次跑不再列;所以查完原因、马上要贴给他时才跑。
@@ -41,6 +42,7 @@ import sys
 from pathlib import Path
 
 SELF = ".claude/skills/annotation-round/scripts/tool_bug.py"
+PASTE = "这一行原样贴进给他的回话，单独成行："
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -62,7 +64,6 @@ def _parser() -> argparse.ArgumentParser:
     who = p.add_mutually_exclusive_group()
     who.add_argument("--to", metavar="窗口名", help="随 --fix:归哪个开着的维修窗口,同 window.py open")
     who.add_argument("--new", action="store_true", help="随 --fix:另开一个维修窗口,同 window.py open")
-    p.add_argument("--ask", action="store_true", help=argparse.SUPPRESS)          # 以前的写法,就是现在的缺省;手上是旧规则的对话还会带
     p.add_argument("--held", help="他因为这处毛病放下、要回来做的事,写明他要的是什么、现在存的是什么")
     p.add_argument("--session", help="在哪个对话里说的(对话编号;缺省是跑命令的这段对话)")
     p = sub.add_parser("update", parents=[common], help="改状态、一句话、类")
@@ -139,13 +140,14 @@ def _said(a, tb, rounds: Path, repo, machine: str) -> int:
     me = os.environ.get("CLAUDE_CODE_SESSION_ID")
     kind = F.kind_of(me, repo())
     mine = kind in (tb.REPAIR, tb.OTHER)
-    ask = not (a.fix or mine)
+    hold = not (a.fix or mine)
+    ask = hold and kind == tb.DESK
     e = tb.record_said(rounds, rnd=a.round, step=a.step, quotes=a.quote, machine=machine, cost=a.cost, category=a.category,
-                       summary=a.summary, context=a.context, held=a.held, aside=ask, offered=ask, by=kind, session=a.session or me)
+                       summary=a.summary, context=a.context, held=a.held, aside=hold, offered=ask, by=kind, session=a.session or me)
     undo = f"uv run python {SELF} update {e['id']}"
     print(f"记下：{e['id']}")
     try:
-        pile = [] if mine else [x for x in F.piled(F.look(rounds, repo, machine)) if x["id"] != e["id"] and "offered" in x]
+        pile = [x for x in F.piled(F.look(rounds, repo, machine)) if x["id"] != e["id"] and "offered" in x] if ask or (a.fix and not mine) else []
     except (OSError, RuntimeError, ValueError, subprocess.SubprocessError):                  # 已经存下了,别报成没记
         pile = []
     if mine:
@@ -159,13 +161,12 @@ def _said(a, tb, rounds: Path, repo, machine: str) -> int:
             return 1
         # 没经这次交的:存好到轮到它之间,已经被一个维修窗口认走了
         to = sent.to if sent.given or sent.manual else F.look(rounds, repo, machine).where(tb.get(rounds, e["id"]))
-        print("\n".join(["这一行原样贴进给他的回话，单独成行：",
-                         F.noted_line(e, sent.manual, to=to, new=sent.new, boxed=sent.boxed, pile=len(pile)), *sent.lines]))
+        print("\n".join([PASTE, F.noted_line(e, sent.manual, to=to, new=sent.new, boxed=sent.boxed, pile=len(pile)), *sent.lines]))
+    elif ask:
+        _ask([e], pile, "原样贴在回话末尾", "；一次记了几件的，只贴最后这份")
     else:
-        if kind == tb.MARKING and "held" not in e:            # 开轮时不再提一遍;放下了事的,开轮前另问
-            tb.put(rounds, [e["id"]], raised=e["created"])
-        _ask([e], pile, f"原样贴在{'回话末尾' if kind == tb.DESK else '「现在要你做的」那一段前面'}", "；一次记了几件的，只贴最后这份")
-    print(f"他{'说记错了' if mine or a.fix else '选 3、说记错了（记了几件、没说哪件的，问一句）'}：{undo} --status unfounded --note \"<他的话>\""
+        print("\n".join([PASTE, *L.tell_desk(rounds, repo(), e), f"他随后说修：{F.OPEN} {e['id']}"]))
+    print(f"他{'选 3、说记错了（记了几件、没说哪件的，问一句）' if ask else '说记错了'}：{undo} --status unfounded --note \"<他的话>\""
           f"；说了修又改口先攒着：{undo} --aside（他说了要等什么的，加 --note \"<等什么>\"）")
     return 0
 

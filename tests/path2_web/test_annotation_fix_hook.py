@@ -1,4 +1,4 @@
-"""每次收到他的话时跑的钩子(.claude/hooks/fix_waiting.py):这段对话里说过的工具毛病,有在等他的、断了的,递一行给会话。
+"""每次收到他的话时跑的钩子(.claude/hooks/fix_waiting.py):有在等他的、断了的、还没问过他的工具毛病,递一行给客服;普通对话只听到自己记的。
 
 钩子只能用标准库,判法照抄 path2_web/annotation/fix_window.py 的一小份:这里拿两边对。全在临时仓库里跑,claude 是假的。
 """
@@ -17,7 +17,7 @@ from path2_web.annotation import tool_bugs as tb
 
 REPO = Path(__file__).resolve().parents[2]
 HOOK = Path(".claude/hooks/fix_waiting.py")
-ME, FIX = "s-mark", "s-fix"
+ME, FIX = "s-me", "s-fix"              # 普通对话,维修窗口
 OPENED = "{schema: 1, pattern: p, at: '2026-12-19T00:00:00Z', machine: pc}\n"
 
 
@@ -50,10 +50,10 @@ def _live(tmp_path, **status):
                                                       for s, st in status.items()]), encoding="utf-8")
 
 
-def _said(main, summary, session=ME, **window):
-    """记一条;window 给了就归 s-fix(machine 缺省 pc)。"""
+def _said(main, summary, session=ME, by=tb.OTHER, **window):
+    """在普通对话里记一条;window 给了就归 s-fix(machine 缺省 pc)。"""
     rounds = tb.rounds_dir_of(main)
-    e = tb.record_said(rounds, rnd="r", step="s", quotes=["x"], machine="pc", summary=summary, session=session)
+    e = tb.record_said(rounds, rnd="r", step="s", quotes=["x"], machine="pc", summary=summary, session=session, by=by)
     if window:
         F.register(main, FIX, "测试")
         tb.put(rounds, [e["id"]], window={"session": FIX, "machine": "pc", "at": "2026-12-20T10:00:00.000Z", **window})
@@ -212,8 +212,8 @@ def test_the_desk_hears_about_all_of_them(main, tmp_path, live):
     assert ("「维修窗口」有 2 处改好了，等你看图，有 1 处要你定。" in out) == bool(live)
 
 
-def test_the_other_three_hear_what_they_did_before(main, tmp_path):
-    """标注对话、普通对话只听到自己记的那几件,一个字不多;维修窗口什么也不听。登记过客服也一样。"""
+def test_an_ordinary_talk_hears_only_its_own(main, tmp_path):
+    """普通对话只听到自己记的那几件,一个字不多;维修窗口什么也不听。登记过客服也一样。"""
     ids = _all_kinds(main)
     F.register(main, DESK, "测试", kind=tb.DESK)
     _live(tmp_path, s_fix="busy", s_desk="busy")
@@ -222,6 +222,19 @@ def test_the_other_three_hear_what_they_did_before(main, tmp_path):
         f"{HEAD}这条回话的结尾带半句：（不急：「维修窗口」有 1 处改好了，等你看图。）\n"
         f"{HEAD}他说过的标注工具毛病有 1 处没有人在改了。答完他就跑 `{F.OPEN} {ids['断了']}`，照打印的做，不用跟他提")
     assert _run(main, FIX) == _run(main, "s-new") == ""
+
+
+@pytest.mark.parametrize("by", [tb.MARKING, None])
+def test_the_marking_talk_hears_nothing(main, tmp_path, by):
+    """标注对话里一个字也不递,哪怕那几件就是它记的(没写在哪种对话里记的旧条目也算):工具的事归客服。客服里照旧。"""
+    for what, more in (("断了", {}), ("等看", {"waits": "look"}), ("等定", {"waits": "answer"})):
+        _said(main, what, session="s-mark", by=by, **more)
+    tb.put(tb.rounds_dir_of(main), [_said(main, "没问过", session="s-mark", by=by)], aside="2026-12-20T10:00:00.000Z")
+    F.register(main, DESK, "测试", kind=tb.DESK)
+    _live(tmp_path, s_fix="busy", s_desk="busy")
+    assert _run(main, "s-mark") == ""
+    out = _run(main, DESK)
+    assert "有 1 处改好了，等你看图，有 1 处要你定" in out and "有 1 处没有人在改了" in out and "还没问过他修不修的有 1 处" in out
 
 
 @pytest.mark.parametrize("text", ["{半截", "3", "[]"])

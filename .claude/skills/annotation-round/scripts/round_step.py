@@ -14,9 +14,9 @@ open 看的是主目录的轮次目录(从哪个 worktree 跑都一样),记了�
 以 1 退出。--wait 每分钟看一次,等到都交还才返回(放后台跑,它结束就是能合了)。清单里还有没修的毛病时一并列出,连同
 提交说明怎么写编号才算销了账。
 
-opened 先把他说过、没修好又没有人在改的毛病交给维修窗口,再看有没有要停下来问他的(他放下的事没弄好、有改好的在等他看,
-path2_web/annotation/fix_window.py 的 before_opening):有就不记,打印怎么核、怎么问、他选了各跑什么,以 1 退出。核完、问完照旧要开
-的带 --go。记下以后另打印一句工具的现状,写进开轮那条消息。带 --rounds-dir(试跑)的不翻这段对话的记录、也不开窗:跑测试的多半
+opened 先看有没有要停下来问他的(他放下的事没弄好、有改好的在等他看,path2_web/annotation/fix_window.py 的 before_opening):有就不记,
+打印怎么核、怎么问、他选了各跑什么,以 1 退出。核完、问完照旧要开的带 --go。真的记下以后,没有开着的客服就弹一个(fix_launch.py 的 pop_desk),打印一句
+写进开轮那条消息;没弹成也照样算开了轮。工具还有几件没修,这里不报,归客服。带 --rounds-dir(试跑)的不翻这段对话的记录、也不弹窗:跑测试的多半
 正是一段在说工具毛病的对话。
 
 <R> 是本轮的 round 文件。定格时开轮记号自动去掉(round 文件在,这一轮就开着、仍是第 2 步);交还前的检查带 --text 存下
@@ -127,7 +127,6 @@ def _opened(a, rounds: Path, machine: str, words) -> int:
     from path2_web.annotation import tool_bugs
     board = None
     if S.status(rounds, a.pattern).step == 1:            # 已经记过开轮、有开着的轮的,照旧由 mark_opened 认
-        L.hand_over_loose(rounds, _main_checkout(), machine)
         board = F.look(rounds, _main_checkout, machine)
         done = S.round_paths(rounds, a.pattern)
         ask = [] if a.go else F.before_opening(
@@ -140,12 +139,12 @@ def _opened(a, rounds: Path, machine: str, words) -> int:
     print(f"{'记下' if doc else '已经记过'}：{a.pattern} 开轮,{words(S.status(rounds, a.pattern))}")
     if doc:
         print(RELOAD)
-        if line := F.standing_line(board):
-            print(f"开轮那条消息里带一句：{line}")
         given_up, told = F.settle_on_opening(board)
         for bug_id in given_up:
             tool_bugs.update(rounds, bug_id, machine=machine, held_done="没弄,他说照现在存的走")
         tool_bugs.put(rounds, told, raised=doc["at"])
+        if not a.rounds_dir and (line := L.pop_desk(rounds, _main_checkout())):       # 放最后:弹窗要等上一阵,被打断了别的也已经记完
+            print(f"开轮那条消息里带一句：{line}")
     return 0
 
 

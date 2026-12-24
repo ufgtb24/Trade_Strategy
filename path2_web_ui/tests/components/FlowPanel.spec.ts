@@ -196,15 +196,15 @@ describe('页头 · 流程面板', () => {
       expect(rowText(w, 'revise')).toBe(`revise(skill)${fullText(STEP_TEXT[4])}`)
       expect(w.get('[data-testid="flow-panel-ways"]').text()).toBe(tipText(OTHER_WAYS))
     }
-    expect(rowText(w, 'answer')).toBe('answer(you)在 questions 页答题，答多少你定。做完：在会话里说一句「答完了」；只答了一部分也可以说「先改吧」')
+    expect(rowText(w, 'answer')).toBe('answer(you)在 questions 页答题，答多少你定。做完：在标注对话里说一句「答完了」；只答了一部分也可以说「先改吧」')
     expect(w.get('[data-testid="flow-panel-ways"]').text()).toMatch(
-      /^任何时候都能做：skill 没问到的毛病你看见了 → 自己在图上写 feedback.*下次开轮时读进去。\n在会话里说：/)
+      /^任何时候都能做：app 哪里不对、skill 没问到 → 自己在图上写 feedback.*下次开轮时读进去。\n在标注对话里说：/)
     setTipLang('en')
     await flushPromises()
     expect(rowText(w, 'look')).toBe('look(you)look at the new version of the app on the charts; questions still waiting can be '
                                     + 'answered any time on the questions page; marking the charts is optional: '
                                     + 'see "At any time" below.'
-                                    + ' When done: to start the next round, say so in the session (e.g. "new round")')
+                                    + ' When done: to start the next round, say so in the annotation session (e.g. "new round")')
   })
 
   it('answer 那行的 questions 和导航上的一样跳到左栏 questions 页,并收起面板', async () => {
@@ -261,7 +261,7 @@ describe('页头 · 流程面板', () => {
     const head = () => w.get('[data-testid="flow-noted"]').attributes('title')
     expect(head()).toBe('tool_noted: problems of the annotation tool written down and not fixed yet. not_fixing: 1, fixed only when you say so; '
                         + 'paused: 1, goes on only when you say so; the others are being fixed or queued; once fixed they move to tool_needs_you '
-                        + 'for you to look at. When something else in the tool is wrong, just say so in the annotation session')
+                        + 'for you to look at. When something else in the tool is wrong, say so in the 「客服」 window; said in the annotation session, it is noted down too')
     await w.get('[data-testid="flow-caret"]').trigger('click')
     expect(fixRows(w)).toEqual([['said', '日期拨不过去'], ['paused', '标注要能多人一起做'], ['not_fixing', '这个以后再说吧']])
     expect(w.get('[data-testid="flow-noted-head"]').text()).toBe('tool_noted 3')
@@ -274,14 +274,14 @@ describe('页头 · 流程面板', () => {
     expect(words().slice(1)).toEqual([todo()[1], todo()[0]])
     setTipLang('zh')
     await flushPromises()
-    expect(todo()).toEqual(['not_fixing：这处没在修，你说要修才修。想修，在标注对话里说一声；几处一起修，说「一起修」',
-                            'paused：这件大，分成几步做，还没做完，先停着。想接着做，在标注对话里说一声'])
+    expect(todo()).toEqual(['not_fixing：这处没在修，你说要修才修。想修，在「客服」窗口说一声，在标注对话里说也行；几处一起修，说「一起修」',
+                            'paused：这件大，分成几步做，还没做完，先停着。想接着做，在「客服」窗口说一声'])
     expect(head()).toBe('tool_noted：记下、还没修好的标注工具毛病。not_fixing 的 1 处没在修，你说一声才修；paused 的 1 处停着，你说一声才接着做；'
-                        + '其余的在修或排着，改好了会挪到 tool_needs_you，等你看。又碰到哪里不对，在标注对话里直接说就行')
+                        + '其余的在修或排着，改好了会挪到 tool_needs_you，等你看。又碰到哪里不对，在「客服」窗口说；在标注对话里说了也会记下')
     expect(going()).toBe('其余的在修或排着，改好了会挪到 tool_needs_you，等你看')
     // 全是这两种时不说「其余的」;两种标记都有时只写 not_fixing
     expect(notedTip([aside] as any).zh).toBe('tool_noted：记下、还没修好的标注工具毛病。not_fixing 的 1 处没在修，你说一声才修。'
-                                             + '又碰到哪里不对，在标注对话里直接说就行')
+                                             + '又碰到哪里不对，在「客服」窗口说；在标注对话里说了也会记下')
     expect(notedTip([{ ...aside, paused: true }] as any)).toEqual(notedTip([aside] as any))
   })
 
@@ -315,7 +315,7 @@ describe('页头 · 流程面板', () => {
     await old.get('[data-testid="flow-caret"]').trigger('click')
     const head = old.get('[data-testid="flow-noted-head"]')
     expect(head.text()).toBe('tool_noted 1')
-    expect(head.attributes('title')).toMatch(/^tool_noted: .*just say so in the annotation session$/)
+    expect(head.attributes('title')).toMatch(/^tool_noted: .*said in the annotation session, it is noted down too$/)
     expect(old.find('[data-testid="flow-noted-items"]').exists()).toBe(false)
     expect(old.get('[data-testid="flow-waiting-head"]').text()).toBe('tool_needs_you 0')
     expect(old.find('[data-testid="flow-waiting-todo"]').exists()).toBe(false)
