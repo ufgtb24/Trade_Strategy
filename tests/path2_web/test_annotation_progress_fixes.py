@@ -110,8 +110,8 @@ def test_which_ones_they_are(client, rounds):
             {"source": "counted", "text": "没答的题连着两轮涨", "quote": None, "cost": None},
             {"source": "moved_out", "text": "题 q-pc-3 的检查判错", "quote": None, "cost": None}],
         "waiting": [
-            {"source": "said", "text": "日期拨不到某一天", "quote": "拨不到 1-31", "cost": None, "waits": "look", "window": "修标注工具"},
-            {"source": "said", "text": "两种都行？", "quote": None, "cost": None, "waits": "answer", "window": "修标注工具"}]}
+            {"source": "said", "text": "日期拨不到某一天", "quote": "拨不到 1-31", "cost": None, "waits": "look", "window": "维修窗口"},
+            {"source": "said", "text": "两种都行？", "quote": None, "cost": None, "waits": "answer", "window": "维修窗口"}]}
     assert not any(b in r.text for b in (spotted, counted, moved, said, look, answer, aside)) and "jsonl" not in r.text
 
 
@@ -123,7 +123,7 @@ def test_a_big_one_that_stopped_is_marked(client, rounds, repo, monkeypatch):
     ticket.parent.mkdir(parents=True)
     ticket.write_text("# 01: x\n\nStatus: ready-for-agent\nProgress: in-progress\n", encoding="utf-8")
     for doing, paused in ((None, {"paused": True}), (".scratch/别的-implementation", {"paused": True}), (folder, {}), ("", {})):
-        monkeypatch.setattr(fix_window, "dispatching", lambda main, doing=doing: doing)
+        monkeypatch.setattr(fix_window, "dispatching", lambda main, running, doing=doing: doing)
         assert _fixes(client) == {"fixing": 1, "waiting": 0}
         assert client.get("/progress").json()["fix_items"]["fixing"] == [
             {"source": "said", "text": "答题页认不出改过的反馈", "quote": None, "cost": None, **paused}]

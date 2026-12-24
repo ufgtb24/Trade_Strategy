@@ -100,7 +100,7 @@ def test_he_says_fix_at_the_desk(bug, repo, four, monkeypatch, capsys):
     monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", DESK)
     e, out = _say(bug, capsys, "拨不到 1-31", "--fix")
     assert e["by"] == "desk" and e["window"]["session"] == FIX and not {"aside", "offered"} & e.keys()
-    assert "📝 **记下了，已经交给维修窗口「修着的」**：拨不到 1-31。" in out and SOCK.findall(out) == [str(PIDS[FIX])] and "先攒着**" not in out
+    assert "📝 **记下了，已经交给「修着的」**：拨不到 1-31。" in out and SOCK.findall(out) == [str(PIDS[FIX])] and "先攒着**" not in out
 
 
 @pytest.mark.parametrize("me, by, told", [(FIX, "repair", "归这个窗口了\n"), (TALK, "other", "归这个对话了，在这里改。")])
@@ -198,7 +198,8 @@ def test_only_one_desk_at_a_time(bug, repo, home, monkeypatch, capsys):
         _transcript(home, s)
     monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", DESK)
     _alive(home, (DESK, "busy", "我的客服"))
-    assert [_run(bug, capsys, "desk") for _ in range(2)] == ["登记了：这个对话是客服。\n没修的 0 条\n"] * 2
+    assert [_run(bug, capsys, "desk") for _ in range(2)] == [
+        f"登记了：这个对话是客服。\n没修的 0 条\n维修窗口一个也没开：要修就跑 {F.OPEN} <编号>…，它自己弹一个。「做大件」窗口没开\n"] * 2
     monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", second)
     _alive(home, (DESK, "idle", "我的客服"), (second, "busy"))
     assert _run(bug, capsys, "desk", code=1).startswith("没登记：客服已经开着一个（「我的客服」窗口）。告诉他：请到那边说")

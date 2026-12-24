@@ -21,8 +21,8 @@
 - update:改状态(recorded / fixed / declined / unfounded;unfounded 要带 --note 写为什么)、给他看的一句话(--summary)。--held-done:他放下的那件弄好了,以后不再提。
   --aside:他说了修又改口先攒着,就回到攒着的里;要等什么的(如「在走 wayfinder」)写进 --note:写了就是「先放着」,不和攒着的一起提、一起交。撤掉、放下的那件正在维修窗口手上时,打印叫它停手的话。
 - list:默认列全部;--status 可给几次。单给 --open 是另一种列法,他说到标注工具时先跑它:还没修的(没修完、这台的代码里也没有
-  修它的提交;他说的排前面)各到哪了、刚修好的,各一段,另报这段对话手上的 annotation-round 是不是旧的。读不出的
-  文件在末尾逐个报出。
+  修它的提交;他说的排前面)各到哪了、刚修好的,各一段,另报这段对话手上的 annotation-round 是不是旧的。在客服里另打印每个维修窗口忙不忙、
+  手上几件各动哪些文件、还能不能再开一个(fix_window.window_lines)。读不出的文件在末尾逐个报出。
 - desk:这台已经有一个开着的客服、或这个对话在走标注流程、是维修窗口、手上还有在改的,登记不上,打印怎么告诉他。压缩过、说明旧了再跑一次不碍事。
 - offer:还没问过的(fix_window.py 的 unoffered)各写上 offered,从此算他攒着的,第二次跑不再列;所以查完原因、马上要贴给他时才跑。
 - show:一条的全部字段,外加它在主目录检出的分支(或 --branch)上生效没有。
@@ -252,7 +252,7 @@ def _overview(r, rounds: Path, repo, machine: str) -> int:
     from path2_web.annotation import tool_bugs as tb
     session = os.environ.get("CLAUDE_CODE_SESSION_ID")
     kind = F.kind_of(session, repo())
-    for line in F.list_lines(F.look(rounds, repo, machine), kind=kind):
+    for line in F.list_lines(F.look(rounds, repo, machine, F.agents() if kind == tb.DESK else None), kind=kind):
         print(line)
     if kind == tb.DESK:                                 # 只有他打命令才调得起,会话自己只能重读文件
         if F.stale_rules(F.transcript_of(session), repo, F.DESK_SKILL):

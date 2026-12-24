@@ -491,8 +491,8 @@ def test_opening_says_where_the_fix_he_is_held_up_by_is(ask, rounds):
     """放下的事旁边那半句照实写:改好了等他看、等他定、他说过不急的(选了先弄好就先交过去)。"""
     e = _noted(rounds, "拨到某一天变回 …", held="CBUS 要拨到 01-31")
     ask.live = {"s-fix": [{"status": "idle"}]}
-    for waits, words in ((tb.LOOK, "工具这处改好了，在「修标注工具」窗口等你看图。"),
-                         (tb.ANSWER, "工具这处要你定一下，在「修标注工具」窗口等你回。")):
+    for waits, words in ((tb.LOOK, "工具这处改好了，在「维修窗口」等你看图。"),
+                         (tb.ANSWER, "工具这处要你定一下，在「维修窗口」等你回。")):
         _in_window(rounds, e, waits=waits)
         out = ask()
         assert words in out and "用绕法存好就开" in out and "处改好了，等你看图：" not in out
@@ -520,7 +520,7 @@ def test_opening_does_not_call_a_big_one_fixed_by_its_first_ticket(ask, rounds, 
     assert "先改后端一半" not in out and "工具这处拆成 2 张票，做完 1 张，停着。" in out
     first = "- 先弄好再开（推荐）——改好会叫你（拆成票的大件要等一阵），弄完回来说「新一轮」"       # 停着,选了要有人接着做
     assert f"{first} → 他选了就跑：{F.DISPATCH} {e['id']}\n" in out
-    monkeypatch.setattr(F, "dispatching", lambda main: ".scratch/x-implementation")
+    monkeypatch.setattr(F, "dispatching", lambda main, running: ".scratch/x-implementation")
     assert f"{first}\n" in ask()
 
 
@@ -551,7 +551,7 @@ def test_opening_points_at_what_is_ready_for_him(ask, rounds):
     _in_window(rounds, e, waits=tb.LOOK)
     ask.live = {"s-fix": [{"status": "busy"}]}                            # 窗口在改别的,照样认得出这件在等他
     out = ask()
-    assert "开下一轮之前，「修标注工具」窗口有 1 处改好了，等你看图：「没改动也能点 save」。\n- 先看再开（推荐）——去那边看图、回「好」，等它说换上了，再回来说「新一轮」" in out
+    assert "开下一轮之前，「维修窗口」有 1 处改好了，等你看图：「没改动也能点 save」。\n- 先看再开（推荐）——去那边看图、回「好」，等它说换上了，再回来说「新一轮」" in out
     assert f"\n- 直接开——这一轮里你看过、说了好，它照样换上 → 跑 {F.STEP} opened {P} --go\n" in out and "先核" not in out
     assert "等你看图：「没改动也能点 save」。\n" in ask("--go")
     S.clear_opened(rounds / P)
@@ -577,7 +577,7 @@ def test_opening_digs_up_what_was_never_written_down(ask, rounds, tmp_path, monk
     _noted_like = {"summary": "我就修这一处", "quotes": []}
     said = [("assistant", "2026-12-14T09:00:00.000Z", "定格之前：回「好」我就修 A"),
             ("assistant", "2026-12-14T11:00:00.000Z", "范围从 02-01 开始。\n拨不到是工具的毛病，回「好」我就修拨日期\n"
-             "📝 **记下了，已经交给维修窗口「修标注工具」**：记过的，也是工具的毛病。\n" + F.choice_lines([_noted_like], []) + "\n能加，就在 save 旁边。**要加吗？**"),
+             "📝 **记下了，已经交给「维修窗口」**：记过的，也是工具的毛病。\n" + F.choice_lines([_noted_like], []) + "\n能加，就在 save 旁边。**要加吗？**"),
             ("user", "2026-12-14T11:01:00.000Z", "这也是工具的毛病？")]
     f.write_text("".join(json.dumps({"type": who, "timestamp": at, "message": {"content": [{"type": "text", "text": t}]}},
                                     ensure_ascii=False) + "\n" for who, at, t in said) + "{写了一半", encoding="utf-8")
