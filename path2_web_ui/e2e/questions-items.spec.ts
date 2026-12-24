@@ -86,7 +86,7 @@ test.describe('题引的几条(new_step + 手写 mapping)', () => {
     await expect(items.nth(0)).toContainText(WORDS[0])
     await expect(items.nth(0).getByTestId('item-text')).toHaveText('改过之后还买这一天')
     // 分格:哪类题照两边写,两边中间一行 VS,app 现状与问话在后面;股票名由页面填
-    await expect(page.getByTestId('question-kind')).toHaveText('该买的和不该买的，app 分不开')
+    await expect(page.getByTestId('question-kind')).toHaveText('该买的和不该买的，差在哪')
     await expect(page.getByTestId('fact-group').locator('.label')).toHaveText(['neg', 'pos', 'fact'])
     const top = async (id: string) => (await page.getByTestId(id).first().boundingBox())!.y
     const tops = [await top('question-topic'), await top('question-facts'), (await items.nth(1).boundingBox())!.y, await top('question-vs'),

@@ -78,8 +78,8 @@ describe('题引的几条', () => {
   })
 
   it('哪类题照题面写:只有一边的照题型;和该买、不该买说不清的比;早先摆的没有这一格', async () => {
-    expect((await row(null)).text('question-kind')).toBe('该买的和不该买的，app 分不开')
-    expect((await row(null, { q: { ...Q, items: [CBUS], text: '{asked} 差在哪？', app: undefined } })).text('question-kind')).toBe('改了两轮还在买')
+    expect((await row(null)).text('question-kind')).toBe('该买的和不该买的，差在哪')
+    expect((await row(null, { q: { ...Q, items: [CBUS], text: '{asked} 差在哪？', app: undefined } })).text('question-kind')).toBe('改过两轮，还差在哪')
     const chart = { role: 'asked' as const, symbol: 'AAA', start: '2024-01-02', end: '2024-01-02' }
     expect((await row(null, { q: { ...Q, items: [chart, KULR] } })).text('question-kind')).toBe('放在一起比，差在哪')
     const { has } = await row(null, { q: PLAIN })

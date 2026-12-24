@@ -261,7 +261,8 @@ export function sidesOf(q: ChoiceQuestion, items: readonly ItemState[]): FactGro
   }).filter(side => side.length)
 }
 
-/** 选择题是哪类题:有两边的照两边算,只有一边的照题型(后端 CHOICE_TYPES)。 */
+/** 选择题是哪类题:有两边的照两边算,只有一边的照题型(后端 CHOICE_TYPES)。不写 app 现在买不买、分不分得开:那是 app 一格的事,
+ *  app 一改,换上的题还是这一类。 */
 const KIND_OF: Record<ChoiceType, string> = {
   reading: '这种情形该怎样',
   supersession: '新话盖不盖旧话',
@@ -270,7 +271,7 @@ const KIND_OF: Record<ChoiceType, string> = {
   cap: '过了上限还买不买',
   collision: '你的正样本被挡掉了',
   orphan: '标了不该买，还没处理',
-  escalation: '改了两轮还在买',
+  escalation: '改过两轮，还差在哪',
   deferral: '两次挪到下一轮',
   chat: '这种情形该怎样',
 }
@@ -281,7 +282,7 @@ export function kindText(q: ChoiceQuestion): string {
   const marks = (role: ItemRole) => new Set((q.items ?? []).filter(x => x.role === role).map(markOf))
   const [a, b] = [marks('asked'), marks('compare')]
   return a.size === 1 && b.size === 1 && ![...a, ...b].includes(null) && ![...a].some(m => b.has(m))
-    ? '该买的和不该买的，app 分不开' : '放在一起比，差在哪'
+    ? '该买的和不该买的，差在哪' : '放在一起比，差在哪'
 }
 
 /** 对话里答过的题的键(questionKey):后端照账本对好(逐天题对他在对话里说过的那一天),页面不再判。 */
