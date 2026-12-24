@@ -788,7 +788,7 @@ def _merge_in(main: Path, rounds: Path, machine: str, branch: str, reviewed: str
         gone = not dirty and _git(main, "worktree", "remove", "--force", str(copy), check=False).returncode == 0
         print(f"副本 {copy} " + ("删了" if gone else f"没删：{'里面还有没提交的改动' if dirty else 'git 删不掉'}"))
     print(f"告诉他，第一句就写换上了哪几处（他平时那个空闲提醒只显示开头）：\n**修好换上了，刷新页面就是新的：**{''.join(map(F.named, entries))}\n"
-          + "".join(f"你点头以后又补了（样子和用法没变，不用再看）：{x}\n" for x in later) + f"还不对，在这里（「{_my_name()}」）或标注对话里说都行。\n")
+          + "".join(f"你点头以后又补了（样子和用法没变，不用再看）：{x}\n" for x in later) + f"要是还不对，在「{_my_name()}」或标注对话里说都行。\n")
     # 这个窗口还没合的别的几批各差什么:工作分支刚变了,都得并一次、重测;只有开着轮、动到页面以外的才是在等交还
     rest: dict[str, list[dict]] = {}
     where = _where(main)

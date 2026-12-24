@@ -14,7 +14,7 @@ from path2_web.annotation import fix_launch as L
 from path2_web.annotation import fix_window as F
 from path2_web.annotation import tool_bugs as tb
 from tests.path2_web.test_annotation_fix_window import (  # noqa: F401  home、repo、cli、spawn 是 fixture
-    BIG_DIR, RULES_FILE, TICKETS, _alive, _board, _commit, _dispatcher, _fix, _git, _now, _own, _owner_of, _said, _skill, _tickets, _transcript,
+    BIG_DIR, RULES_FILE, TICKETS, _alive, _board, _commit, _dispatcher, _fix, _git, _now, _own, _owner_of, _ran, _said, _skill, _tickets, _transcript,
     _until, cli, home, repo, spawn)
 
 ONE, TWO, GONE, MARK, DESK = (f"{n}0000000-aaaa-bbbb-cccc-000000000000" for n in "12345")
@@ -380,11 +380,24 @@ def test_each_window_signs_with_its_own_name(cli, repo, home, two, capsys):
         two(s)
         _run(cli, capsys, "show", br)
     _run(cli, capsys, "ask", b["id"])
+    (home / ".claude/skills/test-suite/scripts").mkdir(parents=True)
     said = (home / "notified").read_text(encoding="utf-8")
     assert "请到「先开的」看图（网页还没换）：「甲」" in said and "请到「后开的」看图（网页还没换）：「乙」" in said and "请到「后开的」回一句：「乙」" in said
     text = "\n".join(F.list_lines(_board(repo), kind=tb.MARKING))
     assert "甲（改好了，在「先开的」等他看图）" in text and "乙（有一处要他定，在「后开的」等他回）" in text
     out = _run(cli, capsys, "open", _said(repo, "丙")["id"], "--to", "后开的")
+    for s, br, name in ((ONE, "fix-1", "先开的"), (TWO, "fix-2", "后开的")):
+        two(s)
+        copy = repo / ".claude/worktrees" / f"fix-{s[:8]}"
+        if s == TWO:
+            _run(cli, capsys, "here", b["id"], "--redo")
+            _run(cli, capsys, "show", br)
+            _git(copy, "merge", "-q", "--no-edit", "work")
+        _ran(home, copy)
+        _run(cli, capsys, "ok", br)
+        merged = _run(cli, capsys, "merge", br, "--reviewed", "没有要改的")
+        assert f"要是还不对，在「{name}」或" in merged
+        out += merged
     assert not re.search(r"维修窗口「|」窗口", said + text + out)
 
 
