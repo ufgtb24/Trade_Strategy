@@ -12,6 +12,8 @@
  *   作答取当前显示的标注(含还没存完的),答完立刻不再摆;撤回、另一台机器的作答同步来了,照标注重算。
  *   要他判的几条全过时的(他改了标注)收到底下 outdated 那一段(withdrawn),不算还摆着;正开着的那道等他收起再挪过去;
  *   他改回原样,题就回来。
+ * - 撤下的题(会话换成了新题、或不用再问了,后端不再给):正开着、有点了写了没存的那道留着,标 ended,照样能存;存了、收起、换一道
+ *   就撤(ended)。别的当场就没了。
  * - 开着的题(current):有点了、写了没存的,收起、换一道之前先问一声(dirty,stores/leaveDraft.ts)。点一行就开它——贴着图的题落到它那张图上(compare、当前 pattern 换成题的 pattern、当前日竖线
  *   停在题问的那天,走直达链接同一条路 stores/directLinks.ts 的 openCompare),行下面摆开答题的那一格;落不了 compare
  *   的原因放在 landProblem,那一格里显示。不带图的选择题只摆开那一格,图不动。再点一次同一行收起。
@@ -79,6 +81,14 @@ export const useQuestionsStore = defineStore('questions', () => {
   /** 开着的时候才过时的那几道:等他收起再挪走,不在他眼前消失。 */
   const held = ref<ReadonlySet<string>>(new Set())
   const currentKey = ref<string | null>(null)
+  /** 后端已经撤下、因为开着又没存还留着的几道(都在开着的那一行里),在 all 里排在最后。 */
+  const ended = shallowRef<Question[]>([])
+  watch(currentKey, () => {
+    if (!ended.value.length) return
+    const gone = new Set(ended.value)
+    ended.value = []
+    all.value = all.value.filter(q => !gone.has(q))
+  }, { flush: 'sync' })
   /** 开的是收走的那一段里的那一行(同一条反馈的逐天题,摆着的和收走的可以各有一行)。 */
   const fromWithdrawn = ref(false)
   const draft = ref<AnswerDraft>(blank())
@@ -114,10 +124,14 @@ export const useQuestionsStore = defineStore('questions', () => {
     try {
       const r = await getQuestions()
       if (mine !== request) return
-      all.value = r.questions
+      const given = new Set(r.questions.map(keyOf))
+      const kept = dirty.value ? askedOf(currentRow.value!).filter(q => !given.has(keyOf(q))) : []
+      const marks = outdated.value.filter(o => kept.some(q => q.id === o.question && q.pattern === o.pattern))      // 划掉的几条照旧划着
+      all.value = [...r.questions, ...kept]
+      ended.value = kept
       chat.value = r.chat_answers ?? []
       if (currentRow.value && rows.value.includes(currentRow.value)) held.value = new Set(askedOf(currentRow.value).map(keyOf))
-      outdated.value = r.outdated ?? []
+      outdated.value = [...(r.outdated ?? []), ...marks]
       fileProblems.value = r.problems_bi
       status.value = 'ready'
     } catch {
@@ -213,6 +227,8 @@ export const useQuestionsStore = defineStore('questions', () => {
   const openKey = (q: Question): string => (saves.value.has(keyOf(q)) ? keyOf(q) : rowKey(q))
   /** 一行里的几道题。 */
   const askedOf = (r: RowOf): Question[] => r.days ?? [r.question]
+  /** q 撤下了,只因为他写着还没存才留着。 */
+  const isEnded = (q: Question): boolean => ended.value.includes(q)
   /** q 在不在开着的那一行里。 */
   const isCurrent = (q: Question): boolean => !!currentRow.value && askedOf(currentRow.value).some(x => keyOf(x) === keyOf(q))
 
@@ -375,7 +391,7 @@ export const useQuestionsStore = defineStore('questions', () => {
   function ackLast(): void { lastAnswer.value = null }
 
   return {
-    all, fileProblems, status, isCurrent, unfolded, shown, visible, folded, current, draft, landProblem, lastAnswer, ranges, problems,
+    all, fileProblems, status, isCurrent, isEnded, unfolded, shown, visible, folded, current, draft, landProblem, lastAnswer, ranges, problems,
     answered, answeredOpen, saved, revised, dirty, unsaved, written, dayElsewhere, loses, outdatedOf,
     withdrawn, withdrawnRows, withdrawnOpen, toggleWithdrawn, rows, days, markOf, answers,
     refresh, select, openAnswered, toggleAnswered, choose, markDay, chooseOption, setScope, note, noteOps, noteOpens, noteHints, noteOpen, save, undo, ackLast,

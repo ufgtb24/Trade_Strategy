@@ -454,3 +454,75 @@ describe('引的标注改过', () => {
     expect([qs.current?.id, qs.withdrawnOpen]).toEqual(['q-pc-1', true])
   })
 })
+
+describe('会话撤下的题(换成新题、不用再问):正写着没存的那道留着', () => {
+  const ids = (xs: { id: string }[]) => xs.map(q => q.id)
+  /** 第 1 道撤下、换成第 9 道,切回页面重取一次。 */
+  const swap = async (qs: ReturnType<typeof useQuestionsStore>) => { fake.questions = [choice(2), choice(3), choice(9)]; await qs.refresh() }
+
+  it('点的、写的都在,标 ended,再重取也在;存得进去,存了就撤', async () => {
+    const { ann, qs } = await setup()
+    await qs.select(qs.shown[0])
+    qs.chooseOption('b')
+    qs.noteOps.setText(0, '写了一半', [], [])
+    await swap(qs)
+    await qs.refresh()
+    expect([qs.current?.id, qs.isEnded(qs.current!), qs.draft.note, qs.draft.option]).toEqual(['q-pc-1', true, '写了一半', 'b'])
+    expect(ids(qs.shown)).toEqual(['q-pc-1', 'q-pc-2', 'q-pc-3', 'q-pc-9'])
+    expect(qs.save()).toBe(true)
+    await ann.flushed()
+    expect(replies()).toEqual([{ id: expect.any(String), pattern: P, question: 'q-pc-1', value: 'choice', option: 'b', note: '写了一半' }])
+    expect([qs.current, ids(qs.shown), ids(qs.answered.map(a => a.question))]).toEqual([null, ['q-pc-2', 'q-pc-3', 'q-pc-9'], []])
+  })
+
+  it('收起或换一道:照旧先问,答应了才撤,不要就都留着', async () => {
+    const { qs } = await setup()
+    await qs.select(qs.shown[0])
+    qs.noteOps.setText(0, '写了一半', [], [])
+    await swap(qs)
+    const ask = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    await qs.select(qs.shown[1])
+    expect([qs.current?.id, qs.draft.note]).toEqual(['q-pc-1', '写了一半'])
+    ask.mockReturnValue(true)
+    await qs.select(qs.shown[1])
+    expect([ask.mock.calls.length, qs.current?.id, qs.draft.note, ids(qs.shown)]).toEqual([2, 'q-pc-2', '', ['q-pc-2', 'q-pc-3', 'q-pc-9']])
+    ask.mockRestore()
+  })
+
+  it('开着但什么都没点没写的、没开着的:当场就没了', async () => {
+    const { qs } = await setup()
+    await qs.select(qs.shown[0])
+    await swap(qs)
+    expect([qs.current, ids(qs.shown)]).toEqual([null, ['q-pc-2', 'q-pc-3', 'q-pc-9']])
+  })
+
+  it('没存成:写的字留在页头的通知里', async () => {
+    const { ann, qs } = await setup()
+    await qs.select(qs.shown[0])
+    qs.chooseOption('b')
+    qs.noteOps.setText(0, '写了一半', [], [])
+    await swap(qs)
+    fake.refuse = true
+    qs.save()
+    await ann.flushed()
+    expect(replies()).toEqual([])
+    expect(ann.lostWords).toEqual([{ field: 'question', at: 'q-pc-1', text: '写了一半' }])
+  })
+
+  it('并成一行的几天撤下其中一天:有没存的,整行照旧', async () => {
+    const day = (n: number, date: string) => ({
+      schema: 1, id: `q-pc-${n}`, pattern: P, type: 'day', created: '2026-12-14T10:00:00Z', machine: 'pc', rank: 5, symbol: 'AAA', date,
+      feedback: 'f-pc-9', marked: ['2025-03-18', '2025-03-25'], lines: [{ body: '量不够' }] })
+    const both = [day(11, '2025-05-08'), day(12, '2025-05-09')]
+    const { qs } = await setup({ questions: both })
+    void qs.select(qs.rows[0].question)
+    qs.noteOps.setText(0, '看着像', [], [])
+    fake.questions = [both[1]]
+    await qs.refresh()
+    expect([ids(qs.days).sort(), qs.draft.note]).toEqual([['q-pc-11', 'q-pc-12'], '看着像'])
+    const ask = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    void qs.select(qs.rows[0].question)
+    expect([ids(qs.rows[0].days!)]).toEqual([['q-pc-12']])
+    ask.mockRestore()
+  })
+})
