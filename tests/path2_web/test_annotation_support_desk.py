@@ -138,7 +138,7 @@ def test_what_the_marking_talk_records(bug, repo, four, home, monkeypatch, capsy
     assert not SOCK.search(out) and "SendMessage" not in out
     (home / "agents.json").write_text("坏的", encoding="utf-8")                                      # 没查到开没开着:不说死
     _, out = _say(bug, capsys, "拨不到 1-31")
-    assert "没查到「客服」开没开着；没开着的话，开轮时它会弹出来" in out and not SOCK.search(out)
+    assert "没查到它现在开没开着，没开着的话，开轮时它会弹出来。你接着标；" in out and not SOCK.search(out)
 
 
 def test_the_message_tells_a_desk_with_old_instructions_to_reread(bug, repo, four, home, monkeypatch, capsys):

@@ -209,7 +209,7 @@ def pop_desk(rounds: Path, main: Path) -> Optional[str]:
                 failed = _pop(main, ["--session-id", session, "--name", F.DESK_NAME, f"/{F.DESK_SKILL}"], session, then=f"再{paste}")
     except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as e:
         failed = f"弹的时候出错了（{e}）。{paste}"
-    say = "专管标注工具：哪里不对、想问为什么这样，到那边说；在这里说了，我也会记下、转给它。"
+    say = "专管标注工具：工具或 skill 不顺手、想问为什么这样，到那边说；在这里说了，我也会记下、转给它。"
     return f"「{F.DESK_NAME}」窗口{say}它没弹出来，不急，要用时再开：{failed}" if failed else f"刚弹出来的「{F.DESK_NAME}」窗口{say}"
 
 
