@@ -1,7 +1,7 @@
 # 挑出的页面测试整机一次只跑一遍，后来的自动排队
 
 Status: ready-for-agent
-Progress: in-progress
+Progress: done
 Claimed: 2026-12-23 parallel-tickets ticket-01 @ worktree impl/01-page-test-queue
 Blocked by: none
 
@@ -38,14 +38,36 @@ Blocked by: none
 
 ## Acceptance criteria
 
-- [ ] V12（本票负责关掉）：`test_run_suite.py` 里用两个真进程测——两边同时用慢清单跑挑出的那一遍，第二个打印在等，第一个结束后才开始跑它的测试。
-- [ ] 占着锁的进程被 SIGKILL，另一个拿得到；它起的测试子进程还活着时也一样（子进程没有继承这把锁）。
-- [ ] 不等的三种各一例：`run_suite.py --manifest .test-suite-x run --only …`、用普通清单的 `select_tests.py --run`、慢清单只挑不跑（不带 `--run`）。一个也没挑中时不拿锁。
-- [ ] 全量占着它自己那把锁时，用慢清单挑出的那一遍不等。
-- [ ] `test_run_suite.py` 原有测试全过。
-- [ ] 在本项目根目录用 `--manifest .test-suite-e2e --files <一份页面测试>` 真跑一次，行为与原来一致（退出码、运行记录照旧写）。
-- [ ] 完成记录写明 `~/.claude` 里的提交号。
+- [x] V12（本票负责关掉）：`test_run_suite.py` 里用两个真进程测——两边同时用慢清单跑挑出的那一遍，第二个打印在等，第一个结束后才开始跑它的测试。
+- [x] 占着锁的进程被 SIGKILL，另一个拿得到；它起的测试子进程还活着时也一样（子进程没有继承这把锁）。
+- [x] 不等的三种各一例：`run_suite.py --manifest .test-suite-x run --only …`、用普通清单的 `select_tests.py --run`、慢清单只挑不跑（不带 `--run`）。一个也没挑中时不拿锁。
+- [x] 全量占着它自己那把锁时，用慢清单挑出的那一遍不等。
+- [x] `test_run_suite.py` 原有测试全过。
+- [x] 在本项目根目录用 `--manifest .test-suite-e2e --files <一份页面测试>` 真跑一次，行为与原来一致（退出码、运行记录照旧写）。
+- [x] 完成记录写明 `~/.claude` 里的提交号。
 
 ## Comments
 
 - 2026-12-23 写票：没有只有用户能判断的部分，不设人审。改动不在本项目，合回不受「开着轮时不合」限制，可以先做。
+
+## Completion
+
+用慢清单（`.test-suite-<名>`）挑出测试并跑的那条命令（`select_tests.py --manifest <慢清单> --run`），整台机器同一时间只跑一遍：后来的打印 `wait   slow_lock=held  别处正在跑……` 等着，前一遍结束（出错、被杀都算）就自己开始。
+
+- **提交**（都在 `~/.claude` 仓库，没有推送）：`d265557` 实现与测试，`ff88ca5` 照审查改，合并提交 `4352c8de4ddfbbf44d18d63deca51b90384e71d6`（合进 `main`）。本仓库没有代码改动。
+- **锁**：`$XDG_RUNTIME_DIR/test-suite-slow.lock`（没有这个变量时在 `~/.cache/test-suite/` 下），所有项目、所有慢清单共用一把，和全量的 `test-suite.lock` 是两把。写在 `select_tests.py` 开头，连同拿锁次序（调用方的排队 → 这把 → 跑完才要的锁），04 可以直接引用。
+
+验收：
+
+- V12（本票关掉）：`test_run_suite.py` 的 `SlowQueueTest`，两个真进程，第二个先打印在等，日志次序是「一开始、一结束、二开始、二结束」。去掉拿锁那一句，这条和「占着的被杀」那条都失败。
+- 占着的被 SIGKILL：另一个拿到锁跑完，被杀的那个起的测试还活着。
+- 不等的：`run_suite.py --manifest .test-suite-x run --only`、普通清单（点名和不点名各一）、只挑不跑、一个也没挑中，都在锁被占着时跑完；全量占着它那把锁时，挑出的那一遍也不等。
+- `test_run_suite.py` 全部 50 条过，没有跳过的。跑完之后只删了测试辅助函数一个没用到的参数，重跑了 `SlowQueueTest`。
+- 本项目根目录真跑 `--manifest .test-suite-e2e --files path2_web_ui/e2e/tip-lang.spec.ts --run`：改之前、改之后各一遍，都挑中同样 2 份、退出码 0、照旧写运行记录（`~/.cache/test-suite/` 里 `20261223T230352-1585025`、`20261223T231241-1598310`）。
+- 合回后跑了本项目里用到真 test-suite 的 `test_the_real_suite_leaves_what_merge_reads`，过。本项目代码没动，没跑它的全量。
+- 代码审查：`.scratch/annotation-support/evidence/01/review.md`。
+
+要知道的：
+
+- 手动全跑慢清单（`run_suite.py --manifest <慢清单> run`）排的是全量那把锁，仍可能和挑出的那一遍撞上；票面定的就是只有挑出的那一遍拿这把锁。
+- 只在这台机器上生效；另一台要等 `~/.claude` 推送、拉取之后。
