@@ -1,6 +1,6 @@
 """/annotation-fix、/annotation-support 的说明(.claude/skills/ 下各自的 SKILL.md)靠 annotation-round 的脚本干活,却不抄它们的内容:
 说明和 CLAUDE.md 里写到的脚本、子命令、选项、指过去的那一节都还在。哪一样改了名,这里不过,照着改说明。
-意思变了、名字没变的,这里看不出来。
+意思变了、名字没变的,这里看不出来。另核 annotation-round 的描述不会在客服里误调起它。
 """
 from __future__ import annotations
 
@@ -47,6 +47,13 @@ def test_only_the_user_can_start_it():
     (_, desk, _), (_, fix, body) = (path.read_text(encoding="utf-8").split("---\n", 2) for path in (DESK, SKILL))
     assert yaml.safe_load(desk)["disable-model-invocation"] is yaml.safe_load(fix)["disable-model-invocation"] is True
     assert body.strip().split("\n\n")[1].startswith("不是用户打 `/annotation-fix` 进来的")
+
+
+def test_what_he_says_at_the_desk_does_not_start_a_round():
+    """annotation-round 的描述里,引他会说的话没有一句说的是标注工具:他在客服里正是那么说的,写了会在那边误调起它。"""
+    _, head, _ = (ROOT / ".claude/skills/annotation-round/SKILL.md").read_text(encoding="utf-8").split("---\n", 2)
+    said = re.findall("「(.+?)」", yaml.safe_load(head)["description"])
+    assert len(said) >= 10 and not [x for x in said if re.search("工具|skill|页面|按钮", x)], said
 
 
 @pytest.mark.parametrize("path, least", [(SKILL, 6), (DESK, 6), (ROOT / "CLAUDE.md", 1)], ids=["SKILL", "DESK", "CLAUDE"])

@@ -106,13 +106,13 @@ export const OTHER_WAYS = bi(
   + 'In the annotation session: you disagree with a day the skill judged → say so to change it.\n'
   + 'In the 「客服」 window (it pops up when a round starts; if you closed it, open a new session and type '
   + '/annotation-support): the tool or the skill gets in your way, or you want to know why it works this way → say so; '
-  + 'it finds the cause and asks you: fix now, or hold and fix several together. Said in the annotation session, it is '
-  + 'noted down and passed on too.',
+  + 'it finds the cause and asks you: fix now, hold and fix several together, or drop it. Said in the annotation session, '
+  + 'it is noted down and passed on too.',
   '任何时候都能做：app 哪里不对、skill 没问到 → 自己在图上写 feedback；app 没买、你觉得该买 → 放 positive sample。'
   + '下次开轮时读进去。\n'
   + '在标注对话里说：skill 判的某天你不同意 → 说一句改掉。\n'
   + '在「客服」窗口说（开轮时它自己弹出来；关掉了的，另开一个对话打 /annotation-support）：工具或 skill 不顺手、想问为什么'
-  + '这样 → 直接说，它查出原因，问你现在修还是先攒着。在标注对话里说了，也会记下、转给它。')
+  + '这样 → 直接说，它查出原因，问你现在修、先攒着，还是撤销。在标注对话里说了，也会记下、转给它。')
 
 /** 后端 GET /progress 的整份(形状见后端 api.py 的 progress_read)。 */
 export interface ProgressRead {
