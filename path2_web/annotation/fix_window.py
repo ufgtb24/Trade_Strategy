@@ -3,24 +3,25 @@
 一段对话是四种里的哪一种,只由 kind_of 认,别处都问它(by 记的也是它):
 - 客服:登记过的(desks.json,和维修窗口的名单分开放:读那份的都当维修窗口)。他在那里说工具的事,它答、查原因、问修不修、交给维修窗口,不改工具。
   一台机器最多开一个(desk_of);关掉的不占名额,他接着开那段对话,仍是客服。
-- 标注对话:正在走 annotation-round 的对话(找不到记录的也算)。它只记毛病(tool_bug.py said),从不改工具。
+- 标注对话:正在走 annotation-round 的对话(找不到记录的也算)。它只走流程:他说到毛病,记一条(tool_bug.py said)、告诉客服一声,不查原因、不问
+  修不修、不改工具;他说了修的才由它交出去。信息只往客服那边走,什么都不往回递:不发消息,清单命令也不叫它接没有人在改的、停着的大件。
 - 维修窗口:收新毛病的对话,一台机器最多开一个。登记过的才算(registered):fix_launch.py 弹出来的,和他明确同意的(window.py here
   --agreed;关掉以后就不算了,所以登记时连进程号一起记,他改天接着开那段对话也不会又收起毛病来)。打过 /annotation-fix、归过它一条毛病、
   标题碰巧同名,都不算。
 - 普通对话:以上都不是。
 
-修不修由他定(2026-12-23):他说了要修的记下就交过去;没说的先攒着(piled),问他现在修、先攒着、还是撤销,不回就是攒着。攒着的他说修才一次交
+修不修由他定(2026-12-23):他说了要修的记下就交过去;没说的先攒着(piled),由客服问他现在修、先攒着、还是撤销,不回就是攒着。攒着的他说修才一次交
 过去,好让有关联的几件放在一起想做法。三个选项摆没摆给过他,看那一条的 offered:还没问过的(unoffered)由客服一次摆出来(tool_bug.py offer),
-脚本数出来的、挪出这一轮的也在内,问过以后和他说的一样算(_he_knows)。
+标注对话记的、脚本数出来的、挪出这一轮的都在内,问过以后和他说的一样算(_he_knows)。
 
 - 哪条归哪个对话,记在那一条的 window 字段(tool_bugs.py),按对话编号认:关了再重开,进程号、收信地址都变,编号不变。归着一件的不一定是维修
   窗口:他在普通对话里说「做」,就在那里只做那一件。活没活、在不在忙、叫什么名字(name_of),每次现查;别的机器上的查不到,只报机器和时刻。
 - 大件:一个对话做不完、拆成了实施票的(tickets 字段),归调度窗口(跑 /parallel-tickets 的对话,由 fix_launch.dispatch 弹出来),
   不归维修窗口。票在主目录的那个目录里,做到哪了现读票上写的(tickets_of);一台机器至多一个调度窗口,在做哪个目录看它自己的对话
-  记录(dispatching)。他关了那个窗口多半是有意停的(省额度、回头再说),所以不算断了、不自动重开,只在开轮、交还、清单命令里提
-  一句还停着(halted)。
+  记录(dispatching)。他关了那个窗口多半是有意停的(省额度、回头再说),所以不算断了、不自动重开,只在客服、维修
+  窗口的清单里提一句还停着(halted)。
 
-Board(look):清单命令、开轮、交还、改工具前跑的 open、开窗的脚本、页头的两个数(page_items),都从这一份取,免得各认各的。
+Board(look):清单命令、开轮、改工具前跑的 open、开窗的脚本、页头的两个数(page_items),都从这一份取,免得各认各的。
 - left 还没修的:没修完(tool_bugs.open_entries),这台的代码里也没有带它编号的提交。
 - done(e) 几时修好的:带编号的提交合进了这台,或状态已标成修好(在哪台标的都算)。大件只看票:不做的(wontfix)以外张张做完、至少做成
   一张;它的提交里误写了编号也不算。
@@ -29,9 +30,8 @@ Board(look):清单命令、开轮、交还、改工具前跑的 open、开窗的
   在等他看,碍不着这件往下做。归着它的是没登记的对话时,开着就算在它手上(停着是在等他回话),关了才算断。大件不算。.claude/hooks/fix_waiting.py 只能用标准库,照抄了这几条、还没问过的(unoffered)和客服的认法:改了这里,那边一起改。
 
 开轮前停下来问他的只有两种(before_opening):他因为工具的毛病放下的事没弄好(held),和改好了在等他看的。记开轮的命令写记号之前
-跑它,记了就算开着轮,动到页面以外的修改要等到交还才能合。放下的事问过一次(raised)不再问,工具改好以后再问一次。其余没修好的只在
-开轮那条消息里报一句(standing_line),先不修的(aside)只报这一次;攒着的每次交还再提一次(handback_line)。另打印两样只给会话核、不给他看的:没写编号的提交(可能就是修好
-了哪条的)、这段对话里像在说工具毛病的话(可能漏记了)。
+跑它,记了就算开着轮,动到页面以外的修改要等到交还才能合。放下的事问过一次(raised)不再问,工具改好以后再问一次。其余没修好的开轮、
+交还都不提,归客服。另打印两样只给会话核、不给他看的:没写编号的提交(可能就是修好了哪条的)、这段对话里像在说工具毛病的话(可能漏记了)。
 
 手上的规矩旧没旧(stale_rules):对话开着时 skill 的正文不会自己换新。对话记录里存着它调到的整份正文,拿来和主目录现在的
 SKILL.md 比。取现在这条线上最近的一次(从最后一条顺着 parentUuid 往上找):他回退掉的那次也留在文件里,不能算。
@@ -374,6 +374,14 @@ def noted_line(e: dict, manual: Optional[str] = None, *, to: str = NAME, new: bo
     return f"📝 **记下了，但窗口没弹出来**：{text}{manual}"
 
 
+def kept_line(e: dict, desk: Optional[str]) -> str:
+    """标注对话记下、没说要修的,给他看的那一行:修不修由客服问他。desk 是开着的客服现在叫什么,没开着为 None。"""
+    asks = (f"「{desk}」窗口会查出原因，在那边问你修不修。你接着标。" if desk else
+            f"「{DESK_NAME}」没开着，下次开轮它弹出来，会查出原因、问你修不修。你接着标；想现在就修，在这里说「修」。")
+    text = what(e)
+    return f"📝 **记下了，还没修**：{text}{'' if text[-1] in '？！?!' else '。'}{asks}"
+
+
 def _listed(texts: list[str]) -> str:
     """几件并成一句:多于一件时编号(每件自己常带分号)。"""
     return texts[0] if len(texts) == 1 else "；".join(f"{i}）{x}" for i, x in enumerate(texts, 1))
@@ -387,19 +395,14 @@ def _split_words(b: Board, e: dict) -> str:
     return f"拆成 {todo} 张票，做完 {done} 张，{where}" if todo else f"没有要做的票（都标了 wontfix，或 {t['dir']} 不在这台）"
 
 
-def halted_lines(b: Board) -> list[str]:
-    """停着的大件各一句,给他看的(模块说明)。"""
-    return [f"{named(e)}{_split_words(b, e)}；要接着做，在这里说一声。" for e in b.halted]
-
-
 def _on(b: Board, e: dict) -> str:
     """在另一台机器的窗口手上的,写明是哪台:不写,他会在这台上找那个窗口。"""
     return f"（在 {e['window']['machine']} 上）" if b.state(e) == ELSEWHERE else ""
 
 
 def resume_lines(b: Board) -> list[str]:
-    """停着的大件,会话该怎么说、他应了跑什么。"""
-    return [f"停着的，跟他带一句「{line}」，他说接着做：{DISPATCH} {e['id']}" for e, line in zip(b.halted, halted_lines(b))]
+    """停着的大件(模块说明),会话该怎么说、他应了跑什么。"""
+    return [f"停着的，跟他带一句「{named(e)}{_split_words(b, e)}；要接着做，在这里说一声。」，他说接着做：{DISPATCH} {e['id']}" for e in b.halted]
 
 
 def _state_words(b: Board, e: dict) -> str:
@@ -433,6 +436,10 @@ def list_lines(b: Board, *, kind: str) -> list[str]:
     out = [f"没修的 {len(b.left)} 条", *_rows(b, b.left)]
     if b.left and kind != tb.REPAIR:
         out.append("他说的就是其中哪条的：不另记，也不贴「📝 记下了」，告诉他这件早记着、现在到哪了")
+    if b.left and kind == tb.MARKING:
+        pile = f"；说「一起修」的是攒着的：{' '.join(e['id'] for e in piled(b))}" if piled(b) else ""
+        out.append(f"他说了修的才交：{OPEN} <编号>{pile}。没说的不问，由客服问他")
+    elif b.left and kind != tb.REPAIR:
         if new := unoffered(b) if kind == tb.DESK else []:
             out.append(f"还没问过他修不修的 {len(new)} 条（{' '.join(e['id'] for e in new)}）：先查原因、写进记录，再跑 {BUG} offer 一次摆给他（他在聊别的，等聊完）")
         if b.loose:
@@ -441,7 +448,8 @@ def list_lines(b: Board, *, kind: str) -> list[str]:
             out.append(f"攒着的，他说修、一起修：{OPEN} {' '.join(e['id'] for e in pile)}（他只要其中几件的，只写那几件）")
         if any("aside" in e and e not in pile and e not in new for e in b.left):
             out.append(f"别的先不修的，他应了、或直接说要改：{OPEN} <编号>")
-    out += resume_lines(b)
+    if kind != tb.MARKING:
+        out += resume_lines(b)
     since = tb._iso(dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=RECENT_DAYS))
     done = [e for e in b.entries if b.done(e) > since]
     if done:
@@ -510,47 +518,9 @@ def _to_settle(b: Board) -> tuple[list[dict], list[dict]]:
 
 
 def settle_on_opening(b: Board) -> tuple[list[str], list[str]]:
-    """照旧开轮之后要改的几条:(工具已经换上、他还没去弄的——说了照现在存的走,就此了结, 提过一次、不再提的)。"""
+    """照旧开轮之后,他放下的事里要改的:(工具已经换上、他还没去弄的——说了照现在存的走,就此了结, 提过一次、不再提的)。"""
     held, _ = _to_settle(b)
-    return ([e["id"] for e in held if b.done(e)],
-            [e["id"] for e in held if not b.done(e)] + [e["id"] for e in unanswered(b)])
-
-
-def unanswered(b: Board) -> list[dict]:
-    """先不修的里还没跟他提过的(放下了事的另问,不在这里)。"""
-    return [e for e in b.left if "aside" in e and "raised" not in e and "held" not in e]
-
-
-def _aside_lines(b: Board, *, all_piled: bool = False) -> list[str]:
-    """先不修的里还没跟他提过的,给他看的话:他攒着的(all_piled 时提过的也算),和他说了先放着的(交过窗口、拆过票以后才放下的,或写着
-    缘由)。"""
-    new, pile = unanswered(b), piled(b)
-    put = [named(e) + (f"（{why}）" if (why := aside_why(e)) else "") for e in new if e not in pile]
-    pile = [e for e in pile if all_piled or e in new]
-    say = "要修就说「一起修」，只修其中几件就说哪几件" if len(pile) > 1 else "要修就说「修」"
-    return ([f"攒着 {len(pile)} 件没修：{_listed([named(e) for e in pile])}；{say}，不回就接着攒着。"] if pile else []) + (
-        [f"先放着：{_listed(put)}；要接着弄就说一声。"] if put else [])
-
-
-def standing_line(b: Board) -> Optional[str]:
-    """开轮那条消息里报的一句现状;都修好了为 None。"""
-    doing = [e for e in b.left if e["source"] == tb.SAID and "aside" not in e and e not in b.halted]
-    idle = {b.where(e): e for e in doing if b.in_talk(e)}
-    parts = [("在改", [e for e in doing if waits(e) not in (tb.LOOK, tb.ANSWER) and not b.in_talk(e)]),
-             *((f"停在「{name}」对话里，等你回话", [e for e in doing if b.in_talk(e) and b.where(e) == name]) for name in idle),
-             ("等你看图", [e for e in doing if waits(e) == tb.LOOK]), ("等你定", [e for e in doing if waits(e) == tb.ANSWER])]
-    n = sum(len(es) for _, es in parts) + len(unanswered(b)) + len(b.halted)
-    if not n:
-        return None
-    said = [f"{k}：{_listed([named(e) + (_state_words(b, e) if b.state(e) == SPLIT else _on(b, e)) for e in es])}。" for k, es in parts if es]
-    return f"工具还有 {n} 件没好，不耽误开轮。{''.join([*said, *_aside_lines(b), *halted_lines(b)])}"
-
-
-def handback_line(b: Board) -> str:
-    """交还那几句里工具的事:攒着的每次都提、别的先不修的提一次、停着的大件提一句,再问要不要从头看一遍。"""
-    lines = [*_aside_lines(b, all_piled=True), *halted_lines(b)]
-    ask = "要不要我把这一轮的对话从头看一遍，找出工具让你不顺、你却没提的地方？要就回「看一遍」，我列给你挑。"
-    return "\n- ".join(["标注工具（不急）：", *lines, ask]) if lines else ask
+    return [e["id"] for e in held if b.done(e)], [e["id"] for e in held if not b.done(e)]
 
 
 def before_opening(b: Board, pattern: str, *, repo: Callable[[], Path], transcript: Optional[Path],

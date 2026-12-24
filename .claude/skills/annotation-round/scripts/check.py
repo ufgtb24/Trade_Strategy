@@ -83,25 +83,8 @@ def _print_outcome(name: str, out) -> int:
     return 1
 
 
-def _tool_line(R: Path, done: bool) -> str:
-    """交还那几句里工具的事(毛病记录在 round 文件所在的轮次目录里);没有人在改的先接着交给维修窗口。done 为真是那几句已经
-    存下、算交还了:只把这次提过的记成提过一次,不再打印。"""
-    from path2_web.annotation import fix_launch as L
-    from path2_web.annotation import fix_window as F
-    from path2_web.annotation import tool_bugs as tb
-    from path2_web.config import load_config, machine_name
-    rounds, main, machine = R.resolve().parent.parent, tb.main_checkout(_root()), machine_name(load_config())
-    if not done:
-        L.hand_over_loose(rounds, main, machine)
-    b = F.look(rounds, lambda: main, machine)
-    if done:
-        tb.put(rounds, [e["id"] for e in F.unanswered(b)], raised=tb._iso(tb._now(None)))
-    return "" if done else F.handback_line(b)
-
-
-def _print_handback(out, tool: str = "", own=None) -> int:
-    """交还前的检查的打印:拦下的(own 是自查那几项,没过的排在前面)、要做的、交还那几句里的数、存没存下;tool 是工具的事
-    那一句(_tool_line)。"""
+def _print_handback(out, own=None) -> int:
+    """交还前的检查的打印:拦下的(own 是自查那几项,没过的排在前面)、要做的、交还那几句里的数、存没存下。"""
     n = out.numbers
     problems = [*(own.problems if own is not None else ()), *out.problems]
     if out.closed:
@@ -129,10 +112,6 @@ def _print_handback(out, tool: str = "", own=None) -> int:
             f"{c['where']}（{'新加 ' + str(c['value']) if c['was'] is None else str(c['was']) + ' → ' + str(c['value'])}）"
             for c in caps) or "没有"))
         print(f"- 这一轮挪出去 {n['moved_out']} 处")
-        if tool:
-            from path2_web.annotation.fix_window import BUG, DISPATCH, OPEN
-            print(f"- 工具的事，「现在要你做的」前面加：{tool}（他要你从头看一遍：{OPEN}，不带编号；他要修攒着的：照 {BUG} list --open 打印的那行跑；"
-                  f"他要接着做停着的大件：{DISPATCH} <编号>）")
         from path2_web.annotation import skill_days
         rows = n.get("skill_days") or []
         print("- skill 判的逐天（这一版还在买、他没亲口改过的）：" + ("没有" if not rows else ""))
@@ -166,8 +145,7 @@ def run(a) -> int:
         own = rc.self_check(pattern, a.round, run_tests=_run_tests(root), run_look=None, **kw)
         text = Path(a.text).read_text(encoding="utf-8") if a.text and own.ok else None      # 自查没过不存:存下就是交还
         out = backlog.check(pattern, a.round, handback=text, **kw)
-        tool = _tool_line(Path(a.round), out.saved is not None) if own.ok and out.ok else ""
-        return _print_handback(out, tool, own)
+        return _print_handback(out, own)
     out = rc.self_check(pattern, a.round, run_tests=_run_tests(root), run_look=_run_look(root, a.apps_pkg), **kw)
     return _print_outcome(NAMES[a.cmd], out)
 

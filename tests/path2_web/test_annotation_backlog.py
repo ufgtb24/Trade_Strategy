@@ -830,31 +830,6 @@ def test_handback_printout(capsys):
     assert cmd._print_handback(B.Outcome(numbers={**nums, "todos_done": []})) == 0
     out = capsys.readouterr().out
     assert "交还前的检查：通过" in out and "first-reader" in out and "带 --text" in out     # 存下就是交还:先读再存
-    assert cmd._print_handback(B.Outcome(numbers=nums, saved=Path("x.handback.md")), "工具的那句") == 0
+    assert cmd._print_handback(B.Outcome(numbers=nums, saved=Path("x.handback.md"))) == 0
     out = capsys.readouterr().out
-    assert "first-reader" not in out and "「现在要你做的」前面加：工具的那句（他要你从头看一遍：" in out
-    assert "他要接着做停着的大件：uv run python .claude/skills/annotation-fix/scripts/window.py dispatch <编号>）" in out     # open 不接它
-
-
-def test_handback_mentions_what_he_is_saving_up_every_time(tmp_path, monkeypatch):
-    """交还那几句里工具的事:每次都问要不要从头看一遍,攒着的每次都带一句。断了的先接着交。"""
-    from importlib import util
-
-    from path2_web.annotation import fix_launch
-    from path2_web.annotation import tool_bugs as tb
-    spec = util.spec_from_file_location("_ars_check_tool_line", Path(__file__).resolve().parents[2]
-                                        / ".claude/skills/annotation-round/scripts/check.py")
-    cmd = util.module_from_spec(spec)
-    spec.loader.exec_module(cmd)
-    handed = []
-    monkeypatch.setattr(fix_launch, "deliver", lambda *a, **kw: handed.append(a[0]) or fix_launch.Sent())
-    R = tmp_path / "p" / "2026-12-19-1.json"
-    R.parent.mkdir()
-    ask = "要不要我把这一轮的对话从头看一遍，找出工具让你不顺、你却没提的地方？要就回「看一遍」，我列给你挑。"
-    tb.record_said(tmp_path, rnd="p/2026-12-19-1", step="第 3 步", quotes=["在改的"], machine="pc")
-    assert cmd._tool_line(R, False) == ask and handed == [tmp_path]
-    tb.record_said(tmp_path, rnd="p/2026-12-19-1", step="第 3 步", quotes=["为什么这题看不懂"], machine="pc", aside=True)
-    for done in (False, True):                                     # 交还过一次,下次照样提
-        assert cmd._tool_line(R, False) == f"标注工具（不急）：\n- 攒着 1 件没修：「为什么这题看不懂」；要修就说「修」，不回就接着攒着。\n- {ask}"
-        assert not done or cmd._tool_line(R, True) == ""
-    assert len(handed) == 3
+    assert "first-reader" not in out and "工具的事" not in out                                    # 归客服,交还不提

@@ -1,6 +1,6 @@
 """四种对话(客服、维修窗口、标注对话、普通对话)各记一条存成什么、打印什么;客服的登记、一次摆出还没问过的几件。
 
-和 test_annotation_fix_window.py 用同一套假的 home 目录与临时仓库(绝不真弹窗、不碰真对话,见那边开头)。每次收到他的话时跑的钩子在
+开轮时弹出客服也在这里。和 test_annotation_fix_window.py 用同一套假的 home 目录与临时仓库(绝不真弹窗、不碰真对话,见那边开头)。每次收到他的话时跑的钩子在
 test_annotation_fix_hook.py。
 """
 from __future__ import annotations
@@ -59,6 +59,13 @@ def _say(bug, capsys, what="拨不到 1-31", *more) -> tuple[dict, str]:
     return tb.get(tb.rounds_dir_of(tb.main_checkout(None)), out.split("记下：")[1].split()[0]), out
 
 
+def _skill_file(repo) -> None:
+    """主目录里的 annotation-round 说明,和 four 里标注对话手上那份一样。"""
+    f = repo / ".claude/skills/annotation-round/SKILL.md"
+    f.parent.mkdir(parents=True)
+    f.write_text("---\nname: x\n---\n\n正文\n", encoding="utf-8")
+
+
 # ---------------------------------------------------------------- 是哪一种
 
 def test_which_of_the_four_it_is(repo, home, four):
@@ -112,12 +119,54 @@ def test_what_a_repair_window_and_an_ordinary_talk_record(bug, repo, four, monke
     assert told in out and "📝" not in out and not SOCK.search(out)
 
 
-def test_the_marking_talk_asks_for_now(bug, repo, four, monkeypatch, capsys):
-    """标注对话还自己摆三个选项,所以也写上问过了:客服不再问一遍。"""
+def test_what_the_marking_talk_records(bug, repo, four, home, monkeypatch, capsys):
+    """标注对话:先攒着、没问过他,给他看的一行、发给客服的那句、他随后说修跑什么;不摆三个选项。客服没开着的不发,那一行照实写。"""
     monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", MARK)
     e, out = _say(bug, capsys)
-    assert e["by"] == "marking" and e["aside"] and e["offered"] and e["raised"] and OPTIONS in out
-    assert F.unoffered(_board(repo)) == []
+    assert e["by"] == "marking" and e["aside"] and not {"offered", "raised", "window"} & e.keys()
+    assert "\n📝 **记下了，还没修**：拨不到 1-31。「我的客服」窗口会查出原因，在那边问你修不修。你接着标。\n" in out
+    assert SOCK.findall(out) == [str(PIDS[DESK])] and "归你修" not in out
+    assert f"：\n清单里多了一条标注工具的毛病：{e['id']} 拨不到 1-31。请先查原因、写进记录，再问他修不修。不用回这条消息。\n" in out
+    assert f"\n他随后说修：{F.OPEN} {e['id']}\n" in out and "先攒着**" not in out and "他选 " not in out
+    assert F.unoffered(_board(repo)) == [e]
+    desk = {"pid": 41, "sessionId": DESK, "status": "idle", "name": "我的客服"}
+    (home / "agents.json").write_text(json.dumps([desk, {**desk, "pid": 44}]), encoding="utf-8")       # 同一段对话开着两个窗口:不发
+    assert not SOCK.search(_say(bug, capsys)[1])
+    _alive(home, (MARK, "busy"), (FIX, "busy"))
+    _, out = _say(bug, capsys, "没有 undo？")
+    assert "\n📝 **记下了，还没修**：没有 undo？「客服」没开着，下次开轮它弹出来，会查出原因、问你修不修。你接着标；想现在就修，在这里说「修」。\n" in out
+    assert not SOCK.search(out) and "SendMessage" not in out
+
+
+@pytest.mark.parametrize("later", [False, True])
+def test_he_says_fix_in_the_marking_talk(bug, cli, repo, four, monkeypatch, capsys, later):
+    """标注对话里直接说修、或记完才说修:交给维修窗口,不告诉客服;客服不再问他一遍。"""
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", MARK)
+    if later:
+        e, _ = _say(bug, capsys)
+        out = _run(cli, capsys, "open", e["id"])
+    else:
+        e, out = _say(bug, capsys, "拨不到 1-31", "--fix")
+        assert "\n📝 **记下了，已经交给维修窗口「修着的」**：拨不到 1-31。" in out
+    e = _now(repo, e)
+    assert e["by"] == "marking" and e["window"]["session"] == FIX and not {"aside", "offered", "raised"} & e.keys()
+    assert SOCK.findall(out) == [str(PIDS[FIX])]
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", DESK)
+    assert "还没问过他修不修的" not in _run(bug, capsys, "desk") and _run(bug, capsys, "offer") == "没有还没问过他的\n"
+
+
+def test_the_marking_talk_is_not_told_to_pick_up_the_rest(bug, repo, four, monkeypatch, capsys):
+    """清单命令在标注对话里只说他说了修的怎么交:没问过他的、没有人在改的、都不叫它接。"""
+    _skill_file(repo)
+    kept, loose, wait = _said(repo, "攒着的", aside=True), _said(repo, "没有人在改的"), _said(repo, "在走 wayfinder 的")
+    tb.put(tb.rounds_dir_of(repo), [wait["id"]], aside=f"{wait['created']} 在走 wayfinder")
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", MARK)
+    out = _run(bug, capsys, "list", "--open")
+    assert f"他说了修的才交：{F.OPEN} <编号>；说「一起修」的是攒着的：{kept['id']}。没说的不问，由客服问他\n" in out
+    assert out.count(F.OPEN) == 1 and "现在就交过去" not in out and "offer" not in out
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", DESK)
+    out = _run(bug, capsys, "list", "--open")
+    assert f"没有人在改的，现在就交过去：{F.OPEN} {loose['id']}\n" in out and "offer 一次摆给他" in out
 
 
 def test_what_he_put_down_is_still_asked_about_before_a_round(bug, repo, four, monkeypatch, capsys):
@@ -253,14 +302,77 @@ def test_the_desk_is_told_when_its_rules_are_old(bug, repo, home, monkeypatch, c
         assert ("你手上的说明旧了：先重读 .claude/skills/annotation-support/SKILL.md" in _run(bug, capsys, "list", "--open")) == old
 
 
+# ---------------------------------------------------------------- 开轮时弹出来
+
+@pytest.fixture
+def opened(bug, repo, monkeypatch, capsys):
+    """round_step.py 的 opened,轮次目录是临时主目录里的那一份;返回打印,核过照样开了轮。"""
+    import path2_web.config as config
+    monkeypatch.setattr(config, "load_config", lambda: {**config.DEFAULT_CONFIG, "machine": "pc", "rounds_dir": str(tb.rounds_dir_of(repo))})
+    monkeypatch.setattr(L, "STILL", 0.0)
+    spec = importlib.util.spec_from_file_location("_round_step", REPO / ".claude/skills/annotation-round/scripts/round_step.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return lambda *more: _run(mod, capsys, "opened", "p", *more)
+
+
+def test_a_round_pops_the_desk_once(opened, repo, home):
+    """记下开轮以后弹一个:登记成客服、叫「客服」、开场就是它的命令,那条消息里带一句。已经记过的再跑一次不弹。"""
+    out = opened()
+    assert out.startswith("记下：p 开轮") and "开轮那条消息里带一句：刚弹出来的「客服」窗口是新的：" in out
+    script = (home / "ghostty.script").read_text(encoding="utf-8")
+    session = re.search(r"claude --session-id (\S+) --name '客服' /annotation-support\n", script)[1]
+    assert F.registered_as(repo, session) == "desk" and F.registered(repo) == set()
+    _alive(home)
+    (home / "ghostty.args").unlink()
+    out = opened()
+    assert out.startswith("已经记过：p 开轮") and "客服" not in out and not (home / "ghostty.args").exists()
+
+
+def test_a_round_leaves_the_open_desk_alone(opened, repo, home):
+    """客服开着(他自己开的也算):不弹、不提。"""
+    F.register(repo, DESK, "他自己开的", kind=tb.DESK)
+    _alive(home, (DESK, "idle"))
+    out = opened()
+    assert out.startswith("记下：p 开轮") and "客服" not in out and not (home / "ghostty.args").exists()
+
+
+def test_a_round_opens_even_if_the_desk_does_not(opened, repo, home, monkeypatch):
+    """没弹出来、代理没开、查不到开着哪些对话、弹的时候出错:照样开了轮,给他一行能粘贴的命令;换了编号的仍登记成客服。"""
+    from path2_web.annotation import round_step as S
+    folder, by_hand = tb.rounds_dir_of(repo) / "p", f"`cd {repo} && claude --name 客服 \"/annotation-support\"`"
+    (home / "up").unlink()
+    out = opened()
+    assert out.startswith("记下：p 开轮") and "它没弹出来：" in out
+    new = re.search(rf"`cd {repo} && claude --session-id (\S+) --name '客服' /annotation-support`", out)[1]
+    assert F.registered_as(repo, new) == "desk" and new not in (home / "ghostty.script").read_text(encoding="utf-8")
+    (home / ".bashrc").write_text("export https_proxy=http://127.0.0.1:1\n", encoding="utf-8")
+    S.clear_opened(folder)
+    assert f"代理没开（http://127.0.0.1:1）。请先把代理打开，再另开一个终端，粘贴这一行：{by_hand}\n" in opened()
+    (home / "agents.json").write_text("出错了", encoding="utf-8")
+    S.clear_opened(folder)
+    assert f"没查到它开没开着。没看到那个窗口的话，另开一个终端，粘贴这一行：{by_hand}\n" in opened()
+    _alive(home)
+    monkeypatch.setattr(F, "register", lambda *a, **kw: (_ for _ in ()).throw(OSError("盘满了")))
+    S.clear_opened(folder)
+    out = opened()
+    assert out.startswith("记下：p 开轮") and f"弹的时候出错了（盘满了）。另开一个终端，粘贴这一行：{by_hand}\n" in out
+
+
+def test_a_trial_round_pops_nothing(opened, repo, home, tmp_path):
+    """带 --rounds-dir 的不弹,给的就是真目录也一样;别的目录直接问 pop_desk 也不弹。"""
+    for d in (tmp_path / "试跑", tb.rounds_dir_of(repo)):
+        out = opened("--rounds-dir", str(d))
+        assert out.startswith("记下：p 开轮") and "客服" not in out
+    assert L.pop_desk(tmp_path / "试跑", repo) is None and not (home / "ghostty.args").exists()
+
+
 # ---------------------------------------------------------------- 单向
 
 @pytest.mark.parametrize("me", [MARK, DESK])
 def test_nothing_is_ever_sent_to_the_marking_talk(bug, cli, repo, four, monkeypatch, capsys, me):
-    """各条命令打印的收信地址只有维修窗口的。"""
-    rules = repo / ".claude/skills/annotation-round/SKILL.md"
-    rules.parent.mkdir(parents=True)
-    rules.write_text("---\nname: x\n---\n\n正文\n", encoding="utf-8")
+    """各条命令打印的收信地址只有维修窗口的,和标注对话记下以后客服的。"""
+    _skill_file(repo)
     monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", me)
     out = [_say(bug, capsys, "一")[1], _say(bug, capsys, "二", "--fix")[1]]
     one, two = tb.read(tb.rounds_dir_of(repo)).entries
@@ -269,7 +381,7 @@ def test_nothing_is_ever_sent_to_the_marking_talk(bug, cli, repo, four, monkeypa
             _run(bug, capsys, "update", two["id"], "--status", "unfounded", "--note", "说错了"),
             _run(bug, capsys, "offer"), _run(bug, capsys, "list", "--open"), _run(bug, capsys, "desk", code=0 if me == DESK else 1)]
     sent = [x for o in out for x in SOCK.findall(o)]
-    assert len(sent) == 4 and set(sent) == {str(PIDS[FIX])}
+    assert sent == [str(PIDS[DESK])] * (me == MARK) + [str(PIDS[FIX])] * 4
     assert json.loads((repo / ".git" / F.WINDOWS).read_text(encoding="utf-8")).keys() == {FIX}
 
 

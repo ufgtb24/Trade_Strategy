@@ -574,7 +574,7 @@ def test_merge_only_what_he_has_seen(window, repo, home, capsys):
     _git(window.copy, "switch", "-q", "-c", "fix-2")                 # 等他看时副本已经换去改下一批:照样合得进
     assert window.main(["merge", "fix-1", "--reviewed", "没有要改的"]) == 0
     out = capsys.readouterr().out
-    assert "\n**修好换上了，刷新页面就是新的：**「拨不到 1-31」「存过了 save 还能点」\n还不对，在这里或标注对话里说都行。\n" in out
+    assert "\n**修好换上了，刷新页面就是新的：**「拨不到 1-31」「存过了 save 还能点」\n还不对，在这里或客服说都行。\n" in out
     got = _now(repo, a)
     assert got["status"] == tb.FIXED and "waits" not in got["window"] and (repo / PAGE).is_file()
     assert "你放下的事现在能弄了：CBUS 要拨到 01-31" in (home / "notified").read_text(encoding="utf-8")
@@ -636,7 +636,7 @@ def test_without_a_round_nothing_is_said_to_wait_for_one(window, repo, home, cap
     assert window.main(["merge", "fix-more", "--reviewed", "没有要改的"]) == 0 and f"\nfix-rule 还没合，还差：{redo('fix-rule')}" in capsys.readouterr().out
     _git(window.copy, "merge", "-q", "--no-edit", "work")
     _ran(home, window.copy)
-    assert window.main(["merge", "fix-rule", "--reviewed", "没有要改的"]) == 0 and capsys.readouterr().out.endswith("还不对，在这里或标注对话里说都行。\n\n")
+    assert window.main(["merge", "fix-rule", "--reviewed", "没有要改的"]) == 0 and capsys.readouterr().out.endswith("还不对，在这里或客服说都行。\n\n")
 
 
 def test_only_what_he_was_told_about_goes_in(window, repo, home, capsys):
@@ -1313,33 +1313,34 @@ def test_dispatch_needs_tickets_to_do(window, repo, home, capsys):
 
 @pytest.mark.skipif(not TICKETS.is_dir(), reason="这台没装 parallel-tickets")
 def test_only_one_dispatcher_and_a_word_when_it_stopped(window, repo, home, capsys):
-    """已有活着的调度窗口就不弹,照它在做哪一套告诉他;关了就停着,不当成断了,只在开轮、交还、清单里各带一句。刚弹出来、还没登记的也认。"""
+    """已有活着的调度窗口就不弹,照它在做哪一套告诉他;关了就停着,不当成断了,只在客服的清单里带一句(标注对话不提)。刚弹出来、还没登记的也认。"""
     a, *_ = window.three
     _tickets(repo, "done", "done", "in-progress", "wontfix", "not-started")
     _dispatcher(home, repo, ".scratch/别的-implementation")
     assert window.main(["dispatch", a["id"], BIG_DIR]) == 0
     assert "已经有一个调度窗口在做别的；它做完了请关掉它，说一声，我再开这个。" in capsys.readouterr().out
 
-    def said() -> list[str]:
+    def said() -> str:
         b = _board(repo)
-        return [F.standing_line(b), F.handback_line(b), "\n".join(F.list_lines(b, kind=tb.MARKING))]
+        assert "要接着做" not in "\n".join(F.list_lines(b, kind=tb.MARKING))
+        return "\n".join(F.list_lines(b, kind=tb.DESK))
     halted = "「拨不到 1-31」拆成 4 张票，做完 2 张，停着；要接着做，在这里说一声。"
-    assert all(halted in x for x in said()) and f"{F.DISPATCH} {a['id']}" in said()[2]
+    assert halted in said() and f"{F.DISPATCH} {a['id']}" in said()
     _dispatcher(home, repo, f"{BIG_DIR} 限额 80%")
     assert window.main(["dispatch", a["id"]]) == 0 and "做它的窗口开着，到那边说「继续」就行" in capsys.readouterr().out
-    assert not any("停着" in x for x in said()) and "「拨不到 1-31」（拆成 4 张票，做完 2 张，在「做大件」窗口做）" in said()[0]
+    assert "停着" not in said() and "拨不到 1-31（拆成 4 张票，做完 2 张，在「做大件」窗口做）" in said()
     _dispatcher(home, repo, "")                                      # 他没带目录起的:认不出在做哪一套
     assert window.main(["dispatch", a["id"]]) == 0 and "认不出开着的那个在做哪一套" in capsys.readouterr().out
-    assert "（拆成 4 张票，做完 2 张，等开着的那个调度窗口做完）" in said()[0] and not any("停着" in x for x in said())
+    assert "（拆成 4 张票，做完 2 张，等开着的那个调度窗口做完）" in said() and "停着" not in said()
     assert not (home / "ghostty.args").exists()
     _dispatcher(home, repo, BIG_DIR, pid=2 ** 22 + 1)               # 窗口关了
-    assert all(halted in x for x in said()) and not any(e["id"] == a["id"] for e in _board(repo).loose)
+    assert halted in said() and not any(e["id"] == a["id"] for e in _board(repo).loose)
     assert window.main(["here"]) == 0 and halted in capsys.readouterr().out
     assert window.main(["dispatch", a["id"]]) == 0 and (home / "ghostty.args").exists()
     (home / "ghostty.args").unlink()
     assert window.main(["dispatch", a["id"]]) == 0 and "没弹" in capsys.readouterr().out and not (home / "ghostty.args").exists()
     tb.put(tb.rounds_dir_of(repo), [a["id"]], tickets={"dir": BIG_DIR, "machine": "upc"})
-    assert "在 upc 上做" in said()[0] and not any("停着" in x for x in said())
+    assert "在 upc 上做" in said() and "停着" not in said()
 
 
 @pytest.mark.skipif(not TICKETS.is_dir(), reason="这台没装 parallel-tickets")
@@ -1395,7 +1396,7 @@ def test_board_sorts_the_list_by_commits_and_by_window(repo, home, monkeypatch):
     assert [x["summary"] for x in b.loose] == ["没归过", "关了", "一行俩"]
     assert [n for n in names if b.done(got[n])] == ["合了", "别的机器修的", "本机标的"]
     assert b.windows == {"s-busy", "s-gone"} and set(b.live) == {"s-busy"}
-    text = "\n".join(F.list_lines(b, kind=tb.MARKING))
+    text = "\n".join(F.list_lines(b, kind=tb.OTHER))
     assert text.startswith("没修的 7 条\n")
     for row in ("没归过（没有人在改）", "在做（正在改）", "等他看（改好了，在「修标注工具」窗口等他看图）", "关了（没有人在改）",
                 "别处（在 upc 上改，12-20", "不急的（攒着，他说修才修）"):
@@ -1491,7 +1492,7 @@ def test_the_one_taken_away_is_not_merged_here(window, repo, home, monkeypatch, 
 
 
 def test_here_in_an_ordinary_talk_says_what_is_true(window, repo, home, monkeypatch, capsys):
-    """没登记的对话:认到了才说在这里改;没认到的说清在谁手上、怎么拿过来;手上有件时再跑,不当成他在问用法。开轮那句、open 都说得出它停在哪。"""
+    """没登记的对话:认到了才说在这里改;没认到的说清在谁手上、怎么拿过来;手上有件时再跑,不当成他在问用法。清单、open 都说得出它停在哪。"""
     a, talk = window.three[0], "55555555-aaaa-bbbb-cccc-000000000005"
     _alive(home, (ME, "busy", "修改修改工具"), (talk, "busy", "随便聊聊"))
     monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", talk)
@@ -1505,7 +1506,7 @@ def test_here_in_an_ordinary_talk_says_what_is_true(window, repo, home, monkeypa
     out = capsys.readouterr().out
     assert "只做他在这里点名的" in out and "问用法" not in out and "这件在这里改" not in out
     _alive(home, (ME, "busy", "修改修改工具"), (talk, "idle", "随便聊聊"))
-    assert "停在「随便聊聊」对话里，等你回话：「这里在改的」。" in F.standing_line(_board(repo))
+    assert "这里在改的（在「随便聊聊」对话里，等他回话）" in "\n".join(F.list_lines(_board(repo), kind=tb.DESK))
     assert window.main(["open", mine["id"]]) == 0 and "还在「随便聊聊」对话手上" in capsys.readouterr().out and _owner_of(repo, mine) == talk
     tb.put_aside(tb.rounds_dir_of(repo), mine["id"])                                           # 照它说的先放着,就交得出去
     assert window.main(["open", mine["id"]]) == 0 and _owner_of(repo, mine) == ME
