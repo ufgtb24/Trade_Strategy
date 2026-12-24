@@ -50,6 +50,7 @@ SELF = ".claude/skills/annotation-round/scripts/tool_bug.py"
 READ = ".claude/skills/annotation-round/scripts/transcript.py"
 PASTE = "这一行原样贴进给他的回话，单独成行："
 PASTE_LAST = "还有别的要转的，先接着记，这一段先不贴、不发；都记完了，把最后这一段原样贴进给他的回话："
+SEND_NOW = "下面的现在就照做，不等都记完："
 AS_BEFORE = "这个对话接着做原来的事：annotation-support 的说明是给那个窗口的，这里别的都不照做"
 
 
@@ -162,6 +163,8 @@ def _said(a, tb, rounds: Path, repo, machine: str) -> int:
     from path2_web.annotation import fix_window as F
     me = os.environ.get("CLAUDE_CODE_SESSION_ID")
     kind = F.kind_of(me, repo())
+    if a.to_desk and F.is_desk(repo(), me):           # 普通对话后来自己当了客服,还照旧话带着它:当成没带
+        a.to_desk = False
     mine = kind in (tb.REPAIR, tb.OTHER) and not a.to_desk
     hold = not (a.fix or mine)
     ask = hold and kind == tb.DESK and not a.to_desk
@@ -180,8 +183,11 @@ def _said(a, tb, rounds: Path, repo, machine: str) -> int:
     if mine:
         L.own(rounds, [e], me, machine)
         print("归这个窗口了" if kind == tb.REPAIR else f"归这个对话了，在这里改。不在这里改的，交给维修窗口：先 {undo} --aside，再 {F.OPEN} {e['id']}")
-    elif a.fix and (a.to_desk or kind == tb.MARKING) and not (a.to or a.new) and (went := L.ask_desk(rounds, repo(), machine, [e["id"]])):
-        print("\n".join([PASTE_LAST, *L.carried(rounds, repo(), machine, e)] if a.to_desk else [PASTE, F.routed_line(e, went.to, went.boxed), *went.lines]))
+    elif a.fix and a.to_desk:
+        sent = L.Sent() if L.ask_desk(rounds, repo(), machine, [e["id"]]) else L.deliver(rounds, repo(), machine, [e["id"]])
+        print("\n".join([PASTE_LAST, *L.carried(rounds, repo(), machine, e, sent.manual), *([SEND_NOW, *sent.lines] if sent.lines else [])]))
+    elif a.fix and kind == tb.MARKING and not (a.to or a.new) and (went := L.ask_desk(rounds, repo(), machine, [e["id"]])):
+        print("\n".join([PASTE, F.routed_line(e, went.to, went.boxed), *went.lines]))
     elif a.fix:
         try:
             sent = L.deliver(rounds, repo(), machine, [e["id"]], to=a.to, new=a.new)
@@ -224,7 +230,7 @@ def _desk(tb, rounds: Path, main: Path, machine: str) -> Optional[int]:
         if running is None:
             raise tb.Refused(["查不到现在开着哪些对话（`claude agents --json` 没跑成），怕开着两个客服。再跑一次"])
         kind = F.kind_of(me, main, running)
-        busy = any(F.owner(e) == me for e in tb.open_entries(tb.read(rounds).entries))               # 当了客服就没人改它了
+        busy = any(F.owner(e) == me and "aside" not in e for e in tb.open_entries(tb.read(rounds).entries))               # 当了客服就没人改它了
         no = (None if kind == tb.DESK else "是维修窗口" if kind == tb.REPAIR else "手上还有在改的毛病" if busy else
               "在调度实施票" if me in F.dispatchers(main, running) else
               "在走标注流程" if kind == tb.MARKING and F.transcript_of(me) else None)

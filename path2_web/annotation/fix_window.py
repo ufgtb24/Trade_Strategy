@@ -136,6 +136,11 @@ def registered_as(main: Optional[Path], session: Optional[str]) -> Optional[str]
     return next((kind for kind in LISTS if session in _known(main, kind)), None)
 
 
+def is_desk(main: Path, session: Optional[str]) -> bool:
+    """这段对话就是现在的客服:登记过,也没有别的客服开着。"""
+    return registered_as(main, session) == tb.DESK and desk_of(main, agents() or {}) in (None, session)
+
+
 def desk_of(main: Path, running: dict) -> Optional[str]:
     """开着的客服(对话编号),没有为 None;他把关掉的旧客服又接着开、同时有两个的,取后登记的。"""
     known = _known(main, tb.DESK)
@@ -657,18 +662,25 @@ def routed_line(e: dict, desk: str, boxed: bool) -> str:
     return f"📝 **记下了，已经转给「{desk}」**：{text}{'' if text[-1] in '？！?!' else '。'}{routed_words(desk, boxed)}。你接着标。记错了说一声。"
 
 
-def carried_line(es: list[dict], desk: str, boxed: bool) -> str:
-    """普通对话里聊出来的几件转给客服(desk 是它现在叫什么)以后,给他看的一段;boxed 是它正弹着选择框。"""
-    each = "\n".join(f"- {named(e)}：{'你说了修，它查出原因就安排去修，不再问你' if 'to_desk' in e else '它查出原因，在那边问你修不修'}" for e in es)
-    return (f"📝 **转给「{desk}」了**：\n{each}\n它会先读这段对话（关掉了也读得到），不用重说。接下来在「{desk}」窗口说，这个对话可以关掉。"
-            + ("那边正弹着一个框等你，点完它才看得到。" if boxed else ""))
-
-
-def uncarried_line(e: dict, unsure: bool) -> str:
-    """要转给客服、它却没开着(unsure:没查到开没开着)的,给他看的一行。"""
-    text = what(e)
-    return (f"📝 **记下了，还没修**：{text}{'' if text[-1] in '？！?!' else '。'}{f'没查到「{DESK_NAME}」开没开着' if unsure else f'「{DESK_NAME}」这会儿没开着'}，"
-            f"有空时打 `/{DESK_SKILL}`，它会查出原因、问你修不修，不用重说。")
+def carried_line(b: Board, ask: list[dict], fix: list[dict], given: list[dict], desk: Optional[str], *, manual: str = "", twice: bool = False) -> str:
+    """普通对话里聊出来的几件转给客服以后,给他看的一段,每件写它到哪了:ask 没说修的,fix 等客服安排的,given 说了修、客服没开着就直接往外交的(没交成的在
+    b.loose 里,manual 是要他做的一句)。desk 是开着的客服现在叫什么,没有为 None;twice 是它开着两处、发不了消息。"""
+    def how(e: dict) -> str:
+        if e in ask:
+            return "它查出原因，在那边问你修不修" if desk else f"还没修，等「{DESK_NAME}」查出原因、问你修不修"
+        if e in fix:
+            return "你说了修，它查出原因就安排去修，不再问你" if desk else f"你说了修，等「{DESK_NAME}」安排"
+        if e in b.loose:
+            return "你说了修，还没交成"
+        return f"你说了修，已经交给「{b.where(e)}」，{'它正弹着一个框等你，点完它才开始' if b.boxed(owner(e)) else f'改好了{LATER}'}"
+    each = "\n".join(f"- {named(e)}：{how(e)}" for e in [*fix, *given, *ask])
+    if desk and (ask or fix):
+        head, tail = f"转给「{desk}」了", f"它会先读这段对话（关掉了也读得到），不用重说。接下来在「{desk}」窗口说，这个对话可以关掉。" + (
+            "它开着两处，发不了消息，你去那边说句话它才看得到。" if twice else "那边正弹着一个框等你，点完它才看得到。" if b.desk_boxed else "")
+    else:
+        closed = f"没查到「{DESK_NAME}」开没开着" if b.running is None else f"「{DESK_NAME}」这会儿没开着"
+        head, tail = "记下了", manual + (f"{closed}，有空时打 `/{DESK_SKILL}`，接着跟它说，不用重说。" if ask or fix else "" if manual else "这个对话可以关掉。")
+    return f"📝 **{head}**：\n{each}\n{tail}"
 
 
 def _listed(texts: list[str]) -> str:
@@ -755,12 +767,16 @@ def list_lines(b: Board, *, kind: str, board: str = "") -> list[str]:
         out += resume_lines(b)
     if kind == tb.DESK:
         out += window_lines(b)
+    out += recent_lines(b)
+    return out + ([f"都不是、没记过的，现在就记（原因由客服去代码里查）：{SAY}"] if kind == tb.MARKING else [])
+
+
+def recent_lines(b: Board) -> list[str]:
+    """刚修好的几件:他没刷新页面时,看到的还是旧样子。没有为空。"""
     since = tb._iso(dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=RECENT_DAYS))
     done = [e for e in b.entries if b.done(e) > since]
-    if done:
-        out.append(f"{RECENT_DAYS} 天内修好的 {len(done)} 条（他还看到旧样子，就请他刷新页面；刷新了还是旧的，多半是这台没更新代码）")
-    out += [f"- {e['id']} | {tb.clip(what(e), 60)}" for e in done]
-    return out + ([f"都不是、没记过的，现在就记（原因由客服去代码里查）：{SAY}"] if kind == tb.MARKING else [])
+    return [f"{RECENT_DAYS} 天内修好的 {len(done)} 条（他还看到旧样子，就请他刷新页面；刷新了还是旧的，多半是这台没更新代码）",
+            *(f"- {e['id']} | {tb.clip(what(e), 60)}" for e in done)] if done else []
 
 
 def carry_lines(b: Board, desk: str) -> list[str]:
@@ -770,7 +786,10 @@ def carry_lines(b: Board, desk: str) -> list[str]:
            f"- 记一条：{CARRY}（原话照抄，几句就给几次 --quote；他说了「修」「改掉」的加 --fix）",
            "- 不止一件的，先都记完；只有最后一次打印的才贴给他、发给客服，前面几件都在里面"]
     if b.left:
-        out += ["- 清单里早有的不另记，告诉他早记着、现在到哪了（括号里那句是写给他看的，「你」指他）：", *(f"  {ln}" for ln in _rows(b, b.left))]
+        out += [f"- 清单里早有的不另记，告诉他早记着、现在到哪了（括号里那句是写给他看的，「你」指他）；还没在修、他在这里说了「修」「改掉」的，跑 {OPEN} <编号> --to-desk：",
+                *(f"  {ln}" for ln in _rows(b, b.left))]
+    if recent := recent_lines(b):
+        out += [f"- 刚修好的也不另记。{recent[0]}：", *(f"  {ln}" for ln in recent[1:])]
     return [*out, f"没有要转的，什么都不记，只告诉他：客服在「{desk}」窗口，工具的事到那边说，这个对话可以关掉",
             "以后他在这里又说到工具毛病，也照这样转"]
 

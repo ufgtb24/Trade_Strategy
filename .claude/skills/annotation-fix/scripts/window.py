@@ -417,7 +417,10 @@ def _open(a, main: Path, rounds: Path, machine: str) -> int:
     b = F.look(rounds, lambda: main, machine)
     if a.arranged:
         wait = {e["id"] for e in b.left if b.arranging(e)}
-        if gone := [tb.get(rounds, i) for i in small if i not in wait]:
+        unsaid = [e for e in F.unoffered(b) if e["id"] in small]
+        if unsaid:
+            print(f"没交，他还没说要修：{'；'.join(f'{e["id"]} {F.what(e)}' for e in unsaid)}。照说明查原因、问他")
+        if gone := [tb.get(rounds, i) for i in small if i not in wait and i not in {e["id"] for e in unsaid}]:
             print(f"没交，已经不等你安排了（他改了主意，或已经有窗口在做、修好了）：{'；'.join(f'{e["id"]} {F.what(e)}' for e in gone)}。不用跟他提")
         small = [i for i in small if i in wait]
         if not small:
@@ -434,7 +437,7 @@ def _open(a, main: Path, rounds: Path, machine: str) -> int:
     if held and not small:
         return 0
     kind = F.kind_of(me, main)
-    if small and not (a.to or a.new) and (kind == tb.MARKING or a.to_desk) and (
+    if small and not (a.to or a.new) and (kind == tb.MARKING or a.to_desk and not F.is_desk(main, me)) and (
             went := L.ask_desk(rounds, main, machine, small, dry_run=a.dry_run)):
         many = f"{len(went.es)} 件一起，" if len(went.es) > 1 else ""
         print(f"跟他说一句：{many}转给「{went.to}」了，{F.routed_words(went.to, went.boxed)}{'。你接着标' if kind == tb.MARKING else ''}" if not a.dry_run else
@@ -451,7 +454,7 @@ def _open(a, main: Path, rounds: Path, machine: str) -> int:
         later = F.lands_words(b, [e for g in sent.given for e in g.es]) if kind == tb.DESK and a.id else F.LATER
         print(f"是他刚应了的，跟他说一句：{_given_words(sent.given, bool(a.id), later)}")
     if sent.manual:
-        print(f"没交过去。把这句告诉他：{sent.manual}")
+        print(f"没交过去。把这句告诉他：{sent.manual.replace(L.GO_ON, '') if kind == tb.OTHER else sent.manual}")
         return 1
     return 0
 
