@@ -490,10 +490,11 @@ describe('buildSubDecorGraphics — Task 3', () => {
     expect(g.length).toBeGreaterThan(0)
   })
 
-  it('轨名不接鼠标、不描边(node 不能选中)', () => {
+  it('轨名、hits 接鼠标只为弹说明:没有点击处理、不描边(node 不能选中)', () => {
     const labels = (g: any[]) => g.filter((e) => e.type === 'text' && ['bo', 'burst'].includes(e.style.text))
     const plain = labels(buildSubDecorGraphics(bandGeom, bracketH, bandLabelTexts, hitsLabelVisible, chartSubWidth))
-    expect(plain.map((e) => e.silent)).toEqual([true, true])
+    expect(plain.map((e) => e.silent)).toEqual([false, false])
+    expect(plain[0].tooltip.formatter()).toContain('a node is a class')
     expect(plain.every((e) => e.onclick === undefined && e.style.borderWidth === undefined)).toBe(true)
   })
 
@@ -595,11 +596,20 @@ describe('buildSubDecorGraphics — Task 3', () => {
     expect(g.filter((e: any) => e.type === 'rect' && e.style?.fill === HITS_FILL).length).toBe(1)
   })
 
-  it('all elements marked silent to avoid stealing hover events from data series', () => {
+  it('只有轨名与 hits 这几个字接鼠标,底色一律不接(不抢记号的悬停)', () => {
     const g = buildSubDecorGraphics(bandGeom, bracketH, bandLabelTexts, hitsLabelVisible, chartSubWidth)
     g.forEach((e: any) => {
-      expect(e.silent).toBe(true)
+      expect(e.silent).toBe(e.type !== 'text')
+      expect(!!e.tooltip).toBe(e.type === 'text')
     })
+    expect(g.find((e: any) => e.style?.text === 'hits')!.tooltip.formatter()).toContain('the hits of the app')
+  })
+  it('给了副图容器:行名的说明按屏幕位置翻转、不钳在副图里', () => {
+    const g = buildSubDecorGraphics(bandGeom, bracketH, bandLabelTexts, true, chartSubWidth, 1, {}, [], BAND_TOP_PAD, [], 0, () => null)
+    for (const e of g.filter((x: any) => x.type === 'text')) {
+      expect(e.tooltip.confine).toBe(false)
+      expect(typeof e.tooltip.position).toBe('function')
+    }
   })
 
   it('hitsLabel 顶 pad', () => {

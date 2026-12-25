@@ -663,7 +663,17 @@ describe('KlineChart · 点主图 K 线区的空白一下全清', () => {
     const all = (echarts.init as any).mock.results
     const sub = all[all.length - fake.charts.length + 1].value            // 先主图后副图
     const onClick = sub.on.mock.calls.find((c: any[]) => c[0] === 'click')[1] as (p: any) => void
-    onClick({ componentType: 'graphic', event: { event: new MouseEvent('click') } })
+    // 用户区里伸进图区的那一截(特征轨的长行名):画框手势已经处理过这一下,这里不再清
+    onClick({ componentType: 'graphic', event: { offsetX: 90, offsetY: 5, event: new MouseEvent('click') } })
+    await settle()
+    expect(fb.selectedId).toBe('f-pc-1')
+    // 轨名栏里、app 区的行名:算点空白
+    onClick({ componentType: 'graphic', event: { offsetX: 10, offsetY: 5, event: new MouseEvent('click') } })
+    await settle()
+    expect(fb.selectedId).toBeNull()
+    view.clickFeedback({ id: 'f-pc-1' })
+    await settle()
+    onClick({ componentType: 'graphic', event: { offsetX: 90, offsetY: 5000, event: new MouseEvent('click') } })
     await settle()
     expect(fb.selectedId).toBeNull()
     expect(view.selPath).toEqual([])

@@ -175,26 +175,27 @@ import FeatureSeen from './FeatureSeen.vue'
 import { defTip } from './seenTips'
 import MemberChain from './MemberChain.vue'
 import { bi, tipText, type Bi } from '../i18n/tipText'
+import {
+  attrsOrigin, BOX_NODE_ORIGIN, BOX_NOTE_ORIGIN, FEATURE_ORIGIN, memberOfOrigin, parentOrigin,
+} from '../i18n/originTips'
 
-// 各格的悬停(两版;特征名、定义原文是用户的字,两版原样)
+// 各格的悬停(两版;特征名、定义原文是用户的字,两版原样);字段名的悬停先说它是什么、怎么来的、和谁对应(i18n/originTips.ts)
 const CUR_SAMPLE_TIP = bi('current sample: boxes drawn now join it by default; click to return to it',
                           '当前 sample：现在画的框默认并进它；点一下回到它')
 const SPAN_TIP = bi('start – end; drag the box edges on its lane to change', '起 – 止；在它的 lane 上拖框的边来改')
 const DELETE_TIP = bi('delete this box now (key: Delete)', '立刻删掉这个框（按键：Delete）')
-const FEATURE_TIP = bi('the 特征 this box marks', '这个框标的特征')
+const FEATURE_TIP = FEATURE_ORIGIN
 const USE_NAME_TIP = bi('use this name (an existing 特征 with the same name is reused)', '用这个名字（已有同名的特征就沿用它）')
 const USE_NAME_OFF_TIP = bi('type a name in the input first', '先在输入框里打一个名字')
 const CHANGE_FEATURE_TIP = bi('⇄: give this box another 特征 (pick one, or type a new name); this changes only which 特征 the box '
   + 'marks, and no 特征名 changes (rename does that)',
                                '⇄：给这个框换一个特征（挑一个，或打一个新名字）；只改这个框属于哪个特征，不改任何特征名'
   + '（改特征名用 rename）')
-const NODE_TIP = bi('compare: the part of the app that recognizes this 特征 (from the mapping)',
-                    'compare：app 里认这个特征的那一部分（取自 mapping）')
-const MEMBER_OF_KEY_TIP = bi('samples this box is a member box of; click to add / remove. Samples of other patterns are read-only',
-                             '收了这个框当 member box 的 sample；点一下加进或移出。别的 pattern 的 sample 只读')
+const NODE_TIP = BOX_NODE_ORIGIN
+const MEMBER_OF_KEY_TIP = memberOfOrigin(bi('Samples of other patterns are read-only', '别的 pattern 的 sample 只读'))
 const NO_SAMPLE_TIP = bi('no sample on or after its start yet', '它的起点当天及之后还没有 sample')
-const ATTRS_TIP = bi('true: has · false: lacks · null: not judged yet. Judge only by what is visible on or before the sample date',
-                     'true：有 · false：没有 · null：还没判。只按 sample date 当天及之前看得到的来判')
+const ATTRS_TIP = attrsOrigin(bi('true: has · false: lacks · null: not judged yet. Judge only by what is visible on or before the sample date',
+                     'true：有 · false：没有 · null：还没判。只按 sample date 当天及之前看得到的来判'))
 const HAS_CHILD_TIP = bi('a child box with this 特征 is drawn inside', '里面画了这个特征的子框')
 const HAS_TIP = bi('has; click again = back to null', '有；再点一次 = 回到 null')
 const LACKS_TIP = bi('lacks; click again = back to null', '没有；再点一次 = 回到 null')
@@ -202,7 +203,7 @@ const NOT_JUDGED_TIP = bi('not judged yet', '还没判')
 const ADD_ATTR_TIP = bi('add an attribute (an existing 特征, or a new one); starts as true',
                         '加一个属性（已有的特征，或新起一个）；起始为 true')
 const ADD_ATTR_OFF_TIP = bi('type the name of an attribute in the input first', '先在输入框里打属性的名字')
-const NOTE_TIP = bi('note on this box', '这个框的 note')
+const NOTE_TIP = BOX_NOTE_ORIGIN
 const NOTE_MARKS_TIP = bi('the saved note again, with the words equal to a 特征名 underlined (自动匹配): a box note only '
   + 'mentions them, they are not counted anywhere, and they cannot be taken out one place at a time here',
 '再显示一遍存下的 note，和特征名一样的字画了线（自动匹配）：框的 note 只算提到了它们，不进任何次数，这里也不能逐处退出')
@@ -220,14 +221,14 @@ function kidTip(w: string): Bi {
 }
 
 // parent 一行的规则(键的悬停)、每行那个词的意思、⊂ 点下去会怎样
-const PARENT_RULE = bi('which box this one belongs to (⊂ on = belongs, off = does not). '
+const PARENT_RULE = parentOrigin(bi('⊂ on = belongs, off = does not. '
   + 'scope: a box held by samples (member_of) only looks among boxes held by one of the same samples; a box held by no sample looks among all boxes on the chart. '
   + 'contains: the other box covers it entirely; it belongs to the shortest such box by default, click ⊂ off to say it just happens to lie inside. '
   + 'overlaps: the other box is longer and shares only some days with it; never automatic, click ⊂ on to attach by hand.',
-'这个框属于哪个框（⊂ 亮 = 属于，灭 = 不属于）。'
+'⊂ 亮 = 属于，灭 = 不属于。'
   + '范围：被 sample 收着（member_of）的框，只在同被其中某个 sample 收着的框里找；没被任何 sample 收着的框，在整张图的框里找。'
   + 'contains：那个框把它整个包住；默认属于包住它的最短那个框，点灭 ⊂ 表示它只是碰巧落在里面。'
-  + 'overlaps：那个框更长，只和它重合一部分日子；从不自动属于，点亮 ⊂ 才手动挂上')
+  + 'overlaps：那个框更长，只和它重合一部分日子；从不自动属于，点亮 ⊂ 才手动挂上'))
 const REL_TIP: Record<ParentRow['rel'], Bi> = {
   contains: bi('this box lies entirely inside that one; belongs by default to the shortest box that contains it',
                '这个框整个落在那个框里；默认属于包住它的最短那个框'),

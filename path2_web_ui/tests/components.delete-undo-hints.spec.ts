@@ -86,12 +86,15 @@ beforeEach(() => {
 })
 
 describe('悬停与占位提示', () => {
-  it('特征定义格:写之前就有灰字占位与悬停,说的是新锁(释义意思不改、条目可加减、单条不改字),旧的写下就不能改不见了', async () => {
+  it('特征定义格:写之前就有灰字占位与悬停,先说它怎么来的、再说新锁(释义意思不改、条目可加减、单条不改字),旧的写下就不能改不见了', async () => {
     const ann = await setup()
     const w = mount(DefinitionField, { props: { feature: ann.state!.features[1] } })
     const area = w.get('[data-testid="definition-input"]')
     expect(area.attributes('placeholder')).toBe('gloss fixed · items add / delete · no reword')
-    const tip = 'what it is; shared across charts. First line is the gloss: keep its meaning, or start a new 特征. '
+    const tip = 'what: what counts as this 特征 and what does not\n'
+      + 'origin: you write it here; or the skill drafts it from your own words and it goes in only after you press approve (those lines are then marked drafted, only to show where they came from)\n'
+      + 'link: belongs to the 特征 (the class): all boxes with this name share it\n'
+      + 'First line is the gloss: keep its meaning, or start a new 特征. '
       + 'Items can be added or deleted; to reword one, delete it and add it with a new number. '
       + 'The session sees every change next round'
     expect(area.attributes('title')).toBe(tip)
@@ -100,7 +103,9 @@ describe('悬停与占位提示', () => {
     try {
       tipLang.value = 'zh'
       await nextTick()
-      expect(area.attributes('title')).toBe('它是什么；各张图共用。第一行是释义：意思不改，要改就另起一个特征。'
+      expect(area.attributes('title')).toBe('是什么：这个特征什么算、什么不算\n'
+        + '怎么来的：你在这一格写；或 skill 照你的原话起草，你点 approve 才写进来（之后那几行标 drafted，只记来历）\n'
+        + '对应：跟着特征（class）走，同名的框共用一份\n第一行是释义：意思不改，要改就另起一个特征。'
         + '条目可以加、可以删；要改某一条的字，就删掉它、用新编号再加一条。会话下一轮会看到每一处改动')
       expect(area.attributes('placeholder')).toBe('gloss fixed · items add / delete · no reword')   // 占位提示不随之切换
     } finally {
@@ -117,16 +122,16 @@ describe('悬停与占位提示', () => {
     expect(w.findAll('.ann-k').find(x => x.text() === 'definition')!.attributes('title')).toBe(tip)
   })
 
-  it('样本页:judgment 标签与 delete 的悬停都带分流口诀(并进原来的说明,一句、小写)', async () => {
+  it('样本页:judgment 标签与 delete 的悬停都带分流口诀;judgment 的先说它怎么来的', async () => {
     const ann = await setup()
     ann.selectSample('s-pc-5')
     const w = mount(SamplePanel, { global: { stubs: STUBS } })
     const judgment = w.findAll('.ann-k').find(x => x.text() === 'judgment')!.attributes('title')!
-    expect(judgment.startsWith("pos: the pattern's app should buy on this date; ")).toBe(true)
+    expect(judgment.split('\n').map(l => l.split(': ')[0])).toEqual(['what', 'origin', 'link', 'pos'])
+    expect(judgment).toContain("\npos: the pattern's app should buy on this date; ")
     expect(judgment.endsWith(TRIAGE)).toBe(true)
     const del = w.get('[data-testid="sample-delete"]').attributes('title')!
     expect(del).toBe(`delete this sample (asks first if some boxes serve only it); ${TRIAGE}`)
-    for (const t of [judgment, del]) expect(t).toBe(t.toLowerCase())
   })
 })
 

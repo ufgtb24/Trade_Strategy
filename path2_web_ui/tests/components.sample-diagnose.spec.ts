@@ -67,14 +67,16 @@ describe('SampleDiagnose · hits / not_in_hit 两组', () => {
     await w.find('[data-testid="diagnose-more"]').trigger('click')
     const tip = (sel: string) => w.find(sel).attributes('title')
     const matchKey = () => w.findAll('.ann-k').find(x => x.text() === 'match')!.attributes('title')
-    expect(matchKey()).toBe('matched: an app buy point is within 3 bars (positive sample) / 1 bar (negative sample) of the sample date')
+    const lastLine = () => matchKey()!.split('\n').at(-1)        // 前三行是它怎么来的(i18n/originTips.ts)
+    expect(matchKey()).toMatch(/^what: .+\norigin: .+\nlink: .+\n/)
+    expect(lastLine()).toBe('matched: an app buy point is within 3 bars (positive sample) / 1 bar (negative sample) of the sample date. For a negative sample, matched means the app bought where it should not')
     expect(tip('[data-testid="diagnose-match"]')).toBe('buy point +0 bars from the sample date')
     expect(tip('[data-testid="diagnose-hidden"]')).toBe('not drawn at 显示档位 in_hit; switch the 显示档位 buttons to see it')
     const en = w.findAll('[title]').map(e => e.attributes('title')!)
     try {
       tipLang.value = 'zh'
       await nextTick()
-      expect(matchKey()).toBe('matched：sample date 前后 3 根（positive sample）/ 1 根（negative sample）以内有 app 的 buy point')
+      expect(lastLine()).toBe('matched：sample date 前后 3 根（positive sample）/ 1 根（negative sample）以内有 app 的 buy point。negative sample 的 matched 是 app 买错了')
       expect(tip('[data-testid="diagnose-match"]')).toBe('buy point 离 sample date +0 根')
       expect(tip('[data-testid="diagnose-hidden"]')).toBe('显示档位 in_hit 下不画；切换显示档位按钮才能看到')
       expect(tip('[data-testid="diagnose-level"]')).toBe('qualified：过了它那个 node 的全部 where，但不在任何 hit 里')
