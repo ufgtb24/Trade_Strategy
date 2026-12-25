@@ -62,8 +62,9 @@ const busy = computed(() => shown.value.filter(g => g.group !== 'landed'))
 const keyOf = (g: RepairGroup, r: RepairRow) => `${g.group} ${r.kind} ${r.text}`
 /** 放不下时截掉了的整句,连同原话 */
 const full = (r: RepairRow) => (r.quote ? `${r.text}\n「${r.quote}」` : r.text)
-const noTip = (r: RepairRow): Bi => bi(`#${r.no} stays the same until it is fixed; use it to say which one you mean`,
-                                       `修好为止一直是 #${r.no}，跟会话说到这件时，说这个号就行`)
+const noTip = (r: RepairRow): Bi => bi(
+  `#${r.no} stays the same until it is fixed; use it to say which one you mean\none computer takes the odd numbers, the other the even ones: a gap is not a missing one`,
+  `修好为止一直是 #${r.no}，跟会话说到这件时，说这个号就行\n两台电脑一台用单数、一台用双数，中间跳过的不是漏了`)
 const goTip = (g: RepairGroup, r: RepairRow, to: Seat): Bi => biJoin([
   to.say ?? bi(`bring the window 「${to.name}」 to the front`, `把「${to.name}」窗口调到最前`),
   g.group === 'held' ? bi(`\nto have it fixed, say 「修 ${r.no}」 there`, `\n想修，到那边说「修 ${r.no}」`) : null])
