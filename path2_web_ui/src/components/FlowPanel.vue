@@ -48,7 +48,7 @@
 /**
  * 流程面板(点页头流程导航打开,从导航往下展开;开关与弹层规矩在 FlowNav.vue),三节:
  * - between rounds 与 round N(还没开的写 next round N):前一节只有 look,后一节是一轮的三步 ask、answer、revise,分法同导航;
- *   各一行——步名与该谁、做什么、做完怎么告诉会话(annotate/progress.ts 的 STEP_TEXTS,还没有 app、还没选 pattern 时
+ *   各一行——步名与该谁、做什么、做完怎么告诉会话(annotate/progress.ts 的 stepTexts,还没有 app、还没选 pattern 时
  *   各是另一套;导航上每步的悬停只一句,完整说明在这里);当前一步那行加黑框和底部粗线,同导航;answer 那行的 questions
  *   是跳到左栏 questions 页的按钮,同导航上的 questions N(点它由 FlowNav.vue 关上面板再跳)。末尾是几种别的做法(nav.ways)。
  * - numbers:numbers_round 那一轮摆了几道、答了几道、还剩几道、改了几处,行首写第几轮(没有开着的轮时是已经交还的
@@ -104,7 +104,7 @@ function roundTip(r: RoundNumbers): Bi {
 .steps tr:first-child .sec { padding-top: 0; }
 .steps tr.cur { outline: 1.5px solid var(--ink); outline-offset: -1px; }
 .steps tr.cur td { box-shadow: inset 0 -2px 0 var(--ink); }
-.say { line-height: 1.55; }
+.say { line-height: 1.55; overflow-wrap: anywhere; }
 .done { font-weight: 700; }
 .ways { margin-top: 6px; padding: 0 4px; white-space: pre-line; }
 .qbtn {

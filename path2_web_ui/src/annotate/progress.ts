@@ -91,17 +91,18 @@ export const STEP_TEXT: Record<StepNo, StepText> = {
 /** 当前 pattern 的 app 有没有:没有时各步的说明换一套;unsorted 是还没选 pattern,只有 look 那步换。 */
 export type AppState = 'app' | 'no_app' | 'unsorted'
 
-/** 还没有 app 的 pattern 各步的说明;answer 那步和平常一样。 */
-const STEP_TEXT_NO_APP: Record<StepNo, StepText> = {
+/** 还没有 app 的 pattern 各步的说明;answer 那步和平常一样。开轮要说的那句带上 pattern 的名字,照着打就行(annotation-round
+ *  的触发词里有「做 app」,改这句要一起改)。 */
+const stepTextNoApp = (pattern: string): Record<StepNo, StepText> => ({
   ...STEP_TEXT,
   1: { does: [bi('there is no app yet, so there is no new version to look at. Mark first: place positive samples on the '
                  + 'charts and draw boxes around their parts, or write the 定义 on the pattern page in the right column. '
                  + 'Questions still waiting can be answered any time on the questions page.',
                  '还没有 app，没有新一版可看，先标起来：在图上放 positive sample、画框标出它的各段，或在右栏 pattern 页写定义。'
                  + '还摆着的题随时能在 questions 页答。')],
-       done: bi('say "make an app from my annotation" in the annotation session, with the name of the pattern; if there '
-                + 'is no annotation session yet, open a new session in this project and say it there',
-                '在标注对话里说「照我的标注做个 app」，带上 pattern 的名字；还没有标注对话，就在这个项目里新开一个会话说') },
+       done: bi(`say "${pattern} make app" in the annotation session; if there is no annotation session yet, open a new `
+                + 'session in this project and say it there',
+                `在标注对话里说「${pattern} 做 app」；还没有标注对话，就在这个项目里新开一个会话说`) },
   2: { does: [bi('annotation-round reads your samples, boxes and 定义, and first keeps a copy of what you have marked so far '
                  + '(what you mark later goes to the next round). It puts a question on the questions page only where '
                  + 'something can be read in two ways that would lead to different apps.',
@@ -116,7 +117,7 @@ const STEP_TEXT_NO_APP: Record<StepNo, StepText> = {
        done: bi('back to look; refresh the page. Now there is an app: in compare you can see which days it buys and write '
                 + 'feedback. Questions not answered yet can still be answered and are used in the next round',
                 '回到 look，刷新页面。这时有了 app：能在 compare 里看它买了哪几天、写 feedback。没答的题照样能答，下一轮拿去改') },
-}
+})
 
 /** 还没选 pattern 时各步的说明:一轮是对一个 pattern 走的,先选。 */
 const STEP_TEXT_UNSORTED: Record<StepNo, StepText> = {
@@ -126,8 +127,9 @@ const STEP_TEXT_UNSORTED: Record<StepNo, StepText> = {
                  '还没选 pattern，而一轮只对一个 pattern 走：在左边的下拉里选一个，或点 + new 新建一个。')],
        done: bi('this panel then says what to do next for that pattern', '这里就会换成那个 pattern 接下来该做什么') },
 }
-export const STEP_TEXTS: Record<AppState, Record<StepNo, StepText>> = {
-  app: STEP_TEXT, no_app: STEP_TEXT_NO_APP, unsorted: STEP_TEXT_UNSORTED,
+/** 各步的完整说明;pattern 是当前 pattern 的名字(只有 no_app 用)。 */
+export function stepTexts(app: AppState, pattern = ''): Record<StepNo, StepText> {
+  return app === 'no_app' ? stepTextNoApp(pattern) : app === 'unsorted' ? STEP_TEXT_UNSORTED : STEP_TEXT
 }
 
 /** 面板一行里 done 前面的那几个字。 */
@@ -213,6 +215,8 @@ export interface FlowNav {
   inRound: boolean
   step: StepNo
   steps: FlowStep[]
+  /** 没有轮在走时怎么开这一轮(round N 的悬停) */
+  start: Bi
   /** 几种别的做法(面板 steps 节末尾) */
   ways: Bi
   /** 当前 pattern 还没答的题数(questions N) */
@@ -226,18 +230,30 @@ function stepTip(no: StepNo, brief: Bi, notes: Bi[]): Bi {
   return biJoin([biJoin([head, brief, CLICK_FOR_PANEL]), ...notes], '\n')
 }
 
+/** 没有轮在走时怎么开这一轮(roundLabelTip 用),和 look 那步写的说法一致。 */
+function startOf(app: AppState, pattern: string): Bi {
+  if (app === 'unsorted') return bi('pick a pattern first', '先选一个 pattern')
+  return app === 'no_app'
+    ? bi(`say "${pattern} make app" in the annotation session to start it`, `在标注对话里说一句「${pattern} 做 app」就开始`)
+    : bi('say "new round" in the annotation session to start it', '在标注对话里说一句「新一轮」就开始')
+}
+
 /** 导航:progress 是后端给当前 pattern 的那一项(后端没列、没选 pattern 为 undefined / null:第 1 步、第 1 轮),
- *  open 是它还没答的题数,app 是它有没有 app(没有时各步的说明换一套)。后端报了读不出的记录、不止一轮开着时,原因接在当前一步的悬停末尾。 */
-export function flowNav(progress: PatternProgress | null | undefined, open: number, app: AppState = 'app'): FlowNav {
+ *  open 是它还没答的题数,app 是它有没有 app(没有时各步的说明换一套),pattern 是它的名字。
+ *  后端报了读不出的记录、不止一轮开着时,原因接在当前一步的悬停末尾。 */
+export function flowNav(progress: PatternProgress | null | undefined, open: number, app: AppState = 'app',
+                        pattern = ''): FlowNav {
+  const texts = stepTexts(app, pattern)
   const step: StepNo = progress?.step ?? 1
   const notes = (progress?.problems_bi ?? []).map(p => biJoin([NOTE, p]))
   const steps = ([1, 2, 3, 4] as const).map(no => ({
     no, name: STEPS[no].name, who: STEPS[no].who, current: no === step,
     tip: stepTip(no, STEP_BRIEFS[app][no], no === step ? notes : []),
-    text: STEP_TEXTS[app][no],
+    text: texts[no],
   }))
   const ordinal = progress ? (typeof progress.ordinal === 'number' ? progress.ordinal : null) : 1
-  return { ordinal, inRound: step > 1, step, steps, ways: app === 'no_app' ? OTHER_WAYS_NO_APP : OTHER_WAYS, open }
+  return { ordinal, inRound: step > 1, step, steps, start: startOf(app, pattern),
+           ways: app === 'no_app' ? OTHER_WAYS_NO_APP : OTHER_WAYS, open }
 }
 
 /** 一轮那一段开头的字(导航、面板同):在走的是 round N,两轮之间写即将开的 next round N;没有数字时只写前面的字。 */
@@ -246,15 +262,15 @@ export function roundLabel(nav: Pick<FlowNav, 'ordinal' | 'inRound'>): string {
 }
 
 /** roundLabel 的悬停:这一轮开没开始、怎么开,一轮从哪到哪。 */
-export function roundLabelTip(nav: Pick<FlowNav, 'ordinal' | 'inRound'>): Bi {
+export function roundLabelTip(nav: Pick<FlowNav, 'ordinal' | 'inRound' | 'start'>): Bi {
   const label = roundLabel(nav)
   return nav.inRound
     ? bi(`${label}: in progress; a round runs from ask to revise, then it is back to look. Rounds are counted from 1 `
          + '(rounds of the old flow count too)',
          `${label}：正在走；一轮从 ask 到 revise，走完回到 look。从 1 数（旧流程走完的轮也算）`)
-    : bi(`${label}: not started; say "new round" in the annotation session to start it. A round runs from ask to revise; rounds are `
-         + 'counted from 1 (rounds of the old flow count too)',
-         `${label}：还没开始；在标注对话里说一句「新一轮」就开始。一轮从 ask 到 revise；从 1 数（旧流程走完的轮也算）`)
+    : biJoin([bi(`${label}: not started; `, `${label}：还没开始；`), nav.start,
+              bi('. A round runs from ask to revise; rounds are counted from 1 (rounds of the old flow count too)',
+                 '。一轮从 ask 到 revise；从 1 数（旧流程走完的轮也算）')])
 }
 
 /** 别的 pattern 的一轮(通知区 other 一块)。 */
