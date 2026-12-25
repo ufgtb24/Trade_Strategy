@@ -19,6 +19,9 @@
  * - 每一步的悬停只一句:步名、该谁、做什么,点一下看完整说明;当前一步的悬停末尾接上后端报的读不出的记录、不止一轮
  *   开着。完整说明(做什么、做完怎么告诉会话,STEP_TEXT)与几种别的做法(OTHER_WAYS)在流程面板的
  *   steps 节。
+ * - 当前 pattern 还没有 app(AppState 的 no_app,判法见 stores/appLink.ts 的 noApp):没有新一版可看、写不了 feedback,各步的
+ *   悬停、完整说明和几种别的做法换一套(look 先标、ask 只问方向题、revise 做第一版);步名、该谁、第几轮不变。按有没有 app
+ *   分,不按是不是第 1 轮:new_step 的 app 早于它的第 1 轮。还没选 pattern(unsorted)时只有 look 换成「先选一个」。
  * - 面板 numbers 节的数(flowNumbers)与 changed 的悬停(changedTip),见各自的说明。
  */
 import { bi, biJoin, type Bi } from '../i18n/tipText'
@@ -85,6 +88,48 @@ export const STEP_TEXT: Record<StepNo, StepText> = {
                 '回到 look，刷新页面看新一版。这时你照常看图；没答的题照样能答，下一轮拿去改') },
 }
 
+/** 当前 pattern 的 app 有没有:没有时各步的说明换一套;unsorted 是还没选 pattern,只有 look 那步换。 */
+export type AppState = 'app' | 'no_app' | 'unsorted'
+
+/** 还没有 app 的 pattern 各步的说明;answer 那步和平常一样。 */
+const STEP_TEXT_NO_APP: Record<StepNo, StepText> = {
+  ...STEP_TEXT,
+  1: { does: [bi('there is no app yet, so there is no new version to look at. Mark first: place positive samples on the '
+                 + 'charts and draw boxes around their parts, or write the 定义 on the pattern page in the right column. '
+                 + 'Questions still waiting can be answered any time on the questions page.',
+                 '还没有 app，没有新一版可看，先标起来：在图上放 positive sample、画框标出它的各段，或在右栏 pattern 页写定义。'
+                 + '还摆着的题随时能在 questions 页答。')],
+       done: bi('say "make an app from my annotation" in the annotation session, with the name of the pattern; if there '
+                + 'is no annotation session yet, open a new session in this project and say it there',
+                '在标注对话里说「照我的标注做个 app」，带上 pattern 的名字；还没有标注对话，就在这个项目里新开一个会话说') },
+  2: { does: [bi('annotation-round reads your samples, boxes and 定义, and first keeps a copy of what you have marked so far '
+                 + '(what you mark later goes to the next round). It puts a question on the questions page only where '
+                 + 'something can be read in two ways that would lead to different apps.',
+                 'annotation-round 读你的 sample、框和定义，先把你此刻标的存一份（之后再标的归下一轮）。只有哪里有两种理解、会做出'
+                 + '不同的 app 时，才出题摆到 questions 页。')],
+       done: bi('it says in the session how many questions there are and about how long answering them takes; if there are '
+                + 'none, it goes straight on to make the app and you need not say anything',
+                '它在会话里说一共几道、答完大约多久；一道都没有就直接去做 app，不用你说什么') },
+  4: { does: [bi('annotation-round makes the first version of the app by your samples, boxes, 定义 and the questions you '
+                 + 'answered, then hands back in a few lines in the session.',
+                 'annotation-round 照你的 sample、框、定义和答了的题做第一版 app，然后在会话里用几句话交还。')],
+       done: bi('back to look; refresh the page. Now there is an app: in compare you can see which days it buys and write '
+                + 'feedback. Questions not answered yet can still be answered and are used in the next round',
+                '回到 look，刷新页面。这时有了 app：能在 compare 里看它买了哪几天、写 feedback。没答的题照样能答，下一轮拿去改') },
+}
+
+/** 还没选 pattern 时各步的说明:一轮是对一个 pattern 走的,先选。 */
+const STEP_TEXT_UNSORTED: Record<StepNo, StepText> = {
+  ...STEP_TEXT,
+  1: { does: [bi('no pattern is chosen yet, and a round is about one pattern: pick one in the drop-down on the left, or '
+                 + 'click + new to make one.',
+                 '还没选 pattern，而一轮只对一个 pattern 走：在左边的下拉里选一个，或点 + new 新建一个。')],
+       done: bi('this panel then says what to do next for that pattern', '这里就会换成那个 pattern 接下来该做什么') },
+}
+export const STEP_TEXTS: Record<AppState, Record<StepNo, StepText>> = {
+  app: STEP_TEXT, no_app: STEP_TEXT_NO_APP, unsorted: STEP_TEXT_UNSORTED,
+}
+
 /** 面板一行里 done 前面的那几个字。 */
 export const DONE_LABEL = bi(' When done: ', '做完：')
 
@@ -95,26 +140,48 @@ const STEP_BRIEF: Record<StepNo, Bi> = {
   3: bi('answer the questions on the questions page', '在 questions 页答题'),
   4: bi('annotation-round is revising', 'annotation-round 在改版'),
 }
+/** 还没有 app、还没选 pattern 时的那一句。 */
+const STEP_BRIEFS: Record<AppState, Record<StepNo, Bi>> = {
+  app: STEP_BRIEF,
+  no_app: {
+    ...STEP_BRIEF,
+    1: bi('no app yet; mark the charts first', '还没有 app；先在图上标'),
+    2: bi('annotation-round reads your annotation and asks if it has to', 'annotation-round 读你标的，有要问的才出题'),
+    4: bi('annotation-round makes the first version of the app', 'annotation-round 做第一版 app'),
+  },
+  unsorted: { ...STEP_BRIEF, 1: bi('no pattern chosen yet; pick one on the left first', '还没选 pattern；先在左边选一个') },
+}
 const CLICK_FOR_PANEL = bi('; click to see the whole description', '；点一下看完整说明')
 
-/** 几种别的做法与各适合什么情况(面板 steps 节末尾),分三行:在图上标的(下次开轮时读进去);在标注对话里说的、在客服说的(当场就办,
- *  不等开轮)。 */
-export const OTHER_WAYS = bi(
-  'At any time: the app gets something wrong and the skill did not ask about it → write feedback on the chart yourself; '
-  + 'the app does not buy where you think it should → place a positive sample. They are read in when the next round '
-  + 'starts.\n'
-  + 'In the annotation session: you disagree with a day the skill judged → say so to change it.\n'
-  + 'In the 「客服」 window: the tool or the skill gets in your way, or you want to know why it works this way → say so; it '
+/** 几种别的做法的最后一行:在客服说的,有没有 app 都一样。 */
+const SUPPORT_WAY = bi(
+  'In the 「客服」 window: the tool or the skill gets in your way, or you want to know why it works this way → say so; it '
   + 'finds the cause and asks you: fix now, hold and fix several together, or drop it. To open it, type /annotation-support, '
   + 'whatever step you are at and in any session (typed in the annotation session, it pops up as a separate window). You can '
   + 'say these in the annotation session too: they are passed on to 「客服」 if it is open; if not, they are kept until it is '
   + 'open and then brought to you. If you said "fix it", you are not asked again: it is arranged for repair directly.',
-  '任何时候都能做：app 哪里不对、skill 没问到 → 自己在图上写 feedback；app 没买、你觉得该买 → 放 positive sample。'
-  + '下次开轮时读进去。\n'
-  + '在标注对话里说：skill 判的某天你不同意 → 说一句改掉。\n'
-  + '在「客服」窗口说：工具或 skill 不顺手、想问为什么这样 → 直接说，它查出原因，问你现在修、先攒着，还是撤销。要打开它，打 '
+  '在「客服」窗口说：工具或 skill 不顺手、想问为什么这样 → 直接说，它查出原因，问你现在修、先攒着，还是撤销。要打开它，打 '
   + '/annotation-support，走到哪一步、在哪个对话里打都行（在标注对话里打，另弹一个窗口）。这些在标注对话里说了也行：「客服」开着就转给它；'
   + '没开着先存着，等它开了再拿给你。说了「修」的不再问你，直接安排去修。')
+
+/** 几种别的做法与各适合什么情况(面板 steps 节末尾),分三行:在图上标的(下次开轮时读进去);在标注对话里说的、在客服说的(当场就办,
+ *  不等开轮)。 */
+export const OTHER_WAYS = biJoin([bi(
+  'At any time: the app gets something wrong and the skill did not ask about it → write feedback on the chart yourself; '
+  + 'the app does not buy where you think it should → place a positive sample. They are read in when the next round '
+  + 'starts.\n'
+  + 'In the annotation session: you disagree with a day the skill judged → say so to change it.\n',
+  '任何时候都能做：app 哪里不对、skill 没问到 → 自己在图上写 feedback；app 没买、你觉得该买 → 放 positive sample。'
+  + '下次开轮时读进去。\n'
+  + '在标注对话里说：skill 判的某天你不同意 → 说一句改掉。\n'), SUPPORT_WAY])
+
+/** 还没有 app 时的几种别的做法:feedback 挑的是 app 的买点,这时写不了。 */
+export const OTHER_WAYS_NO_APP = biJoin([bi(
+  'At any time: go on placing samples and drawing boxes; they are read in when the next round starts. Feedback can be '
+  + 'written only once there is an app.\n'
+  + 'In the annotation session: what this pattern or a 特征 should be like → say so whenever you like.\n',
+  '任何时候都能做：接着放 sample、画框，下次开轮时读进去。feedback 要等有了 app 才能写。\n'
+  + '在标注对话里说：这个 pattern 或某个特征该怎样 → 随时说。\n'), SUPPORT_WAY])
 
 /** 后端 GET /progress 的整份(形状见后端 api.py 的 progress_read)。 */
 export interface ProgressRead {
@@ -146,29 +213,31 @@ export interface FlowNav {
   inRound: boolean
   step: StepNo
   steps: FlowStep[]
+  /** 几种别的做法(面板 steps 节末尾) */
+  ways: Bi
   /** 当前 pattern 还没答的题数(questions N) */
   open: number
 }
 
 /** 一步的悬停:一句话说步名、该谁、做什么,提示点一下看完整说明;notes 接在末尾(只给当前一步)。 */
-function stepTip(no: StepNo, notes: Bi[]): Bi {
+function stepTip(no: StepNo, brief: Bi, notes: Bi[]): Bi {
   const label = `${STEPS[no].name}(${STEPS[no].who})`
   const head = bi(`${label}: `, `${label}：`)
-  return biJoin([biJoin([head, STEP_BRIEF[no], CLICK_FOR_PANEL]), ...notes], '\n')
+  return biJoin([biJoin([head, brief, CLICK_FOR_PANEL]), ...notes], '\n')
 }
 
 /** 导航:progress 是后端给当前 pattern 的那一项(后端没列、没选 pattern 为 undefined / null:第 1 步、第 1 轮),
- *  open 是它还没答的题数。后端报了读不出的记录、不止一轮开着时,原因接在当前一步的悬停末尾。 */
-export function flowNav(progress: PatternProgress | null | undefined, open: number): FlowNav {
+ *  open 是它还没答的题数,app 是它有没有 app(没有时各步的说明换一套)。后端报了读不出的记录、不止一轮开着时,原因接在当前一步的悬停末尾。 */
+export function flowNav(progress: PatternProgress | null | undefined, open: number, app: AppState = 'app'): FlowNav {
   const step: StepNo = progress?.step ?? 1
   const notes = (progress?.problems_bi ?? []).map(p => biJoin([NOTE, p]))
   const steps = ([1, 2, 3, 4] as const).map(no => ({
     no, name: STEPS[no].name, who: STEPS[no].who, current: no === step,
-    tip: stepTip(no, no === step ? notes : []),
-    text: STEP_TEXT[no],
+    tip: stepTip(no, STEP_BRIEFS[app][no], no === step ? notes : []),
+    text: STEP_TEXTS[app][no],
   }))
   const ordinal = progress ? (typeof progress.ordinal === 'number' ? progress.ordinal : null) : 1
-  return { ordinal, inRound: step > 1, step, steps, open }
+  return { ordinal, inRound: step > 1, step, steps, ways: app === 'no_app' ? OTHER_WAYS_NO_APP : OTHER_WAYS, open }
 }
 
 /** 一轮那一段开头的字(导航、面板同):在走的是 round N,两轮之间写即将开的 next round N;没有数字时只写前面的字。 */
