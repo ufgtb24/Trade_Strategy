@@ -628,6 +628,23 @@ def replace(rounds_dir: Path, pattern: str, qid: str, by: str, *, machine: str, 
     return Q.end_question(rounds_dir, pattern, qid, Q.REPLACED, fields, machine=machine)
 
 
+# check: verdict
+def settle(rounds_dir: Path, pattern: str, qid: str, on: str, *, machine: str, cfg: Optional[dict] = None,
+           rnd: Optional[str] = None) -> dict:
+    """他在撤下的旧题 on 上答了,接替它的 qid 问的也就定下了:写 settled 结束记录,旧题连同他的回答回到页面上。定没定下由会话判;
+    这里只管他真在 on 上答过、没答过 qid,那个回答说得了 qid(questions.not_settled)。"""
+    from path2_web.config import load_config
+    reading = Q.read(rounds_dir, pattern)
+    said = Q.answers(read_annotations(cfg if cfg is not None else load_config()))
+    if (pattern, on) not in said:
+        raise Q.Refused([f"他没在 {on} 上答过"])
+    if (pattern, qid) in said:
+        raise Q.Refused([f"{qid} 他也答了:照他答的,不用结束"])
+    if why := Q.not_settled(reading, on, qid, said[(pattern, on)].at):
+        raise Q.Refused([f"{why}:{qid} 照旧摆着"])
+    return Q.end_question(rounds_dir, pattern, qid, Q.SETTLED, {"on": on, **({"round": rnd} if rnd else {})}, machine=machine)
+
+
 # ───────────────────────── 交还前的检查 ─────────────────────────
 @dataclass
 class Outcome:

@@ -116,7 +116,10 @@ D14,接口):
     replaced    换图:题举的图这一版变了,换成看得出差别的图(或照旧那张图、注明这一版这里已不买)另摆一道接替它,by
                 是接替它的题号(要先摆好、晚于它摆、同一题型;该不该买的题是同一只股票、同一个 about,别的题引着同样
                 几条标注的同样几句原话、topic 里「」引的字也都还在,或 topic 一字不差:topic、app 现状里写着旧版
-                买不买的,照这一版改写);他那句话的两种读法照旧要他定,题没有因此消失。
+                买不买的,照这一版改写);他那句话的两种读法照旧要他定,题没有因此消失;
+    settled     它接替的旧题撤下时他正写着,后来在旧题上答了,这道问的也就定下了:on 是他答的那道旧题的题号(定没定下由
+                会话判,对不对得上由 not_settled 核)。以旧题为准:读题时 on 那道不再算结束,连同他的回答回到页面上,照样
+                改得了、撤得回;回答不抄成这道的。
   at 是写的时刻(UTC,到秒),machine 是写的机器,round 是哪一轮写的。
 - 格式与题文件同属页面、会话、重放共用的接口(D15),只做加法。
 
@@ -189,15 +192,16 @@ _REF_RE = re.compile(rf"({MACHINE_PATTERN})-(\d{{8}}T\d{{6}})\.\d{{3}}Z-[1-9]\d*
 # 题的结束(模块说明「题的结束」)
 END_SCHEMA = 1
 END_SUFFIX = ".end.json"
-SUPERSEDED, UNBOUGHT, OUTDATED, REPLACED = "superseded", "unbought", "outdated", "replaced"
-END_KINDS = (SUPERSEDED, UNBOUGHT, OUTDATED, REPLACED)
+SUPERSEDED, UNBOUGHT, OUTDATED, REPLACED, SETTLED = "superseded", "unbought", "outdated", "replaced", "settled"
+END_KINDS = (SUPERSEDED, UNBOUGHT, OUTDATED, REPLACED, SETTLED)
 DAY_TYPES: tuple = (DAY,)   # 逐天题(问某一天还带不带他说的毛病)的题型:那天这一版不再买时由脚本结束(unbought);
                             # 该不该买的题(buy)不算:那天不再买时照换图办
 _END_COMMON = (("schema", "question", "pattern", "kind", "at", "machine"), ("round",))
 _END_KEYS = {SUPERSEDED: (("quote", "said"), ("record", "locations")),
              UNBOUGHT: (("symbol", "date", "round"), ()),
              OUTDATED: (("refs",), ()),
-             REPLACED: (("by",), ())}
+             REPLACED: (("by",), ()),
+             SETTLED: (("on",), ())}
 _END_FILE_RE = re.compile(rf"(\d{{4}}-\d{{2}}-\d{{2}})-(q-{MACHINE_PATTERN}-[1-9]\d*)\.({MACHINE_PATTERN})\.end\.json")
 _ROUND_RE = re.compile(r"\d{4}-\d{2}-\d{2}-[1-9]\d*")
 
@@ -877,8 +881,10 @@ def end_problems(e: Mapping) -> list[str]:
     elif kind == OUTDATED:
         if not _strs(e["refs"], nonempty=True):
             out.append("refs 应为非空的标注编号列表")
-    elif not isinstance(e["by"], str) or not _ID_RE.fullmatch(e["by"]):
-        out.append(f"by 应为接替它的那道题的题号,实为 {e['by']!r}")
+    else:
+        key, what = ("by", "接替它的那道题") if kind == REPLACED else ("on", "他答的那道旧题")
+        if not isinstance(e[key], str) or not _ID_RE.fullmatch(e[key]):
+            out.append(f"{key} 应为{what}的题号,实为 {e[key]!r}")
     return out
 
 
@@ -925,6 +931,22 @@ def successor(reading: Reading, qid: str) -> Optional[str]:
     return qid
 
 
+def not_settled(reading: Reading, on: str, qid: str, answered_at: str) -> Optional[str]:
+    """他 answered_at 那一刻在撤下的旧题 on 上的回答,为什么说不了接替它、还摆着的 qid(没有原因为 None):qid 不是接替 on 的;
+    旧题那时还没撤下、或 qid 是他答过以后才摆的(还有没定的才另摆);qid 多问了旧题没问的一天、一条。"""
+    old, e = next(((q, e) for q, e in reading.ended if q["id"] == on), (None, None))
+    new = next((q for q in reading.questions if q["id"] == qid), None)
+    if old is None or new is None or successor(reading, on) != qid:
+        return f"还摆着的 {qid} 不是接替撤下的 {on} 的那道"
+    if answered_at < e["at"] or answered_at < new["created"]:
+        return f"{qid} 是他在 {on} 上答过以后才摆的" if answered_at < new["created"] else f"他答 {on} 时它还没撤下"
+    if "items" in new and "items" in old:
+        more = _asks(new) - _asks(old)
+    else:
+        more = (new.get("symbol"), new.get("date")) != (old.get("symbol"), old.get("date"))
+    return f"{qid} 问的有 {on} 没问的(另一天、另一条、另一句)" if more else None
+
+
 def _asks_the_same(q: Mapping, by: Mapping) -> bool:
     """题面改写过的接替题 by 问的还是不是 q 那件事:q 要他判的几条都引着、同样的原话;q 的 topic 里「」引的字,by 的 topic 里
     都还在。只看引的原话不够:引整条标注的,那条里常写着几个毛病。topic 里没引字的认不出是哪个毛病,不算。"""
@@ -959,10 +981,18 @@ def _read_end(f: Path, where: str, pattern: str, ends: dict, out: Reading) -> No
 
 def _split_ended(out: Reading, ends: Mapping) -> None:
     """有结束记录的题从 out.questions 挪进 out.ended(几条结束记录取最早的);对不上任何读得出的题的结束记录报进
-    unreadable(题文件读不出,或不在)。"""
+    unreadable(题文件读不出,或不在)。他在撤下的旧题上答了(settled 的 on),那一刻以前的结束记录不再算:旧题回到页面上。"""
     have = {(q["pattern"], q["id"]): q for q in out.questions}
+    back: dict = {}
+    for (pattern, _qid), es in ends.items():
+        for _w, e in es:
+            if e["kind"] == SETTLED:
+                back[(pattern, e["on"])] = max(e["at"], back.get((pattern, e["on"]), ""))
     for key, es in sorted(ends.items()):
         q = have.get(key)
+        es = [(w, e) for w, e in es if e["at"] > back.get(key, "")]
+        if not es:
+            continue
         if q is None:
             out.unreadable += [(where, f"结束记录对的题 {key[1]} 读不出或不在") for where, _e in es]
             continue

@@ -11,17 +11,18 @@ path2_web/annotation/ledger.py(模块说明写了每一块存什么),这里只�
                                              另列「待迁移」那一组(他的话,多半属于定义)的条数
 
   他说的(user:只管一处的值、待办;都要带他的原话)
-    say <种类> <对象…> --value V --quote Q [--at T] [--charts C] [--scope S] [--other] [--feature 特征]…
-        [--transcript 对话记录…] [--question 题号]
+    say <种类> <对象…> --value V --quote Q [--at T] [--charts C] [--feature 特征]…
+        [--transcript 对话记录…]
                                              记一处的值。days、sample 要给依据(规则一,path2_web/annotation/ledger.py 模块
                                              说明):--transcript 他说这句话的对话记录(.jsonl,可给几个:在他自己打的字里
-                                             逐字找含原话的那条消息,要点到这几天);他是在会话里答一道题的,再加 --question
-                                             那道题(days:问的就是这一天的逐天题;sample:贴着这只股票这一天的该不该买题
-                                             或粒度题;消息就不必写日子);对不上就拒写(days 只能记成 skill 判的 judge)。--feature:你判的这句话挂在哪个特征下(名字或编号,可给
+                                             逐字找含原话的那条消息,要点到这几天);对不上就拒写(days 只能记成 skill
+                                             判的 judge)。页面上有题直接问着的(逐天题问那天、升级题问那条反馈)拒写:题只在页面上答,
+                                             请他去点;别的题也问着的照记,打印里点出是哪道。
+                                             --feature:你判的这句话挂在哪个特征下(名字或编号,可给
                                              几次;只在他的话里没有特征名、你判了挂哪时给,references/
                                              sentence-landing.md「挂哪个特征」;不给就沿用这一处原来挂的)。种类:days <反馈编号> <日期>…(几天同一个值,一次记)/ cut <股票>
                                              <node> <日期> / segment <反馈编号>[/<行号>] / counts <反馈编号> / escalation
-                                             <反馈编号>…(每条反馈一个答法,几条一起答一次记) / answer <题号> / sample <股票> <日期>…(他对
+                                             <反馈编号>…(每条反馈一个答法,几条一起答一次记) / sample <股票> <日期>…(他对
                                              整天下的判断:--value pos 这天就该买 / neg 这天整个不该买,几天同一个值一次
                                              记;页面上这天已有一样的样本的不另记,不一样的这句更晚就盖掉它)。--at 是他说这句话的时刻(UTC 到秒,缺省现在;开轮补记
                                              以前说的,给他说的时刻)。打印盖掉了什么:账本里原来的值,页面上同一处的作答
@@ -86,20 +87,16 @@ def _parser() -> argparse.ArgumentParser:
     sub.add_parser("show", help="账本现在的值")
 
     p = sub.add_parser("say", help="记他说的一处的值")
-    p.add_argument("kind", help="days / cut / segment / counts / escalation / answer / sample")
+    p.add_argument("kind", help="days / cut / segment / counts / escalation / sample")
     p.add_argument("target", nargs="+", help="对象;days 写 <反馈编号> <日期>…;escalation 写 <反馈编号>…;"
                                              "sample 写 <股票> <日期>…")
     p.add_argument("--value", required=True)
     p.add_argument("--quote", required=True, help="他的原话")
     p.add_argument("--at", help="他说这句话的时刻,UTC 到秒 YYYY-MM-DDTHH:MM:SSZ(缺省现在)")
     p.add_argument("--charts", help="escalation 答 mark(去图上标)时:他说的是哪几张图")
-    p.add_argument("--scope", help="answer 答 no 时:point / family / range")
-    p.add_argument("--other", action="store_true", help="answer 答 no 时:不是题里说的毛病、是别的")
     p.add_argument("--feature", action="append", default=[], help="你判的这句话挂在哪个特征下(名字或编号,可给几次)")
     p.add_argument("--transcript", action="append", default=[],
-                   help="days、sample 的依据:他说这句话的对话记录(.jsonl,可给几次;在他打的字里找含原话的消息,没给 --question 时要点到这几天)")
-    p.add_argument("--question", help="days、sample 的依据:他在会话里答的那道题(题号 q-…;days 是问这一天的逐天题,sample 是"
-                                      "贴着这只股票这一天的该不该买题或粒度题;另给 --transcript)")
+                   help="days、sample 的依据:他说这句话的对话记录(.jsonl,可给几次;在他打的字里找含原话的消息,要点到这几天)")
     p = sub.add_parser("unsay", help="拿掉一处的值")
     p.add_argument("kind")
     p.add_argument("target", nargs="+")
@@ -214,30 +211,37 @@ def _cut_records(state, pattern) -> dict:
             for x in c.get("annotated_cuts", ()) if x["pattern"] == pattern}
 
 
-def _question_types(cfg, a) -> dict:
-    """这个 pattern 的题 {题号: 题型}(轮次目录里的题,只读)。"""
-    from path2_web.annotation import questions
+def _on_page(cfg, a, read, session) -> tuple:
+    """(页面上还没答的题, 答过的题),每道带引的几条(question_refs.items_of);他改了标注而收走的不算。"""
+    from path2_web.annotation import question_refs as QR
+    from path2_web.annotation import questions as Q
+    from path2_web.annotation.store import record_history
     from path2_web.config import rounds_dir
-    rounds = Path(a.rounds_dir).resolve() if a.rounds_dir else rounds_dir(cfg)
-    return {q["id"]: q["type"] for q in questions.read(rounds, a.pattern).questions}
+    rows = Q.read(Path(a.rounds_dir).resolve() if a.rounds_dir else rounds_dir(cfg), a.pattern).questions
+    done, history = Q.current_answers(read, session, a.pattern, rows), record_history(cfg)
+    with_items = lambda qs: [{**q, "items": QR.items_of(q, history)} for q in qs]      # noqa: E731
+    return (with_items(QR.waiting(Q.unanswered(rows, done), history)[0]),
+            with_items(q for q in rows if (q["pattern"], q["id"]) in done))
 
 
-def _day_evidence(cfg, a):
-    """say days、sample 的依据(规则一):--transcript 里他自己打的全部消息(原话要逐字落在其中一条里;库函数核),加上
-    --question 给的那道题(他在会话里答的题,轮次目录里还摆着的);没给 --transcript 时消息为空(库函数拒写并说明)。"""
+def _about(a, read) -> tuple:
+    """这句说到的 (反馈编号们, [(股票, 日期)]):days 的股票照那条反馈。"""
+    if a.kind == "sample":
+        return [], [(a.target[0], d) for d in a.target[1:]]
+    if a.kind == "cut":
+        return [], [(a.target[0], a.target[-1])]
+    if a.kind == "days":
+        fid = a.target[0]
+        return [], [(c["symbol"], d) for c in read["state"]["charts"] for f in c.get("feedback", ()) if f["id"] == fid for d in a.target[1:]]
+    return [x.partition("/")[0] for x in a.target] if a.kind in ("segment", "counts", "escalation") else [], []
+
+
+def _day_evidence(a):
+    """say days、sample 的依据(规则一):--transcript 里他自己打的全部消息(原话要逐字落在其中一条里;库函数核);没给
+    --transcript 时消息为空(库函数拒写并说明)。"""
     from path2_web.annotation import ledger as L
     from path2_web.annotation import verbatim
-    msgs = tuple(text for t in (a.transcript or ()) for _loc, text in verbatim.texts(Path(t)))
-    question = None
-    if a.question:
-        from path2_web.annotation import questions
-        from path2_web.config import rounds_dir
-        rounds = Path(a.rounds_dir).resolve() if a.rounds_dir else rounds_dir(cfg)
-        try:
-            question = questions.find(rounds, a.question)
-        except questions.Refused as e:
-            raise ValueError(f"找不到题 {a.question}:{e}") from None
-    return L.DayEvidence(question=question, messages=msgs)
+    return L.DayEvidence(messages=tuple(text for t in a.transcript for _loc, text in verbatim.texts(Path(t))))
 
 
 def _show(L, led, page, said=None) -> str:
@@ -304,18 +308,17 @@ def run(a, cfg: dict | None = None) -> str:
         if a.cmd == "unsay":
             return L.unsay(path, places, **kw)
         c = _cfg(a, cfg)
-        qt = _question_types(c, a) if a.kind == "answer" else None
-        extra = {"charts": a.charts, "scope": a.scope, "other": a.other or None}
         read = _read(c, a)
         fids = None
         if a.feature:
             from path2_web.annotation.ledger_legacy import find_feature
             fids = list(dict.fromkeys(find_feature(x, read["state"]["features"])["id"] for x in a.feature))
-        evidence = _day_evidence(c, a) if a.kind in ("days", "sample") else None
+        asked, answered = _on_page(c, a, read, L.load(path).session)
         page = {**L.page_values(read, a.pattern), **(L.page_sample_values(read, a.pattern) if a.kind == "sample" else {})}
-        said = L.say(path, places, a.value, a.quote, at=a.at, extra={k: v for k, v in extra.items() if v is not None},
-                     page=page, question_types=qt, features=fids, evidence=evidence, **kw)
-        return said + "\n" + TELL
+        said = L.say(path, places, a.value, a.quote, at=a.at, extra={"charts": a.charts} if a.charts is not None else {},
+                     page=page, features=fids, evidence=_day_evidence(a) if a.kind in ("days", "sample") else None,
+                     asked=asked, answered=answered, **kw)
+        return "\n".join([said, *L.also_asked(asked, answered, *_about(a, read)), TELL])
     if a.cmd == "todo":
         if a.todo_cmd == "add":
             return L.add_todo(path, a.what, a.quote, a.when, at=a.at, question=a.question, feedback=a.feedback,

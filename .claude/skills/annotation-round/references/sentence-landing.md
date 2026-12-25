@@ -68,10 +68,10 @@ uv run python .claude/skills/annotation-round/scripts/tool_bug.py said --round <
 
 ```bash
 uv run python .claude/skills/annotation-round/scripts/ledger.py <P> say sample <股票> <日期>… --value pos|neg \
-    --quote "<他的原话>" --transcript <对话记录> [--question <题号>] [--at <他说的时刻>]
+    --quote "<他的原话>" --transcript <对话记录> [--at <他说的时刻>]
 ```
 
 - **记之前一句话告诉他**：这会动他的样本集合（「这句我记成 NVDA 03-04 的正样本，和你在页面上放的一样算」）；他说不对就不记，记了的 `unsay` 拿掉。
-- **凭据同逐天值**：原话要逐字在他打的字里，那条消息点到这一天（或给他在会话里答的、贴着这一天的该不该买题或 `granularity` 题）。拒写就照它说的两条路走，不换凭据硬记。
+- **凭据同逐天值**：原话要逐字在他打的字里，那条消息点到这一天。拒写就照它说的两条路走，不换凭据硬记。
 - **同一天页面上已有他的样本**：照打印一句话告诉他。会话不动他页面上的样本。
 - **还没有 app 的 pattern 没有账本**，记不进：请他在页面上放样本。
