@@ -234,13 +234,13 @@ describe('加属性', () => {
         { id: 'b-pc-4', feature: 'w-pc-3', start: '2025-01-07', end: '2025-01-09' }] })
       const { ann, w } = await setup('b-pc-1')
       expect(w.find('[data-testid="kid-派发"]').exists()).toBe(true)
-      expect(await tryAll(w, '派发')).toBe('already listed above, in the row with ⊂: if this box has it, draw a “派发” box inside; if not, press false in that row')
+      expect(await tryAll(w, '派发')).toBe('“⊂ 派发” is already listed above. This box has it: draw a “派发” box inside (the row then shows true; if not, see the tip on ⊂). This box lacks it: press false in that row')
       expect(ann.state!.charts[0].boxes[0].attrs).toEqual({ 'w-pc-2': true })
       expect(w.findAll('#ann-attr-words option').map(o => o.attributes('value'))).not.toContain('派发')
       try {
         tipLang.value = 'zh'
         await flushPromises()
-        expect(w.get('[data-testid="attr-add"]').attributes('title')).toBe('上面带 ⊂ 的那一行就是它：有，就在这个框里面画一个「派发」的框；没有，点那一行的 false')
+        expect(w.get('[data-testid="attr-add"]').attributes('title')).toBe('上面已经有「⊂ 派发」这一行。这个框有它：在框里面画一个「派发」的框（画完那一行写 true，没变就看 ⊂ 的说明）；这个框没有它：点那一行的 false')
       } finally { tipLang.value = 'en' }
     })
   })

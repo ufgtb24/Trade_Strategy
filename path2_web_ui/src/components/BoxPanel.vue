@@ -337,8 +337,10 @@ function listedTip(name: string): Bi | null {
   const f = ann.state ? featureByName(ann.state, name) : null
   if (!f) return null
   if (kidWords.value.includes(f.id)) {
-    return bi(`already listed above, in the row with ⊂: if this box has it, draw a “${f.name}” box inside; if not, press false in that row`,
-              `上面带 ⊂ 的那一行就是它：有，就在这个框里面画一个「${f.name}」的框；没有，点那一行的 false`)
+    return bi(`“⊂ ${f.name}” is already listed above. This box has it: draw a “${f.name}” box inside (the row then shows true; if not, see the tip on ⊂). `
+              + 'This box lacks it: press false in that row',
+              `上面已经有「⊂ ${f.name}」这一行。这个框有它：在框里面画一个「${f.name}」的框（画完那一行写 true，没变就看 ⊂ 的说明）；`
+              + '这个框没有它：点那一行的 false')
   }
   return attrWords.value.includes(f.id)
     ? bi('already listed above: press true / false in its row', '上面已经有这一行：直接点那一行的 true / false') : null
