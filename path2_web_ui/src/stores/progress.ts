@@ -11,7 +11,7 @@
  *   取到的那个,之后取到的不一样就是换过新的;刷新以后重新记,自己就没了。读不出(null)、旧后端没带当没变。
  * - 导航只说当前 pattern(页头下拉里那个;后端没列的、没选 pattern 是第 1 步、第 1 轮)。别的 pattern 有轮在走时
  *   (others,annotate/progress.ts 的 otherRounds)由通知区的 other 一块说(NoticeArea.vue)。
- * - 当前 pattern 还没有 app 时(stores/appLink.ts 的 noApp),导航与面板的说明换一套。
+ * - 当前 pattern 还没有 app(stores/appLink.ts 的 noApp)、还没选 pattern 时,导航与面板的说明换一套。
  * - 没答的题数:答题那一块还摆着的题(stores/questions.ts 的 shown,同 questions 页签上的判法)里当前 pattern 的。
  * - 流程面板的数(numbers):这一轮(或上一轮)摆了几道、答了几道、还剩几道、改了几处,两轮之间摆的题,更早几轮还没
  *   答的题(annotate/progress.ts 的 flowNumbers)。
@@ -77,7 +77,8 @@ export const useProgressStore = defineStore('progress', () => {
   const nav = computed<FlowNav | null>(() => {
     if (status.value !== 'ready') return null
     const p = ann.currentPattern
-    return flowNav(p === null ? null : patterns.value[p], open.value, appLink.noApp)
+    return flowNav(p === null ? null : patterns.value[p], open.value,
+                   p === null ? 'unsorted' : appLink.noApp ? 'no_app' : 'app')
   })
 
   /** 流程面板 numbers 节的数(当前 pattern 的;题与答没答取 stores/questions.ts,收走的题不算摆过);还没取到、取失败为 null。 */

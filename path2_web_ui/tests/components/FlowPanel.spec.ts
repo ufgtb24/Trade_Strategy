@@ -7,8 +7,9 @@
 //   有数时说它是什么;
 // - 点导航(pattern 下拉、questions N 之外)开关面板;look 一节、一轮三步一节的完整说明来自 STEP_TEXT,末尾是
 //   OTHER_WAYS;answer 那行的 questions 和导航上的一样跳到左栏 questions 页,并收起面板;
-// - 当前 pattern 还没有 app(一个 mapping 都没写它):悬停、完整说明、末尾几种别的做法换成 *_NO_APP 那一套;mapping 还没读到、
-//   写了却有问题、有 app 时都是平常那一套;有了 app 自动换回;
+// - 当前 pattern 还没有 app(一个 mapping 都没写它):悬停、完整说明、末尾几种别的做法换一套,有了 app 自动换回;mapping 还没
+//   读到、写了却有问题、有一项读不出写的是哪个 pattern、它已经有 feedback(app 坏了,后端没列)时都是平常那一套;
+// - 还没选 pattern(unsorted):look 说先选一个;
 // - 中英两版各断言一次。
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
@@ -21,7 +22,7 @@ import { useFinderStore } from '../../src/stores/finder'
 import { usePopoverStore } from '../../src/stores/popovers'
 import { setTipLang, tipText } from '../../src/i18n/tipText'
 import {
-  DONE_LABEL, OTHER_WAYS, OTHER_WAYS_NO_APP, STEP_TEXT, STEP_TEXT_NO_APP, changedTip, flowNumbers, type StepText,
+  DONE_LABEL, OTHER_WAYS, OTHER_WAYS_NO_APP, STEP_TEXT, STEP_TEXTS, changedTip, flowNumbers, type StepText,
 } from '../../src/annotate/progress'
 import { openQuestions, type Question } from '../../src/annotate/questions'
 import type { AnnState } from '../../src/annotate/model'
@@ -230,23 +231,48 @@ describe('页头 · 流程面板', () => {
     for (const lang of ['en', 'zh'] as const) {
       setTipLang(lang)
       await flushPromises()
-      shows(STEP_TEXT_NO_APP)
+      shows(STEP_TEXTS.no_app)
       expect(ways()).toBe(tipText(OTHER_WAYS_NO_APP))
     }
-    expect(rowText(w, 'look')).toMatch(/^look\(you\)还没有 app，没有新一版可看。先在图上标/)
-    expect(rowText(w, 'revise')).toMatch(/在做第一版 app/)
+    expect(rowText(w, 'look')).toMatch(/^look\(you\)还没有 app，没有新一版可看，先标起来：在图上放 positive sample/)
+    expect(rowText(w, 'revise')).toMatch(/做第一版 app/)
+    expect(rowText(w, 'ask')).toMatch(/一道都没有就直接去做 app，不用你说什么$/)
     expect(ways()).toMatch(/feedback 要等有了 app 才能写。\n在标注对话里说：/)
     expect(tip('look')).toBe('look(you)：还没有 app；先在图上标；点一下看完整说明')
-    expect(tip('revise')).toBe('revise(skill)：annotation-round 在做第一版 app；点一下看完整说明')
+    expect(tip('revise')).toBe('revise(skill)：annotation-round 做第一版 app；点一下看完整说明')
     setTipLang('en')
     await flushPromises()
     expect(tip('look')).toBe('look(you): no app yet; mark the charts first; click to see the whole description')
 
-    await read([{ app: 'p_app', pattern: P, problem: 'bad' }])   // 写了却有问题:有 app,只是用不了
+    // app 有、只是坏了,不说成还没有:写了却有问题;有一项读不出写的是哪个 pattern
+    await read([{ app: 'p_app', pattern: P, problem: 'bad' }])
     shows(STEP_TEXT)
+    await read([{ app: 'p_app', pattern: null, problem: 'bad' }])
+    shows(STEP_TEXT)
+    // 导入不了,后端一项都不列:有 feedback 就一定有过 app
+    await read([])
+    shows(STEP_TEXTS.no_app)
+    const ann = useAnnotationStore()
+    vi.spyOn(ann, 'feedbackOfPattern').mockReturnValue([{ symbol: 'AAA', feedback: { id: 'f-pc-1' } }] as any)
+    await read([])
+    shows(STEP_TEXT)
+    vi.mocked(ann.feedbackOfPattern).mockReturnValue([])
     await read([{ app: 'p_app', pattern: P, problem: null }])
     shows(STEP_TEXT)
     expect(ways()).toBe(tipText(OTHER_WAYS))
+  })
+
+  it('还没选 pattern:look 说先选一个,不叫人写定义、开轮;别的步照旧', async () => {
+    const w = await mountIt()
+    useAnnotationStore().currentPattern = null
+    await useAppLinkStore().load()
+    await flushPromises()
+    await w.get('[data-testid="flow-caret"]').trigger('click')
+    expect(rowText(w, 'look')).toBe(`look(you)${fullText(STEP_TEXTS.unsorted[1])}`)
+    expect(rowText(w, 'ask')).toBe(`ask(skill)${fullText(STEP_TEXT[2])}`)
+    setTipLang('zh')
+    await flushPromises()
+    expect(rowText(w, 'look')).toMatch(/^look\(you\)还没选 pattern，/)
   })
 
   it('answer 那行的 questions 和导航上的一样跳到左栏 questions 页,并收起面板', async () => {

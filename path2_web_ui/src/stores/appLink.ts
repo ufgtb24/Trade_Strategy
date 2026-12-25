@@ -67,8 +67,12 @@ export const useAppLinkStore = defineStore('appLink', () => {
   /** 当前 pattern 的 app 的 mapping:恰好一个、没有问题的;否则 null。 */
   const mapping = computed<AppMapping | null>(() =>
     entries.value.length === 1 && entries.value[0].problem === null ? entries.value[0] : null)
-  /** 当前 pattern 还没有 app:一个 mapping 都没写它。mapping 还没读到、写了却有问题的都不算(流程导航的说明按它换一套)。 */
-  const noApp = computed(() => mappings.value !== null && entries.value.length === 0)
+  /** 当前 pattern 还没有 app(流程导航的说明按它换一套)。只在说得准时为 true,app 有、只是坏了的不能说成没有:
+   *  - mapping 还没读到、没选 pattern:不算;写了它却有问题的有一项,也不算;
+   *  - 有哪一项读不出写的是哪个 pattern(pattern 为 null):可能就是它,不算(会话侧 round_checks.py 的 opening 同);
+   *  - app 导入不了时后端一项都不列:它有 feedback 就一定有过 app,不算。 */
+  const noApp = computed(() => mappings.value !== null && ann.currentPattern !== null && entries.value.length === 0
+    && mappings.value.every(m => m.pattern !== null) && ann.feedbackOfPattern().length === 0)
   /** 写了 mapping 却用不了的原因(悬停提示用,两版:后端的 problem_bi,老接口只有 problem 时按数据原样);
    *  没写 mapping 为 null。判断用不用得了照旧只看 problem 原字段。 */
   const problem = computed<Bi | null>(() => {
