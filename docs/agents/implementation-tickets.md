@@ -566,4 +566,4 @@ Applies to every ticket that changes the annotation tool (`.claude/skills/annota
 - **No `Tool-Bug:` trailer.** The one `round_step.py open` asks for is for ordinary fixes;
   for tickets the problem list reads their `Status` and `Progress` instead.
 
-<!-- customize-issue-tracker source: references/implementation-tickets.md 43996efe33e2 -->
+<!-- customize-issue-tracker source: references/implementation-tickets.md f346d44e1589 -->
