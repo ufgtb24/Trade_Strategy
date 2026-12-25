@@ -67,6 +67,8 @@ export const useAppLinkStore = defineStore('appLink', () => {
   /** 当前 pattern 的 app 的 mapping:恰好一个、没有问题的;否则 null。 */
   const mapping = computed<AppMapping | null>(() =>
     entries.value.length === 1 && entries.value[0].problem === null ? entries.value[0] : null)
+  /** 当前 pattern 还没有 app:一个 mapping 都没写它。mapping 还没读到、写了却有问题的都不算(流程导航的说明按它换一套)。 */
+  const noApp = computed(() => mappings.value !== null && entries.value.length === 0)
   /** 写了 mapping 却用不了的原因(悬停提示用,两版:后端的 problem_bi,老接口只有 problem 时按数据原样);
    *  没写 mapping 为 null。判断用不用得了照旧只看 problem 原字段。 */
   const problem = computed<Bi | null>(() => {
@@ -128,5 +130,5 @@ export const useAppLinkStore = defineStore('appLink', () => {
   function onFocus() { void load() }
   window.addEventListener('focus', onFocus)
 
-  return { mappings, entries, mapping, problem, available, runStatus, load, loaded, setMode, enterAnnotationBlock }
+  return { mappings, entries, mapping, noApp, problem, available, runStatus, load, loaded, setMode, enterAnnotationBlock }
 })
