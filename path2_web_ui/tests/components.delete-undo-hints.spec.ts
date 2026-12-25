@@ -135,6 +135,46 @@ describe('悬停与占位提示', () => {
   })
 })
 
+describe('attrs 里「⊂ 词」一行:源自哪只股票上的框、泛化到所有同名的框、值按框各判', () => {
+  const kidBoxes = (sym: string) => ({ symbol: sym, samples: [], boxes: [
+    { id: `b-${sym}-1`, feature: 'w-pc-9', start: '2025-01-06', end: '2025-01-17' },
+    { id: `b-${sym}-2`, feature: 'w-pc-8', start: '2025-01-07', end: '2025-01-09' }] })
+  const tipOn = async (...syms: string[]) => {
+    fake.read.state.charts.push(...syms.map(kidBoxes))
+    const ann = await setup()
+    ann.selectBox('b-pc-1')
+    const w = mount(BoxPanel)
+    await flushPromises()
+    return w
+  }
+  it('选中的框里没画,⊂ 照样列出,悬停写明是从哪只股票来的;两版', async () => {
+    const w = await tipOn('BBB')
+    const row = w.get('[data-testid="kid-放量"]')
+    expect(row.text()).toContain('null')
+    expect(row.get('.ann-sym').attributes('title')).toContain('from an instance: on BBB you drew a “放量” box inside a “横盘” box')
+    try {
+      tipLang.value = 'zh'
+      await nextTick()
+      expect(row.get('.ann-sym').attributes('title')).toBe('是什么：⊂ = 属于：「放量」的框可以属于「横盘」的框。这一行问的是，这个框里有没有\n'
+        + '怎么来的：源自实例：你在 BBB 上把「放量」的框画进了「横盘」的框里。泛化到 class：所有股票上「横盘」的框都列出这一行，不表示它们已经有\n'
+        + '对应：有没有，每个框（实例）各判各的，在这里判不改别的框。BBB 上的那个删掉、或在它的 parent 里点灭 ⊂，所有框上的 ⊂ 都消失；有框点过 false 的，这一行留下，当普通属性\n'
+        + '有：在这个框里面画一个「放量」的框，自动变成 true · 没有：点 false · null：还没判')
+      expect(w.findAll('.ann-k').find(e => e.text() === 'attrs')!.attributes('title')).toContain('只要一只股票上画过一个，所有股票上同名的框就都列出它')
+    } finally { tipLang.value = 'en' }
+  })
+  it('来自好几只的:列前三只,多的写总数', async () => {
+    const w = await tipOn('BBB', 'CCC', 'DDD', 'EEE')
+    const sym = w.get('[data-testid="kid-放量"] .ann-sym')
+    expect(sym.attributes('title')).toContain('on BBB, CCC, DDD and 1 more you drew')
+    try {
+      tipLang.value = 'zh'
+      await nextTick()
+      expect(sym.attributes('title')).toContain('你在 BBB、CCC、DDD 等 4 只股票上把')
+      expect(sym.attributes('title')).toContain('那几个全都删掉、或')
+    } finally { tipLang.value = 'en' }
+  })
+})
+
 describe('标注面板的悬停两版:切到 zh 后各处 title 都换成中文那版,没有漏成 [object Object] / undefined', () => {
   type Ann = ReturnType<typeof useAnnotationStore>
   // LinesEditor 归别的组件,桩掉;s-pc-6 只有共用的 b3,b1、b2 落在 others 里

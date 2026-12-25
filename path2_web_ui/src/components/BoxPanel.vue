@@ -176,7 +176,7 @@ import { defTip } from './seenTips'
 import MemberChain from './MemberChain.vue'
 import { bi, tipText, type Bi } from '../i18n/tipText'
 import {
-  attrsOrigin, BOX_NODE_ORIGIN, BOX_NOTE_ORIGIN, FEATURE_ORIGIN, memberOfOrigin, parentOrigin,
+  attrsOrigin, BOX_NODE_ORIGIN, BOX_NOTE_ORIGIN, FEATURE_ORIGIN, kidOrigin, memberOfOrigin, parentOrigin,
 } from '../i18n/originTips'
 
 // 各格的悬停(两版;特征名、定义原文是用户的字,两版原样);字段名的悬停先说它是什么、怎么来的、和谁对应(i18n/originTips.ts)
@@ -214,11 +214,8 @@ function noteFeatTip(g: TextSeg): Bi {
   `这几个字和特征「${g.name}」的名字一样（自动匹配）；框的 note 里只算提到了它，不进任何次数，这里也不能退出`)
 }
 /** 「⊂ 词」一行的悬停 */
-function kidTip(w: string): Bi {
-  const n = ann.nameOf(w)
-  return bi(`“${n}” is drawn as a child box under this 特征: if present, draw it inside`,
-            `「${n}」在这个特征下画成子框：有就画在这个框里面`)
-}
+const kidTip = (w: string): Bi =>
+  kidOrigin(ann.nameOf(w) ?? '', ann.nameOf(feature.value?.id ?? '') ?? '', kidSources.value.get(w) ?? [])
 
 // parent 一行的规则(键的悬停)、每行那个词的意思、⊂ 点下去会怎样
 const PARENT_RULE = parentOrigin(bi('⊂ on = belongs, off = does not. '
@@ -295,8 +292,9 @@ const pRows = computed(() => (sel.value
   ? parentRows(sel.value.box, sel.value.chart.boxes, sel.value.chart.samples, days.value) : []))
 const parentsHere = computed(() => (sel.value
   ? chartParents(sel.value.chart.boxes, sel.value.chart.samples, days.value) : {}))
-const kidWords = computed(() => (feature.value && ann.state
-  ? kidWordsOf(feature.value.id, ann.state.charts, s => ann.daysBySymbol[s] ?? null) : []))
+const kidSources = computed(() => (feature.value && ann.state
+  ? kidWordsOf(feature.value.id, ann.state.charts, s => ann.daysBySymbol[s] ?? null) : new Map<string, string[]>()))
+const kidWords = computed(() => [...kidSources.value.keys()])
 
 // 选中这个框期间列出过的属性一直留着:点回 null 后,即使没有别的框用它,这一行也不消失
 const seenAttrs = ref<{ key: string; words: string[] }>({ key: '', words: [] })

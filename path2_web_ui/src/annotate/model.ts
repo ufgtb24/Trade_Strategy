@@ -805,19 +805,21 @@ export function chartParents(boxes: readonly AnnBox[], samples: readonly AnnSamp
 }
 
 /**
- * 在这个特征的框里画成过子框的特征(全部图),按第一次出现的先后:界面上这些词写「⊂ 词」,不给 true。
+ * 在这个特征的框里画成过子框的特征(全部图)→ 是哪几只股票上画的,都按第一次出现的先后:界面上这些词写「⊂ 词」,不给 true。
  * daysOf(symbol) 给得出这张图的交易日就用它,给不出用周一到周五代替。
  */
 export function kidWordsOf(fid: string, charts: readonly AnnChart[],
-                           daysOf: (symbol: string) => readonly string[] | null = () => null): string[] {
-  const out: string[] = []
+                           daysOf: (symbol: string) => readonly string[] | null = () => null): Map<string, string[]> {
+  const out = new Map<string, string[]>()
   for (const c of charts) {
     if (!c.boxes.some(b => b.feature === fid)) continue
     const par = chartParents(c.boxes, c.samples, daysOf(c.symbol))
     const byId = new Map(c.boxes.map(b => [b.id, b]))
     for (const b of c.boxes) {
       const p = par[b.id]
-      if (p && byId.get(p)?.feature === fid && b.feature && b.feature !== fid && !out.includes(b.feature)) out.push(b.feature)
+      if (!p || byId.get(p)?.feature !== fid || !b.feature || b.feature === fid) continue
+      const on = out.get(b.feature) ?? []
+      if (!on.includes(c.symbol)) out.set(b.feature, [...on, c.symbol])
     }
   }
   return out

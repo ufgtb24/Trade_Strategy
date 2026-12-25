@@ -37,13 +37,36 @@ export const definitionOrigin = (more: Bi): Bi => originTip(
 export const attrsOrigin = (more: Bi): Bi => originTip(
   bi('whether this box has each thing listed below (each is itself a 特征)', '这个框上有没有下面这几样（每样自己也是一个特征）'),
   bi('you added them: type a name on any box with the same name and press + attr, and every such box lists it. Then you press '
-     + 'true / false on each box; not pressed = null. One with ⊂ comes from a smaller box you drew inside such a box; it has no '
-     + 'true button: if this box has it, draw it inside',
+     + 'true / false on each box; not pressed = null. One with ⊂ comes from a smaller box you drew inside such a box: one on a '
+     + 'single stock is enough for every such box on every stock to list it. It has no true button: if this box has it, draw it inside',
      '你加的：在任一同名的框上打名字、点 + attr，同名的框就都列出它；再由你在每个框上点 true / false，没点是 null。'
-     + '带 ⊂ 的来自你在同名的框里画的小框，没有 true 按钮：有，就在这个框里面画出来'),
+     + '带 ⊂ 的来自你在同名的框里画的小框：只要一只股票上画过一个，所有股票上同名的框就都列出它。它没有 true 按钮：有，就在这个框里面画出来'),
   bi('what is listed goes with the 特征 of this box (class); what you pressed belongs to this box only (instance)',
      '列哪几样，跟着这个框的特征（class）走；点了什么，只属于这个框（实例）'),
   more)
+
+/**
+ * attrs 里「⊂ 词」一行的 ⊂。kid:那个词;parent:这个框标的特征;symbols:哪几只股票上有 kid 的框属于 parent 的框(annotate/model.ts 的
+ * kidWordsOf)。源头是实例(那几只股票上的框),泛化到 class 的只是「列出这一行」;有没有,每个框各判各的。
+ */
+export function kidOrigin(kid: string, parent: string, symbols: readonly string[]): Bi {
+  const few = symbols.slice(0, 3), more = symbols.length > few.length
+  const one = symbols.length === 1
+  return originTip(
+    bi(`⊂ = belongs to: a “${kid}” box can belong to a “${parent}” box. This row asks whether this box has one inside`,
+       `⊂ = 属于：「${kid}」的框可以属于「${parent}」的框。这一行问的是，这个框里有没有`),
+    bi(`from an instance: on ${few.join(', ')}${more ? ` and ${symbols.length - few.length} more` : ''} you drew a “${kid}” box inside a “${parent}” box. `
+       + `Generalized to the class: the “${parent}” boxes on every stock now list this row, which does not mean they have one`,
+       `源自实例：你在 ${few.join('、')}${more ? ` 等 ${symbols.length} 只股票` : ' '}上把「${kid}」的框画进了「${parent}」的框里。`
+       + `泛化到 class：所有股票上「${parent}」的框都列出这一行，不表示它们已经有`),
+    bi('each box (instance) has its own value; judging it here changes no other box. '
+       + `Once ${one ? `the one on ${few[0]} is` : 'all of those are'} deleted or no longer ${one ? 'belongs' : 'belong'} (⊂ off in its parent row), ⊂ leaves every box; `
+       + 'if any box has false pressed, the row stays as an ordinary attribute',
+       '有没有，每个框（实例）各判各的，在这里判不改别的框。'
+       + `${one ? `${few[0]} 上的那个` : '那几个全都'}删掉、或在它的 parent 里点灭 ⊂，所有框上的 ⊂ 都消失；有框点过 false 的，这一行留下，当普通属性`),
+    bi(`has: draw a “${kid}” box inside this box, and it turns true · lacks: press false · null: not judged yet`,
+       `有：在这个框里面画一个「${kid}」的框，自动变成 true · 没有：点 false · null：还没判`))
+}
 
 export const BOX_NODE_ORIGIN = originTip(
   bi('the part of the app that recognizes this 特征 (from the mapping)', 'app 里认这个特征的那一部分（取自 mapping）'),

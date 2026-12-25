@@ -189,12 +189,17 @@ describe('词表', () => {
                                                        box('b3', 'w2', '2025-01-02', '2025-01-03', { attrs: { w4: true } })] }]
     expect(attrWordsOf('w1', charts)).toEqual(['w3', 'w2'])
   })
-  it('画成过子框的词:全部图里,这个特征的框包住的框的特征', () => {
-    const charts = [{ symbol: 'A', samples: [], boxes: [
+  it('画成过子框的词:全部图里,这个特征的框包住的框的特征,各带是哪几只股票上画的', () => {
+    const boxes = [
       box('b1', 'w1', '2025-01-02', '2025-01-31'), box('b2', 'w3', '2025-01-06', '2025-01-10'),
-      box('b3', 'w2', '2025-01-28', '2025-02-05') ] }]
-    expect(kidWordsOf('w1', charts)).toEqual(['w3'])
-    expect(kidWordsOf('w3', charts)).toEqual([])
+      box('b3', 'w2', '2025-01-28', '2025-02-05') ]
+    // B 上同一个词画了两个、另多一个词;C 上只有框、里面没画
+    const charts = [{ symbol: 'A', samples: [], boxes }, { symbol: 'B', samples: [], boxes: [
+      ...boxes, box('b4', 'w3', '2025-01-13', '2025-01-15'), box('b5', 'w4', '2025-01-20', '2025-01-21') ] },
+      { symbol: 'C', samples: [], boxes: [boxes[0]] }]
+    expect([...kidWordsOf('w1', charts.slice(0, 1))]).toEqual([['w3', ['A']]])
+    expect([...kidWordsOf('w1', charts)]).toEqual([['w3', ['A', 'B']], ['w4', ['B']]])
+    expect(kidWordsOf('w3', charts).size).toBe(0)
   })
 })
 
