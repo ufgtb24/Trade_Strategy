@@ -154,16 +154,15 @@ describe('compare 的标注层', () => {
       .toBe(true)
     expect(a.graphics.find(g => g.type === 'text' && g.style.text === 'bracket').style.backgroundColor).toBe(TITLE_BG)
   })
-  it('停在行名 user / bracket 上弹虚线怎么来的(两版,弹的时候才取当前语言);✓ / ✗ 那一句只有 compare 有,别的行名不接鼠标', () => {
+  it('停在行名 user / bracket 上弹虚线怎么来的(两版,弹的时候才取当前语言);别的行名不接鼠标', () => {
     const named = (l: ReturnType<typeof layer>, t: string) => l.graphics.find(g => g.type === 'text' && g.style.text === t)
     const cmp = layer(CMP), user = named(cmp, 'user'), own = named(layer(null), 'bracket')
     expect([user.silent, user.cursor]).toEqual([undefined, 'default'])
-    expect(user.tooltip.formatter()).toContain('one dashed line per sample')
+    expect(user.tooltip.formatter()).toContain('each dashed box in this row spans one sample')
     tipLang.value = 'zh'
     try {
-      for (const w of ['左端：它最早那个 member box 的起点', '右端：sample date', '那一天宽', '✓ 是 app 和你的 sample 一致']) expect(user.tooltip.formatter()).toContain(w)
-      expect(own.tooltip.formatter()).toContain('一条虚线是一个 sample')
-      expect(own.tooltip.formatter()).not.toContain('✓')
+      for (const w of ['左端：它最早那个 member box 的起点', '右端：它的 sample date', '没有 member box 的：只有 sample date 那一天宽']) expect(user.tooltip.formatter()).toContain(w)
+      expect(own.tooltip.formatter()).toBe(user.tooltip.formatter())
     } finally { tipLang.value = 'en' }
     expect(cmp.graphics.filter(g => g.type === 'text' && g !== user).every(g => g.silent)).toBe(true)
   })

@@ -171,9 +171,9 @@ test.describe('compare / app 叠画(bo_only + 手写 mapping)', () => {
       return { x: c.left + r.x + r.width / 2, y: c.top + r.y + r.height / 2 }
     })
     await page.mouse.move(at.x, at.y)
-    const laneTip = page.getByText('一条虚线是一个 sample，不是一个框')
+    const laneTip = page.getByText('这一行的每个虚线框是一个 sample 的跨度')
     await expect(laneTip).toBeVisible()
-    await expect(laneTip).toContainText('✓ 是 app 和你的 sample 一致')
+    await expect(laneTip).toContainText('左端：它最早那个 member box 的起点')
     const shots = [testInfo.outputPath('compare-user-tip.png'), ...(process.env.PATH2_E2E_SHOTS ? [join(process.env.PATH2_E2E_SHOTS, 'compare-user-tip.png')] : [])]
     for (const path of shots) await page.screenshot({ path, scale: 'device' })
     await page.mouse.move(at.x + 400, 5)
