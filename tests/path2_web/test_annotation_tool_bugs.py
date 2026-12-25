@@ -313,8 +313,8 @@ def test_held_is_closed_with_what_he_wanted_kept(tmp_path):
 
 
 @pytest.mark.parametrize("field, value", [("session", ""), ("held", 3), ("aside", True), ("window", {"session": "s"}), (
-    "window", {"session": "s", "machine": "pc", "at": "x", "waits": "别的"}), ("tickets", ".scratch/x-implementation"), ("to_desk", {"at": "x"})])
-def test_malformed_window_fields_are_unreadable(tmp_path, field, value):
+    "window", {"session": "s", "machine": "pc", "at": "x", "waits": "别的"}), ("created", "昨天"), ("tickets", ".scratch/x-implementation"), ("to_desk", {"at": "x"})])
+def test_malformed_fields_are_unreadable(tmp_path, field, value):
     e = _said(tmp_path)
     tb.put(tmp_path, [e["id"]], **{field: value})
     assert field in tb.read(tmp_path).problems[0]

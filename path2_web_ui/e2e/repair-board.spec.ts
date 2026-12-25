@@ -16,11 +16,11 @@ import { HERE, REPO, routeTo, startBackend, stopBackend, type Backend } from './
  * 截图挂在测试结果里(board-*.png、header-*.png);PATH2_E2E_SHOTS 给了目录时另复制一份。
  */
 
-/** 这台的钟上,几天前是几月几日 */
+/** 这台的钟上,几天前是几月几日;不是今年的带年份 */
 const day = (ago: number) => {
-  const d = new Date()
+  const d = new Date(), year = d.getFullYear()
   d.setDate(d.getDate() - ago)
-  return `${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} 记下`
+  return `${d.getFullYear() === year ? '' : `${d.getFullYear()}-`}${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} 记下`
 }
 const [ONE, TWO, DESK, TALK, , OTHER] = [1, 2, 3, 4, 5, 6].map(i => `${i}0000000-aaaa-bbbb-cccc-000000000000`)
 type Talk = [session: string, name: string, window: number, status: string]
@@ -95,8 +95,9 @@ test.describe('维修看板', () => {
     await expect(page.getByTestId('board-landed').getByTestId('board-row')).toContainText(day(0))
     await shot(page, testInfo, 'board-notes.png')
 
-    await page.setViewportSize({ width: 900, height: 700 })                               // 窄了:长的截短,不撑出去
+    await page.setViewportSize({ width: 900, height: 700 })                               // 窄了:长的截短,不撑出去,哪件事还认得出
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+    expect((await page.locator('.item .text').first().boundingBox())!.width).toBeGreaterThan(150)
 
     await page.setViewportSize({ width: 1300, height: 700 })
     setUp('rest', [WINDOW_1, [TWO, '维修窗口 2', 222, 'waiting'], SUPPORT, [TALK, '随便聊聊', 444, 'idle'], [OTHER, '做大件', 555, 'busy']])

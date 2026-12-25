@@ -90,7 +90,7 @@ h2, .fold { margin: 0; padding: 9px 16px; font-family: inherit; font-size: 15px;
 .fold { display: block; width: 100%; border: none; background: none; text-align: left; cursor: pointer; }
 .mark { display: inline-block; width: 18px; font-size: 12px; }
 .item { border-top: 1px solid var(--card-line); }
-.cells { display: grid; grid-template-columns: 116px minmax(0, 1fr) 82px 220px minmax(200px, 300px); align-items: center; gap: 16px; padding: 7px 16px; font-size: 14px; }
+.cells { display: grid; grid-template-columns: 116px minmax(160px, 1fr) 114px minmax(110px, 188px) minmax(110px, 300px); align-items: center; gap: 16px; padding: 7px 16px; font-size: 14px; }
 .word { font-size: 13px; font-weight: 700; }
 .text { min-width: 0; display: flex; }
 .chip { padding: 2px 7px; border-radius: 3px; background: var(--chip-bg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -100,6 +100,7 @@ h2, .fold { margin: 0; padding: 9px 16px; font-family: inherit; font-size: 15px;
 }
 .yours .go { font-weight: 700; color: #fff; background: var(--blue); border-color: var(--blue); }
 .noted, .why { font-size: 13px; }
+.noted { white-space: nowrap; }
 .why { overflow-wrap: anywhere; }
 .note { padding: 0 16px 10px 148px; }
 .top { margin-bottom: 14px; }

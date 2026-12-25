@@ -465,6 +465,8 @@ def _shape_problems(e, stem: str) -> list[str]:
     for k in ("machine", "created", "round", "step"):
         if not isinstance(e[k], str) or not e[k]:
             out.append(f"{k} 不是非空字符串")
+        elif k == "created" and not _is_moment(e[k]):
+            out.append(f"created 不是时刻:{e[k]!r}")
     for k in ("place", "reason", "cost", "category", "summary"):
         if e[k] is not None and not isinstance(e[k], str):
             out.append(f"{k} 不是字符串")
@@ -505,6 +507,15 @@ def _shape_problems(e, stem: str) -> list[str]:
 
 def _now(now: dt.datetime | None) -> dt.datetime:
     return now or dt.datetime.now(dt.timezone.utc)
+
+
+def _is_moment(text: str) -> bool:
+    """读得成时刻的为真。"""
+    try:
+        dt.datetime.fromisoformat(text)
+    except ValueError:
+        return False
+    return True
 
 
 def _iso(t: dt.datetime) -> str:
