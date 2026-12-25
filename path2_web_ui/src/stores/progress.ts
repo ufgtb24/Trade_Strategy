@@ -78,7 +78,7 @@ export const useProgressStore = defineStore('progress', () => {
     if (status.value !== 'ready') return null
     const p = ann.currentPattern
     return flowNav(p === null ? null : patterns.value[p], open.value,
-                   p === null ? 'unsorted' : appLink.noApp ? 'no_app' : 'app')
+                   p === null ? 'unsorted' : appLink.noApp ? 'no_app' : 'app', p ?? '')
   })
 
   /** 流程面板 numbers 节的数(当前 pattern 的;题与答没答取 stores/questions.ts,收走的题不算摆过);还没取到、取失败为 null。 */

@@ -22,7 +22,7 @@ import { useFinderStore } from '../../src/stores/finder'
 import { usePopoverStore } from '../../src/stores/popovers'
 import { setTipLang, tipText } from '../../src/i18n/tipText'
 import {
-  DONE_LABEL, OTHER_WAYS, OTHER_WAYS_NO_APP, STEP_TEXT, STEP_TEXTS, changedTip, flowNumbers, type StepText,
+  DONE_LABEL, OTHER_WAYS, OTHER_WAYS_NO_APP, STEP_TEXT, changedTip, flowNumbers, stepTexts, type StepText,
 } from '../../src/annotate/progress'
 import { openQuestions, type Question } from '../../src/annotate/questions'
 import type { AnnState } from '../../src/annotate/model'
@@ -231,10 +231,11 @@ describe('页头 · 流程面板', () => {
     for (const lang of ['en', 'zh'] as const) {
       setTipLang(lang)
       await flushPromises()
-      shows(STEP_TEXTS.no_app)
+      shows(stepTexts('no_app', P))
       expect(ways()).toBe(tipText(OTHER_WAYS_NO_APP))
     }
     expect(rowText(w, 'look')).toMatch(/^look\(you\)还没有 app，没有新一版可看，先标起来：在图上放 positive sample/)
+    expect(rowText(w, 'look')).toContain(`做完：在标注对话里说「${P} 做 app」；`)      // 带着当前 pattern 的名字,照着打
     expect(rowText(w, 'revise')).toMatch(/做第一版 app/)
     expect(rowText(w, 'ask')).toMatch(/一道都没有就直接去做 app，不用你说什么$/)
     expect(ways()).toMatch(/feedback 要等有了 app 才能写。\n在标注对话里说：/)
@@ -251,7 +252,7 @@ describe('页头 · 流程面板', () => {
     shows(STEP_TEXT)
     // 导入不了,后端一项都不列:有 feedback 就一定有过 app
     await read([])
-    shows(STEP_TEXTS.no_app)
+    shows(stepTexts('no_app', P))
     const ann = useAnnotationStore()
     vi.spyOn(ann, 'feedbackOfPattern').mockReturnValue([{ symbol: 'AAA', feedback: { id: 'f-pc-1' } }] as any)
     await read([])
@@ -268,7 +269,7 @@ describe('页头 · 流程面板', () => {
     await useAppLinkStore().load()
     await flushPromises()
     await w.get('[data-testid="flow-caret"]').trigger('click')
-    expect(rowText(w, 'look')).toBe(`look(you)${fullText(STEP_TEXTS.unsorted[1])}`)
+    expect(rowText(w, 'look')).toBe(`look(you)${fullText(stepTexts('unsorted')[1])}`)
     expect(rowText(w, 'ask')).toBe(`ask(skill)${fullText(STEP_TEXT[2])}`)
     setTipLang('zh')
     await flushPromises()
