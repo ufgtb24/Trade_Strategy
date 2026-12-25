@@ -728,7 +728,7 @@ def test_what_an_ordinary_talk_found_goes_to_the_open_desk(bug, cli, repo, four,
     out = _run(bug, capsys, "desk")
     assert out.startswith("没登记：客服已经开着一个（「我的客服」窗口），这个对话不当客服。annotation-support 的说明别的都不照做，只把这段对话里聊出来的工具毛病转给它，他不用过去重说：\n")
     assert f"\n- 记一条：{F.CARRY}（" in out and f"\n- 清单里早有的不另记，" in out and f"\n  - {old['id']} | said |" in out and "登记了" not in out
-    assert "\n没有要转的，什么都不记，只告诉他：客服在「我的客服」窗口，工具的事到那边说，这个对话可以关掉\n" in out
+    assert "\n没有要转的，什么都不记，告诉他：客服在「我的客服」窗口，工具的事到那边说，这个对话可以关掉\n" in out
     assert F.kind_of(TALK, repo) == "other"
     a, out = _say(bug, capsys, "拨不到 1-31", "--to-desk", "--context", "他在看行首")
     assert a["by"] == "other" and a["session"] == TALK and a["aside"] and not {"window", "offered", "to_desk"} & a.keys()

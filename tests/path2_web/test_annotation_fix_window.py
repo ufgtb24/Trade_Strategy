@@ -1388,14 +1388,19 @@ def test_noted_line_says_whether_it_really_got_there():
 
 def test_a_trouble_he_brings_up_again_gets_its_own_line(repo, home):
     """他又说到早就记过的:照现在的状态拼好整行,他看 📝 知道它记着,看「早就」知道不是又记了一件。他开口才修的写明怎么开口;
-    改好的写等他看图,别的写还没换上。"""
-    held, look = _said(repo, "两个样本不再共用一个框。", aside=True, offered=True), _said(repo, "停在行名上弹说明")
+    改好的写等他看图,点过头的写还没换上,
+    别的写还没修好。"""
+    held = _said(repo, "两个样本不再共用一个框。", aside=True, offered=True)
+    look, nod, mine = (_said(repo, n) for n in ("停在行名上弹说明", "点过头的", "在修的"))
     _own(repo, look, "s-busy", waits=tb.LOOK)
+    _own(repo, nod, "s-busy", waits=tb.OK)
+    _own(repo, mine, "s-busy", since=tb._iso(F.dt.datetime.now(F.dt.timezone.utc)))
     _alive(home, ("s-busy", "busy"))
     b = _board(repo)
     a, c = (F.known_line(b, _now(repo, e)) for e in (held, look))
     assert re.fullmatch(r"📝 \*\*早就记下了，还没修\*\*：记的是「两个样本不再共用一个框」（攒着：[^）]+）。要修就说「修」", a), a
     assert re.fullmatch(r"📝 \*\*早就记下了，改好了，等你看过再换上\*\*：记的是「停在行名上弹说明」（看改好的图，在「维修窗口」：[^）]+）", c), c
+    assert [F.known_line(b, _now(repo, e)).split("「")[0] for e in (nod, mine)] == ["📝 **早就记下了，还没换上**：记的是", "📝 **早就记下了，还没修好**：记的是"]
     for kind in (tb.MARKING, tb.DESK, tb.OTHER):
         text = "\n".join(F.list_lines(b, kind=kind))
         assert f"| {a}\n" in text and f"| {c}\n" in text and text.count(F.PASTE_KNOWN) == 1
@@ -1430,7 +1435,7 @@ def test_board_sorts_the_list_by_commits_and_by_window(repo, home, monkeypatch):
     for row in ("没归过（没人在修：还没交到维修窗口，去「客服」说一声接着修）", "在做（在修或排队，在「维修窗口」：那个窗口在忙，没记是哪件在修）",
                 "等他看（看改好的图，在「维修窗口」：改好了，等你看图）", "关了（没人在修：原来修它的窗口关了，去「客服」说一声接着修）",
                 "别处（另一台在修：在 upc 上）", "不急的（攒着："):
-        assert re.search(rf"\| 📝 \*\*早就记下了，(还没修|还没换上|改好了，等你看过再换上)\*\*：记的是「{re.escape(row.replace("（", "」（", 1))}", text), row
+        assert re.search(rf"\| 📝 \*\*早就记下了，(还没修|还没修好|改好了，等你看过再换上)\*\*：记的是「{re.escape(row.replace("（", "」（", 1))}", text), row
     assert f"他说的就是其中哪条的：不另记，{F.PASTE_KNOWN}。只问记了几件、到哪了的，不贴 📝 那行（括号里的「你」指他）" in text and "刷新了还是旧的，多半是这台没更新代码" in text and "存好" not in text
     assert f"{F.OPEN} {' '.join(x['id'] for x in b.loose)}\n" in text and f"攒着的，他说修、一起修：{F.OPEN} {e['不急的']['id']}（" in text
     assert F.OPEN not in (mine := "\n".join(F.list_lines(b, kind=tb.REPAIR))) and "📝" not in mine
