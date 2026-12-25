@@ -290,8 +290,8 @@ def _late(pattern: str, qid: str, by: str | None, done: bool) -> str:
         return out
     if done:
         return out + f"。接替它的 {by} 问的是同一件事，他也答了：两处对不上的取时刻晚的，跟他说一句"
-    return out + (f"。接替它的 {by} 问的是同一件事、还没答：他这个回答在 {by} 里有意思一样的选项，就搬过去（"
-                  f"ledger.py {pattern} carry {qid} {by} --value <那个选项>）；没有的，{by} 照旧摆着，跟他说一句还要他定什么")
+    return out + (f"。接替它的 {by} 问的是同一件事、还没答：他这个回答把 {by} 问的也定下了，就结束 {by}（"
+                  f"question_end.py settled {pattern} {by} --on {qid}）、照这个回答做；没定下的，{by} 照旧摆着，跟他说一句还要他定什么")
 
 
 def _open_help(pattern: str, rows: list, gone: list, looks: dict) -> list[str]:

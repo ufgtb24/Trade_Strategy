@@ -111,20 +111,27 @@ def test_rule_one_refuses_a_reading_choice_and_takes_a_message_naming_the_days(t
 
 
 def test_rule_one_by_message_forms_and_not_while_the_page_asks(tmp_path):
-    """他打的字总要给、原话要逐字落在里面,含原话的那条消息要点到每一天。页面上正有逐天题问那天的不记:题只在页面上答,
-    说明里写是哪道题;别的反馈、别的日子的题不拦。"""
+    """他打的字总要给、原话要逐字落在里面,含原话的那条消息要点到每一天。页面上有逐天题问那天的不记,答没答过都一样:题只在
+    页面上答、在页面上改,说明里写是哪道题;别的反馈、别的日子的题不拦。升级题正问那条反馈的,答法也不记。"""
     mp = tmp_path / "mapping.yaml"
     mp.write_text(HEAD, encoding="utf-8")
     q = {"id": "q-pc-1", "type": Q.DAY, "feedback": "f-pc-1", "date": "2025-05-08"}
     key = "days f-pc-1 2025-05-08"
     said = L.DayEvidence(messages=("05-08、05-09 这两天不算",))
     both = [key, "days f-pc-1 2025-05-09"]
-    with pytest.raises(L.LedgerError, match=r"正问着 f-pc-1 2025-05-08\(题 q-pc-1\):题只在页面上答"):
+    with pytest.raises(L.LedgerError, match=r"正问着 days f-pc-1 2025-05-08\(题 q-pc-1\):题只在页面上答.*别的几处另记"):
         L.say(mp, both, "cleared", "这两天不算", evidence=said, asked=[q], at=T1)
+    with pytest.raises(L.LedgerError, match=r"题 q-pc-1\) 他在页面上答过.*请他在页面上改"):
+        L.say(mp, both, "cleared", "这两天不算", evidence=said, answered=[q], at=T1)
+    up = {"id": "q-pc-3", "type": "escalation", "items": [{"role": "asked", "ref": "f-pc-1"}, {"role": "compare", "ref": "f-pc-2"}]}
+    with pytest.raises(L.LedgerError, match=r"escalation f-pc-1\(题 q-pc-3\):题只在页面上答"):
+        L.say(mp, ["escalation f-pc-1"], "accept", "就这样吧", asked=[up], at=T1)
     assert mp.read_text(encoding="utf-8") == HEAD
     others = [{**q, "feedback": "f-pc-2"}, {**q, "date": "2025-05-12"},
               {"id": "q-pc-2", "type": "buy", "symbol": "AAA", "date": "2025-05-08"}]
     L.say(mp, [key], "cleared", "这两天不算", evidence=said, asked=others, at=T1)
+    L.say(mp, ["escalation f-pc-2"], "accept", "就这样吧", asked=[up], at=T1)
+    L.unsay(mp, ["escalation f-pc-2"])
     for ev, why in ((None, "要给依据"), (L.DayEvidence(), "要给依据"),
                     (L.DayEvidence(messages=("05-10 这天也不算",)), "没点到"),
                     (L.DayEvidence(messages=("2025-05-09 别的话",)), "逐字找不到")):

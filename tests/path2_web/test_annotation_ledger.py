@@ -30,7 +30,7 @@ from path2_web import mapping as mapping_mod
 from path2_web.annotation import ledger as L
 from path2_web.annotation import store
 from tests.path2_web.test_annotation_ledger_legacy import BASE as LEGACY, FEATURES
-from tests.path2_web.draft_helpers import transcript
+from tests.path2_web.draft_helpers import chat_answer, transcript
 from tests.path2_web.test_annotation_questions import _asked, _reply
 
 HEAD = """# compare 用的 mapping(合成)
@@ -160,40 +160,28 @@ def test_page_and_ledger_take_the_later_in_both_orders(mp, tmp_path):
     又说了一次,它比页面晚,换成对话里的。时刻一样取页面的。"""
     page = _page(tmp_path, [([_asked("f-pc-1", "q-pc-1", note="不该买")], T2)])
     assert page["answer q-pc-1"].value == "no" and page["answer q-pc-1"].at == T2
-    msg = L.say(mp, ["answer q-pc-1"], "yes", "那道其实该买", at=T1, page=page, carried="buy")
-    assert f"但页面上 {T2} 的 no「不该买」比这句晚,现在仍以页面为准" in msg
+    chat_answer(mp, "q-pc-1", "yes", "那道其实该买", at=T1)
     cur = L.now(_sess(mp), page)["answer q-pc-1"]
     assert (cur.value, cur.source, cur.record) == ("no", "page", "f-pc-1")
-    msg = L.say(mp, ["answer q-pc-1"], "yes", "那道选该买", at=T3, page=page, carried="buy")
-    assert f"换掉了账本里 {T1} 记的 yes「那道其实该买」" in msg and f"也盖掉了页面上 {T2} 的 no「不该买」" in msg
+    chat_answer(mp, "q-pc-1", "yes", "那道选该买", at=T3)
     cur = L.now(_sess(mp), page)["answer q-pc-1"]
     assert (cur.value, cur.source, cur.quote, cur.at) == ("yes", "ledger", "那道选该买", T3)
-    L.say(mp, ["answer q-pc-1"], "yes", "那道选该买", at=T2, page=page, carried="buy")        # 原话一样、时刻更早:不写
-    assert L.now(_sess(mp), page)["answer q-pc-1"].at == T3
     tie = {"answer q-pc-1": L.Value("answer q-pc-1", "no", T3, "page", None, "f-pc-1")}
     assert L.now(_sess(mp), tie)["answer q-pc-1"].source == "page"
 
 
-def test_answer_values_follow_the_question_type(mp, tmp_path):
+def test_what_he_says_in_chat_is_not_written_as_an_answer(mp, tmp_path):
     page = _page(tmp_path, [([_reply("r-pc-2", "q-pc-2", "later", note="等改切法")], T2)])
     assert page["answer q-pc-2"].value == "later" and page["answer q-pc-2"].quote == "等改切法"
     with pytest.raises(L.LedgerError, match="题只在页面上答"):          # 他在对话里说的,不记成回答
         L.say(mp, ["answer q-pc-2"], "yes", "x")
-    with pytest.raises(L.LedgerError, match="该不该买的题只能答"):
-        L.say(mp, ["answer q-pc-2"], "maybe", "x", carried="buy")
-    L.say(mp, ["answer q-pc-2"], "no", "这一族都不该买", at=T3, extra={"scope": "family"},
-          carried="buy")
-    assert _sess(mp)["user"]["places"]["answer q-pc-2"] == {"value": "no", "quote": "这一族都不该买", "at": T3,
-                                                             "scope": "family"}
 
 
 def test_choice_question_answers_are_option_keys(mp, tmp_path):
     """选择题在页面上点了选项,页面上的值是选项键;对话里答同一道题记选项键,按时刻取晚的。"""
     page = _page(tmp_path, [([_reply("r-pc-3", "q-pc-3", "choice", option="b", note="按阶跃本身读")], T2)])
     assert (page["answer q-pc-3"].value, page["answer q-pc-3"].quote) == ("b", "按阶跃本身读")
-    with pytest.raises(L.LedgerError, match="选择题只能答 a / b / c / drop / later"):
-        L.say(mp, ["answer q-pc-3"], "yes", "x", carried="reading")
-    L.say(mp, ["answer q-pc-3"], "a", "还是选第一个", at=T3, page=page, carried="reading")
+    chat_answer(mp, "q-pc-3", "a", "还是选第一个", at=T3)
     cur = L.now(_sess(mp), page)["answer q-pc-3"]
     assert (cur.value, cur.source) == ("a", "ledger")
 
@@ -205,7 +193,7 @@ def test_answers_said_in_chat_count_as_answered(mp, tmp_path, old):
           {"pattern": "new_step", "id": "q-pc-2", "type": "reading"},
           {"pattern": "new_step", "id": "q-pc-3", "type": "day", "feedback": "f-pc-2", "date": "2025-05-08"},
           {"pattern": "new_step", "id": "q-pc-4", "type": "day", "feedback": "f-pc-2", "date": "2025-05-09"}]
-    L.say(mp, ["answer q-pc-2"], "b", "按横盘读", at=T1, carried="reading")
+    chat_answer(mp, "q-pc-2", "b", "按横盘读", at=T1)
     L.say(mp, ["days f-pc-2 2025-05-08"], "cleared", "这天不算", at=T1, evidence=_ev("这天不算", "days f-pc-2 2025-05-08"))
     chat = L.question_answers(_sess(mp), None, "new_step", qs)
     assert {k[1]: (v.value, v.source, v.quote) for k, v in chat.items()} == {

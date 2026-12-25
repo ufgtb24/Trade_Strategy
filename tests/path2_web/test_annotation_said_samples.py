@@ -266,15 +266,18 @@ def test_editing_members_or_note_of_a_covered_page_sample_does_not_bring_it_back
     assert L.said_samples(_session(mp), store.read_annotations(cfg), P) == []
 
 
-def test_a_whole_day_said_while_the_page_asks_about_it_is_kept_and_does_not_answer(mp):
-    """页面上正有该不该买题、粒度题问这一天:这句照记成样本,说明里写明不算答了那道、请他去页面上点;问别的日子的、
-    别的题型不提。"""
-    asked = [{"id": "q-pc-4", "type": "buy", "symbol": "AAA", "date": DAY}, {"id": "q-pc-5", "type": "granularity", "symbol": "AAA", "date": DAY},
-             {"id": "q-pc-6", "type": "buy", "symbol": "AAA", "date": "2025-12-05"}, {"id": "q-pc-7", "type": "reading", "symbol": "AAA", "date": DAY},
-             {"id": "q-pc-8", "type": "cap"}]
-    out = L.say(mp, [f"sample AAA {DAY}"], "pos", SAID, evidence=_words(SAID), at=_iso(0), asked=asked)
-    assert list(_places(mp)) == [f"sample AAA {DAY}"]
-    assert [q["id"] for q in asked if q["id"] in out] == ["q-pc-4", "q-pc-5"] and "这句不算答了它" in out
+def test_what_the_page_also_asks_is_pointed_out():
+    """他这句照记、页面上还有没答的题也问着同一只股票那天(或那条反馈)的:一道一句,请他去页面上答;不分题型。拿来比的、别的
+    日子的、一段日子的不提;逐天题只认它问的那一天。"""
+    item = lambda role, ref, start, end=None: {"role": role, "ref": ref, "symbol": "AAA", "start": start, "end": end or start}      # noqa: E731
+    asked = [{"id": "q-pc-1", "type": "buy", "symbol": "AAA", "date": DAY}, {"id": "q-pc-2", "type": "escalation", "items": [item("asked", "f-pc-1", DAY)]},
+             {"id": "q-pc-3", "type": "day", "symbol": "AAA", "date": DAY, "items": [item("asked", "f-pc-2", "2025-12-01")]},
+             {"id": "q-pc-4", "type": "buy", "symbol": "BBB", "date": DAY}, {"id": "q-pc-5", "type": "cap"},
+             {"id": "q-pc-6", "type": "reading", "items": [item("compare", "f-pc-1", DAY), item("asked", "f-pc-3", "2025-12-01", "2025-12-30")]}]
+    ids = lambda *a: [x.split("(")[0].removeprefix("页面上 ") for x in L.also_asked(asked, *a)]      # noqa: E731
+    assert ids([], [("AAA", DAY)]) == ["q-pc-1", "q-pc-2", "q-pc-3"]
+    assert ids(["f-pc-1"], []) == ["q-pc-2"] and ids(["f-pc-2"], [("AAA", "2025-12-01")]) == []
+    assert "这句不算答了它,请他去页面上答" in L.also_asked(asked, ["f-pc-3"], [])[0]
 
 
 def test_a_reading_against_his_dialog_whole_day_becomes_a_question(mp, cfg, tmp_path):

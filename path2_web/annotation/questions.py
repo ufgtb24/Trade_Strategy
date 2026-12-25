@@ -116,7 +116,9 @@ D14,接口):
     replaced    换图:题举的图这一版变了,换成看得出差别的图(或照旧那张图、注明这一版这里已不买)另摆一道接替它,by
                 是接替它的题号(要先摆好、晚于它摆、同一题型;该不该买的题是同一只股票、同一个 about,别的题引着同样
                 几条标注的同样几句原话、topic 里「」引的字也都还在,或 topic 一字不差:topic、app 现状里写着旧版
-                买不买的,照这一版改写);他那句话的两种读法照旧要他定,题没有因此消失。
+                买不买的,照这一版改写);他那句话的两种读法照旧要他定,题没有因此消失;
+    settled     它接替的旧题撤下时他正写着,后来在旧题上答了,这道问的也就定下了:on 是他答的那道旧题的题号(定没定下由
+                会话判,backlog.settle 核他真在那道上答过、问的是同一天)。回答留在旧题上,不抄成这道的。
   at 是写的时刻(UTC,到秒),machine 是写的机器,round 是哪一轮写的。
 - 格式与题文件同属页面、会话、重放共用的接口(D15),只做加法。
 
@@ -189,15 +191,16 @@ _REF_RE = re.compile(rf"({MACHINE_PATTERN})-(\d{{8}}T\d{{6}})\.\d{{3}}Z-[1-9]\d*
 # 题的结束(模块说明「题的结束」)
 END_SCHEMA = 1
 END_SUFFIX = ".end.json"
-SUPERSEDED, UNBOUGHT, OUTDATED, REPLACED = "superseded", "unbought", "outdated", "replaced"
-END_KINDS = (SUPERSEDED, UNBOUGHT, OUTDATED, REPLACED)
+SUPERSEDED, UNBOUGHT, OUTDATED, REPLACED, SETTLED = "superseded", "unbought", "outdated", "replaced", "settled"
+END_KINDS = (SUPERSEDED, UNBOUGHT, OUTDATED, REPLACED, SETTLED)
 DAY_TYPES: tuple = (DAY,)   # 逐天题(问某一天还带不带他说的毛病)的题型:那天这一版不再买时由脚本结束(unbought);
                             # 该不该买的题(buy)不算:那天不再买时照换图办
 _END_COMMON = (("schema", "question", "pattern", "kind", "at", "machine"), ("round",))
 _END_KEYS = {SUPERSEDED: (("quote", "said"), ("record", "locations")),
              UNBOUGHT: (("symbol", "date", "round"), ()),
              OUTDATED: (("refs",), ()),
-             REPLACED: (("by",), ())}
+             REPLACED: (("by",), ()),
+             SETTLED: (("on",), ())}
 _END_FILE_RE = re.compile(rf"(\d{{4}}-\d{{2}}-\d{{2}})-(q-{MACHINE_PATTERN}-[1-9]\d*)\.({MACHINE_PATTERN})\.end\.json")
 _ROUND_RE = re.compile(r"\d{4}-\d{2}-\d{2}-[1-9]\d*")
 
@@ -877,8 +880,10 @@ def end_problems(e: Mapping) -> list[str]:
     elif kind == OUTDATED:
         if not _strs(e["refs"], nonempty=True):
             out.append("refs 应为非空的标注编号列表")
-    elif not isinstance(e["by"], str) or not _ID_RE.fullmatch(e["by"]):
-        out.append(f"by 应为接替它的那道题的题号,实为 {e['by']!r}")
+    else:
+        key, what = ("by", "接替它的那道题") if kind == REPLACED else ("on", "他答的那道旧题")
+        if not isinstance(e[key], str) or not _ID_RE.fullmatch(e[key]):
+            out.append(f"{key} 应为{what}的题号,实为 {e[key]!r}")
     return out
 
 

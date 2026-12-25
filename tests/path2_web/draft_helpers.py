@@ -5,6 +5,7 @@
 """
 from __future__ import annotations
 
+import copy
 import datetime as dt
 import json
 from pathlib import Path
@@ -63,3 +64,12 @@ def approved(cfg: dict, rounds: Path, kind: str, key: str, text: str, *, new: bo
     q = place(rounds, [part(cfg, kind, key, text, new=new, sources=sources, added=added)], transcripts=transcripts)
     answer(cfg, q)
     return q["id"]
+
+
+def chat_answer(mapping: Path, qid: str, value: str, quote: str, *, at: str = "2026-12-14T09:00:00Z", **extra) -> None:
+    """账本里早先替他记下的、他在对话里答题的那一处(answer <题号>):现在 say 不收了,旧的照样要读得出,直接写进去。"""
+    from path2_web.annotation import ledger as L
+    doc = L._open(mapping)
+    new = copy.deepcopy(L._current(doc))
+    new.setdefault("user", {}).setdefault("places", {})[f"answer {qid}"] = {"value": value, "quote": quote, "at": at, **extra}
+    L._commit(doc, new, "", None)

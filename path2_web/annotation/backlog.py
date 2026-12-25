@@ -628,6 +628,27 @@ def replace(rounds_dir: Path, pattern: str, qid: str, by: str, *, machine: str, 
     return Q.end_question(rounds_dir, pattern, qid, Q.REPLACED, fields, machine=machine)
 
 
+# check: verdict
+def settle(rounds_dir: Path, pattern: str, qid: str, on: str, *, machine: str, cfg: Optional[dict] = None,
+           rnd: Optional[str] = None) -> dict:
+    """他在撤下的旧题 on 上答了,接替它的 qid 问的也就定下了:写 settled 结束记录。定没定下由会话判;这里只管 qid 真是接替 on
+    的那道、他在页面上答过 on、没答过 qid,问某一天的两道问的是同一天(换了日子的,旧答案说不了新的那天)。"""
+    from path2_web.config import load_config
+    reading = Q.read(rounds_dir, pattern)
+    old = next((q for q, _e in reading.ended if q["id"] == on), None)
+    new = next((q for q in reading.questions if q["id"] == qid), None)
+    if old is None or new is None or Q.successor(reading, on) != qid:
+        raise Q.Refused([f"还摆着的 {qid} 不是接替撤下的 {on} 的那道"])
+    said = Q.answers(read_annotations(cfg if cfg is not None else load_config()), [old, new])
+    if (pattern, on) not in said:
+        raise Q.Refused([f"他没在 {on} 上答过"])
+    if (pattern, qid) in said:
+        raise Q.Refused([f"{qid} 他也答了:照他答的,不用结束"])
+    if new["type"] in ("buy", Q.DAY) and new["date"] != old["date"]:
+        raise Q.Refused([f"{on} 问的是 {old['date']},{qid} 问的是 {new['date']}:旧答案说不了新的这天,{qid} 照旧摆着"])
+    return Q.end_question(rounds_dir, pattern, qid, Q.SETTLED, {"on": on, **({"round": rnd} if rnd else {})}, machine=machine)
+
+
 # ───────────────────────── 交还前的检查 ─────────────────────────
 @dataclass
 class Outcome:

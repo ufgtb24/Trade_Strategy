@@ -29,6 +29,7 @@ from path2_web import mapping as mapping_mod
 from path2_web.annotation import note_lines, revision, round_step, store, tool_bugs
 from path2_web.annotation import round_checks as rc
 from path2_web.annotation.ledger import before_path, say, snapshot_problem
+from tests.path2_web.draft_helpers import chat_answer
 from tests.path2_web.factcheck_helpers import placed
 from tests.path2_web.test_annotation_revision import (  # noqa: F401  env 是 fixture
     D, _buys, _digest, _fb, _line, _lines_fb, _rev, _sample, _save, _section, _start, env)
@@ -597,7 +598,7 @@ def test_resume_says_the_round_does_only_one_thing(frozen):
             c = _resume(env, R).conclusion
             assert f"页面上还有 1 道没答:{q['id']}（「阶跃切到哪天」）" in c and "先等他答" in c and "不用等他" not in c
             env.write_mapping(session={"format": 2, "snapshot": frozen.snap})
-            say(_mp(), [f"answer {q['id']}"], "later", "先放着", carried="reading")          # 账本里记着他的回答的不再列
+            chat_answer(_mp(), q["id"], "later", "先放着")          # 账本里记着他的回答的不再列
             assert "没有要他先答的题,不用等他" in _resume(env, R).conclusion
         if mark == round_step.ANSWERED:
             assert "留到下一轮" in c and "从读回回答接着改" not in c

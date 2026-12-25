@@ -36,6 +36,7 @@ from path2_web.annotation import questions as Q
 from path2_web.annotation import remarks as RA
 from path2_web.annotation import round_step, store, tool_bugs
 from path2_web.annotation import version_diff as VD
+from tests.path2_web.draft_helpers import chat_answer
 from tests.path2_web.factcheck_helpers import placed, written
 from tests.path2_web.test_annotation_revision import D, _buys, _fb, _sample, _save, env  # noqa: F401  env 是 fixture
 
@@ -444,8 +445,8 @@ def test_later_goes_into_a_todo_and_leaves_the_page(env):
     store.append_batch(env.cfg, [{"kind": "reply", "id": "r-pc-1", "base": None,
                                   "value": {"id": "r-pc-1", "pattern": P, "question": q1["id"], "value": "later",
                                             "note": "等改完切法再说"}}])
-    L.say(_mfile(), [f"answer {q2['id']}"], "later", "这个先放着", carried="reading")
-    L.say(_mfile(), [f"answer {q3['id']}"], "drop", "这个不用问了", carried="reading")
+    chat_answer(_mfile(), q2["id"], "later", "这个先放着")
+    chat_answer(_mfile(), q3["id"], "drop", "这个不用问了")
     out = _check(env, R)
     assert _has(out.problems, q1["id"], "先放着", "没进待办") and _has(out.problems, q2["id"], "没进待办")
     assert not _has(out.problems, q3["id"])
