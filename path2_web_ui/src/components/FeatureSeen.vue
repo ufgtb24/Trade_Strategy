@@ -1,7 +1,7 @@
 <template>
   <div v-if="items.length || reuse" class="seen" :data-testid="tid">
     <div v-for="it in items" :key="it.key" class="ann-row" :data-testid="`${tid}-row`" :data-seen="it.seen" :data-text="it.text">
-      <span class="ann-sym seen-kind" :title="it.seen ? tipText((pickable ? NAMING_KIND_TIP : SEEN_KIND_TIP)[it.seen]) : undefined"
+      <span class="ann-sym seen-kind" :title="it.seen ? tipText(off?.(it) ?? (pickable ? NAMING_KIND_TIP : SEEN_KIND_TIP)[it.seen]) : undefined"
       >{{ it.seen }}</span>
       <button v-if="pickable" type="button" class="ann-btn word" :data-testid="`${tid}-pick`" :disabled="!!off?.(it)"
               :title="tipText(off?.(it) ?? pickTip(it))"
