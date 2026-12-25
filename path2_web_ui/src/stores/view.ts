@@ -300,6 +300,9 @@ export const useViewStore = defineStore('view', () => {
   // 前三档打开时图停在哪段(左栏 rally / random 的行、左栏顶行 random 进来时给);null = 按默认缩放(整只股票)。
   // 每次换图都换一个新对象:同一只股票换一段也能触发重画
   const viewWindow = ref<ViewWindow | null>(null)
+  // 前进、后退回来的那只:图停在离开时的样子(主图 dataZoom 起止百分比),比 viewWindow 先用;别的开法都清成 null。
+  // viewWindow 照旧是当时打开它给的那一段:找图清单靠它认出现在是哪一行
+  const resumeZoom = shallowRef<{ start: number; end: number } | null>(null)
   const activePatternId = ref<string | null>(null)
   const sortByPid = ref<string | null>(null)
   const sortDesc = ref(true)
@@ -747,6 +750,7 @@ export const useViewStore = defineStore('view', () => {
     scanListSymbol.value = s
     scanPicked.value = opts.picked ?? true
     viewWindow.value = null
+    resumeZoom.value = null
     resetChartState()
     if (previewEnabled.value) void runPreview()
   }
@@ -785,12 +789,20 @@ export const useViewStore = defineStore('view', () => {
     if (scanView.value) return
     showChart(s, win)
   }
+  /** 前进、后退回到看过的一只(stores/symbolSteps.ts):换图不换档。win 是当时打开它给的图窗,zoom 是离开时图停在哪
+   *  (没记到为 null,照 win 停)。只在标注块里有,scan 档里什么都不做。 */
+  function returnToSymbol(s: string, win: ViewWindow | null, zoom: { start: number; end: number } | null) {
+    if (scanView.value) return
+    showChart(s, win)
+    resumeZoom.value = zoom
+  }
   /** 换上这只股票的图(不动模式):win 给了就停在那段上,不给按默认缩放;进 scan 前的记账清零。 */
   function showChart(s: string, win: ViewWindow | null) {
     symbol.value = s
     preScanSymbol.value = null
     scanPicked.value = false
     viewWindow.value = win ? { start: win.start, end: win.end } : null
+    resumeZoom.value = null
     resetChartState()
   }
   /** 切到 annotate(直达链接没跟成时也落在这里);已在 annotate 就什么都不做。
@@ -1475,7 +1487,7 @@ export const useViewStore = defineStore('view', () => {
     nodeColors, selectedHitId, selectedHit, tagMap, isolated, inHitIds, inHitEventIds, qualifiedIds,
     mode, annotating, comparing, appSource, linkedView, linkedRun, appId, endNode, appWindowOf,
     scanView, noScan, frontTierSymbol, preScanMode,
-    openSymbol, openFromFinder, enterAnnotate, enterLinked, enterScan, setLinkedRun, viewWindow,
+    openSymbol, openFromFinder, returnToSymbol, enterAnnotate, enterLinked, enterScan, setLinkedRun, viewWindow, resumeZoom,
     loadScanFile, clearScanFile, setCurrentScanName, currentScanName, selectSymbol, setActivePattern, setSort,
     toggleNode, toggleExpandedNode,
     focusHit, focusEvent, clearFocus,

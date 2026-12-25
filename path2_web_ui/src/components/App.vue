@@ -17,9 +17,11 @@ import { useDirectLinkStore } from '../stores/directLinks'
 import { useAppLinkStore } from '../stores/appLink'
 import { useFeedbackStore } from '../stores/feedback'
 import { useLastViewStore } from '../stores/lastView'
+import { useSymbolStepsStore } from '../stores/symbolSteps'
 import { parseLink } from '../annotate/directLinks'
 import { onColumnKey } from './columnKeys'
 import { onPeaksKey } from './peaksKey'
+import { onSymbolStepKey } from './symbolStepKeys'
 import { installPopoverGuards } from '../stores/popovers'
 import { unsavedNow } from '../stores/unsaved'
 import { keepFocusOnDisabled } from './disabledPress'
@@ -35,6 +37,8 @@ onMounted(() => { void useAppLinkStore().load() })
 // 反馈的状态(stores/feedback.ts):store 一建起来就接好重取的时机(进 compare、换 pattern、存删反馈后、app 重跑、
 // 窗口重新拿到焦点),不等图上或侧栏第一次用到它
 useFeedbackStore()
+// 看过的股票从打开页面起就开始记(前进、后退,stores/symbolSteps.ts),赶在下面回到上次那只之前
+useSymbolStepsStore()
 // 直达链接(格式见 annotate/directLinks.ts):页面带着链接打开时跟一次,地址的 # 部分变了再跟。
 // 没带链接时回到上次看的地方(档、股票、侧栏页签,stores/lastView.ts);带着链接时链接优先,只从此开始记
 const _links = useDirectLinkStore()
@@ -60,6 +64,9 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onColumnKey))
 // Shift+K 开关 peaks(peaksKey.ts)
 onMounted(() => window.addEventListener('keydown', onPeaksKey))
 onBeforeUnmount(() => window.removeEventListener('keydown', onPeaksKey))
+// Alt+, / Alt+. 在看过的股票之间后退、前进(symbolStepKeys.ts)
+onMounted(() => window.addEventListener('keydown', onSymbolStepKey))
+onBeforeUnmount(() => window.removeEventListener('keydown', onSymbolStepKey))
 
 // 点在点不了的按钮上不夺走原话、输入框的焦点(./disabledPress.ts)
 onMounted(() => window.addEventListener('pointerdown', keepFocusOnDisabled, true))
