@@ -148,12 +148,12 @@ describe('标注块:三种看法按图那一列里最窄的宽度收起', () => 
 
   it('诊断侧栏比标注侧栏宽:annotate、compare、app 都按 app 那一列收起;扫描块按图头自己的宽度', async () => {
     window.innerWidth = 2000                                     // 半屏 1000,两个右栏都不截
-    const area = 1300
-    widthIs(area)                                                // 图区、图头量出来都是 1300
+    const area = 1348
+    widthIs(area)                                                // 图区、图头量出来都是 1348
     const panels = usePanelsStore()
     panels.showSidebar = true
-    panels.detailWidth = 500                                     // app 那一列 1300 - 10 - 500 = 790:收起键名、两行
-                                                                 // compare 那一列 1300 - 10 - 320 = 970:只收 app 名
+    panels.detailWidth = 500                                     // app 那一列 1348 - 10 - 500 = 838:收起键名、两行
+                                                                 // compare 那一列 1348 - 10 - 320 = 1018:只收 app 名
     const w = mount(ChartArea, { global: { stubs: { KlineChart: true, DetailSidebar: true, TopologyControl: true } } })
     const links = useAppLinkStore()                              // 当前 pattern 有 app,compare、app 才切得过去
     await links.load()
@@ -170,14 +170,14 @@ describe('标注块:三种看法按图那一列里最窄的宽度收起', () => 
       expect([view.mode, view.scanView]).toEqual([m, false])
       expect(fitOf(), m).toEqual([want.fold, String(want.rows)])
     }
-    panels.showSidebar = false                                   // 诊断侧栏收起:最窄的是 compare 那一列(970)
+    panels.showSidebar = false                                   // 诊断侧栏收起:最窄的是 compare 那一列(1018)
     await flushPromises()
     expect(fitOf()).toEqual(['app', '1'])
-    panels.annCollapsed = true                                   // 两个都收着:只减栏边(1290)
+    panels.annCollapsed = true                                   // 两个都收着:只减栏边(1338)
     await flushPromises()
     expect(fitOf()).toEqual(['none', '1'])
     panels.showSidebar = true
-    view.appSource = 'scan'                                      // 扫描块:看图头自己的宽度(1300,全露)
+    view.appSource = 'scan'                                      // 扫描块:看图头自己的宽度(1348,全露)
     await flushPromises()
     expect([view.mode, view.scanView]).toEqual(['app', true])
     expect(fitOf()).toEqual(['none', '1'])
@@ -185,10 +185,10 @@ describe('标注块:三种看法按图那一列里最窄的宽度收起', () => 
 
   it('当前 pattern 没有 app(compare、app 都点不了):诊断侧栏再宽也不算,annotate 按标注侧栏那一列收起;换到有 app 的照旧取最窄', async () => {
     window.innerWidth = 2000
-    widthIs(1300)
+    widthIs(1348)
     const panels = usePanelsStore()
     panels.showSidebar = true
-    panels.detailWidth = 500                                     // app 那一列 790(收起键名、两行),compare 那一列 970
+    panels.detailWidth = 500                                     // app 那一列 838(收起键名、两行),compare 那一列 1018
     const w = mount(ChartArea, { global: { stubs: { KlineChart: true, DetailSidebar: true, TopologyControl: true } } })
     const links = useAppLinkStore()
     await links.load()
@@ -200,17 +200,17 @@ describe('标注块:三种看法按图那一列里最窄的宽度收起', () => 
     expect(w.get('[data-testid="mode-compare"]').attributes('disabled')).toBeDefined()
     expect(w.get('[data-testid="mode-app"]').attributes('disabled')).toBeDefined()
     const fitOf = () => [head(w).attributes('data-fold'), head(w).attributes('data-rows')]
-    expect(fitOf()).toEqual(['app', '1'])                        // 按 970 收:只收 app 名
+    expect(fitOf()).toEqual(['app', '1'])                        // 按 1018 收:只收 app 名
     useAnnotationStore().setCurrentPattern('P')                  // P 有 app(bo_only)
     await flushPromises()
     expect(links.available).toBe(true)
     expect(w.get('[data-testid="mode-app"]').attributes('disabled')).toBeUndefined()
-    expect(fitOf()).toEqual(['keys', '2'])                       // 按最窄的 app 那一列 790 收
+    expect(fitOf()).toEqual(['keys', '2'])                       // 按最窄的 app 那一列 838 收
   })
 
   it('还没打开股票(compare、app 也点不了):同样不算诊断侧栏;打开股票后取最窄', async () => {
     window.innerWidth = 2000
-    widthIs(1300)
+    widthIs(1348)
     const panels = usePanelsStore()
     panels.showSidebar = true
     panels.detailWidth = 500

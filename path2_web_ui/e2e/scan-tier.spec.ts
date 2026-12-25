@@ -316,12 +316,17 @@ test.describe('块页签 annotation / scan 与图头', () => {
     await routeTo(page, b!)
     await page.goto('/')
     await openSymbol(page, OUTSIDE)
-    // 图头最左:代码,紧跟复制按钮;点它复制代码、弹 toast
+    // 图头最左:后退、前进,然后是代码,紧跟复制按钮;点它复制代码、弹 toast
     const header = await chartHeaderBox(page)
     const sym = page.getByTestId('chart-header').locator(`.symbol-title-bar [data-symbol="${OUTSIDE}"]`)
     await expect(sym).toBeVisible()
     const symBox = (await sym.boundingBox())!
-    expect(symBox.x - header.x).toBeLessThan(20)
+    const back = (await page.getByTestId('symbol-back').boundingBox())!
+    const forward = (await page.getByTestId('symbol-forward').boundingBox())!
+    expect(back.x - header.x).toBeLessThan(20)
+    expect(back.x + back.width).toBeLessThanOrEqual(forward.x)
+    expect(forward.x + forward.width).toBeLessThanOrEqual(symBox.x)
+    expect(symBox.x - (forward.x + forward.width)).toBeLessThan(20)
     await page.getByTestId('copy-symbol').click()
     await expect(page.locator('.toast')).toContainText(OUTSIDE)
     await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(OUTSIDE)

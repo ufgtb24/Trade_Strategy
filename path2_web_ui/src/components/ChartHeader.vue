@@ -4,8 +4,22 @@
   <div ref="headEl" class="chart-header" data-testid="chart-header" :data-fold="fit.fold" :data-rows="fit.rows">
     <!-- 股票代码可以直接选中复制,旁边的按钮一键复制。类名 symbol-title-bar 与 data-symbol 是页面测试认「图开了」的记号 -->
     <div v-if="symbol" class="grp symbol-title-bar">
+      <template v-if="!scanView">
+        <button type="button" class="icon-btn" data-testid="symbol-back" :disabled="!steps.backTo"
+                :title="tipText(backTip)" aria-label="后退" @click="steps.go('back')">
+          <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
+            <path d="M14 8H2.5M7 3.5L2.5 8L7 12.5" fill="none" stroke="currentColor" stroke-width="1.6"/>
+          </svg>
+        </button>
+        <button type="button" class="icon-btn" data-testid="symbol-forward" :disabled="!steps.forwardTo"
+                :title="tipText(forwardTip)" aria-label="前进" @click="steps.go('forward')">
+          <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
+            <path d="M2 8H13.5M9 3.5L13.5 8L9 12.5" fill="none" stroke="currentColor" stroke-width="1.6"/>
+          </svg>
+        </button>
+      </template>
       <span class="symbol-text" :data-symbol="symbol">{{ symbol }}</span>
-      <button type="button" class="copy-symbol-btn" data-testid="copy-symbol"
+      <button type="button" class="icon-btn" data-testid="copy-symbol"
               :title="tipText(copySymbolTip)" aria-label="复制股票代码"
               @click="copySymbol">
         <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
@@ -60,7 +74,8 @@
 /**
  * 图头:紧贴图上方、只横跨图那一列,上面的东西都作用在这张图上(怎么看、拖动做什么、画什么);
  * 流程和整页的事在页头(TopBar.vue)。从左到右:
- * - 股票代码加复制按钮(复制成功弹 toast);没打开股票时不出现;
+ * - 后退、前进两个箭头(只在标注块;在看过的股票之间走,stores/symbolSteps.ts;没有可去的那只时变灰),股票代码加复制
+ *   按钮(复制成功弹 toast);没打开股票时都不出现。箭头在代码左边:代码长短不一,连着点时箭头不挪位;
  * - mode:三种看法 annotate / compare / app,只在标注块。前两种之外都看这只股票上 app 的输出:compare 是标注上叠着
  *   当前 pattern 的 app 的输出,app 是它现算的输出;两者只在当前 pattern 有 app(有一个能用的 mapping,stores/appLink.ts)
  *   且切过去时有一只股票时可用,否则变灰,悬停写原因。扫描块没有看法,这一组不出现;
@@ -87,6 +102,7 @@ import { useAppLinkStore, type RunStatus } from '../stores/appLink'
 import { useBrushStore } from '../stores/brush'
 import { bi, biJoin, tipText, type Bi } from '../i18n/tipText'
 import { mayClosePanel } from '../stores/leaveDraft'
+import { useSymbolStepsStore } from '../stores/symbolSteps'
 import DisplaySettings from './DisplaySettings.vue'
 import { chartHeaderFit, useElementWidth } from './headerFit'
 
@@ -133,6 +149,14 @@ const fit = computed(() => chartHeaderFit(props.fitWidth ?? headWidth.value))
 const keysHidden = computed(() => fit.value.fold === 'keys')
 const modeTip = (t: Bi): Bi => keysHidden.value ? biJoin([MODE_KEY_LINE, t], '\n') : t
 const toolTip = (t: Bi): Bi => keysHidden.value ? biJoin([TOOL_KEY_LINE, t], '\n') : t
+
+const steps = useSymbolStepsStore()
+const backTip = computed<Bi>(() => steps.backTo
+  ? bi(`back to ${steps.backTo}, as you left it (Alt+,)`, `后退到 ${steps.backTo}，图停在你离开时的地方（Alt+,）`)
+  : bi('no earlier symbol to go back to (Alt+,)', '前面没有看过的股票，不能后退（Alt+,）'))
+const forwardTip = computed<Bi>(() => steps.forwardTo
+  ? bi(`forward to ${steps.forwardTo}, as you left it (Alt+.)`, `前进到 ${steps.forwardTo}，图停在你离开时的地方（Alt+.）`)
+  : bi('nothing to go forward to: only after going back (Alt+.)', '后退过才能前进（Alt+.）'))
 
 const copySymbolTip = computed<Bi>(() => bi(`copy the symbol ${symbol.value ?? ''}`, `复制代码 ${symbol.value ?? ''}`))
 function copySymbol() {
@@ -189,11 +213,11 @@ function modeTitle(m: 'compare' | 'app'): Bi {
   padding: 0 5px; background: var(--chip-bg); border-radius: 3px; user-select: text;
 }
 .symbol-title-bar { gap: 4px; }
-.copy-symbol-btn {
+.icon-btn {
   width: 20px; height: 20px; padding: 0; display: inline-flex; align-items: center; justify-content: center;
   border: 1px solid var(--line-strong); border-radius: 3px; background: #fff; color: var(--ink); cursor: pointer;
 }
-.copy-symbol-btn:focus:not(:focus-visible), .entry:focus:not(:focus-visible) { outline: none; }
+.icon-btn:focus:not(:focus-visible), .entry:focus:not(:focus-visible) { outline: none; }
 /* app 名有最长宽度(约 12 个等宽字符),超出截成省略号,完整的在悬停 */
 .app-id { padding: 0 4px; max-width: calc(12ch + 8px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 </style>
