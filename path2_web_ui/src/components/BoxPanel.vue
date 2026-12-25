@@ -104,13 +104,14 @@
           <div class="ann-row">
             <input v-model="attrDraft" class="ann-input attr-input" list="ann-attr-words" data-testid="attr-input"
                    spellcheck="false" autocomplete="off" @keydown.enter.prevent="addAttr()" />
-            <button type="button" class="ann-btn" data-testid="attr-add" :disabled="!attrDraft.trim()"
-                    :title="tipText(attrDraft.trim() ? ADD_ATTR_TIP : ADD_ATTR_OFF_TIP)" @click="addAttr()">+ attr</button>
+            <button type="button" class="ann-btn" data-testid="attr-add" :disabled="!attrDraft.trim() || !!attrDup"
+                    :title="tipText(attrDup ?? (attrDraft.trim() ? ADD_ATTR_TIP : ADD_ATTR_OFF_TIP))" @click="addAttr()">+ attr</button>
             <datalist id="ann-attr-words">
               <option v-for="f in attrChoices" :key="f.key" :value="f.text" />
             </datalist>
           </div>
-          <FeatureSeen :items="attrSeen" :reuse="reuseOf(hintPools.pool, attrDraft)" tid="attr-seen" @pick="it => addAttr(it.text)" />
+          <FeatureSeen :items="attrSeen" :reuse="reuseOf(hintPools.pool, attrDraft)" tid="attr-seen" :off="it => listedTip(it.text)"
+                       @pick="it => addAttr(it.text)" />
         </div>
       </template>
 
@@ -165,7 +166,7 @@ import { useAnnotationStore } from '../stores/annotation'
 import { useCompareStore } from '../stores/compare'
 import { useViewStore } from '../stores/view'
 import { useUnsavedInput } from '../stores/unsaved'
-import { attrState, attrWordsOf, chartParents, kidWordsOf, parentRows, type ParentRow } from '../annotate/model'
+import { attrState, attrWordsOf, chartParents, featureByName, kidWordsOf, parentRows, type ParentRow } from '../annotate/model'
 import { namingHints, reuseOf, seenOf, type HintCtx, type HintItem } from '../annotate/hints'
 import { useHintPoolStore } from '../stores/hintPool'
 import { memberOfRows, sampleLetters, sampleTag } from '../annotate/samples'
@@ -276,7 +277,8 @@ const nameInput = ref<HTMLInputElement | null>(null)
 const attrDraft = ref('')
 const noteInput = ref<HTMLInputElement | null>(null)
 // 打了还没确认的名字、属性,离开那一格才存的 note(单行输入框里换行会被去掉,比的时候一样去掉)
-useUnsavedInput(() => !!sel.value && (!!(picking.value ? query.value : feature.value && attrDraft.value)?.trim()
+// 属性名上面已经列着的不算:它加不进去,没有可存的
+useUnsavedInput(() => !!sel.value && (!!(picking.value ? query.value : feature.value && !attrDup.value ? attrDraft.value : '').trim()
   || (!!noteInput.value && noteInput.value.value !== (sel.value.box.note ?? '').replace(/[\r\n]/g, ''))))
 
 const hintPools = useHintPoolStore()
@@ -285,7 +287,7 @@ const namingCtx = computed<HintCtx>(() => ({ pattern: ann.currentPattern, nodes:
                                             mapped: hintPools.mappedOf(ann.currentPattern) }))
 const naming = computed(() => namingHints(hintPools.pool, namingCtx.value, query.value))
 /** 加属性:下拉里的特征按起名的排法;输入框下面是看得见已有的 */
-const attrChoices = computed(() => namingHints(hintPools.pool, namingCtx.value, '').list)
+const attrChoices = computed(() => namingHints(hintPools.pool, namingCtx.value, '').list.filter(f => !listedTip(f.text)))
 const attrSeen = computed(() => seenOf(hintPools.pool, namingCtx.value, attrDraft.value))
 
 const pRows = computed(() => (sel.value
@@ -330,8 +332,21 @@ function useFeature(it: HintItem) {
 }
 
 /** 加属性:name 不给时用输入框里的字 */
+/** 这个名字上面 attrs 里已经列着(⊂ 那几行、属性那几行,还没判的也算):不能再加一次,返回为什么、该点哪里;没列着为 null。 */
+function listedTip(name: string): Bi | null {
+  const f = ann.state ? featureByName(ann.state, name) : null
+  if (!f) return null
+  if (kidWords.value.includes(f.id)) {
+    return bi(`already listed above, in the row with ⊂: if this box has it, draw a “${f.name}” box inside; if not, press false in that row`,
+              `上面带 ⊂ 的那一行就是它：有，就在这个框里面画一个「${f.name}」的框；没有，点那一行的 false`)
+  }
+  return attrWords.value.includes(f.id)
+    ? bi('already listed above: press true / false in its row', '上面已经有这一行：直接点那一行的 true / false') : null
+}
+const attrDup = computed(() => listedTip(attrDraft.value))
+
 function addAttr(name: string = attrDraft.value) {
-  if (!sel.value || !name.trim()) return
+  if (!sel.value || !name.trim() || listedTip(name)) return
   ann.addAttr(sel.value.box.id, name)
   attrDraft.value = ''
 }

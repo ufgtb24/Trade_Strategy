@@ -5,8 +5,8 @@
 // 敲的字和已有特征同名、或含着它的名字时,输入框下面列出那个特征和它在框里、原话里用过几处,点它就是用它;
 // 回车用敲的名字(同名的就是那个特征,不另起)。加属性的下拉照同样的排法,输入框下面同样看得见已有的。
 // 后端换成内存里的假实现;别的读请求(含 mapping)一律挂起。
-import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
+import { afterEach, describe, it, expect, beforeEach, vi } from 'vitest'
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { setActivePinia, createPinia } from 'pinia'
 import type { AnnOp, AnnRead } from '../src/annotate/model'
 
@@ -32,7 +32,9 @@ vi.mock('../src/api', async (orig) => {
 })
 
 import BoxPanel from '../src/components/BoxPanel.vue'
+import { tipLang } from '../src/i18n/tipText'
 import { useAnnotationStore } from '../src/stores/annotation'
+import { unsavedNow } from '../src/stores/unsaved'
 
 const fb = (id: string, pattern: string, body: unknown[]) => ({
   id, pattern, app_id: 'app1', app_ver: 'v0', start: '2025-01-20', end: '2025-01-20', target: 'point', source: 'picked',
@@ -62,6 +64,7 @@ function annRead(): AnnRead {
   }
 }
 
+enableAutoUnmount(afterEach)          // 留着的面板里打了一半的字也会被算成没存的
 beforeEach(() => {
   setActivePinia(createPinia())
   fake.read = annRead()
@@ -153,7 +156,7 @@ describe('加属性', () => {
   it('下拉里的特征照起名的排法;敲的字含着已有特征的名字时输入框下面列出它,点它就加这个属性', async () => {
     const { w } = await setup('b-pc-1')
     expect(w.findAll('#ann-attr-words option').map(o => o.attributes('value')))
-      .toEqual(['横盘', '缩量', '回吐', '持续阴跌', '派发', '稳定'])
+      .toEqual(['横盘', '回吐', '持续阴跌', '派发', '稳定'])                   // 缩量上面已经列着,不再列
     await w.get('[data-testid="attr-input"]').setValue('有派发')
     expect(seenRows(w, 'attr-seen')).toEqual([['contained', '派发', 'box×0 · attr×0', 'words×1']])
     await w.get('[data-testid="attr-seen-pick"]').trigger('click')
@@ -184,5 +187,61 @@ describe('加属性', () => {
     await w1.get('[data-testid="attr-input"]').setValue('派发')
     expect(add().attributes('disabled')).toBeUndefined()
     expect(add().attributes('title')).toBe('add an attribute (an existing 特征, or a new one); starts as true')
+  })
+
+  describe('上面已经列着的名字不能再加:+ attr 灰、悬停写该点哪里,回车、点下面那条都不加,字留着', () => {
+    const tryAll = async (w: ReturnType<typeof mount>, typed: string) => {
+      const n = fake.batches.length
+      const input = w.get('[data-testid="attr-input"]')
+      await input.setValue(typed)
+      const add = w.get('[data-testid="attr-add"]')
+      expect(add.attributes('disabled')).toBeDefined()
+      const pick = w.find('[data-testid="attr-seen-pick"]')
+      if (pick.exists()) {
+        expect(pick.attributes('disabled')).toBeDefined()
+        expect(pick.attributes('title')).toBe(add.attributes('title'))
+      }
+      await input.trigger('keydown', { key: 'Enter' })
+      await add.trigger('click')
+      await flushPromises()
+      expect(fake.batches).toHaveLength(n)
+      expect((input.element as HTMLInputElement).value).toBe(typed)
+      return add.attributes('title')
+    }
+
+    it('属性那几行:判过的、点回 null 还列着的都算;首尾空格不算不同;没有可存的,换框时不拦', async () => {
+      const { ann, w } = await setup('b-pc-1')
+      expect(await tryAll(w, ' 缩量 ')).toBe('already listed above: press true / false in its row')
+      expect(unsavedNow()).toEqual([])
+      await w.get('[data-testid="attr-input"]').setValue('稳定')
+      await w.get('[data-testid="attr-add"]').trigger('click')
+      await ann.flushed()
+      await flushPromises()
+      await w.get('[data-testid="attr-true-稳定"]').trigger('click')
+      await ann.flushed()
+      await flushPromises()
+      expect(w.find('[data-testid="attr-null-稳定"]').exists()).toBe(true)
+      expect(await tryAll(w, '稳定')).toBe('already listed above: press true / false in its row')
+      await w.get('[data-testid="attr-input"]').setValue('缩量明显')      // 只是含着它的,照样能加;下面那条「缩量」仍点不了
+      expect(w.get('[data-testid="attr-add"]').attributes('disabled')).toBeUndefined()
+      expect(w.get('[data-testid="attr-seen-pick"]').attributes('disabled')).toBeDefined()
+      expect(unsavedNow()).toEqual(['input'])
+    })
+
+    it('带 ⊂ 的那几行:悬停写有就在框里画、没有点 false;不会存成一个看不见的 true', async () => {
+      fake.read.state.charts.push({ symbol: 'BBB', samples: [], feedback: [], boxes: [
+        { id: 'b-pc-3', feature: 'w-pc-1', start: '2025-01-06', end: '2025-01-17' },
+        { id: 'b-pc-4', feature: 'w-pc-3', start: '2025-01-07', end: '2025-01-09' }] })
+      const { ann, w } = await setup('b-pc-1')
+      expect(w.find('[data-testid="kid-派发"]').exists()).toBe(true)
+      expect(await tryAll(w, '派发')).toBe('already listed above, in the row with ⊂: if this box has it, draw a “派发” box inside; if not, press false in that row')
+      expect(ann.state!.charts[0].boxes[0].attrs).toEqual({ 'w-pc-2': true })
+      expect(w.findAll('#ann-attr-words option').map(o => o.attributes('value'))).not.toContain('派发')
+      try {
+        tipLang.value = 'zh'
+        await flushPromises()
+        expect(w.get('[data-testid="attr-add"]').attributes('title')).toBe('上面带 ⊂ 的那一行就是它：有，就在这个框里面画一个「派发」的框；没有，点那一行的 false')
+      } finally { tipLang.value = 'en' }
+    })
   })
 })
