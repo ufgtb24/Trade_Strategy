@@ -507,8 +507,9 @@ def test_what_the_page_gets(client, repo, home):
     rows = {x["text"]: x for g in r.json()["groups"] for x in g["rows"]}
     assert {t: x["quote"] for t, x in rows.items()} == {
         "反馈 f-pc-92 那处不对 怎么回事": None, "日期拨不到某一天": "原话", "先前记在另一条": None}
-    assert set(rows["日期拨不到某一天"]) == {"kind", "word", "text", "quote", "noted", "why", "to"} and rows["日期拨不到某一天"]["word"] == "攒着"
-    assert not any(e["id"] in r.text for e in (said, named, moved))
+    assert set(rows["日期拨不到某一天"]) == {"kind", "no", "word", "text", "quote", "noted", "why", "to"} and rows["日期拨不到某一天"]["word"] == "攒着"
+    assert not any(e["id"] in r.text for e in (said, named, moved)) and [rows[t]["no"] for t in (
+        "反馈 f-pc-92 那处不对 怎么回事", "日期拨不到某一天", "先前记在另一条")] == [1, 3, 5]
     (tb.bug_dir(rounds) / "pc-20261214T000000.000Z.bug").write_text("{半截", encoding="utf-8")
     body = client.get("/repairs").json()
     assert len(body["problems"]) == 1 and body["problems"][0].startswith("pc-20261214T000000.000Z.bug：")

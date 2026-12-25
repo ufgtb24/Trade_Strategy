@@ -9,6 +9,9 @@ yaml SSoT 热加载语义不变(由 tests/path2/apps/test_params.py::test_load_p
 Claude Code 对话,环境里带着它的编号,不去掉会读到它的真记录;查活着的对话换成一问就失败,要用的测试自己给假的。真窗口、真提醒由
 tests/conftest.py 关着。
 
+`_without_short_numbers` autouse:写给他、写给会话的话里,每件前面的短编号(#63)在别的测试里去掉,免得每句期望都跟着记了几件变;要看它的
+测试带上 `short_numbers`。
+
 `data_cfg`:测试配置里网页读行情的目录那一项(view_dataset_dir,见 path2_web/api.py)。
 """
 import pytest
@@ -18,6 +21,7 @@ import path2_apps.bottom_burst.dag_spec as _bbb_dag
 from path2_web.annotation import fix_launch, fix_window
 
 TRAIN_END = "2025-12-31"
+_NO = fix_window._no
 
 
 @pytest.fixture(autouse=True)
@@ -35,6 +39,16 @@ def _no_live_sessions(monkeypatch):
     monkeypatch.setattr(fix_launch, "PATIENCE", 0)
     monkeypatch.delenv("CLAUDE_CODE_SESSION_ID", raising=False)
     monkeypatch.setattr(fix_window, "agents", real)
+
+
+@pytest.fixture(autouse=True)
+def _without_short_numbers(monkeypatch):
+    monkeypatch.setattr(fix_window, "_no", lambda e: "")
+
+
+@pytest.fixture
+def short_numbers(_without_short_numbers, monkeypatch):
+    monkeypatch.setattr(fix_window, "_no", _NO)
 
 
 def data_cfg(data_dir) -> dict:

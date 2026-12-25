@@ -6,7 +6,7 @@ import { HERE, REPO, routeTo, startBackend, stopBackend, type Backend } from './
 
 /**
  * 维修看板(board.html,components/RepairBoard.vue)与标注页头的 board、needs you N(components/RepairsNav.vue):
- * 1. 看板:四组、每行五格照后端给的,哪天记下的按这台的钟;长的截短、不撑出去;今天换上的点开才看得到;点「去」真的发到后端、到的是那个窗口;
+ * 1. 看板:四组、每行六格照后端给的,哪天记下的按这台的钟;长的截短、不撑出去;今天换上的点开才看得到;点「去」真的发到后端、到的是那个窗口;
  *    另一个对话也开在同一个终端窗口里的,写着自己点标签;客服没开着的给一行能粘贴的;一件都没有时写一句。
  * 2. 页头:没有事等他时只有 board;一个窗口等他时点 needs you 直接去、不展开单子;两个窗口时展开单子,点哪行去哪个;单子不出窗口、开着作答面板也
  *    不关。1640 宽(用户的窗口大小)下页头是一行。
@@ -71,14 +71,14 @@ test.describe('维修看板', () => {
     await page.goto('/board.html')
     await expect(page.getByTestId('board-yours')).toBeVisible()
     expect(await texts('board-yours')).toEqual([
-      ['看改好的图', '日期拨到哪天就停在哪天，不再变回前一个交易日', day(0), '去「维修窗口」 ↗', '等了 12 分钟'],
-      ['选改法', '逐天题按同一条反馈并成一道', day(1), '去「维修窗口 2」 ↗', '等了 3 分钟']])
-    expect((await texts('board-going')).map(r => [r[0], r[2], r[4]])).toEqual([
-      ['正在修', day(0), '修了 8 分钟'], ['排队', day(0), '排在「答题时的 note …」后面'],
-      ['等换上', day(3), expect.stringMatching(/你点过头，等这一轮的新版 app 交给你以后换上$/)],
-      ['等换上', day(0), expect.stringMatching(/^(\d\d:\d\d |昨天)你点过头，在等测试$/)]])
-    expect((await texts('board-held')).map(r => [r[0], r[2], r[4]])).toEqual([
-      ['攒着', day(2), expect.stringMatching(/^\d\d-\d\d 起先攒着$/)], ['还没问你', day(0), '标注时自动记下的'], ['大件停着', day(0), '5 张票做完 2 张']])
+      ['#7', '看改好的图', '日期拨到哪天就停在哪天，不再变回前一个交易日', day(0), '去「维修窗口」 ↗', '等了 12 分钟'],
+      ['#5', '选改法', '逐天题按同一条反馈并成一道', day(1), '去「维修窗口 2」 ↗', '等了 3 分钟']])
+    expect((await texts('board-going')).map(r => [r[0], r[1], r[3], r[5]])).toEqual([
+      ['#9', '正在修', day(0), '修了 8 分钟'], ['#11', '排队', day(0), '排在「答题时的 note …」后面'],
+      ['#1', '等换上', day(3), expect.stringMatching(/你点过头，等这一轮的新版 app 交给你以后换上$/)],
+      ['#13', '等换上', day(0), expect.stringMatching(/^(\d\d:\d\d |昨天)你点过头，在等测试$/)]])
+    expect((await texts('board-held')).map(r => [r[0], r[1], r[3], r[5]])).toEqual([
+      ['#3', '攒着', day(2), expect.stringMatching(/^\d\d-\d\d 起先攒着$/)], ['#19', '还没问你', day(0), '标注时自动记下的'], ['#15', '大件停着', day(0), '5 张票做完 2 张']])
     await expect(page.getByTestId('board-landed')).toHaveText(/^▸\s*今天换上的\s*1$/)
     await shot(page, testInfo, 'board.png')
 
@@ -102,7 +102,7 @@ test.describe('维修看板', () => {
     await page.setViewportSize({ width: 1300, height: 700 })
     setUp('rest', [WINDOW_1, [TWO, '维修窗口 2', 222, 'waiting'], SUPPORT, [TALK, '随便聊聊', 444, 'idle'], [OTHER, '做大件', 555, 'busy']])
     await expect(page.getByTestId('board-yours').getByTestId('board-row')).toHaveCount(4, { timeout: 15_000 })     // 自己刷新
-    expect((await texts('board-yours')).map(r => [r[0], r[3]])).toEqual([
+    expect((await texts('board-yours')).map(r => [r[1], r[4]])).toEqual([
       ['点选择框', '去「维修窗口 2」 ↗'], ['大件问你', '去「做大件」 ↗'], ['等你回话', '去「随便聊聊」 ↗'], ['没人在修', '去「客服」 ↗']])
     await shot(page, testInfo, 'board-rest.png')
 

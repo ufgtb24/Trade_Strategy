@@ -79,7 +79,7 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("--held", help="他因为这处毛病放下、要回来做的事,写明他要的是什么、现在存的是什么")
     p.add_argument("--session", help="在哪个对话里说的(对话编号;缺省是跑命令的这段对话)")
     p = sub.add_parser("update", parents=[common], help="改状态、一句话、类")
-    p.add_argument("id")
+    p.add_argument("id", help="编号,或短编号(63)")
     p.add_argument("--status")
     p.add_argument("--note", help="随状态、随 --aside 写的说明")
     p.add_argument("--summary", help="给他看的一句话")
@@ -95,7 +95,7 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("--rest", action="store_true", help="登记完照它打印的在后台跑:等开场说明贴给他了,再列还没修的")
     sub.add_parser("offer", parents=[common], help="还没问过他修不修的几件,连同三个选项打印成一段")
     p = sub.add_parser("show", parents=[common], help="一条的全部字段,出自哪份对话记录,和它生效没有")
-    p.add_argument("id")
+    p.add_argument("id", help="编号,或短编号(63)")
     p.add_argument("--branch", help="认生效看的分支(缺省是主目录当前检出的分支)")
     return ap
 
@@ -110,6 +110,8 @@ def _line(e: dict, tb) -> str:
 
 def run(a, tb, rounds: Path, repo, machine: str) -> int:
     """执行一条子命令;repo() 给认生效看的仓库(用到才找)。拒绝 → tb.Refused 交给 main 打印。"""
+    if a.cmd in ("update", "show"):
+        a.id = tb.full_id(rounds, a.id)
     if a.cmd == "said":
         return _said(a, tb, rounds, repo, machine)
     if a.cmd == "update":
@@ -300,8 +302,6 @@ def _offer(tb, rounds: Path, repo, machine: str) -> int:
     tb.put_offered(rounds, [e["id"] for e in new])
     _ask(new, pile, swap, "贴在回话末尾，每件后面补上查到的原因")
     print(f"他选 3、说记错了{'（没说哪件的，问一句）' if len(new) > 1 else ''}：uv run python {SELF} update <编号> --status unfounded --note \"<他的话>\"")
-    if len(new) > 1:
-        print("；".join(f"{chr(65 + i)} 是 {e['id']}" for i, e in enumerate(new)))
     return 0
 
 

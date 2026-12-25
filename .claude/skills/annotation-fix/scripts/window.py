@@ -877,7 +877,7 @@ def main(argv=None) -> int:
     h.add_argument("--start", action="store_true", help="现在开始改这几条(合成一件的一起写;要重改的也是):记下几时起在改,不再算在等他")
     k = sub.add_parser("ask", help="有一处要他定,问之前跑")
     for x, n in ((p, "*"), (h, "*"), (k, "+")):
-        x.add_argument("id", nargs=n, help="毛病编号")
+        x.add_argument("id", nargs=n, help="毛病编号,或短编号(63)")
     s = sub.add_parser("show", help="给他看之前跑:标成在等他看、发桌面提醒")
     s.add_argument("branch", nargs="+", help="改好的分支")
     o = sub.add_parser("ok", help="他点了头:当场跑,不再算在等他")
@@ -896,6 +896,8 @@ def main(argv=None) -> int:
     rounds = Path(a.rounds_dir).resolve() if a.rounds_dir else tb.rounds_dir_of(top)
     run = {"open": _open, "here": _here, "show": _show, "ask": _ask, "ok": _ok, "land": _land, "merge": _merge, "dispatch": _dispatch}[a.cmd]
     try:
+        for k in {"id", "what"} & vars(a).keys():
+            setattr(a, k, [tb.full_id(rounds, x) for x in getattr(a, k)])
         return run(a, top, rounds, config.machine_name(config.load_config()))
     except tb.Refused as e:
         print("没做：" + "；".join(e.reasons))

@@ -492,6 +492,25 @@ def _open_round(repo):
     (d / "2026-12-19-1.json").write_text("{}", encoding="utf-8")
 
 
+def test_he_reads_the_same_number_everywhere(window, repo, home, capsys, short_numbers):
+    """写给他的每一种话里,一件前面都是看板上的那个号:刚记下、转给客服、早就记下、问他修不修、请他看图、桌面提醒、清单。维修窗口的命令也认它。"""
+    a, b, c = window.three
+    assert [e["no"] for e in (a, b, c)] == [1, 3, 5]
+    for line in (F.noted_line(b), F.kept_line(b, None), F.kept_line(b, "客服"), F.routed_line(b, "客服", False), F.choice_lines([b], [])):
+        assert line.startswith("📝 **记下了") and "**：#3 存过了 save 还能点" in line
+    assert "（#1「拨不到 1-31」）" in F.choice_lines([b], [a])
+    board = _board(repo)
+    assert "**：记的是#3「存过了 save 还能点」（" in F.known_line(board, _now(repo, b))
+    listed = "\n".join(F.list_lines(board, kind=tb.MARKING))
+    assert "| 📝 **早就记下了" in listed and "说号的照 # 后面的数认，命令里写 1 这样的也行" in listed
+    _fix(repo, window.copy, "fix-1", a, b)
+    capsys.readouterr()
+    assert window.main(["here", "3", "--start"]) == 0 and f"- {b['id']} #3 存过了 save 还能点 | 正在改" in capsys.readouterr().out
+    assert window.main(["show", "fix-1"]) == 0 and "\n1. #1 拨不到 1-31。换上后" in capsys.readouterr().out
+    assert "#1「拨不到 1-31」#3「存过了 save 还能点」" in (home / "notified").read_text(encoding="utf-8")
+    assert window.main(["ask", "7"]) == 1 and capsys.readouterr().out == "没做：没有 #7 这一件\n"
+
+
 def test_show_marks_them_and_tells_him_once(window, repo, home, capsys):
     """给他看:分支上的几条标成在等他看,桌面提醒一条、正文写要他做什么,打印那条消息的开头。重改过一处再给他看,只列那一处。
     开着轮、动到页面以外的写明要等交还。分支上没有编号的不给看。"""
@@ -978,7 +997,7 @@ def test_told_to_stop_while_merging_it_finishes_first(window, repo, home, suite,
     os.killpg(p.pid, signal.SIGTERM)
     assert p.wait(20) == 143, p.said()
     assert _now(repo, a)["status"] == tb.FIXED and (repo / PAGE).is_file() and not (repo / ".git/MERGE_HEAD").exists()
-    assert not (repo / ".git/parallel-tickets.lock").exists() and "**修好换上了，刷新页面就是新的：**「拨不到 1-31」" in p.said()
+    assert not (repo / ".git/parallel-tickets.lock").exists() and "**修好换上了，刷新页面就是新的：**#1「拨不到 1-31」" in p.said()
 
 
 @pytest.mark.skipif(not TICKETS.is_dir(), reason="这台没装 parallel-tickets")
@@ -1436,7 +1455,7 @@ def test_board_sorts_the_list_by_commits_and_by_window(repo, home, monkeypatch):
                 "等他看（看改好的图，在「维修窗口」：改好了，等你看图）", "关了（没人在修：原来修它的窗口关了，去「客服」说一声接着修）",
                 "别处（另一台在修：在 upc 上）", "不急的（攒着："):
         assert re.search(rf"\| 📝 \*\*早就记下了，(还没修|还没修好|改好了，等你看过再换上)\*\*：记的是「{re.escape(row.replace("（", "」（", 1))}", text), row
-    assert f"他说的就是其中哪条的：不另记，{F.PASTE_KNOWN}。只问记了几件、到哪了的，不贴 📝 那行（括号里的「你」指他）" in text and "刷新了还是旧的，多半是这台没更新代码" in text and "存好" not in text
+    assert f"他说的就是其中哪条的（说号的照 # 后面的数认，命令里写 1 这样的也行）：不另记，{F.PASTE_KNOWN}。只问记了几件、到哪了的，不贴 📝 那行（括号里的「你」指他）" in text and "刷新了还是旧的，多半是这台没更新代码" in text and "存好" not in text
     assert f"{F.OPEN} {' '.join(x['id'] for x in b.loose)}\n" in text and f"攒着的，他说修、一起修：{F.OPEN} {e['不急的']['id']}（" in text
     assert F.OPEN not in (mine := "\n".join(F.list_lines(b, kind=tb.REPAIR))) and "📝" not in mine
     assert f"`{tb.TRAILER_KEY}: <编号>`" in F.repair_lines(b)[-1] and len(F.repair_lines(b)) == 9

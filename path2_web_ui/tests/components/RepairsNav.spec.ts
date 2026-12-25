@@ -31,7 +31,7 @@ const seat = (session: string | null, name = '维修窗口', more: Partial<Seat>
   ({ session, name, how: 'jump', say: null, paste: null, ...more })
 const CLOSED = seat(null, '客服', { how: 'closed', say: { en: 'not open; paste this:', zh: '没开着，粘贴这一行：' }, paste: 'cd /x && claude' })
 const row = (text: string, to: Seat | null, kind = 'review', more: Partial<RepairRow> = {}): RepairRow =>
-  ({ kind, word: `叫法 ${kind}`, text, quote: null, noted: '12-23', why: `为什么 ${text}`, to, ...more })
+  ({ kind, no: 63, word: `叫法 ${kind}`, text, quote: null, noted: '12-23', why: `为什么 ${text}`, to, ...more })
 const groups = (g: Partial<Record<RepairGroup['group'], RepairRow[]>>): RepairGroup[] =>
   ([['yours', '等你'], ['going', '不用你管'], ['held', '你说了才修'], ['landed', '今天换上的']] as const)
     .map(([group, name]) => ({ group, name, rows: g[group] ?? [] }))
@@ -164,16 +164,16 @@ describe('页头 · board 与 needs you', () => {
 describe('维修看板', () => {
   const rowsIn = (w: any, group: string) => get(w, `board-${group}`).findAll('[data-testid="board-row"]').map((r: any) => r.text())
 
-  it('四组照后端给的排,每行五格;空的组不出现;今天换上的折叠着,点开才看得到', async () => {
+  it('四组照后端给的排,每行六格;空的组不出现;今天换上的折叠着,点开才看得到', async () => {
     answer({ yours: [row('甲', seat('s-1'))], going: [row('在另一台', null, 'away')], landed: [row('乙', null, 'landed')] })
     const w = await mounted(RepairBoard)
     expect(w.findAll('section').map((s: any) => s.attributes('data-testid'))).toEqual(['board-yours', 'board-going', 'board-landed'])
     expect(get(w, 'board-yours').get('h2').text()).toBe('等你 1')
-    expect(rowsIn(w, 'yours')).toEqual(['叫法 review甲12-23 记下去「维修窗口」 ↗为什么 甲'])
-    expect(rowsIn(w, 'going')).toEqual(['叫法 away在另一台12-23 记下为什么 在另一台'])
+    expect(rowsIn(w, 'yours')).toEqual(['#63叫法 review甲12-23 记下去「维修窗口」 ↗为什么 甲'])
+    expect(rowsIn(w, 'going')).toEqual(['#63叫法 away在另一台12-23 记下为什么 在另一台'])
     expect(get(w, 'board-landed').text()).toBe('▸今天换上的 1')
     await click(get(w, 'board-landed-fold'))
-    expect(rowsIn(w, 'landed')).toEqual(['叫法 landed乙12-23 记下为什么 乙'])
+    expect(rowsIn(w, 'landed')).toEqual(['#63叫法 landed乙12-23 记下为什么 乙'])
     expect(get(w, 'board-going').find('[data-testid="board-go"]').exists()).toBe(false)
     expect(get(w, 'board-read-at').attributes('title')).toBe('read again by itself every 5 seconds')
     expect(get(w, 'board-read-at').text()).toMatch(/^最后读取 \d\d:\d\d:\d\d$/)
@@ -189,7 +189,7 @@ describe('维修看板', () => {
     await click(get(w, 'board-yours').get('[data-testid="board-go"]'))
     expect(vi.mocked(api.postRepairJump).mock.calls).toEqual([['s-1']])
     expect(has(w, 'seat-note')).toBe(false)
-    expect(get(w, 'board-held').get('[data-testid="board-go"]').attributes('title')).toBe('not open; paste this:\nto have it fixed, say there which one')
+    expect(get(w, 'board-held').get('[data-testid="board-go"]').attributes('title')).toBe('not open; paste this:\nto have it fixed, say 「修 63」 there')
     await click(get(w, 'board-held').get('[data-testid="board-go"]'))
     expect(get(w, 'board-held').find('[data-testid="seat-note"]').exists()).toBe(true)
     await click(get(w, 'seat-copy'))

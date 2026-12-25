@@ -101,7 +101,7 @@ PLACES = {                                # 一件的状态:归哪组、叫什�
     "piled": (HELD, "攒着"), "unasked": (HELD, "还没问你"), "later": (HELD, "先放着"), "paused": (HELD, "大件停着"),
     "landed": (LANDED, "换上了")}
 # 他又说到早就记过的(known_line)。这一回合交去修的,那一行后半截写的是交之前的样子,不贴
-PASTE_KNOWN = "把它从 📝 起的那一行原样贴进给他的回话，单独成行（这一回合就交去修的：先交，那行只贴到「记的是「……」」，后面接上交的时候打印的、跟他说的那句）"
+PASTE_KNOWN = "把它从 📝 起的那一行原样贴进给他的回话，单独成行（这一回合就交去修的：先交，那行只贴到「记的是#号「……」」，后面接上交的时候打印的、跟他说的那句）"
 PAGE_DIR = "path2_web_ui/"                # 页面的代码与测试都在它下面:只动它的,开着轮也合得进
 PAGE_TESTS = ".test-suite-e2e"            # 页面测试的清单,随页面测试生成,也算页面的
 AFTER_ROUND = "等这一轮的新版 app 交给你以后"                 # 给他看的一律这么写:「等这一轮交还」会读成等他把题答完交回去
@@ -114,7 +114,7 @@ INTRO = f"""**工具的事在这里说**：怎么用、为什么这样、哪里�
 - **{NAME}里看图时想起的**：直接说，它记下就改。
 - **别的对话里聊着发现的**：在那里打 `/{DESK_SKILL}`，就带过来，不用重说。
 
-**修不修**：想修就说「修」。同一处还有话没说完、或还没想清楚要改成什么样，才先攒着。改好了弹提醒，去「{NAME}」看图，你回「好」才换上。
+**修不修**：想修就说「修」；只修其中一件，照维修看板上它前面的号说，如「修 3」。同一处还有话没说完、或还没想清楚要改成什么样，才先攒着。改好了弹提醒，去「{NAME}」看图，你回「好」才换上。
 
 **不在这里说的：**
 - 股票走势（这天该不该买、平台到哪天结束），和这一轮怎么标（反馈挂哪个 node、题还要不要答）：回标注对话，app 是它改的。
@@ -586,14 +586,23 @@ def _git(repo: Path, *args: str) -> str:
 # ---------------------------------------------------------------- 拼给会话看的话
 
 def what(e: dict) -> str:
-    """一条记的是哪件事:那句话,没写就用原话。"""
-    return " ".join((e["summary"] or f"「{tb.clip(e['quotes'][0]['text'])}」").split()).rstrip("。")
+    """一条是哪件:短编号,记的是哪件事(没写就用原话)。"""
+    return f"{_no(e)} {_noted(e) if e['summary'] else f'「{_noted(e)}」'}".strip()
 
 
 def named(e: dict) -> str:
     """给他看的话里点到一件毛病:加引号。记的多是坏样子(「拨不到 1-31」),直接接在「换上了」「在改」后面会读成现在的样子、或在问他。"""
-    text = what(e) if e["summary"] else what(e)[1:-1]                  # 没写那句话的是原话,已经带着引号
-    return f"「{text.translate({ord('「'): '『', ord('」'): '』'})}」"
+    return f"{_no(e)}「{_noted(e).translate({ord('「'): '『', ord('」'): '』'})}」"
+
+
+def _no(e: dict) -> str:
+    """写在一件前面的短编号。看板上也是它(fix_jump.page):他照着说「修 63」。"""
+    return f"#{e['no']}"
+
+
+def _noted(e: dict) -> str:
+    """记的是哪件事:那句话,没写就用原话。"""
+    return " ".join((e["summary"] or tb.clip(e["quotes"][0]["text"])).split()).rstrip("。")
 
 
 def piled(b: Board) -> list[dict]:
@@ -609,23 +618,23 @@ def unoffered(b: Board) -> list[dict]:
 
 def _short(pile: list[dict]) -> str:
     """攒着的几件各写几个字,最多列三件。"""
-    return "、".join(f"「{tb.clip(what(x), 20)}」" for x in pile[:3]) + (" 等" if len(pile) > 3 else "")
+    return "、".join(f"{_no(x)}「{tb.clip(_noted(x), 20)}」" for x in pile[:3]) + (" 等" if len(pile) > 3 else "")
 
 
 def swap_words(b: Board, es: list[dict], pile: list[dict]) -> str:
     """「现在修」那一项末尾:改好、他看图点过头以后,能不能马上换上(Board.lands)。都一样的只写一句,不一样的各写各的;都说不准的只说这个。es、pile 同
     choice_lines。"""
     groups: dict[Optional[bool], tuple[list[str], list[dict]]] = {}
-    for i, e in enumerate(es):
-        groups.setdefault(b.lands(e), ([], []))[0].append(chr(65 + i))
+    for e in es:
+        groups.setdefault(b.lands(e), ([], []))[0].append(_no(e))
     for e in pile:
         groups.setdefault(b.lands(e), ([], []))[1].append(e)
     if groups.keys() == {None}:
         return LANDS[None]
 
-    def who(letters: list[str], old: list[dict]) -> str:
-        new = "、".join(letters) + " " if len(es) > 1 else "这件"
-        return "和".join([new] * bool(letters) + [f"攒着的{_short(old)}"] * bool(old))
+    def who(numbers: list[str], old: list[dict]) -> str:
+        new = "、".join(numbers) + " " if len(es) > 1 else "这件"
+        return "和".join([new] * bool(numbers) + [f"攒着的{_short(old)}"] * bool(old))
     return _after_his_ok("改好了请你看图", {k: who(*g) for k, g in groups.items()})
 
 
@@ -646,15 +655,16 @@ def lands_words(b: Board, es: list[dict]) -> str:
 
 
 def choice_lines(es: list[dict], pile: list[dict], swap: str = "") -> str:
-    """记下之后问他的三选一(模块说明):es 是要问的,几件时各带一个字母,他能只点其中几件;pile 是早先攒着、问过的几件;swap 是改好了能不能马上
+    """记下之后问他的三选一(模块说明):es 是要问的,几件时他能照短编号只点其中几件;pile 是早先攒着、问过的几件;swap 是改好了能不能马上
     换上(swap_words),没查成的不写。两个选项里写着选的依据,字句是他 2026-12-24 看过原文定的:不分走到哪一步,想修就修。"""
     more = _short(pile)
     first = f"**现在修（一般选这个），攒着的 {len(pile)} 件也一起**（{more}）" if pile else "**现在修（一般选这个）**"
     if len(es) == 1:
         head, fix, drop = f"📝 **记下了，还没修**：{what(es[0])}", "交给维修窗口去改，你接着标" + ("；只修这件，回「只修这件」" if pile else ""), ""
     else:
-        head = "\n".join([f"📝 **记下了 {len(es)} 件，还没修**：", *(f"- **{chr(65 + i)}** {what(e)}" for i, e in enumerate(es)), ""])
-        fix, drop = "都交给维修窗口去改，你接着标；只修其中几件，回「修 A」这样", "；只撤其中几件，回「撤 A」这样"
+        head = "\n".join([f"📝 **记下了 {len(es)} 件，还没修**：", *(f"- {what(e)}" for e in es), ""])
+        one = es[0]["no"]
+        fix, drop = f"都交给维修窗口去改，你接着标；只修其中几件，回「修 {one}」这样", f"；只撤其中几件，回「撤 {one}」这样"
     fix += f"。{swap}" if swap else ""
     return (f"{head}\n1. {first}：{fix}\n2. **先攒着**：同一处还有话没说完，或还没想清楚要改成什么样时选它；等你说「一起修」才修（不回就是攒着）\n3. **撤销**：不记了{drop}")
 
@@ -790,7 +800,7 @@ def list_lines(b: Board, *, kind: str, board: str = "") -> list[str]:
     else:
         out = [f"没修的 {len(b.left)} 条", *_rows(b, b.left, known=kind != tb.REPAIR)]
     if b.left and kind != tb.REPAIR:
-        out.append(f"他说的就是其中哪条的：不另记，{PASTE_KNOWN}。只问记了几件、到哪了的，不贴 📝 那行（括号里的「你」指他）")
+        out.append(f"他说的就是其中哪条的（说号的照 # 后面的数认，命令里写 {b.left[0]['no']} 这样的也行）：不另记，{PASTE_KNOWN}。只问记了几件、到哪了的，不贴 📝 那行（括号里的「你」指他）")
     if b.left and kind == tb.MARKING:
         pile = f"；说「一起修」的是攒着的：{' '.join(e['id'] for e in piled(b))}" if piled(b) else ""
         out.append(f"他说了修的才交：{OPEN} <编号>{pile}。没说的不问，由客服问他")
