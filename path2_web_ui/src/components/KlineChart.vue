@@ -153,13 +153,14 @@ import type { BandGeom } from '../render/subGeometry'
 import { mayClosePanel, mayLeaveNote } from '../stores/leaveDraft'
 import { keepPress } from './pressKeep'
 import { bandZoomSlot } from './bandZoomSlot'
+import { useSymbolStepsStore } from '../stores/symbolSteps'
 import CutPanel from './CutPanel.vue'
 
 const view = useViewStore()
 const { symbol, effectiveAnalysis, nodeColors, nodeVisible, level, tagMap, isolated,
         effectivePattern, effectiveScan, scanFile, focusedInstanceRef, diag,
         activePatternId, activeDetailCard, selectedHitId, shiftSelectedEventIds,
-        focusedInstanceId, selectedInstanceId, mode, annotating, viewWindow,
+        focusedInstanceId, selectedInstanceId, mode, annotating, viewWindow, resumeZoom,
         comparing, linkedView, endNode, currentDay, highlight } = storeToRefs(view)
 // annotating(annotate、compare):画 K 线、成交量和用户的标注,不给框选诊断、driver 菜单。
 // annotate 不画任何 app 产物;compare 的副图就是主视图那张(app 的族行、bracket 的 hit 行、档位、缩放、选中与当前日),
@@ -843,6 +844,8 @@ let lastMarkLineKey: string | null = null
 
 // 只认最后一次请求的结果:连续换股时,先发的慢响应不能盖掉后发的(否则标题和 K 线对不上)
 let barsSeq = 0
+// 手上这份 K 线是哪只股票的全部 K 线(画扫描窗口、没有股票时为 null)
+let wholeBarsOf: string | null = null
 async function reloadBars() {
   const seq = ++barsSeq
   const sym = symbol.value
@@ -861,6 +864,7 @@ async function reloadBars() {
   }
   if (seq !== barsSeq) return
   bars.value = next
+  wholeBarsOf = wholeChart.value ? sym : null
   view.setBarDates(next.map(b => b.date))
   if (annotating.value && sym && next.length) ann.setDays(sym, next.map(b => b.date))
 }
@@ -1071,7 +1075,15 @@ function readZoomOverride(): { start: number; end: number } | null {
   return null
 }
 
-// annotate:主图只有 K 线 + 成交量,副图是用户的特征轨。换图时(forceResetZoom)停在打开时给的图窗上,
+/** 换图时图停在哪:前进、后退回来的停在离开时的样子,否则停在打开时给的图窗上;都没有为 null(按默认缩放)。 */
+function openingZoom(): { start: number; end: number } | null {
+  if (resumeZoom.value) return resumeZoom.value
+  return viewWindow.value ? zoomForWindow(bars.value.map(b => b.date), viewWindow.value) : null
+}
+// 前进、后退离开一只股票时来问图停在哪(stores/symbolSteps.ts);它的 K 线还没画上(连着换得快)就答 null
+useSymbolStepsStore().readZoomWith(s => (s === wholeBarsOf && bars.value.length ? readZoomOverride() : null))
+
+// annotate:主图只有 K 线 + 成交量,副图是用户的特征轨。换图时(forceResetZoom)停在 openingZoom 给的地方,
 // 没给就按默认缩放。K 线区的拖动留给画框,所以关掉拖动平移,缩放滑块常显(在成交量带上拖也能平移)。
 function renderBarsOnly(forceResetZoom: boolean) {
   if (!chartMain || !chartSub) return
@@ -1081,9 +1093,7 @@ function renderBarsOnly(forceResetZoom: boolean) {
     chartMain.clear()
     return
   }
-  const zoomOverride = forceResetZoom
-    ? (viewWindow.value ? zoomForWindow(bars.value.map(b => b.date), viewWindow.value) : null)
-    : readZoomOverride()
+  const zoomOverride = forceResetZoom ? openingZoom() : readZoomOverride()
   const cmpOn = compareReady.value && !!cmpBundle
   const input = cmpOn ? { ...buildRenderInput(), sliderShow: true, zoomOverride } : { sliderShow: true, zoomOverride }
   // compare:K 线区和 app 模式画的一样(画在价格区的 node 的记号、它们的高亮、当前日竖线);annotate 只有 K 线
@@ -1234,9 +1244,8 @@ function render(forceResetZoom = false) {
     else if (!symbol.value) { chartMain.clear(); chartSub.clear() }
     return
   }
-  // 现算的 app 换图(左栏找图清单换图不换档)时也停在打开时给的图窗上;scan 档按扫描窗口的默认缩放
-  const resetZoom = linkedView.value && viewWindow.value
-    ? zoomForWindow(bars.value.map(b => b.date), viewWindow.value) : null
+  // 现算的 app 换图(左栏找图清单、前进后退换图不换档)时也停在 openingZoom 给的地方;scan 档按扫描窗口的默认缩放
+  const resetZoom = linkedView.value ? openingZoom() : null
   const params = { ...buildRenderInput(), zoomOverride: forceResetZoom ? resetZoom : readZoomOverride() }
   const bundle = computeEventData(bars.value, effectiveAnalysis.value.events, effectiveAnalysis.value.hits, params)
   const subGeom = deriveSubGeometry()
