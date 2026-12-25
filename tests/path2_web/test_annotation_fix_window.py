@@ -1341,7 +1341,7 @@ def test_only_one_dispatcher_and_a_word_when_it_stopped(window, repo, home, caps
     assert halted in said() and f"{F.DISPATCH} {a['id']}" in said()
     _dispatcher(home, repo, f"{BIG_DIR} 限额 80%")
     assert window.main(["dispatch", a["id"]]) == 0 and "做它的窗口开着，到那边说「继续」就行" in capsys.readouterr().out
-    assert "停着" not in said() and "拨不到 1-31（大件在做，在「做大件」：4 张票做完 2 张）" in said()
+    assert "停着" not in said() and "「拨不到 1-31」（大件在做，在「做大件」：4 张票做完 2 张）" in said()
     _dispatcher(home, repo, "")                                      # 他没带目录起的:认不出在做哪一套
     assert window.main(["dispatch", a["id"]]) == 0 and "认不出开着的那个在做哪一套" in capsys.readouterr().out
     assert "（大件在做，在「做大件」：4 张票做完 2 张；认不出开着的那个窗口做的是不是它）" in said() and "停着" not in said()
@@ -1386,6 +1386,27 @@ def test_noted_line_says_whether_it_really_got_there():
     assert F.noted_line({"summary": "一处。", "quotes": []}, "请你粘贴") == "📝 **记下了，但窗口没弹出来**：一处。请你粘贴"
 
 
+def test_a_trouble_he_brings_up_again_gets_its_own_line(repo, home):
+    """他又说到早就记过的:照现在的状态拼好整行,他看 📝 知道它记着,看「早就」知道不是又记了一件。他开口才修的写明怎么开口;
+    改好的写等他看图,点过头的写还没换上,
+    别的写还没修好。"""
+    held = _said(repo, "两个样本不再共用一个框。", aside=True, offered=True)
+    look, nod, mine = (_said(repo, n) for n in ("停在行名上弹说明", "点过头的", "在修的"))
+    _own(repo, look, "s-busy", waits=tb.LOOK)
+    _own(repo, nod, "s-busy", waits=tb.OK)
+    _own(repo, mine, "s-busy", since=tb._iso(F.dt.datetime.now(F.dt.timezone.utc)))
+    _alive(home, ("s-busy", "busy"))
+    b = _board(repo)
+    a, c = (F.known_line(b, _now(repo, e)) for e in (held, look))
+    assert re.fullmatch(r"📝 \*\*早就记下了，还没修\*\*：记的是「两个样本不再共用一个框」（攒着：[^）]+）。要修就说「修」", a), a
+    assert re.fullmatch(r"📝 \*\*早就记下了，改好了，等你看过再换上\*\*：记的是「停在行名上弹说明」（看改好的图，在「维修窗口」：[^）]+）", c), c
+    assert [F.known_line(b, _now(repo, e)).split("「")[0] for e in (nod, mine)] == ["📝 **早就记下了，还没换上**：记的是", "📝 **早就记下了，还没修好**：记的是"]
+    for kind in (tb.MARKING, tb.DESK, tb.OTHER):
+        text = "\n".join(F.list_lines(b, kind=kind))
+        assert f"| {a}\n" in text and f"| {c}\n" in text and text.count(F.PASTE_KNOWN) == 1
+    assert f"| {a}\n" in (text := "\n".join(F.carry_lines(b, "客服"))) and text.count(F.PASTE_KNOWN) == 1
+
+
 def test_board_sorts_the_list_by_commits_and_by_window(repo, home, monkeypatch):
     """还没修的按提交认(带编号的合进来就算修好,状态没人改也一样),一行两个编号的认不出;标成修好的,在哪台标的都算;每条写现在
     到哪了。"""
@@ -1414,10 +1435,10 @@ def test_board_sorts_the_list_by_commits_and_by_window(repo, home, monkeypatch):
     for row in ("没归过（没人在修：还没交到维修窗口，去「客服」说一声接着修）", "在做（在修或排队，在「维修窗口」：那个窗口在忙，没记是哪件在修）",
                 "等他看（看改好的图，在「维修窗口」：改好了，等你看图）", "关了（没人在修：原来修它的窗口关了，去「客服」说一声接着修）",
                 "别处（另一台在修：在 upc 上）", "不急的（攒着："):
-        assert f"| {row}" in text, row
-    assert "告诉他这件早记着、现在到哪了" in text and "刷新了还是旧的，多半是这台没更新代码" in text and "存好" not in text
+        assert re.search(rf"\| 📝 \*\*早就记下了，(还没修|还没修好|改好了，等你看过再换上)\*\*：记的是「{re.escape(row.replace("（", "」（", 1))}", text), row
+    assert f"他说的就是其中哪条的：不另记，{F.PASTE_KNOWN}。只问记了几件、到哪了的，不贴 📝 那行（括号里的「你」指他）" in text and "刷新了还是旧的，多半是这台没更新代码" in text and "存好" not in text
     assert f"{F.OPEN} {' '.join(x['id'] for x in b.loose)}\n" in text and f"攒着的，他说修、一起修：{F.OPEN} {e['不急的']['id']}（" in text
-    assert F.OPEN not in "\n".join(F.list_lines(b, kind=tb.REPAIR))
+    assert F.OPEN not in (mine := "\n".join(F.list_lines(b, kind=tb.REPAIR))) and "📝" not in mine
     assert f"`{tb.TRAILER_KEY}: <编号>`" in F.repair_lines(b)[-1] and len(F.repair_lines(b)) == 9
     monkeypatch.setattr(F, "RECENT_DAYS", -1)                       # 当成都是很久以前修好的:不再列
     assert "天内修好的" not in "\n".join(F.list_lines(b, kind=tb.MARKING))
@@ -1520,7 +1541,7 @@ def test_here_in_an_ordinary_talk_says_what_is_true(window, repo, home, monkeypa
     out = capsys.readouterr().out
     assert "只做他在这里点名的" in out and "问用法" not in out and "这件在这里改" not in out
     _alive(home, (ME, "busy", "修改修改工具"), (talk, "idle", "随便聊聊"))
-    assert "这里在改的（等你回话，在「随便聊聊」：停在那个对话里，你回一句才接着做）" in "\n".join(F.list_lines(_board(repo), kind=tb.DESK))
+    assert "「这里在改的」（等你回话，在「随便聊聊」：停在那个对话里，你回一句才接着做）" in "\n".join(F.list_lines(_board(repo), kind=tb.DESK))
     assert window.main(["open", mine["id"]]) == 0 and "还在「随便聊聊」对话手上" in capsys.readouterr().out and _owner_of(repo, mine) == talk
     tb.put_aside(tb.rounds_dir_of(repo), mine["id"])                                           # 照它说的先放着,就交得出去
     assert window.main(["open", mine["id"]]) == 0 and _owner_of(repo, mine) == ME
