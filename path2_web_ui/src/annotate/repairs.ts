@@ -28,6 +28,8 @@ export interface RepairRow {
   /** 哪件事;quote 是它原来说的事(text 就是它的为 null) */
   text: string
   quote: string | null
+  /** 哪天记下的(这台电脑的日子,如 12-23;不是今年的带年份) */
+  noted: string
   /** 为什么停在这一步 */
   why: string
   /** 没有要去的(在另一台修、换上了)为 null */
