@@ -73,13 +73,13 @@ def main() -> None:
     given(noted("日期拨到哪天就停在哪天，不再变回前一个交易日", quote="CBUS 这张，1-30 之后是 2-01，我拨动不到 1-31"), ONE, 12.5, waits=tb.LOOK)
     if which == "one":
         return
-    given(noted("逐天题按同一条反馈并成一道"), TWO, 3.5, waits=tb.ANSWER)
+    given(noted("逐天题按同一条反馈并成一道", ago=dt.timedelta(days=1)), TWO, 3.5, waits=tb.ANSWER)
     if which == "two":
         return
     given(noted("答题时的 note 换成和写反馈一样的原话框"), ONE, 8.5)
     given(noted("features 页加一个新建入口"), ONE)
     given(noted("反馈面板没有改动时 save 是灰的"), TWO, 20, waits=tb.OK)
-    given(noted("题面按股票分条"), TWO, 26 * 60, waits=tb.OK, beyond=True)
+    given(noted("题面按股票分条", ago=dt.timedelta(days=3)), TWO, 26 * 60, waits=tb.OK, beyond=True)
     noted("题干先说「这两条」，后面才列出是哪两条", ago=dt.timedelta(days=2), aside=True, offered=True)
     tb.record_moved_out(rounds, rnd="W底/2026-12-14-1", step="第 4 步", place="q-pc-3", reason="交还前的检查把先拿掉的条件当成后改的", errors=["x"],
                         machine=MACHINE)

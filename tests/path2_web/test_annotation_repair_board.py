@@ -14,6 +14,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -251,6 +252,29 @@ def test_the_three_counts_agree(client, bug, repo, home, monkeypatch, capsys):
     assert "**：记的是「第 0 件」（看改好的图，在「维修窗口」：改好了，等你看图）" in out and "sock" not in out
 
 
+def test_the_day_each_was_noted(client, repo, home, monkeypatch):
+    """四组的每一行都写哪天记下的:按这台的钟算哪一天,不照记录里的 UTC;不是今年的带年份;后来又动过的仍是记下那天。"""
+    monkeypatch.setenv("TZ", "America/New_York")
+    time.tzset()
+    try:
+        rounds, year = tb.rounds_dir_of(repo), dt.datetime.now().year
+
+        def noted(text, *at, **kw):
+            return tb.record_said(rounds, quotes=[text], rnd="r", step="s", machine="pc", now=dt.datetime(*at, tzinfo=dt.timezone.utc), **kw)
+        F.register(repo, ONE, "测试")
+        _alive(home, (ONE, "busy", "维修窗口"))
+        _in(repo, noted("晚上说的", year, 1, 24, 2, 18), ONE, waits=tb.LOOK)
+        _in(repo, noted("白天说的", year, 1, 24, 15), ONE)
+        noted("去年最后一晚说的", year, 1, 1, 3, aside=True, offered=True)
+        tb.update(rounds, noted("今天换上的", year - 1, 12, 3, 12)["id"], machine="pc", status=tb.FIXED)
+        assert {g["group"]: {r["text"]: r["noted"] for r in g["rows"]} for g in client.get("/repairs").json()["groups"]} == {
+            "yours": {"晚上说的": "01-23"}, "going": {"白天说的": "01-24"}, "held": {"去年最后一晚说的": f"{year - 1}-12-31"},
+            "landed": {"今天换上的": f"{year - 1}-12-03"}}
+    finally:
+        monkeypatch.undo()
+        time.tzset()
+
+
 # ---------------------------------------------------------------- 几时开始改哪件
 
 def test_when_each_step_began(cli, repo, home, monkeypatch, capsys):
@@ -483,7 +507,7 @@ def test_what_the_page_gets(client, repo, home):
     rows = {x["text"]: x for g in r.json()["groups"] for x in g["rows"]}
     assert {t: x["quote"] for t, x in rows.items()} == {
         "反馈 f-pc-92 那处不对 怎么回事": None, "日期拨不到某一天": "原话", "先前记在另一条": None}
-    assert set(rows["日期拨不到某一天"]) == {"kind", "word", "text", "quote", "why", "to"} and rows["日期拨不到某一天"]["word"] == "攒着"
+    assert set(rows["日期拨不到某一天"]) == {"kind", "word", "text", "quote", "noted", "why", "to"} and rows["日期拨不到某一天"]["word"] == "攒着"
     assert not any(e["id"] in r.text for e in (said, named, moved))
     (tb.bug_dir(rounds) / "pc-20261214T000000.000Z.bug").write_text("{半截", encoding="utf-8")
     body = client.get("/repairs").json()

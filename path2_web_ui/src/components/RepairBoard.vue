@@ -17,6 +17,7 @@
           <div class="cells">
             <span class="word">{{ r.word }}</span>
             <span class="text" :title="rawTip(full(r))"><span class="chip">{{ r.text }}</span></span>
+            <span class="noted">{{ r.noted }} 记下</span>
             <span><button v-if="r.to" type="button" class="go" data-testid="board-go" :title="tipText(goTip(g, r.to))"
                           @click="repairs.go(keyOf(g, r), r.to)">去「{{ r.to.name }}」 ↗</button></span>
             <span class="why">{{ r.why }}</span>
@@ -34,7 +35,8 @@
 
 <script setup lang="ts">
 /**
- * 维修看板(board.html,单独一页,从标注页头的 board ↗ 打开):标注工具的毛病一件一行,四格——状态、哪件事、去哪个窗口、为什么停在这一步。
+ * 维修看板(board.html,单独一页,从标注页头的 board ↗ 打开):标注工具的毛病一件一行,五格——状态、哪件事、哪天记下的(他 2026-12-25 要加的)、
+ * 去哪个窗口、为什么停在这一步。
  * 单独一页、不放进标注页面,和只按轮到谁动分四组,都是他 2026-12-24 定的:一件只出现一次,不另外按窗口、按状态再列一遍。空的组不出现,
  * 「等你」排最前、蓝底,「今天换上的」折叠着。分组和写的话都是后端给的(annotate/repairs.ts)。
  * 只读,唯一的动作是去那个窗口;去不成的、到了还要自己点标签的,在那一行下面写怎么办(SeatNote.vue)。页面看得见时每 BOARD_MS 取一次。
@@ -76,7 +78,7 @@ onBeforeUnmount(() => stop())
 .board { --card-line: #c8c8c4; min-height: 100vh; padding: 28px 62px 40px; background: #fafaf7; color: var(--ink); }
 header { display: flex; align-items: baseline; gap: 18px; margin-bottom: 16px; }
 h1 { margin: 0; font-size: 24px; }
-.read, .failed, .none, .why, .n, .problems p { font-family: var(--mono); }
+.read, .failed, .none, .noted, .why, .n, .problems p { font-family: var(--mono); }
 .read, .failed { font-size: 13px; }
 .failed { font-weight: 700; }
 .none { font-size: 15px; }
@@ -88,7 +90,7 @@ h2, .fold { margin: 0; padding: 9px 16px; font-family: inherit; font-size: 15px;
 .fold { display: block; width: 100%; border: none; background: none; text-align: left; cursor: pointer; }
 .mark { display: inline-block; width: 18px; font-size: 12px; }
 .item { border-top: 1px solid var(--card-line); }
-.cells { display: grid; grid-template-columns: 116px minmax(0, 1fr) 220px minmax(200px, 300px); align-items: center; gap: 16px; padding: 7px 16px; font-size: 14px; }
+.cells { display: grid; grid-template-columns: 116px minmax(160px, 1fr) 114px minmax(110px, 188px) minmax(110px, 300px); align-items: center; gap: 16px; padding: 7px 16px; font-size: 14px; }
 .word { font-size: 13px; font-weight: 700; }
 .text { min-width: 0; display: flex; }
 .chip { padding: 2px 7px; border-radius: 3px; background: var(--chip-bg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -97,7 +99,9 @@ h2, .fold { margin: 0; padding: 9px 16px; font-family: inherit; font-size: 15px;
   border-radius: 4px; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .yours .go { font-weight: 700; color: #fff; background: var(--blue); border-color: var(--blue); }
-.why { font-size: 13px; overflow-wrap: anywhere; }
+.noted, .why { font-size: 13px; }
+.noted { white-space: nowrap; }
+.why { overflow-wrap: anywhere; }
 .note { padding: 0 16px 10px 148px; }
 .top { margin-bottom: 14px; }
 .problems p { margin: 0 0 4px; font-size: 13px; }

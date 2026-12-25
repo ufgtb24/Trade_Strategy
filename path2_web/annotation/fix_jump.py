@@ -9,6 +9,7 @@ place;这里只管那段对话在哪个终端窗口、去不去得成。
 """
 from __future__ import annotations
 
+import datetime as dt
 import os
 import shlex
 import subprocess
@@ -61,11 +62,12 @@ def seat_of(b: F.Board, e: dict, p: F.Place) -> Optional[Seat]:
 
 
 def page(b: F.Board) -> list[dict]:
-    """维修看板的四组,照 GROUPS 的先后:[{group, name, rows: [{kind, word, text, quote, why, to}]}]。text 是哪件事那一句,quote 是它原来说的事(text 就是它
-    的为 None),to 是去处(Seat)。毛病编号不给页面。"""
+    """维修看板的四组,照 GROUPS 的先后:[{group, name, rows: [{kind, word, text, quote, noted, why, to}]}]。text 是哪件事那一句,quote 是它原来说的事(text
+    就是它的为 None),noted 是哪天记下的(_day),to 是去处(Seat)。毛病编号不给页面。"""
     return [{"group": g, "name": F.GROUPS[g], "rows": [
         {"kind": p.kind, "word": F.PLACES[p.kind][1], "text": F.title(e), "quote": F.told(e) if e["summary"] else None,
-         "why": p.why, "to": (seat := seat_of(b, e, p)) and asdict(seat)} for e, p in rows]} for g, rows in F.by_turn(b).items()]
+         "noted": _day(e["created"]), "why": p.why, "to": (seat := seat_of(b, e, p)) and asdict(seat)} for e, p in rows]}
+        for g, rows in F.by_turn(b).items()]
 
 
 def jump(b: F.Board, session: str) -> Optional[Seat]:
@@ -80,6 +82,12 @@ def jump(b: F.Board, session: str) -> Optional[Seat]:
     return seat if seat.how == JUMP else replace(seat, say=bi(
         f"switched to that terminal window; it has several sessions open, click the tab 「{seat.name}」 yourself",
         f"切到那个终端窗口了，里面开着几个对话，自己点「{seat.name}」那个标签"))
+
+
+def _day(iso: str) -> str:
+    """记录里的时刻(UTC)是这台钟的哪一天:今年的写月日,别的年份连年份写。"""
+    at = dt.datetime.fromisoformat(iso).astimezone()
+    return f"{at:%m-%d}" if at.year == dt.datetime.now().year else f"{at:%Y-%m-%d}"
 
 
 def _lost(name: str) -> dict:

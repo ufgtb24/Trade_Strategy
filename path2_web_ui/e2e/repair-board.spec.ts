@@ -6,8 +6,8 @@ import { HERE, REPO, routeTo, startBackend, stopBackend, type Backend } from './
 
 /**
  * 维修看板(board.html,components/RepairBoard.vue)与标注页头的 board、needs you N(components/RepairsNav.vue):
- * 1. 看板:四组、每行四格照后端给的;长的截短、不撑出去;今天换上的点开才看得到;点「去」真的发到后端、到的是那个窗口;另一个对话也开在同一个终端
- *    窗口里的,写着自己点标签;客服没开着的给一行能粘贴的;一件都没有时写一句。
+ * 1. 看板:四组、每行五格照后端给的,哪天记下的按这台的钟;长的截短、不撑出去;今天换上的点开才看得到;点「去」真的发到后端、到的是那个窗口;
+ *    另一个对话也开在同一个终端窗口里的,写着自己点标签;客服没开着的给一行能粘贴的;一件都没有时写一句。
  * 2. 页头:没有事等他时只有 board;一个窗口等他时点 needs you 直接去、不展开单子;两个窗口时展开单子,点哪行去哪个;单子不出窗口、开着作答面板也
  *    不关。1640 宽(用户的窗口大小)下页头是一行。
  *
@@ -16,6 +16,12 @@ import { HERE, REPO, routeTo, startBackend, stopBackend, type Backend } from './
  * 截图挂在测试结果里(board-*.png、header-*.png);PATH2_E2E_SHOTS 给了目录时另复制一份。
  */
 
+/** 这台的钟上,几天前是几月几日;不是今年的带年份 */
+const day = (ago: number) => {
+  const d = new Date(), year = d.getFullYear()
+  d.setDate(d.getDate() - ago)
+  return `${d.getFullYear() === year ? '' : `${d.getFullYear()}-`}${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} 记下`
+}
 const [ONE, TWO, DESK, TALK, , OTHER] = [1, 2, 3, 4, 5, 6].map(i => `${i}0000000-aaaa-bbbb-cccc-000000000000`)
 type Talk = [session: string, name: string, window: number, status: string]
 const WINDOW_1: Talk = [ONE, '维修窗口', 111, 'busy'], WINDOW_2: Talk = [TWO, '维修窗口 2', 222, 'busy'], SUPPORT: Talk = [DESK, '客服', 333, 'idle']
@@ -65,13 +71,14 @@ test.describe('维修看板', () => {
     await page.goto('/board.html')
     await expect(page.getByTestId('board-yours')).toBeVisible()
     expect(await texts('board-yours')).toEqual([
-      ['看改好的图', '日期拨到哪天就停在哪天，不再变回前一个交易日', '去「维修窗口」 ↗', '等了 12 分钟'],
-      ['选改法', '逐天题按同一条反馈并成一道', '去「维修窗口 2」 ↗', '等了 3 分钟']])
-    expect((await texts('board-going')).map(r => [r[0], r[3]])).toEqual([
-      ['正在修', '修了 8 分钟'], ['排队', '排在「答题时的 note …」后面'], ['等换上', expect.stringMatching(/^(\d\d:\d\d |昨天)你点过头，在等测试$/)],
-      ['等换上', expect.stringMatching(/你点过头，等这一轮的新版 app 交给你以后换上$/)]])
-    expect((await texts('board-held')).map(r => [r[0], r[3]])).toEqual([
-      ['攒着', expect.stringMatching(/^\d\d-\d\d 起先攒着$/)], ['还没问你', '标注时自动记下的'], ['大件停着', '5 张票做完 2 张']])
+      ['看改好的图', '日期拨到哪天就停在哪天，不再变回前一个交易日', day(0), '去「维修窗口」 ↗', '等了 12 分钟'],
+      ['选改法', '逐天题按同一条反馈并成一道', day(1), '去「维修窗口 2」 ↗', '等了 3 分钟']])
+    expect((await texts('board-going')).map(r => [r[0], r[2], r[4]])).toEqual([
+      ['正在修', day(0), '修了 8 分钟'], ['排队', day(0), '排在「答题时的 note …」后面'],
+      ['等换上', day(3), expect.stringMatching(/你点过头，等这一轮的新版 app 交给你以后换上$/)],
+      ['等换上', day(0), expect.stringMatching(/^(\d\d:\d\d |昨天)你点过头，在等测试$/)]])
+    expect((await texts('board-held')).map(r => [r[0], r[2], r[4]])).toEqual([
+      ['攒着', day(2), expect.stringMatching(/^\d\d-\d\d 起先攒着$/)], ['还没问你', day(0), '标注时自动记下的'], ['大件停着', day(0), '5 张票做完 2 张']])
     await expect(page.getByTestId('board-landed')).toHaveText(/^▸\s*今天换上的\s*1$/)
     await shot(page, testInfo, 'board.png')
 
@@ -85,15 +92,17 @@ test.describe('维修看板', () => {
     await expect(page.getByTestId('seat-paste')).toHaveText(/^cd \S+ && claude --name 客服 "\/annotation-support"$/)
     await page.getByTestId('board-landed-fold').click()
     await expect(page.getByTestId('board-landed').getByTestId('board-row')).toHaveCount(1)
+    await expect(page.getByTestId('board-landed').getByTestId('board-row')).toContainText(day(0))
     await shot(page, testInfo, 'board-notes.png')
 
-    await page.setViewportSize({ width: 900, height: 700 })                               // 窄了:长的截短,不撑出去
+    await page.setViewportSize({ width: 900, height: 700 })                               // 窄了:长的截短,不撑出去,哪件事还认得出
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+    expect((await page.locator('.item .text').first().boundingBox())!.width).toBeGreaterThan(150)
 
     await page.setViewportSize({ width: 1300, height: 700 })
     setUp('rest', [WINDOW_1, [TWO, '维修窗口 2', 222, 'waiting'], SUPPORT, [TALK, '随便聊聊', 444, 'idle'], [OTHER, '做大件', 555, 'busy']])
     await expect(page.getByTestId('board-yours').getByTestId('board-row')).toHaveCount(4, { timeout: 15_000 })     // 自己刷新
-    expect((await texts('board-yours')).map(r => [r[0], r[2]])).toEqual([
+    expect((await texts('board-yours')).map(r => [r[0], r[3]])).toEqual([
       ['点选择框', '去「维修窗口 2」 ↗'], ['大件问你', '去「做大件」 ↗'], ['等你回话', '去「随便聊聊」 ↗'], ['没人在修', '去「客服」 ↗']])
     await shot(page, testInfo, 'board-rest.png')
 
