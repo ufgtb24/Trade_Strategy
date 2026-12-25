@@ -84,20 +84,15 @@ def test_sample_place_shape(mp):
 
 # ───────────────────────── 依据 ─────────────────────────
 def test_say_sample_needs_his_words_about_that_day(mp):
-    """他打的字总要给、原话要逐字落在里面;给了题的,题贴着的就是这只股票这一天(题型不限,消息不必写日子);没给题,
-    含原话的那条消息要点到这一天。对不上一律拒、不写文件。"""
+    """他打的字总要给、原话要逐字落在里面,含原话的那条消息要点到这一天。对不上一律拒、不写文件。"""
     key = f"sample AAA {DAY}"
-    q = {"id": "q-pc-3", "type": "granularity", "symbol": "AAA", "date": DAY}
-    for ev, why in ((None, "要给依据"), (L.DayEvidence(question=q), "要给依据"),
+    for ev, why in ((None, "要给依据"), (L.DayEvidence(), "要给依据"),
                     (_words("别的话说了很多"), "逐字找不到"),
-                    (_words("这天就该买，不用再问"), "没点到 AAA 2025-12-04"),
-                    (L.DayEvidence(question={**q, "date": "2025-12-03"}, messages=("这天就该买，不用再问",)), "撑不起"),
-                    (L.DayEvidence(question={**q, "symbol": "BBB"}, messages=("这天就该买，不用再问",)), "撑不起")):
+                    (_words("这天就该买，不用再问"), "没点到 AAA 2025-12-04")):
         with pytest.raises(L.LedgerError, match=why):
             L.say(mp, [key], "pos", "这天就该买", evidence=ev, at=_iso(0))
     assert "session" not in mp.read_text(encoding="utf-8")
-    L.say(mp, [key], "pos", "这天就该买", evidence=L.DayEvidence(question=q, messages=("这天就该买，不用再问",)),
-          at=_iso(0))
+    L.say(mp, [key], "pos", "这天就该买", evidence=_words("AAA 12-04 这天就该买，不用再问"), at=_iso(0))
     L.say(mp, ["sample AAA 2025-12-05"], "neg", "12月5日这天整个不该买", evidence=_words("12月5日这天整个不该买"),
           at=_iso(1))
     assert {k: (v["value"], v["quote"]) for k, v in _places(mp).items()} == {
@@ -271,17 +266,15 @@ def test_editing_members_or_note_of_a_covered_page_sample_does_not_bring_it_back
     assert L.said_samples(_session(mp), store.read_annotations(cfg), P) == []
 
 
-def test_only_a_buy_or_granularity_question_backs_a_whole_day(mp):
-    """他在会话里答读法这类别的题说的话,推不成对整天的判断:给的题不是该不该买题、粒度题,拒。"""
-    for qtype in ("reading", "day", "cap"):
-        q = {"id": "q-pc-4", "type": qtype, "symbol": "AAA", "date": DAY}
-        with pytest.raises(L.LedgerError, match="撑不起"):
-            L.say(mp, [f"sample AAA {DAY}"], "pos", "这天就该买",
-                  evidence=L.DayEvidence(question=q, messages=("这天就该买，不用再问",)), at=_iso(0))
-    q = {"id": "q-pc-4", "type": "buy", "symbol": "AAA", "date": DAY}
-    L.say(mp, [f"sample AAA {DAY}"], "pos", "这天就该买", evidence=L.DayEvidence(question=q, messages=("这天就该买",)),
-          at=_iso(0))
+def test_a_whole_day_said_while_the_page_asks_about_it_is_kept_and_does_not_answer(mp):
+    """页面上正有该不该买题、粒度题问这一天:这句照记成样本,说明里写明不算答了那道、请他去页面上点;问别的日子的、
+    别的题型不提。"""
+    asked = [{"id": "q-pc-4", "type": "buy", "symbol": "AAA", "date": DAY}, {"id": "q-pc-5", "type": "granularity", "symbol": "AAA", "date": DAY},
+             {"id": "q-pc-6", "type": "buy", "symbol": "AAA", "date": "2025-12-05"}, {"id": "q-pc-7", "type": "reading", "symbol": "AAA", "date": DAY},
+             {"id": "q-pc-8", "type": "cap"}]
+    out = L.say(mp, [f"sample AAA {DAY}"], "pos", SAID, evidence=_words(SAID), at=_iso(0), asked=asked)
     assert list(_places(mp)) == [f"sample AAA {DAY}"]
+    assert [q["id"] for q in asked if q["id"] in out] == ["q-pc-4", "q-pc-5"] and "这句不算答了它" in out
 
 
 def test_a_reading_against_his_dialog_whole_day_becomes_a_question(mp, cfg, tmp_path):

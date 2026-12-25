@@ -283,15 +283,15 @@ def _place_draft(a, cfg: dict, rounds: Path, Q) -> int:
     return 0
 
 
-def _late(qid: str, by: str | None, done: bool) -> str:
+def _late(pattern: str, qid: str, by: str | None, done: bool) -> str:
     """撤下以后他才答的一道(qid),怎么用:by 是接替它、还摆着的那道,done 是那道他也答了。"""
     out = "这道题撤下时他正写着，撤下以后才答的，照样算数"
     if by is None:
         return out
     if done:
         return out + f"。接替它的 {by} 问的是同一件事，他也答了：两处对不上的取时刻晚的，跟他说一句"
-    return out + (f"。接替它的 {by} 问的是同一件事、还没答：他这个回答在 {by} 里有意思一样的选项，就照它记成 {by} 的回答（ledger.py say answer "
-                  f"{by}，--quote 用他附的话，没附的写「点在 {qid} 上，没附话」）；没有的，{by} 照旧摆着，跟他说一句还要他定什么")
+    return out + (f"。接替它的 {by} 问的是同一件事、还没答：他这个回答在 {by} 里有意思一样的选项，就搬过去（"
+                  f"ledger.py {pattern} carry {qid} {by} --value <那个选项>）；没有的，{by} 照旧摆着，跟他说一句还要他定什么")
 
 
 def _open_help(pattern: str, rows: list, gone: list, looks: dict) -> list[str]:
@@ -591,7 +591,7 @@ def main(argv=None) -> int:
                 listed.setdefault(key, q["id"])
                 if q["id"] in late:
                     by = Q.successor(reading, q["id"])
-                    print("      " + _late(q["id"], by, (a.pattern, by) in answered))
+                    print("      " + _late(a.pattern, q["id"], by, (a.pattern, by) in answered))
                 for line in _answer_use(q, x, history):
                     print(f"      {line}")
     for p in reading.problems:

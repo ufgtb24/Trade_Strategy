@@ -110,19 +110,22 @@ def test_rule_one_refuses_a_reading_choice_and_takes_a_message_naming_the_days(t
     assert _mine(mp) == {}
 
 
-def test_rule_one_by_question_and_message_forms(tmp_path):
-    """他打的字总要给、原话要逐字落在里面;给了他在会话里答的逐天题,题问的就是这一天才认(消息不必写日子);没给题,
-    含原话的那条消息要点到每一天。只给题、不给他打的字,拒(配什么原话都能过就等于没核)。"""
+def test_rule_one_by_message_forms_and_not_while_the_page_asks(tmp_path):
+    """他打的字总要给、原话要逐字落在里面,含原话的那条消息要点到每一天。页面上正有逐天题问那天的不记:题只在页面上答,
+    说明里写是哪道题;别的反馈、别的日子的题不拦。"""
     mp = tmp_path / "mapping.yaml"
     mp.write_text(HEAD, encoding="utf-8")
     q = {"id": "q-pc-1", "type": Q.DAY, "feedback": "f-pc-1", "date": "2025-05-08"}
     key = "days f-pc-1 2025-05-08"
-    L.say(mp, [key], "cleared", "这天不算", evidence=L.DayEvidence(question=q, messages=("这天不算，量够了",)), at=T1)
-    said = ("这天也不算，量够了",)
-    for ev, why in ((None, "要给依据"), (L.DayEvidence(question=q), "要给依据"),
-                    (L.DayEvidence(question=q, messages=("别的话说了很多",)), "逐字找不到"),
-                    (L.DayEvidence(question=q, messages=said), "撑不起"),
-                    (L.DayEvidence(question={**q, "date": "2025-05-09", "type": "buy"}, messages=said), "不是逐天题"),
+    said = L.DayEvidence(messages=("05-08、05-09 这两天不算",))
+    both = [key, "days f-pc-1 2025-05-09"]
+    with pytest.raises(L.LedgerError, match=r"正问着 f-pc-1 2025-05-08\(题 q-pc-1\):题只在页面上答"):
+        L.say(mp, both, "cleared", "这两天不算", evidence=said, asked=[q], at=T1)
+    assert mp.read_text(encoding="utf-8") == HEAD
+    others = [{**q, "feedback": "f-pc-2"}, {**q, "date": "2025-05-12"},
+              {"id": "q-pc-2", "type": "buy", "symbol": "AAA", "date": "2025-05-08"}]
+    L.say(mp, [key], "cleared", "这两天不算", evidence=said, asked=others, at=T1)
+    for ev, why in ((None, "要给依据"), (L.DayEvidence(), "要给依据"),
                     (L.DayEvidence(messages=("05-10 这天也不算",)), "没点到"),
                     (L.DayEvidence(messages=("2025-05-09 别的话",)), "逐字找不到")):
         with pytest.raises(L.LedgerError, match=why):

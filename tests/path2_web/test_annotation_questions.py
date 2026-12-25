@@ -253,12 +253,16 @@ REPO = Path(__file__).resolve().parents[2]
 SCRIPT = REPO / ".claude" / "skills" / "annotation-round" / "scripts" / "questions.py"
 
 
-def _cli():
+def _script(name):
     import importlib.util
-    spec = importlib.util.spec_from_file_location("_ars_questions", SCRIPT)
+    spec = importlib.util.spec_from_file_location(f"_ars_{name}", SCRIPT.with_name(f"{name}.py"))
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
+
+
+def _cli():
+    return _script("questions")
 
 
 def test_cli_place_open_answers(tmp_path, capsys):
@@ -313,12 +317,28 @@ def test_cli_answers_lists_what_he_answered_after_the_question_was_taken_down(tm
     assert _cli().main(["answers", "new_step", *base]) == 0
     out = capsys.readouterr().out
     assert "已答的题 1 道" in out and "附话「写了一半」" in out and "早就答了" not in out
-    assert f"接替它的 {new['id']} 问的是同一件事、还没答" in out and f"点在 {a['id']} 上，没附话" in out
+    assert f"接替它的 {new['id']} 问的是同一件事、还没答" in out and f"ledger.py new_step carry {a['id']} {new['id']} --value" in out
     assert _cli().main(["answers", "new_step", "--json", *base]) == 0
     got = json.loads(capsys.readouterr().out)
     assert [(x["question"]["id"], x["ended"]["by"]) for x in got] == [(a["id"], new["id"])]
     assert _cli().main(["open", "new_step", "--json", *base]) == 0
     assert [x["id"] for x in json.loads(capsys.readouterr().out)] == [new["id"]]
+    # 照它打印的搬过去:新题算答过,原话、时刻是他在旧题上答的那次的;页面上没答过的、不是接替它的、值不对的都不搬
+    carry = _script("ledger")
+    mp = tmp_path / "mapping.yaml"
+    mp.write_text("pattern: new_step\nreference: step\n", encoding="utf-8")
+    move = lambda *x: carry.main(["new_step", "--mapping", str(mp), *base, "carry", *x])      # noqa: E731
+    empty = mp.read_bytes()
+    for args, why in (((c["id"], new["id"], "--value", "b"), "没有他在页面上答过的"), ((a["id"], b["id"], "--value", "b"), "接替"),
+                      ((a["id"], new["id"], "--value", "yes"), "选择题只能答")):
+        assert move(*args) == 1
+        assert why in capsys.readouterr().out and mp.read_bytes() == empty
+    assert move(a["id"], new["id"], "--value", "b") == 0
+    capsys.readouterr()
+    assert _cli().main(["answers", "new_step", "--json", *base, "--mapping", f"new_step={mp}"]) == 0
+    got = {x["question"]["id"]: x["answer"] for x in json.loads(capsys.readouterr().out)}
+    assert (got[new["id"]]["option"], got[new["id"]]["note"], got[new["id"]]["at"]) == ("b", "写了一半", got[a["id"]]["at"])
+    assert move(a["id"], new["id"], "--value", "a") == 1 and "他已经答了" in capsys.readouterr().out
     # 接替的那道又换过:写现在还摆着的;那道他也答了的,不再叫会话去记
     last = placed(rounds, "new_step", q, machine="pc", now=_at(10, 10))
     Q.end_question(rounds, "new_step", new["id"], Q.REPLACED, {"by": last["id"]}, machine="pc", now=_at(10, 11))
@@ -327,6 +347,29 @@ def test_cli_answers_lists_what_he_answered_after_the_question_was_taken_down(tm
     store.append_batch(cfg, [_reply("r-pc-3", last["id"], "choice", option="a")], now=_at(10, 12))
     assert _cli().main(["answers", "new_step", *base]) == 0
     assert f"接替它的 {last['id']} 问的是同一件事，他也答了" in capsys.readouterr().out
+
+
+def test_what_he_says_about_a_day_the_page_asks_is_not_written_down(tmp_path, capsys):
+    """题只在页面上答:页面上正有逐天题问那天,他在对话里说「这天不算」不记进账本,说明里写是哪道题;那道他在页面上答了以后
+    再说的照记。"""
+    from path2_web.annotation import ledger as L
+    from tests.path2_web.draft_helpers import transcript
+    rounds, adir, mp = tmp_path / "rounds", tmp_path / "annotations", tmp_path / "mapping.yaml"
+    adir.mkdir()
+    mp.write_text("pattern: new_step\nreference: step\n", encoding="utf-8")
+    q = placed(rounds, "new_step", {"type": Q.DAY, "symbol": "AAPL", "date": "2024-03-08", "feedback": "f-pc-9", "marked": ["2024-03-04", "2024-03-05"],
+                                    "lines": [{"body": "量不够"}]}, machine="pc", now=_at(9))
+    talk = transcript(tmp_path / "talk.jsonl", [("2026-12-14", "AAPL 03-08 这天不算")])
+    say = ["new_step", "--mapping", str(mp), "--rounds-dir", str(rounds), "--annotation-dir", str(adir), "say", "days", "f-pc-9", "2024-03-08",
+           "--value", "cleared", "--quote", "这天不算", "--transcript", str(talk)]
+    empty = mp.read_bytes()
+    assert _script("ledger").main(say) == 1
+    out = capsys.readouterr().out
+    assert f"题 {q['id']}" in out and "题只在页面上答" in out and mp.read_bytes() == empty
+    store.append_batch({"annotation_dir": str(adir), "machine": "pc"},
+                       [_reply("r-pc-1", q["id"], "upheld", feedback="f-pc-9", date="2024-03-08")], now=_at(10))
+    assert _script("ledger").main(say) == 0
+    assert L.load(mp).session["user"]["places"]["days f-pc-9 2024-03-08"]["value"] == "cleared"
 
 
 def test_cli_days_of_one_feedback_read_as_one_question(tmp_path, capsys):
@@ -401,7 +444,7 @@ def test_cli_choice_questions(tmp_path, capsys):
 
 
 def test_cli_open_and_answers_count_answers_said_in_chat(tmp_path, capsys):
-    """会话在对话里替他记下的作答(账本 answer <题号>)算答过:open 不再列,answers 读回(选择题带选项原文、他的原话、
+    """账本里早先替他记下的、他在对话里的作答(answer <题号>)算答过:open 不再列,answers 读回(选择题带选项原文、他的原话、
     标「对话里说的」);页面上后来又答了同一道,读回取页面的(取晚的);账本写坏了只按页面上的作答算。"""
     from path2_web.annotation import ledger as L
     from path2_web.config import load_config, machine_name
@@ -419,7 +462,7 @@ def test_cli_open_and_answers_count_answers_said_in_chat(tmp_path, capsys):
                      rounds, tmp_path) == 0
     capsys.readouterr()
     L.say(mp, [f"answer q-{me}-2"], "b", "按横盘读吧", at="2026-12-14T10:00:00Z",
-          question_types={f"q-{me}-2": "reading"})
+          carried="reading")
     assert cli.main(["open", "new_step", "--json", *base, *led]) == 0
     assert [q["id"] for q in json.loads(capsys.readouterr().out)] == [f"q-{me}-1"]
     assert cli.main(["answers", "new_step", *base, *led]) == 0

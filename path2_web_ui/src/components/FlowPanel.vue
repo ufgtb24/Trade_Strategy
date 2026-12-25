@@ -71,8 +71,7 @@ const NUMBERS_TIP = bi('numbers: questions of the round in progress (or of the l
                        + 'how many places it changed; questions put between rounds on a line of their own',
                        'numbers：这一轮（没有开着的轮时是上一轮）的题和改了几处；两轮之间摆的题另起一行')
 const ASKED_TIP = bi('asked: questions put in this round', 'asked：这一轮摆了几道题')
-const ANSWERED_TIP = bi('answered: how many of them are answered, on the page or in the session',
-                        'answered：其中答了几道，在页面上答的、在会话里答的都算')
+const ANSWERED_TIP = bi('answered: how many of them are answered', 'answered：其中答了几道')
 /** round、between 两行的 open 同义:摆的那几道里还剩几道没答 */
 const OPEN_TIP = bi('open: how many of them still wait for your answer', 'open：其中还剩几道没答')
 const BETWEEN_TIP = bi('between: questions put between two rounds; they belong to no round',

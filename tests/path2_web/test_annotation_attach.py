@@ -141,7 +141,7 @@ def test_scope_holds_only_current_sentences(tmp_path):
     L.add_todo(mp, "下一轮看派发", "派发下一轮再说", "next", at="2026-12-14T09:00:00Z")
     L.add_todo(mp, "派发的例图补一张", "派发补一张图", "next", at="2026-12-14T09:01:00Z")
     L.remove_todo(mp, "t-1")
-    L.say(mp, ["answer q-pc-1"], "a", "派发按第一种读", at="2026-12-14T09:00:00Z")
+    L.say(mp, ["answer q-pc-1"], "a", "派发按第一种读", carried="reading", at="2026-12-14T09:00:00Z")
     page = {"answer q-pc-1": L.Value("answer q-pc-1", "b", "2026-12-14T12:00:00Z", "page", "派发按第二种读", "r-pc-7")}
     read = store.read_annotations(cfg)
     led = L.load(mp)

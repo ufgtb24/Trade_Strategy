@@ -26,7 +26,7 @@ uv run python .claude/skills/annotation-round/scripts/ledger.py <P> <子命令> 
 
 ```bash
 uv run python .claude/skills/annotation-round/scripts/ledger.py <P> say <种类> <对象…> --value <值> --quote "<他的原话>" [--at <他说的时刻>] \
-    [--transcript <他说这句话的对话记录>] [--question <他答的那道题>]      # days、sample 的凭据
+    [--transcript <他说这句话的对话记录>]      # days、sample 的凭据
 ```
 
 | 他说的 | 种类与对象 | 值 |
@@ -37,11 +37,10 @@ uv run python .claude/skills/annotation-round/scripts/ledger.py <P> say <种类>
 | 某条反馈还作不作数 | `counts <反馈编号>` | `no`（不再作数）/ `yes`（还作数，撤回） |
 | 某条反馈的升级题怎么答 | `escalation <反馈编号>…`（每条反馈一个现在的答法；题问的是一组的，他答一次就把组里每条反馈都写上，一次记） | `accept` / `hindsight` / `retranslate` / `mark`（去图上标，另给 `--charts`） |
 | 对整天下的判断（「这天就该买」「这天整个不该买」，[sentence-landing.md](sentence-landing.md) 第 6 节） | `sample <股票> <日期>…`（几天同一个值，一次记；带凭据，同「某几天算不算」） | `pos`（这天就该买）/ `neg`（这天整个不该买） |
-| 在会话里答页面上还摆着的某道题 | `answer <题号>` | 那道题的选项（该不该买的题：`yes` / `no` / `drop` / `later`，答 `no` 另给 `--scope point\|family`、`--other`；选择题：他选的选项键 `a` / `b` / `c`，或 `drop` / `later`；逐天题只收 `drop` / `later`，他说这天还算 / 不算记成 `days`、`--question` 给这道题） |
 
 - **原话照抄**：`--quote` 是他这句话的原字，不改写、不概括；他附了截图的，先一句话说从截图读成哪只、哪几天。
 - **时刻是他说的时刻**：`--at` 缺省是现在；开轮补记两轮之间说的话，给他说那句话的时刻（UTC，到秒，取对话记录里那条消息的时间）。
-- **某几天算不算只记他对这几天说的**：他答的那道题问的就是这几天，或他的原话点到这几天（原话里的「这两天」指他那条消息里点名的日子，也算点到）。他对读法或别的事的回答推不出对某几天的判断，那是你判的（下面「你判的逐天」）。凭据不够它拒写、说缺哪样：别换凭据硬记，那是你判的。
+- **某几天算不算只记他对这几天说的**：他的原话要点到这几天（原话里的「这两天」指他那条消息里点名的日子，也算点到）。他对读法或别的事的回答推不出对某几天的判断，那是你判的（下面「你判的逐天」）。凭据不够它拒写、说缺哪样：别换凭据硬记，那是你判的。
 - **还作不作数只记他的原话**：先问他、他说了才记（他 2026-11-18 定），`--quote` 必给。他改主意撤回就记 `yes`（或 `unsay` 拿掉），挂着的 `redefined` 一并拿掉，这条反馈照旧算红。
 - **记错了要改回**：`unsay <种类> <对象…>` 拿掉那一处。
 
@@ -55,7 +54,7 @@ uv run python .claude/skills/annotation-round/scripts/ledger.py <P> todo rm <编
 ```
 
 - `--when`：`next`（下一轮开头做）/ `"round <YYYY-MM-DD-n>"`（那一轮做）/ `"after <等哪件事做完>"`（如派发口径那题等改切法做完）。没有「以后再说」：说不出什么时候做的，问他。
-- 他在页面上（或对话里）答「先放着」：记一条待办，`--quote` 是他附的那句（没附就写「先放着」），`--when` 照那道题等的事写，`--question` 写那道题；管的是某几条反馈的，`--feedback` 写上。
+- 他答「先放着」：记一条待办，`--quote` 是他附的那句（没附就写「先放着」），`--when` 照那道题等的事写，`--question` 写那道题；管的是某几条反馈的，`--feedback` 写上。
 - 他在切法题里选了改切法：记一条待办、带 `--single-task cut`，`--question` 写那道切法题。下一轮的开头判断照它定「新开一轮只做这件事」（[other-rounds.md](other-rounds.md)）。他的切法本身存在页面上的切法记录里，不抄进待办。
 - 做完了，或他改了主意，`todo rm` 拿掉；交还时说这一轮做了哪几条。
 

@@ -444,8 +444,8 @@ def test_later_goes_into_a_todo_and_leaves_the_page(env):
     store.append_batch(env.cfg, [{"kind": "reply", "id": "r-pc-1", "base": None,
                                   "value": {"id": "r-pc-1", "pattern": P, "question": q1["id"], "value": "later",
                                             "note": "等改完切法再说"}}])
-    L.say(_mfile(), [f"answer {q2['id']}"], "later", "这个先放着")
-    L.say(_mfile(), [f"answer {q3['id']}"], "drop", "这个不用问了")
+    L.say(_mfile(), [f"answer {q2['id']}"], "later", "这个先放着", carried="reading")
+    L.say(_mfile(), [f"answer {q3['id']}"], "drop", "这个不用问了", carried="reading")
     out = _check(env, R)
     assert _has(out.problems, q1["id"], "先放着", "没进待办") and _has(out.problems, q2["id"], "没进待办")
     assert not _has(out.problems, q3["id"])

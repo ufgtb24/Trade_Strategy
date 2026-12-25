@@ -12,7 +12,7 @@
 - 写是事务式的:写后校验不过、换上去之前失败,原文件逐字不变、不留临时文件;会话段以外的字节一个不动;
 - 形状检查:mapping 认得新格式;format 不认识、取值不对的报进 session_problem;
 - 命令行外壳:写、拒写的退出码与打印,show 标出取的是哪边;
-- 题答没答:会话在对话里替他记下的作答(answer <题号>,逐天题另认那一天的 days)算答过,和页面上的取晚的;账本读不了
+- 题答没答:账本里早先替他记下的作答(answer <题号>,逐天题另认那一天的 days)算答过,和页面上的取晚的;账本读不了
   只看页面,旧格式照读。
 """
 from __future__ import annotations
@@ -116,7 +116,7 @@ def test_say_twice_keeps_only_the_later_and_names_what_it_replaced(mp):
     ("escalation i-pc-2", "accept", {}, "每条反馈一个"),       # 升级题的答法按反馈记,不按组名
     ("cut AAA bo 2025-05-08", "2025-05-09~2025-05-01", {}, "起比止晚"),
     ("segment f-pc-2/0", "bo", {}, "行号"),
-    ("answer q-pc-1", "yes", {"scope": "family"}, "只跟答"),
+    ("answer q-pc-1", "yes", {}, "题只在页面上答"),
     ("nope f-pc-2", "x", {}, "认不出的种类"),
 ])
 def test_bad_places_and_values_refused_and_file_untouched(mp, place, value, extra, pattern):
@@ -160,15 +160,15 @@ def test_page_and_ledger_take_the_later_in_both_orders(mp, tmp_path):
     又说了一次,它比页面晚,换成对话里的。时刻一样取页面的。"""
     page = _page(tmp_path, [([_asked("f-pc-1", "q-pc-1", note="不该买")], T2)])
     assert page["answer q-pc-1"].value == "no" and page["answer q-pc-1"].at == T2
-    msg = L.say(mp, ["answer q-pc-1"], "yes", "那道其实该买", at=T1, page=page, question_types={"q-pc-1": "buy"})
+    msg = L.say(mp, ["answer q-pc-1"], "yes", "那道其实该买", at=T1, page=page, carried="buy")
     assert f"但页面上 {T2} 的 no「不该买」比这句晚,现在仍以页面为准" in msg
     cur = L.now(_sess(mp), page)["answer q-pc-1"]
     assert (cur.value, cur.source, cur.record) == ("no", "page", "f-pc-1")
-    msg = L.say(mp, ["answer q-pc-1"], "yes", "那道选该买", at=T3, page=page, question_types={"q-pc-1": "buy"})
+    msg = L.say(mp, ["answer q-pc-1"], "yes", "那道选该买", at=T3, page=page, carried="buy")
     assert f"换掉了账本里 {T1} 记的 yes「那道其实该买」" in msg and f"也盖掉了页面上 {T2} 的 no「不该买」" in msg
     cur = L.now(_sess(mp), page)["answer q-pc-1"]
     assert (cur.value, cur.source, cur.quote, cur.at) == ("yes", "ledger", "那道选该买", T3)
-    L.say(mp, ["answer q-pc-1"], "yes", "那道选该买", at=T2, page=page)        # 原话一样、时刻更早:不写
+    L.say(mp, ["answer q-pc-1"], "yes", "那道选该买", at=T2, page=page, carried="buy")        # 原话一样、时刻更早:不写
     assert L.now(_sess(mp), page)["answer q-pc-1"].at == T3
     tie = {"answer q-pc-1": L.Value("answer q-pc-1", "no", T3, "page", None, "f-pc-1")}
     assert L.now(_sess(mp), tie)["answer q-pc-1"].source == "page"
@@ -177,12 +177,12 @@ def test_page_and_ledger_take_the_later_in_both_orders(mp, tmp_path):
 def test_answer_values_follow_the_question_type(mp, tmp_path):
     page = _page(tmp_path, [([_reply("r-pc-2", "q-pc-2", "later", note="等改切法")], T2)])
     assert page["answer q-pc-2"].value == "later" and page["answer q-pc-2"].quote == "等改切法"
-    with pytest.raises(L.LedgerError, match="这个 pattern 的题里没有 q-pc-7"):
-        L.say(mp, ["answer q-pc-7"], "yes", "x", question_types={"q-pc-2": "buy"})
+    with pytest.raises(L.LedgerError, match="题只在页面上答"):          # 他在对话里说的,不记成回答
+        L.say(mp, ["answer q-pc-2"], "yes", "x")
     with pytest.raises(L.LedgerError, match="该不该买的题只能答"):
-        L.say(mp, ["answer q-pc-2"], "maybe", "x", question_types={"q-pc-2": "buy"})
+        L.say(mp, ["answer q-pc-2"], "maybe", "x", carried="buy")
     L.say(mp, ["answer q-pc-2"], "no", "这一族都不该买", at=T3, extra={"scope": "family"},
-          question_types={"q-pc-2": "buy"})
+          carried="buy")
     assert _sess(mp)["user"]["places"]["answer q-pc-2"] == {"value": "no", "quote": "这一族都不该买", "at": T3,
                                                              "scope": "family"}
 
@@ -192,8 +192,8 @@ def test_choice_question_answers_are_option_keys(mp, tmp_path):
     page = _page(tmp_path, [([_reply("r-pc-3", "q-pc-3", "choice", option="b", note="按阶跃本身读")], T2)])
     assert (page["answer q-pc-3"].value, page["answer q-pc-3"].quote) == ("b", "按阶跃本身读")
     with pytest.raises(L.LedgerError, match="选择题只能答 a / b / c / drop / later"):
-        L.say(mp, ["answer q-pc-3"], "yes", "x", question_types={"q-pc-3": "reading"})
-    L.say(mp, ["answer q-pc-3"], "a", "还是选第一个", at=T3, page=page, question_types={"q-pc-3": "reading"})
+        L.say(mp, ["answer q-pc-3"], "yes", "x", carried="reading")
+    L.say(mp, ["answer q-pc-3"], "a", "还是选第一个", at=T3, page=page, carried="reading")
     cur = L.now(_sess(mp), page)["answer q-pc-3"]
     assert (cur.value, cur.source) == ("a", "ledger")
 
@@ -205,7 +205,7 @@ def test_answers_said_in_chat_count_as_answered(mp, tmp_path, old):
           {"pattern": "new_step", "id": "q-pc-2", "type": "reading"},
           {"pattern": "new_step", "id": "q-pc-3", "type": "day", "feedback": "f-pc-2", "date": "2025-05-08"},
           {"pattern": "new_step", "id": "q-pc-4", "type": "day", "feedback": "f-pc-2", "date": "2025-05-09"}]
-    L.say(mp, ["answer q-pc-2"], "b", "按横盘读", at=T1, question_types={"q-pc-2": "reading"})
+    L.say(mp, ["answer q-pc-2"], "b", "按横盘读", at=T1, carried="reading")
     L.say(mp, ["days f-pc-2 2025-05-08"], "cleared", "这天不算", at=T1, evidence=_ev("这天不算", "days f-pc-2 2025-05-08"))
     chat = L.question_answers(_sess(mp), None, "new_step", qs)
     assert {k[1]: (v.value, v.source, v.quote) for k, v in chat.items()} == {
@@ -517,8 +517,10 @@ def test_cli_writes_refuses_and_shows(mp, old, tmp_path, capsys):
                      "--quote", "这两天不算", "--at", T1, "--transcript", str(talk)], cfg=cfg) == 0
     out = capsys.readouterr().out
     assert "记下 days f-pc-2 2025-05-08 = cleared" in out and "当场一句话告诉他" in out and "unsay" in out and out.rstrip().endswith(cli.REREAD)
-    assert cli.main([*base, "say", "answer", "q-pc-1", "--value", "maybe", "--quote", "x"], cfg=cfg) == 1
-    assert capsys.readouterr().out.startswith("没写：该不该买的题只能答")
+    data = mp.read_bytes()
+    assert cli.main([*base, "say", "answer", "q-pc-1", "--value", "yes", "--quote", "x"], cfg=cfg) == 1
+    out = capsys.readouterr().out
+    assert out.startswith("没写：题只在页面上答") and "请他去页面答题那一块点" in out and mp.read_bytes() == data
     assert cli.main([*base, "todo", "add", "--what", "下一轮改切法", "--quote", "记成下一轮直接做", "--when", "next"],
                     cfg=cfg) == 0
     capsys.readouterr()
