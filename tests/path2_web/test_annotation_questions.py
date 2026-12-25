@@ -324,49 +324,62 @@ def test_cli_answers_lists_what_he_answered_after_the_question_was_taken_down(tm
     assert [(x["question"]["id"], x["ended"]["by"]) for x in got] == [(a["id"], new["id"])]
     assert _cli().main(["open", "new_step", "--json", *base]) == 0
     assert [x["id"] for x in json.loads(capsys.readouterr().out)] == [new["id"]]
-    # 旧题上的回答把接替的那道也定下了:结束它,不抄成它的回答;没在旧题上答过的、不是接替它的不收
-    end = lambda qid, on: _script("question_end").main(["settled", "new_step", qid, "--on", on, *base])      # noqa: E731
-    for args, why in (((new["id"], c["id"]), "他没在"), ((b["id"], a["id"]), "不是接替撤下的")):
-        assert end(*args) == 1 and why in capsys.readouterr().out
     # 接替的那道又换过:写现在还摆着的;那道他也答了的,不再叫会话去记
     last = placed(rounds, "new_step", q, machine="pc", now=_at(10, 10))
     Q.end_question(rounds, "new_step", new["id"], Q.REPLACED, {"by": last["id"]}, machine="pc", now=_at(10, 11))
     assert _cli().main(["answers", "new_step", *base]) == 0
-    assert f"接替它的 {last['id']} 问的是同一件事、还没答" in capsys.readouterr().out
-    spare = placed(rounds, "new_step", q, machine="pc", now=_at(10, 11))
-    assert end(spare["id"], a["id"]) == 1 and "不是接替撤下的" in capsys.readouterr().out
+    assert f"接替它的 {last['id']} 照旧摆着（{last['id']} 是他在 {a['id']} 上答过以后才摆的）" in capsys.readouterr().out
     store.append_batch(cfg, [_reply("r-pc-3", last["id"], "choice", option="a")], now=_at(10, 12))
     assert _cli().main(["answers", "new_step", *base]) == 0
-    assert f"接替它的 {last['id']} 问的是同一件事，他也答了" in capsys.readouterr().out
+    assert f"它和 {last['id']} 问的是同一件事，他两道都答了" in capsys.readouterr().out
 
 
 def test_a_question_settled_by_his_answer_on_the_one_it_replaced(tmp_path, capsys):
-    """他正写着的题被换掉,他在旧题上存了:接替的那道由会话结束,题不再摆,answers 里只有旧题上那一条、不再叫会话去办;问某一天的两道不是
-    同一天的不收(旧答案说不了新的那天);接替的那道他也答了的不收。"""
+    """他正写着的题被换掉,他在旧题上存了、接替的那道也就定下了:接替的那道撤掉,旧题连同回答回到页面上(照样改得了,撤回就又是没答的);
+    旧题以后又换图的照样撤得下。不收:他没在旧题上答过、撤下以前就答了、接替的那道是他答过以后才摆的、问的有旧题没问的一天或一条、
+    那道他也答了、不是接替它的。"""
     rounds, adir = tmp_path / "rounds", tmp_path / "annotations"
     adir.mkdir()
     base, cfg = ["--rounds-dir", str(rounds), "--annotation-dir", str(adir)], {"annotation_dir": str(adir), "machine": "pc"}
-    q = {"type": "reading", "topic": "支撑不稳", "text": "按哪段看？", "options": ["按阶跃", "按平台"], "recommendation": "a",
-         "symbol": "AAPL", "date": "2024-03-08"}
+    put = lambda q, m: placed(rounds, "new_step", q, machine="pc", now=_at(9, m))["id"]      # noqa: E731
+    swap = lambda old, by, h, m=0: Q.end_question(rounds, "new_step", old, Q.REPLACED, {"by": by}, machine="pc", now=_at(h, m))      # noqa: E731
+    read = lambda: Q.read(rounds, "new_step")      # noqa: E731
+    q = lambda topic: {"type": "reading", "topic": topic, "text": "按哪段看？", "options": ["按阶跃", "按平台"], "recommendation": "a",      # noqa: E731
+                       "symbol": "AAPL", "date": "2024-03-08"}
     buy = {"type": "buy", "symbol": "AAPL", "date": "2024-03-08", "unannotated": False}
-    pairs = [(q, q), (buy, {**buy, "date": "2024-05-20"}), ({**q, "topic": "另一件"}, {**q, "topic": "另一件"})]
-    olds, news = zip(*[(placed(rounds, "new_step", x, machine="pc", now=_at(9, k)), placed(rounds, "new_step", y, machine="pc", now=_at(9, 10 + k)))
-                       for k, (x, y) in enumerate(pairs)])
-    for o, n in zip(olds, news):
-        Q.end_question(rounds, "new_step", o["id"], Q.REPLACED, {"by": n["id"]}, machine="pc", now=_at(10))
-    store.append_batch(cfg, [_reply("r-pc-1", olds[0]["id"], "choice", option="b"), _asked("f-pc-2", olds[1]["id"], "neg"),
-                             _reply("r-pc-3", olds[2]["id"], "choice", option="b"), _reply("r-pc-4", news[2]["id"], "choice", option="a")], now=_at(10, 5))
-    end = lambda k: _script("question_end").main(["settled", "new_step", news[k]["id"], "--on", olds[k]["id"], *base])      # noqa: E731
-    assert end(0) == 0
-    for k, why in ((1, "旧答案说不了新的这天"), (2, "他也答了")):
-        capsys.readouterr()
-        assert end(k) == 1 and why in capsys.readouterr().out
-    reading = Q.read(rounds, "new_step")
-    assert [x["id"] for x in reading.questions] == [news[1]["id"], news[2]["id"]] and Q.successor(reading, olds[0]["id"]) is None
+    old, new = put(q("定下的"), 0), put(q("定下的"), 1)
+    moved, moved2 = put(buy, 2), put({**buy, "date": "2024-05-20"}, 3)
+    both, both2 = put(q("都答了"), 4), put(q("都答了"), 5)
+    never, never2 = put(q("没答"), 6), put(q("没答"), 7)
+    early, early2 = put(q("早答了"), 8), put(q("早答了"), 9)
+    store.append_batch(cfg, [_reply("r-pc-9", early, "choice", option="b")], now=_at(9, 30))
+    for a, b in ((old, new), (moved, moved2), (both, both2), (never, never2), (early, early2)):
+        swap(a, b, 10)
+    store.append_batch(cfg, [_reply("r-pc-1", old, "choice", option="b", note="写了一半"), _asked("f-pc-2", moved, "neg"),
+                             _reply("r-pc-3", both, "choice", option="b"), _reply("r-pc-4", both2, "choice", option="a")], now=_at(10, 5))
+    end = lambda qid, on: _script("question_end").main(["settled", "new_step", qid, "--on", on, *base])      # noqa: E731
+    before = {x["id"] for x in read().questions}
+    for qid, on, why in ((moved2, moved, "没问的"), (both2, both, "他也答了"), (never2, never, "没在"), (early2, early, "还没撤下"), (moved2, old, "不是接替")):
+        assert end(qid, on) == 1 and why in capsys.readouterr().out
+    assert {x["id"] for x in read().questions} == before
+    assert _cli().main(["answers", "new_step", *base]) == 0
+    out = capsys.readouterr().out
+    assert f"question_end.py settled new_step {new} --on {old}" in out and f"接替它的 {moved2} 照旧摆着" in out and f"结束 {moved2}" not in out
+
+    assert end(new, old) == 0
+    assert {x["id"] for x in read().questions} == before - {new} | {old}
     capsys.readouterr()
     assert _cli().main(["answers", "new_step", *base]) == 0
     out = capsys.readouterr().out
-    assert olds[0]["id"] in out and news[0]["id"] not in out and f"结束 {news[1]['id']}" in out
+    assert "附话「写了一半」" in out and new not in out
+    # 接替的那道撤掉时他也正写着、存了:两道都答了,说一句
+    store.append_batch(cfg, [_reply("r-pc-5", new, "choice", option="a")], now=dt.datetime.now(dt.timezone.utc) + dt.timedelta(minutes=1))
+    assert _cli().main(["answers", "new_step", *base]) == 0
+    assert f"它和 {old} 问的是同一件事，他两道都答了" in capsys.readouterr().out
+    # 旧题以后又换图
+    later = placed(rounds, "new_step", q("定下的"), machine="pc", now=dt.datetime.now(dt.timezone.utc) + dt.timedelta(minutes=2))["id"]
+    Q.end_question(rounds, "new_step", old, Q.REPLACED, {"by": later}, machine="upc", now=dt.datetime.now(dt.timezone.utc) + dt.timedelta(minutes=3))
+    assert old not in {x["id"] for x in read().questions} and Q.successor(read(), old) == later
 
 
 def test_what_he_says_about_a_day_the_page_asks_is_not_written_down(tmp_path, capsys):

@@ -16,7 +16,8 @@ handback)自己写,分了条的题、逐天题引的标注他全改过的由定�
 - outdated:没分条的旧题、该不该买的题,引的标注他全改过或删了,不用再问;脚本核过真的全改过才写。
 - replaced:题举的图这一版变了,另摆好接替它的题(questions.py place)之后,写这道题由它接替;接替的题要还摆着,引着
   同样几条标注的同样几句原话(或关于哪件事一字不差)。
-- settled:它接替的旧题撤下时他正写着,后来在旧题上答了(questions.py answers 照样列那个回答),这道问的也就定下了。
+- settled:它接替的旧题撤下时他正写着,后来在旧题上答了(questions.py answers 照样列那个回答),这道问的也就定下了:这道撤掉,旧题
+  连同他的回答回到页面上。他答过以后才摆的、问的有旧题没问的,不写。
 - --round:哪一轮写的(round 文件名去掉 .json);两轮之间写的不带。
 - 试跑用:--rounds-dir(轮次目录,缺省是本仓库的 outputs/annotation_rounds)、--annotation-dir(标注目录,--record
   在它里面找)。
@@ -76,7 +77,7 @@ def main(argv=None) -> int:
             print(f"写了：{a.question} 引的 {'、'.join(e['refs'])} 他都改过，不再问")
         elif a.cmd == "settled":
             e = backlog.settle(rounds, a.pattern, a.question, a.on, machine=machine_name(cfg), cfg=cfg, rnd=a.round)
-            print(f"写了：{a.question} 问的他在 {e['on']} 上答了，不再问")
+            print(f"写了：{a.question} 问的他在 {e['on']} 上答了，不再问；{e['on']} 回到页面上，答案在那里改")
         else:
             e = backlog.replace(rounds, a.pattern, a.question, a.by, machine=machine_name(cfg), rnd=a.round)
             print(f"写了：{a.question} 由 {e['by']} 接替")

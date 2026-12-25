@@ -1526,17 +1526,20 @@ def _not_on_page(keys: Sequence[str], asked: Sequence[Mapping], answered: Sequen
         raise LedgerError(f"{'、'.join(hit)} 他在页面上答过:这句不记,他要改就请他在页面上改(答题那一块的 answered 里点开那道){rest(hit)}")
 
 
-def also_asked(asked: Sequence[Mapping], fids: Sequence[str], days: Sequence[tuple]) -> list:
-    """记下的这句说到的反馈 fids、哪只股票哪天 days,页面上还有没答的题问着它们的:一道一句,说这句不算答了它。"""
+def also_asked(asked: Sequence[Mapping], answered: Sequence[Mapping], fids: Sequence[str], days: Sequence[tuple]) -> list:
+    """记下的这句说到的反馈 fids、哪只股票哪天 days,页面上也有题问着的:一道一句。没答的,说这句不算答了它;答过的只提问那天该不
+    该买的(两处说反了,题上和账本就对不上)。"""
     from path2_web.annotation.questions import DAY
     out = []
     for q in asked:
         on = [x for x in q.get("items") or () if x["role"] == "asked"] if q["type"] != DAY else []      # 逐天题只问它那一天
-        at = {(q.get("symbol"), q.get("date")), *((x["symbol"], x["start"]) for x in on if x["start"] == x["end"])}
-        if at & set(days) or {x.get("ref") for x in on} & set(fids):
+        spans = [(q["symbol"], q["date"], q["date"])] if "symbol" in q else []
+        spans += [(x["symbol"], x["start"], x["end"]) for x in on]
+        if any(s == sym and a <= d <= b for s, a, b in spans for sym, d in days) or {x.get("ref") for x in on} & set(fids):
             where = f"{q['symbol']} {q['date']} " if "symbol" in q else ""
             out.append(f"页面上 {q['id']}({where}{q['type']})也问着这里、还没答:这句不算答了它,请他去页面上答")
-    return out
+    return out + [f"页面上 {q['id']} 问的也是 {q['symbol']} {q['date']},他答过:和这句对不上的,请他在页面上改那道" for q in answered
+                  if q["type"] == "buy" and (q["symbol"], q["date"]) in days]
 
 
 # ───────────────────────── 写:一处的值 ─────────────────────────

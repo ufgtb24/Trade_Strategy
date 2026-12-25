@@ -228,6 +228,8 @@ def _about(a, read) -> tuple:
     """这句说到的 (反馈编号们, [(股票, 日期)]):days 的股票照那条反馈。"""
     if a.kind == "sample":
         return [], [(a.target[0], d) for d in a.target[1:]]
+    if a.kind == "cut":
+        return [], [(a.target[0], a.target[-1])]
     if a.kind == "days":
         fid = a.target[0]
         return [], [(c["symbol"], d) for c in read["state"]["charts"] for f in c.get("feedback", ()) if f["id"] == fid for d in a.target[1:]]
@@ -316,7 +318,7 @@ def run(a, cfg: dict | None = None) -> str:
         said = L.say(path, places, a.value, a.quote, at=a.at, extra={"charts": a.charts} if a.charts is not None else {},
                      page=page, features=fids, evidence=_day_evidence(a) if a.kind in ("days", "sample") else None,
                      asked=asked, answered=answered, **kw)
-        return "\n".join([said, *L.also_asked(asked, *_about(a, read)), TELL])
+        return "\n".join([said, *L.also_asked(asked, answered, *_about(a, read)), TELL])
     if a.cmd == "todo":
         if a.todo_cmd == "add":
             return L.add_todo(path, a.what, a.quote, a.when, at=a.at, question=a.question, feedback=a.feedback,
