@@ -215,6 +215,8 @@ export interface FlowNav {
   inRound: boolean
   step: StepNo
   steps: FlowStep[]
+  /** 没有轮在走时怎么开这一轮(round N 的悬停) */
+  start: Bi
   /** 几种别的做法(面板 steps 节末尾) */
   ways: Bi
   /** 当前 pattern 还没答的题数(questions N) */
@@ -228,8 +230,17 @@ function stepTip(no: StepNo, brief: Bi, notes: Bi[]): Bi {
   return biJoin([biJoin([head, brief, CLICK_FOR_PANEL]), ...notes], '\n')
 }
 
+/** 没有轮在走时怎么开这一轮(roundLabelTip 用),和 look 那步写的说法一致。 */
+function startOf(app: AppState, pattern: string): Bi {
+  if (app === 'unsorted') return bi('pick a pattern first', '先选一个 pattern')
+  return app === 'no_app'
+    ? bi(`say "${pattern} make app" in the annotation session to start it`, `在标注对话里说一句「${pattern} 做 app」就开始`)
+    : bi('say "new round" in the annotation session to start it', '在标注对话里说一句「新一轮」就开始')
+}
+
 /** 导航:progress 是后端给当前 pattern 的那一项(后端没列、没选 pattern 为 undefined / null:第 1 步、第 1 轮),
- *  open 是它还没答的题数,app 是它有没有 app(没有时各步的说明换一套),pattern 是它的名字。后端报了读不出的记录、不止一轮开着时,原因接在当前一步的悬停末尾。 */
+ *  open 是它还没答的题数,app 是它有没有 app(没有时各步的说明换一套),pattern 是它的名字。
+ *  后端报了读不出的记录、不止一轮开着时,原因接在当前一步的悬停末尾。 */
 export function flowNav(progress: PatternProgress | null | undefined, open: number, app: AppState = 'app',
                         pattern = ''): FlowNav {
   const texts = stepTexts(app, pattern)
@@ -241,7 +252,8 @@ export function flowNav(progress: PatternProgress | null | undefined, open: numb
     text: texts[no],
   }))
   const ordinal = progress ? (typeof progress.ordinal === 'number' ? progress.ordinal : null) : 1
-  return { ordinal, inRound: step > 1, step, steps, ways: app === 'no_app' ? OTHER_WAYS_NO_APP : OTHER_WAYS, open }
+  return { ordinal, inRound: step > 1, step, steps, start: startOf(app, pattern),
+           ways: app === 'no_app' ? OTHER_WAYS_NO_APP : OTHER_WAYS, open }
 }
 
 /** 一轮那一段开头的字(导航、面板同):在走的是 round N,两轮之间写即将开的 next round N;没有数字时只写前面的字。 */
@@ -250,15 +262,15 @@ export function roundLabel(nav: Pick<FlowNav, 'ordinal' | 'inRound'>): string {
 }
 
 /** roundLabel 的悬停:这一轮开没开始、怎么开,一轮从哪到哪。 */
-export function roundLabelTip(nav: Pick<FlowNav, 'ordinal' | 'inRound'>): Bi {
+export function roundLabelTip(nav: Pick<FlowNav, 'ordinal' | 'inRound' | 'start'>): Bi {
   const label = roundLabel(nav)
   return nav.inRound
     ? bi(`${label}: in progress; a round runs from ask to revise, then it is back to look. Rounds are counted from 1 `
          + '(rounds of the old flow count too)',
          `${label}：正在走；一轮从 ask 到 revise，走完回到 look。从 1 数（旧流程走完的轮也算）`)
-    : bi(`${label}: not started; say "new round" in the annotation session to start it. A round runs from ask to revise; rounds are `
-         + 'counted from 1 (rounds of the old flow count too)',
-         `${label}：还没开始；在标注对话里说一句「新一轮」就开始。一轮从 ask 到 revise；从 1 数（旧流程走完的轮也算）`)
+    : biJoin([bi(`${label}: not started; `, `${label}：还没开始；`), nav.start,
+              bi('. A round runs from ask to revise; rounds are counted from 1 (rounds of the old flow count too)',
+                 '。一轮从 ask 到 revise；从 1 数（旧流程走完的轮也算）')])
 }
 
 /** 别的 pattern 的一轮(通知区 other 一块)。 */

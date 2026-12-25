@@ -104,7 +104,7 @@ function roundTip(r: RoundNumbers): Bi {
 .steps tr:first-child .sec { padding-top: 0; }
 .steps tr.cur { outline: 1.5px solid var(--ink); outline-offset: -1px; }
 .steps tr.cur td { box-shadow: inset 0 -2px 0 var(--ink); }
-.say { line-height: 1.55; }
+.say { line-height: 1.55; overflow-wrap: anywhere; }
 .done { font-weight: 700; }
 .ways { margin-top: 6px; padding: 0 4px; white-space: pre-line; }
 .qbtn {
