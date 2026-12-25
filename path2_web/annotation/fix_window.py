@@ -114,7 +114,7 @@ INTRO = f"""**工具的事在这里说**：怎么用、为什么这样、哪里�
 - **{NAME}里看图时想起的**：直接说，它记下就改。
 - **别的对话里聊着发现的**：在那里打 `/{DESK_SKILL}`，就带过来，不用重说。
 
-**修不修**：想修就说「修」；只修其中一件，照维修看板上它前面的号说，如「修 3」。同一处还有话没说完、或还没想清楚要改成什么样，才先攒着。改好了弹提醒，去「{NAME}」看图，你回「好」才换上。
+**修不修**：想修就说「修」；只修其中几件，照维修看板上每件前面的号说，如「修 61、63」。同一处还有话没说完、或还没想清楚要改成什么样，才先攒着。改好了弹提醒，去「{NAME}」看图，你回「好」才换上。
 
 **不在这里说的：**
 - 股票走势（这天该不该买、平台到哪天结束），和这一轮怎么标（反馈挂哪个 node、题还要不要答）：回标注对话，app 是它改的。
@@ -800,7 +800,7 @@ def list_lines(b: Board, *, kind: str, board: str = "") -> list[str]:
     else:
         out = [f"没修的 {len(b.left)} 条", *_rows(b, b.left, known=kind != tb.REPAIR)]
     if b.left and kind != tb.REPAIR:
-        out.append(f"他说的就是其中哪条的（说号的照 # 后面的数认，命令里写 {b.left[0]['no']} 这样的也行）：不另记，{PASTE_KNOWN}。只问记了几件、到哪了的，不贴 📝 那行（括号里的「你」指他）")
+        out.append(f"他说的就是其中哪条的（说号的照 # 后面的数认；命令里也认这个号，只写 {b.left[0]['no']} 这样的数字，带着 # 会被当成注释丢掉）：不另记，{PASTE_KNOWN}。只问记了几件、到哪了的，不贴 📝 那行（括号里的「你」指他）")
     if b.left and kind == tb.MARKING:
         pile = f"；说「一起修」的是攒着的：{' '.join(e['id'] for e in piled(b))}" if piled(b) else ""
         out.append(f"他说了修的才交：{OPEN} <编号>{pile}。没说的不问，由客服问他")
@@ -851,7 +851,7 @@ def repair_lines(b: Board) -> list[str]:
     big = [e for e in b.left if b.state(e) == SPLIT and "aside" not in e]
     small = [e for e in b.left if e not in big]
     out = [f"清单里还没修的 {len(small)} 条：", *_rows(b, small),
-           f"改的是其中哪条，提交说明里单独一行写 `{tb.TRAILER_KEY}: <编号>`，几条就写几行，合进来就自动算修好"] if small else []
+           f"改的是其中哪条，提交说明里单独一行写 `{tb.TRAILER_KEY}: <编号>`（开头那个长的，#63 这样的不认），几条就写几行，合进来就自动算修好"] if small else []
     return out + ([f"拆成票在做的 {len(big)} 条，提交不写编号，票都做完了自动算修好：", *_rows(b, big)] if big else [])
 
 

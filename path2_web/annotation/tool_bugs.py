@@ -59,8 +59,9 @@
 - 编号 = 机器名-UTC 时刻(到毫秒)。新条目先写隐藏的临时文件,再硬链接成正式名;正式名已存在就换下一毫秒,
   绝不覆盖。两台机器同时各写一条,编号带机器名,不会撞。
 - 短编号(no,给他说的,写成 #63):不存,读的时候照文件名现算(short_numbers)——同一台机器的按先后排,两台错开着取(先有记录的那台 1、3、5…,
-  另一台 2、4、6…)。两台离线时各记各的也不撞,后来又记、改状态、修好都不变,读不出的文件照样占着它的号。所以记录只增不删:删一条,同一台后面的
-  号全变;不要的改成 unfounded。命令里写短编号的,先经 full_id 换成编号;提交说明里只认编号。
+  另一台 2、4、6…;再多出一个机器名,如换了主机名,从 30001 起另取,前两台的不动)。两台离线时各记各的也不撞,后来又记、改状态、修好都不变,
+  读不出的文件照样占着它的号;只有同步时同一台的后一条先到,差的那条到之前(几秒)会小一号。所以记录只增不删:删一条,同一台后面的号全变;不要的
+  改成 unfounded。命令里写短编号的,先经 full_id 换成编号;提交说明里只认编号。
 - 改一条:先写临时文件再原子改名替换,读的人看不到写了一半的文件。两台机器同时改同一条,Syncthing 会留一份
   冲突副本,读的时候报出来。
 - 读:写坏的文件(写了一半、不是 JSON、字段不对、格式版本比这份代码新)和冲突副本逐个报进 unreadable(文件名、原因
@@ -300,8 +301,7 @@ def short_numbers(rounds_dir: Path) -> dict[str, int]:
     for i in filter(BUG_ID.fullmatch, names):
         by_machine.setdefault(i.rpartition("-")[0], []).append(i)
     lanes = sorted(by_machine.values(), key=lambda ids: ids[0].rpartition("-")[2])
-    step = max(2, len(lanes))                                   # 只有一台有记录时也空着另一台的
-    return {i: k * step + lane for lane, ids in enumerate(lanes, 1) for k, i in enumerate(ids)}
+    return {i: k * 2 + lane if lane <= 2 else lane * 10_000 + k + 1 for lane, ids in enumerate(lanes, 1) for k, i in enumerate(ids)}
 
 
 # check: none — 认短编号,不是规矩

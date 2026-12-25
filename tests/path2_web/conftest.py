@@ -43,7 +43,7 @@ def _no_live_sessions(monkeypatch):
 
 @pytest.fixture(autouse=True)
 def _without_short_numbers(monkeypatch):
-    monkeypatch.setattr(fix_window, "_no", lambda e: "")
+    monkeypatch.setattr(fix_window, "_no", lambda e: str(e["no"])[:0])       # 没带号的照样报错
 
 
 @pytest.fixture

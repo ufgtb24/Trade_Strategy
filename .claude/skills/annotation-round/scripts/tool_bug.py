@@ -79,7 +79,7 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("--held", help="他因为这处毛病放下、要回来做的事,写明他要的是什么、现在存的是什么")
     p.add_argument("--session", help="在哪个对话里说的(对话编号;缺省是跑命令的这段对话)")
     p = sub.add_parser("update", parents=[common], help="改状态、一句话、类")
-    p.add_argument("id", help="编号,或短编号(63)")
+    p.add_argument("id", help="编号,或短编号(只写数字 63,不带 #)")
     p.add_argument("--status")
     p.add_argument("--note", help="随状态、随 --aside 写的说明")
     p.add_argument("--summary", help="给他看的一句话")
@@ -95,7 +95,7 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("--rest", action="store_true", help="登记完照它打印的在后台跑:等开场说明贴给他了,再列还没修的")
     sub.add_parser("offer", parents=[common], help="还没问过他修不修的几件,连同三个选项打印成一段")
     p = sub.add_parser("show", parents=[common], help="一条的全部字段,出自哪份对话记录,和它生效没有")
-    p.add_argument("id", help="编号,或短编号(63)")
+    p.add_argument("id", help="编号,或短编号(只写数字 63,不带 #)")
     p.add_argument("--branch", help="认生效看的分支(缺省是主目录当前检出的分支)")
     return ap
 
@@ -105,7 +105,7 @@ def _line(e: dict, tb) -> str:
     q = tb.clip(e["quotes"][0]["text"])
     more = f" 等 {len(e['quotes'])} 段" if len(e["quotes"]) > 1 else ""
     place = f" | 那一处 {e['place']}" if e["place"] else ""
-    return f"- {e['id']} | {e['status']} | {e['source']} | {e['round']} · {e['step']}{place} | 「{q}」{more}"
+    return f"- {e['id']} | #{e['no']} | {e['status']} | {e['source']} | {e['round']} · {e['step']}{place} | 「{q}」{more}"
 
 
 def run(a, tb, rounds: Path, repo, machine: str) -> int:
@@ -115,17 +115,18 @@ def run(a, tb, rounds: Path, repo, machine: str) -> int:
     if a.cmd == "said":
         return _said(a, tb, rounds, repo, machine)
     if a.cmd == "update":
+        from path2_web.annotation.fix_window import what
         was = tb.get(rounds, a.id)
         if a.aside:
             if a.status or a.held_done or a.summary or a.category or a.context:          # 同一条命令里给的别的也存
                 tb.update(rounds, a.id, machine=machine, status=a.status, note=a.note if a.status else None, summary=a.summary,
                           category=a.category, held_done="弄好了" if a.held_done else None, context=a.context)
             tb.put_aside(rounds, a.id, a.note)
-            print(f"先不修了：{a.id}。他应了再交：{_open_cmd()} {a.id}")
+            print(f"先不修了：{a.id} {what(was)}。他应了再交：{_open_cmd()} {a.id}")
             return _stop(was, "他说先不修", tb, rounds, repo, machine)
         e = tb.update(rounds, a.id, machine=machine, status=a.status, note=a.note, summary=a.summary,
                       category=a.category, held_done="弄好了" if a.held_done else None, context=a.context)
-        print(f"改好：{e['id']} 状态 {e['status']}")
+        print(f"改好：{e['id']} {what(e)}，状态 {e['status']}")
         if a.held_done:
             print(f"{e['history'][-1]['note']}。读那一处时照这句:用绕法存下的,记录本身看不出他的本意")
         return _stop(was, a.note or "他不要了", tb, rounds, repo, machine) if a.status in (tb.UNFOUNDED, tb.DECLINED) else 0

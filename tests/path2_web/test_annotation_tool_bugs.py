@@ -190,6 +190,8 @@ def test_a_short_number_never_changes(tmp_path):
     assert tb.update(upc, here[0]["id"], machine="pc", status=tb.FIXED)["no"] == 3
     (tb.bug_dir(upc) / f"{first['id']}.bug").write_text("{半截", encoding="utf-8")
     assert {e["id"]: e["no"] for e in tb.read(upc).entries} == {i: no for i, no in want.items() if no != 1}
+    new = note(upc, "laptop", 6)                                                          # 又多一个机器名:前两台的都不动
+    assert new["no"] == 30001 and note(upc, "upc", 7)["no"] == 7 and tb.get(upc, there[1]["id"])["no"] == 6
     assert not any('"no"' in f.read_text(encoding="utf-8") for f in tb.bug_dir(upc).iterdir())
 
 
@@ -375,7 +377,7 @@ def test_cli_round_trip(tmp_path, repo, capsys):
     bug = out.split("记下：")[1].split()[0]
     assert "\n📝 **记下了，已经交给「维修窗口」**：「deny / add 是啥意思」。你接着标，" in out and "试跑：不交给维修窗口" in out
     assert cli.main(["update", *base, bug, "--status", "fixed"]) == 0
-    assert capsys.readouterr().out == f"改好：{bug} 状态 fixed\n"
+    assert capsys.readouterr().out == f"改好：{bug} 「deny / add 是啥意思」，状态 fixed\n"
     assert cli.main(["list", *base, "--open"]) == 0
     assert capsys.readouterr().out.startswith("没修的 0 条\n14 天内修好的 1 条")
     assert cli.main(["list", *base, "--open", "--status", "recorded"]) == 0      # 原来的筛法照旧
