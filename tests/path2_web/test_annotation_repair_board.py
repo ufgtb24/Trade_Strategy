@@ -248,7 +248,7 @@ def test_the_three_counts_agree(client, bug, repo, home, monkeypatch, capsys):
     assert {g: len(rows) for g, rows in groups.items()} == {"yours": 3, "going": 2, "held": 1, "landed": 0}
     assert re.findall(r"^(\S+) (\d) 件：$", out, re.M) == [("等你", "3"), ("不用你管", "2"), ("你说了才修", "1")]
     assert f"末尾带一句：一眼看全的在维修看板 {PAGE}/board.html" in out
-    assert "**：第 0 件（看改好的图，在「维修窗口」：改好了，等你看图）" in out and "sock" not in out
+    assert "**：记的是「第 0 件」（看改好的图，在「维修窗口」：改好了，等你看图）" in out and "sock" not in out
 
 
 # ---------------------------------------------------------------- 几时开始改哪件

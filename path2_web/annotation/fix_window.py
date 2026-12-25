@@ -745,11 +745,11 @@ def _state_words(b: Board, e: dict) -> str:
 
 def known_line(b: Board, e: dict) -> str:
     """他又说到早就记过的一件时,给他看的那一行:单独成行、📝 打头,和刚记下的(noted_line)差在「早就」两个字,他看得出它记着、又不是新记了一件。
-    等他开口才修的,写明怎么开口。"""
+    等他开口才修的,写明怎么开口。记的事加引号(named):有的写坏样子、有的写修好以后的样子,直接接在「还没修」后面会读成现在就这样。"""
     kind = place(b, e).kind
     idle = kind in ("piled", "unasked", "later")
-    now = "还没修" if idle else "改好了，等你看图" if kind == "review" else "还没换上"
-    return f"📝 **早就记下了，{now}**：{what(e)}{_state_words(b, e)}{'。要修就说「修」' if idle else ''}"
+    now = "还没修" if idle else "改好了，等你看过再换上" if kind == "review" else "还没换上"
+    return f"📝 **早就记下了，{now}**：记的是{named(e)}{_state_words(b, e)}{'。要修就说「修」' if idle else ''}"
 
 
 def _rows(b: Board, entries: Iterable[dict], *, known: bool = False) -> list[str]:
