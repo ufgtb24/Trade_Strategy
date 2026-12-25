@@ -76,18 +76,20 @@ FastAPI 后端（pattern 发现 / 扫描 / 序列化 / 诊断）+ Vue3 前端（
 ## 开发环境
 - 包管理：`uv`（`uv add` / `uv run` / `uv sync`）
 - 测试：Python 用 pytest（`tests/`），前端单元测试用 vitest、类型检查用 vue-tsc（都在 `path2_web_ui/`）。
-  - **全量**：`python3 ~/.claude/skills/test-suite/scripts/run_suite.py run`（约 1 分钟，类型检查也在里面）；没装这个 skill 就照 `.test-suite` 里的 `serial-command` 跑。
+  - **全量**：`python3 ~/.claude/skills/test-suite/scripts/run_suite.py run`（约 1.5 分钟，类型检查也在里面）；没装这个 skill 就照 `.test-suite` 里的 `serial-command` 跑。
   - **单个文件**：在仓库根目录 `uv run pytest <文件>`。前端在 `path2_web_ui/` 里 `VITE_API_BASE=http://127.0.0.1:9 npx vitest run <文件>`：请求打到空端口，碰不到本机开着的后端（它有写标注、删扫描的接口）。
-  - **页面测试**（`path2_web_ui/e2e/`）：单开在 `.test-suite-e2e`，不进全量。写或跑之前先读 `~/.claude/skills/test-suite/references/页面测试.md`。开发中只跑自己在改的：`sh path2_web_ui/e2e/runSpec.sh <文件名>`；合回前跑一次按改动挑出的：`python3 ~/.claude/skills/test-suite/scripts/select_tests.py --manifest .test-suite-e2e --run`（改 `path2_web/` 或前端公共文件会挑中全部，5～10 分钟）；没装这个 skill 就照 `.test-suite-e2e` 里的 `serial-command` 跑。通过的结果目录会自动删，截图要当验收证据时，跑之前加 `PATH2_E2E_KEEP=1`。
-- **看页面**：`sh path2_web_ui/e2e/look/look.sh [步骤...]`（步骤写法见它开头）起一套隔离的前后端、拍整页图，不碰我开着的页面和真标注。想看页面就用它，不手写临时测试。改了页面的，合回前整页看一次，看到测试目标以外的问题，影响后续票的按实施票规则写问题，不影响的写进完成记录；字或布局变了的，把截图交给 `first-reader` 读（只给图和「用户什么时候看到」），读错的改掉。图不提交，当验收证据的存进 `evidence/<NN>/`。
+  - **页面测试**（`path2_web_ui/e2e/`）：单开在 `.test-suite-e2e`，不进全量。写或跑之前先读 `~/.claude/skills/test-suite/references/页面测试.md`。开发中只跑自己在改的：`sh path2_web_ui/e2e/runSpec.sh <文件名>`；合回前跑哪几份自己挑：`python3 ~/.claude/skills/test-suite/scripts/run_suite.py --manifest .test-suite-e2e run --only cmd:e2e-<文件名去掉 .spec.ts> …`（只改引擎 `path2/`、app 的声明与参数、Python 依赖的不用跑；全跑约 10 分钟）。没装这个 skill 就照 `.test-suite-e2e` 里的 `serial-command` 跑。通过的结果目录会自动删，截图要当验收证据时，跑之前加 `PATH2_E2E_KEEP=1`。
+- **看页面**：`sh path2_web_ui/e2e/look/look.sh [步骤...]`（步骤写法见它开头）起一套隔离的前后端、拍整页图，不碰我开着的页面和真标注。想看页面就用它（能停上去看悬停，能用真标注的拷贝），不手写临时测试。改了页面的，合回前整页看一次，看到测试目标以外的问题，影响后续票的按实施票规则写问题，不影响的写进完成记录；字或布局变了的，把截图交给 `first-reader` 读（只给图和「用户什么时候看到」），读错的改掉。图不提交，当验收证据的存进 `evidence/<NN>/`。
 
 ## 在 git worktree 里开发
+
+普通对话改代码或标注工具，先从工作分支开一个 worktree（`git worktree add .claude/worktrees/<名字> -b <名字>`），不在主目录里改：我开着的页面、标注对话用的脚本都是主目录那一份，一存就生效。按合并算，合一次开一个：还没合回去的几轮修改、有关联的几件都在同一个里，不相干的另开；合回后连分支删掉，下一件重新开。只问答、只改几行文档的不用开。
 
 开 worktree 后，先在 worktree 根目录运行 `bash ~/.claude/skills/worktree-prep/scripts/worktree_prep.sh`，按清单 `.worktree-prep` 补齐被忽略的资源。
 
 - **共用数据**：`datasets/` 所有 worktree 读写同一份。`scripts/data/data_download.py` 更新行情会原地改写 pkl（`clear=True` 时整目录删掉重下），`scripts/data/preprocess.py` 会写 `datasets/process_pkls/`；跑这两个时，别在任何 worktree 同时跑扫描、评估或调参。要在固定数据上做的实验，先把数据复制一份快照再跑。`outputs/` 不共用，各 worktree 的扫描结果留在自己目录里。
 - **运行环境**：各 worktree 在自己根目录运行 `uv sync` 建 `.venv`，不借主目录的：那里装的是主目录的代码，在 worktree 里跑子目录下的脚本会悄悄导入它。
-- **改标注工具**（标注的规则、脚本、页面）：先看有没有开着的轮（`uv run python .claude/skills/annotation-round/scripts/round_step.py open`），有就在 worktree 里改，动到页面（`path2_web_ui/`）以外的等交还再合，只动页面的随时能合，正在走的那一轮照常走。改页面之前，先在 `.claude/skills/annotation-round/` 里搜一遍要改的东西：规则只是提到它的字，一起改；流程靠它走的（叫用户去哪点、什么时候看得到什么），先告诉用户会牵动哪一步，等他定了再动手。两种都算动到规则。用户只说得出标注哪里不顺、说不出要改什么的，照 `.claude/skills/annotation-fix/SKILL.md` 第 2 节自己找原因，讲给他听再改。合之前派一个没参与的 `general-purpose` 代理审：只给它用户的原话和改动，看改的是不是那件事、有没有多改，再照那份说明第 4 节第 2 条多试三样；指出的都补完再测、再合。他明确说以后标注的工具毛病都收在这个对话的，跑 `uv run python .claude/skills/annotation-fix/scripts/window.py here --agreed "<他的原话>"`。
+- **改标注工具**（标注的规则、脚本、页面）：先看有没有开着的轮（`uv run python .claude/skills/annotation-round/scripts/round_step.py open`），有的话，动到页面（`path2_web_ui/`）以外的等交还再合，只动页面的随时能合，正在走的那一轮照常走。改页面之前，先在 `.claude/skills/annotation-round/` 里搜一遍要改的东西：规则只是提到它的字，一起改；流程靠它走的（叫用户去哪点、什么时候看得到什么），先告诉用户会牵动哪一步，等他定了再动手。两种都算动到规则。用户只说得出标注哪里不顺、说不出要改什么的，照 `.claude/skills/annotation-fix/SKILL.md` 第 2 节自己找原因，讲给他听再改。合之前派一个没参与的 `general-purpose` 代理审：只给它用户的原话、改动和你挑了哪几份页面测试，看改的是不是那件事、有没有多改、挑的页面测试有没有明显漏的，再照那份说明第 4 节第 2 条多试三样；指出的都补完再测、再合。他明确说以后标注的工具毛病都收在这个对话的，跑 `uv run python .claude/skills/annotation-fix/scripts/window.py here --agreed "<他的原话>"`。
 
 ## 编码规范
 - 语言：注释/文档中文
@@ -107,7 +109,7 @@ FastAPI 后端（pattern 发现 / 扫描 / 序列化 / 诊断）+ Vue3 前端（
 
 - **后台会话为本任务自己开了 worktree 的**（`claude agents`、`/bg`、`claude --bg` 起的）：做完提交、推送该分支到 `origin`、报分支名就停。没开 worktree 的不走这条。
 - **实施票**（`.scratch/<effort>-implementation/issues/` 下的）：审查通过后由执行者用 `--no-ff` 合回调度分支（主目录当前检出的工作分支）并写完成记录，照 `docs/agents/implementation-tickets.md`「Execution in linked worktrees」和 parallel-tickets 的 `references/ticket-agent.md`。后台会话做实施票也照这条，不走上一条。
-- **其余对话**（不是上面两种，也不在维修窗口里）往工作分支合并或直接提交，先排维修窗口测试的队：工作分支一动，它们正测着的那遍就作废，要重跑十来分钟。在主目录用 Bash 的 `run_in_background` 跑 `mkdir -p .git/annotation-fix && flock .git/annotation-fix/land.lock git merge --no-ff <分支> -m "<说明>"`（直接提交的把 `git merge …` 换成 `git commit …`）：没人在测就当场合，有人在测就等它结束自动合，跟用户说一声在等。合出冲突的马上 `git merge --abort`，在分支里并进工作分支、解开、测过再合。
+- **其余对话**（不是上面两种，也不在维修窗口里）往工作分支合并或直接提交，先排维修窗口测试的队：工作分支一动，它们正测着的那遍就作废、要重跑。在主目录用 Bash 的 `run_in_background` 跑 `mkdir -p .git/annotation-fix && flock .git/annotation-fix/land.lock git merge --no-ff <分支> -m "<说明>"`（直接提交的把 `git merge …` 换成 `git commit …`）：没人在测就当场合，有人在测就等它结束自动合，跟用户说一声在等。合出冲突的马上 `git merge --abort`，在分支里并进工作分支、解开、测过再合。
 - **都不开 PR**（`gh`、API、`curl` 都不行）。后台会话推上去的分支、调度分支合进 `master`，都由我手动合。
 
 ## 修改 CLAUDE.md 时的动态化建议

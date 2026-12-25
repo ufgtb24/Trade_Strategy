@@ -1,8 +1,8 @@
-import { test } from '@playwright/test'
-import { mkdirSync } from 'node:fs'
+import { test, type Page } from '@playwright/test'
+import { cpSync, mkdirSync } from 'node:fs'
 import { dirname, isAbsolute, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { openSymbol, routeTo, startBackend, stopBackend, type Backend } from '../annotateHelpers'
+import { openSymbol, REPO, routeTo, startBackend, stopBackend, type Backend } from '../annotateHelpers'
 import { BOTTOM_BURST_SEED, NEW_STEP_SEED, openSeedChart, pickSeedSymbol, runSeedScan, smallScanName, type Seed } from '../smallScan'
 
 /**
@@ -27,6 +27,29 @@ function shotPath(p?: string): string {
   return isAbsolute(p) ? p : resolve(cwd, p)
 }
 
+/** 停在一处。浏览器自带的悬停框(title)截图拍不到:把原文打印出来,并照原文在旁边画一个框,下一步再去掉。 */
+async function hover(page: Page, arg: string): Promise<void> {
+  const at = /^(\d+),(\d+)$/.exec(arg)
+  if (at) return page.mouse.move(Number(at[1]), Number(at[2]))   // 图画在 canvas 上,没有选择器可用
+  const el = page.locator(arg).first()
+  await el.hover()
+  const title = await el.evaluate((node) => {
+    const owner = node.closest('[title]'), text = owner?.getAttribute('title')
+    if (!owner || !text) return ''
+    const at = owner.getBoundingClientRect(), box = document.createElement('div')
+    box.id = 'look-title'
+    box.textContent = text
+    box.style.cssText = 'position:fixed;z-index:99999;max-width:560px;white-space:pre-wrap;padding:6px 9px;font:13px/1.5 sans-serif;'
+      + 'color:#000;background:#fff;border:1px solid #333'
+    document.body.append(box)
+    const { width, height } = box.getBoundingClientRect()
+    box.style.left = `${Math.max(4, Math.min(at.left, innerWidth - width - 4))}px`
+    box.style.top = `${at.bottom + 4 + height < innerHeight ? at.bottom + 4 : Math.max(4, at.top - height - 4)}px`
+    return text
+  })
+  if (title) console.log(`title: ${title}`)
+}
+
 test('look', async ({ page }) => {
   let b: Backend | null = null
   let shots = 0
@@ -38,7 +61,8 @@ test('look', async ({ page }) => {
     shots += 1
   }
   try {
-    b = await startBackend()
+    // 真标注只抄一份给临时后端,页面上怎么改都写在那一份里
+    b = await startBackend(steps.includes('mine') ? dir => cpSync(join(REPO, 'annotations'), dir, { recursive: true, dereference: true }) : undefined)
     await page.setViewportSize({ width: 1920, height: 1080 })
     page.setDefaultTimeout(STEP_TIMEOUT)  // 点不到、等不到时不卡到整个运行的时限
     await routeTo(page, b, { itemsCollapsed: true })
@@ -46,6 +70,8 @@ test('look', async ({ page }) => {
     for (const step of steps) {
       const i = step.indexOf(':')
       const [kind, arg] = i < 0 ? [step, ''] : [step.slice(0, i), step.slice(i + 1)]
+      if (kind === 'mine') continue
+      if (kind !== 'shot') await page.evaluate(() => document.getElementById('look-title')?.remove())
       if (kind === 'goto') opened = true
       else if (kind !== 'size' && !opened) { await page.goto('/'); opened = true }
       if (kind === 'goto') await page.goto(arg || '/')
@@ -58,6 +84,7 @@ test('look', async ({ page }) => {
         await openSeedChart(page, { seed, name, symbol: () => symbol, backend: () => b! })
       } else if (kind === 'symbol') await openSymbol(page, arg)
       else if (kind === 'click') await page.locator(arg).first().click()
+      else if (kind === 'hover') await hover(page, arg)
       else if (kind === 'press') await page.keyboard.press(arg)
       else if (kind === 'wait') await page.waitForTimeout(Number(arg))
       else if (kind === 'eval') await page.evaluate(arg)

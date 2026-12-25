@@ -1136,7 +1136,7 @@ def test_nothing_is_sent_to_the_talk_he_annotates_in(window, repo, home, suite, 
 
 @pytest.fixture
 def real_suite(window, repo, home, tmp_path, monkeypatch):
-    """真的 test-suite 跑这个小仓库:两份互相引用的测试、一份不相干的,三个页面测试单元。e2e-b 要有 tmp_path/好了 才过。"""
+    """真的 test-suite 跑这个小仓库:两份互相引用的测试、一份不相干的,三份页面测试。b 要有 tmp_path/好了 才过,c 从来不过。"""
     scripts = home / ".claude/skills/test-suite/scripts"
     scripts.rmdir()
     scripts.symlink_to(SUITE)
@@ -1146,10 +1146,9 @@ def real_suite(window, repo, home, tmp_path, monkeypatch):
                        ("tests/test_b.py", "from tests.test_a import ONE\n\n\ndef test_b():\n    assert ONE == 1\n"),
                        ("tests/test_c.py", "def test_c():\n    pass\n"), (READS_TESTS, "def test_all():\n    pass\n"), (".test-suite", f"{head}unread docs\n"),
                        (".gitignore", "__pycache__\n.pytest_cache\n/.claude/worktrees\n"), ("path2_web_ui/x.txt", ""),
-                       (F.PAGE_TESTS, f"{head}start path2_web_ui\n" + "".join(
-                           f"command {x} {w} {cmd}\n" for x, w, cmd in (
-                               ("e2e-a", "path2_web_ui/src/*,path2_web_ui/e2e/a.spec.ts", "true"), ("e2e-c", "别处", "false"),
-                               ("e2e-b", "path2_web_ui/src,path2_web_ui/x.txt", f"test -e {tmp_path}/好了"))))):
+                       *((f"path2_web_ui/e2e/{x}.spec.ts", "") for x in "abc"),
+                       (F.PAGE_TESTS, f"{head}start path2_web_ui\ncommand-each e2e- path2_web_ui/e2e/*.spec.ts "
+                                      f"case {{name}} in a.*) true;; b.*) test -e {tmp_path}/好了;; *) false;; esac\n")):
         (repo / name).parent.mkdir(parents=True, exist_ok=True)
         (repo / name).write_text(text, encoding="utf-8")
         _git(repo, "add", name)
@@ -1162,33 +1161,73 @@ def _asked(out) -> list[str]:
 
 
 READS_TESTS = "tests/test_no_research_refs.py"                     # 把测试文件当文字读的,挑测试的看不出来
-PAGES = f"select_tests.py --manifest {F.PAGE_TESTS} --run"
+
+
+def _pages(*names) -> str:
+    return f"run_suite.py --manifest {F.PAGE_TESTS} run --only {' '.join(f'cmd:e2e-{x}' for x in names)}"
+
+
+PICK = ("--reviewed", "没有要改的", "--pages", "a b")
 
 
 @pytest.mark.skipif(not SUITE.is_dir(), reason="这台没装 test-suite")
 def test_land_runs_what_merge_reads(window, repo, home, real_suite, tmp_path, capfd):
-    """真的 test-suite 记的、挑的,就是合之前核的那些。先全量,再挑出的页面测试;有没过的,改好再跑只补那几份。"""
+    """真的 test-suite 记的,就是合之前核的那些。先全量,再窗口挑的页面测试;有没过的,改好再跑只补那几份。"""
     _fix(repo, window.copy, "fix-1", window.three[0])
     assert window.main(["show", "fix-1"]) == window.main(["ok", "fix-1"]) == 0
     capfd.readouterr()
-    assert window.main(["land", "fix-1", "--reviewed", "没有要改的"]) == 1
+    assert window.main(["land", "fix-1", *PICK]) == 1
     out = capfd.readouterr().out
-    assert _asked(out) == ["run_suite.py run", PAGES] and "页面测试没过：cmd:e2e-b。" in out
+    assert _asked(out) == ["run_suite.py run", _pages("a", "b")] and "页面测试没过：cmd:e2e-b。" in out
     assert re.search(r"^cmd:e2e-a +ok", out, re.M) and "cmd:e2e-c" not in out
     (tmp_path / "好了").touch()
-    assert window.main(["land", "fix-1", "--reviewed", "没有要改的"]) == 0
-    assert _asked(capfd.readouterr().out) == [f"run_suite.py --manifest {F.PAGE_TESTS} run --only cmd:e2e-b"]
+    assert window.main(["land", "fix-1", *PICK]) == 0
+    assert _asked(capfd.readouterr().out) == [_pages("b")]
+
+
+@pytest.mark.skipif(not SUITE.is_dir(), reason="这台没装 test-suite")
+def test_the_window_says_which_page_tests(window, repo, home, real_suite, tmp_path, capfd):
+    """跑哪几份页面测试由窗口写明:没写的、名字写错的不排队、不测,直接 merge 的也一样;写 none 就一份不跑。这个分支新写、改过的自动算上,
+    删掉的不算。测过就记着,他点头时直接 merge 不用再写。"""
+    a = window.three[0]
+    (tmp_path / "好了").touch()
+    _fix(repo, window.copy, "fix-1", a)
+    assert window.main(["show", "fix-1"]) == 0
+
+    def refused(cmd, why, *more) -> None:
+        capfd.readouterr()
+        assert window.main([cmd, "fix-1", "--reviewed", "没有要改的", *more]) == 1
+        out = capfd.readouterr().out
+        assert why in out and not _asked(out), out
+    refused("land", "没写挑了哪几份页面测试")
+    refused("land", "没写挑了哪几份页面测试", "--pages", " ")
+    refused("land", "没有这几份页面测试：typo。", "--pages", "a typo")
+
+    def land(said) -> list[str]:
+        capfd.readouterr()
+        assert window.main(["land", "fix-1", "--reviewed", "没有要改的", *(["--pages", said] if said else [])]) == 0
+        return _asked(capfd.readouterr().out)
+    assert land("none") == ["run_suite.py run"]
+    assert land("cmd:e2e-a, path2_web_ui/e2e/b.spec.ts") == [_pages("a", "b")]        # 怎么写都认得
+    _commit(window.copy, "path2_web_ui/e2e/b.spec.ts", "// 改过\n", f"补一处\n\n{tb.trailer_line(a['id'])}")
+    _git(window.copy, "rm", "-q", "path2_web_ui/e2e/c.spec.ts")
+    _git(window.copy, "commit", "-q", "-m", f"删一份\n\n{tb.trailer_line(a['id'])}")
+    assert window.main(["ok", "fix-1"]) == 0
+    refused("merge", "没写挑了哪几份页面测试")                                           # 又动过:上次挑的不算数了
+    tb.put(tb.rounds_dir_of(repo), [a["id"]], window={**_now(repo, a)["window"], "waits": tb.LOOK})
+    assert land("none")[-1] == _pages("b") and land("") == []
+    assert window.main(["ok", "fix-1"]) == window.main(["merge", "fix-1"]) == 0
 
 
 @pytest.mark.skipif(not SUITE.is_dir(), reason="这台没装 test-suite")
 def test_the_page_tests_wait_for_the_one_already_running(window, repo, home, real_suite, tmp_path, spawn):
-    """别处正在跑挑出的页面测试:land 跑到这一步等着,等到再跑、再合。"""
+    """别处正在跑页面测试:land 跑到这一步等着,等到再跑、再合。"""
     (tmp_path / "好了").touch()
     _fix(repo, window.copy, "fix-1", window.three[0])
     assert window.main(["show", "fix-1"]) == window.main(["ok", "fix-1"]) == 0
     with (tmp_path / "test-suite-slow.lock").open("w") as held:
         fcntl.flock(held, fcntl.LOCK_EX)
-        p = spawn("land", "fix-1", "--reviewed", "没有要改的")
+        p = spawn("land", "fix-1", *PICK)
         _until(lambda: "slow_lock=held" in p.said(), "页面测试排队")
         time.sleep(0.3)
         assert p.poll() is None and "cmd:e2e-a" not in p.said().partition("slow_lock=held")[2]
@@ -1206,21 +1245,21 @@ def test_touching_only_a_test_does_not_void_the_run(window, repo, home, real_sui
 
     def land() -> list[str]:
         capfd.readouterr()
-        assert window.main(["land", "fix-1", "--reviewed", "没有要改的"]) == 0
+        assert window.main(["land", "fix-1", *PICK]) == 0
         return _asked(capfd.readouterr().out)
 
     def touch(name, text) -> None:
         _commit(window.copy, name, text, f"补一处\n\n{tb.trailer_line(a['id'])}")
-    assert land() == ["run_suite.py run", PAGES] and land() == []
+    assert land() == ["run_suite.py run", _pages("a", "b")] and land() == []
     touch("tests/test_a.py", "ONE = 1\n\n\ndef test_a():\n    assert ONE\n")
-    assert window.main(["ok", "fix-1"]) == 0 and window.main(["merge", "fix-1", "--reviewed", "没有要改的"]) == 1
+    assert window.main(["ok", "fix-1"]) == 0 and window.main(["merge", "fix-1", *PICK]) == 1
     assert f"- 全量过了，后来动到的测试还没补跑：tests/test_a.py、tests/test_b.py、{READS_TESTS}\n" in capfd.readouterr().out
     tb.put(tb.rounds_dir_of(repo), [a["id"]], window={**_now(repo, a)["window"], "waits": tb.LOOK})      # 不让它合进去,接着看
     assert land() == [f"run_suite.py run --only tests/test_a.py tests/test_b.py {READS_TESTS}"]
     touch("path2_web_ui/e2e/a.spec.ts", "// 新的一份\n")
     touch("tests/test_c.py", "def test_c():\n    assert True\n")
     assert land() == [f"run_suite.py run --only tests/test_c.py {READS_TESTS}",
-                      f"run_suite.py --manifest {F.PAGE_TESTS} run --only cmd:e2e-a"]
+                      _pages("a")]
     _commit(repo, ".scratch/x/issues/01-x.md", "认领")
     _commit(repo, "docs/x.md", "x")
     assert land() == []
@@ -1228,7 +1267,7 @@ def test_touching_only_a_test_does_not_void_the_run(window, repo, home, real_sui
 
     def all_over() -> bool:
         capfd.readouterr()
-        assert window.main(["merge", "fix-1", "--reviewed", "没有要改的"]) == 1
+        assert window.main(["merge", "fix-1", *PICK]) == 1
         return bool(re.search("- 全量没跑过.+\n- 页面测试没跑过", capfd.readouterr().out))
     touch("path2_web_ui/src/a.ts", "改了别的\n")
     assert all_over()
