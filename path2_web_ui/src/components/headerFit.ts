@@ -9,7 +9,7 @@
  * - 页头(标注块,扫描块的内容短得多):块页签;流程导航带全所有项——pattern 名截到最长宽度 --name-max、两轮之间(写
  *   next round)且两位数、ask 写 skill、questions 三位数、needs you 两位数;通知区压到底(小块合成 notices N、撤销那一行只剩
  *   undo ok);tip。
- * - 图头(compare,三种看法里最长的):股票代码取行情里最宽的五个字母;mode 三个按钮;tool 的 box point feedback;
+ * - 图头(compare,三种看法里最长的):后退、前进两个箭头;股票代码取行情里最宽的五个字母;mode 三个按钮;tool 的 box point feedback;
  *   app 名截到最长宽度(约 12 个等宽字符,超出截成省略号,完整的在悬停);运行状态 load_failed;display 按钮上 peaks
  *   一段写 peaks load_failed(peaks 那一段永远不截,档位、nodes 那一段按钮自己会截光)。
  *
@@ -48,7 +48,7 @@ export const PAGE_ONE_ROW_MIN = 1508
 /** 图头收起了哪几样:none 全露;app 收起 app 名;keys 再收起 mode、tool 两个键名 */
 export type ChartFold = 'none' | 'app' | 'keys'
 /** 图头收起这么多时一行放得下最长内容的最窄宽度(px);keys 也放不下就改两行 */
-export const CHART_ONE_ROW_MIN: Readonly<Record<ChartFold, number>> = { none: 1032, app: 931, keys: 861 }
+export const CHART_ONE_ROW_MIN: Readonly<Record<ChartFold, number>> = { none: 1080, app: 979, keys: 909 }
 
 /** 图头这一宽度下收起多少、几行 */
 export interface ChartHeaderFit { fold: ChartFold; rows: 1 | 2 }

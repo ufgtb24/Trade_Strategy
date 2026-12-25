@@ -13,7 +13,7 @@ import { CHART_ONE_ROW_MIN, PAGE_ONE_ROW_MIN, chartHeaderFit, type ChartFold } f
  *    开关拓扑浮窗:每种看法里 K 线区(主图的 grid)的上沿与高度每次都一样;三种看法之间两条头的行数与高度、图头收起多少、
  *    K 线那一块(.kline-wrap-v2)的上沿与高度都一样(主图顶上的留白 annotate 8、compare / app 40,是看法本身定的,不比;
  *    compare 有标注侧栏、app 默认没有右栏,图那一列不一样宽,三种看法都按其中最窄的那一列收起)。标注侧栏拖宽到
- *    compare 那一列只剩 965 宽时三种看法照样都是一行、一样高,都收起 app 名(app 那一列自己放得下全露,也照 compare 那一列收);
+ *    compare 那一列只剩 1013 宽时三种看法照样都是一行、一样高,都收起 app 名(app 那一列自己放得下全露,也照 compare 那一列收);
  * 2. 扫描块同样量一遍:开关拓扑浮窗、来了休眠草稿、点亮 brush、开显示设置,K 线区不动;两条头和 K 线那一块与标注块一样高;
  * 3. 收窄:页头到 PAGE_ONE_ROW_MIN 以下整条两行、第二行是通知区和 tip;图那一列(左右栏收起,宽度就是图头的宽度)跨过
  *    各条界线时依次收起 app 名、mode / tool 键名、改两行;同一宽度下三种看法收起的一样多、图头一样高;两条头一起按宽度
@@ -220,14 +220,14 @@ test.describe('两条头的高度只看宽度(标注块)', () => {
     await shot(page, testInfo, 'heights-annotate-notices-1640.png')
     await clearNotices(page)
 
-    // compare 那一列只剩 965 宽(标注侧栏拖宽):三种看法都还是一行、一样高,annotate 下 K 线区上沿 ≤ 71;app 那一列没有
+    // compare 那一列只剩 1013 宽(标注侧栏拖宽):三种看法都还是一行、一样高,annotate 下 K 线区上沿 ≤ 71;app 那一列没有
     // 标注侧栏、还宽,自己放得下全露,也照 compare 那一列收起 app 名
     await enterView(page, 'compare')
     const cmpWidth = await headWidth(page)
     const edge = (await page.getByTestId('ann-edge').boundingBox())!
     const x = edge.x + edge.width / 2, y = edge.y + edge.height / 4
-    await drag(page, x, y, x - (cmpWidth - 965), y)
-    await expect.poll(() => headWidth(page)).toBe(965)
+    await drag(page, x, y, x - (cmpWidth - 1013), y)
+    await expect.poll(() => headWidth(page)).toBe(1013)
     const seen: Layout[] = []
     const widths: number[] = []
     for (const m of ['compare', 'app', 'annotate'] as const) {
