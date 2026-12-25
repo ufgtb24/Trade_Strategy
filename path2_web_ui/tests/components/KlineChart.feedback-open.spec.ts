@@ -653,6 +653,22 @@ describe('KlineChart · 点主图 K 线区的空白一下全清', () => {
     onClick()({ seriesName: 'kline', data: [10, 10, 9, 11], event: { event: new MouseEvent('click') } })
     expect(view.selPath).toEqual([])
   })
+
+  it('compare:点副图上接鼠标的字(行名 user,停上去弹说明)也算点空白:选着的反馈、竖带一起清掉', async () => {
+    const { view, fb } = await setup()
+    view.clickFeedback({ id: 'f-pc-1' })
+    await settle()
+    expect(fb.selectedId).toBe('f-pc-1')
+    expect(band().exists()).toBe(true)
+    const all = (echarts.init as any).mock.results
+    const sub = all[all.length - fake.charts.length + 1].value            // 先主图后副图
+    const onClick = sub.on.mock.calls.find((c: any[]) => c[0] === 'click')[1] as (p: any) => void
+    onClick({ componentType: 'graphic', event: { event: new MouseEvent('click') } })
+    await settle()
+    expect(fb.selectedId).toBeNull()
+    expect(view.selPath).toEqual([])
+    expect(band().exists()).toBe(false)
+  })
 })
 
 describe('KlineChart · 侧栏卡片的 edit 与 app 模式', () => {

@@ -1529,6 +1529,8 @@ onMounted(() => {
   // 双击 = 点一下选中、再按 Enter,对选中的那一个打开反馈面板:见 handleAppDblClick(副图 band 上的事件除外:
   // 双击它不开 cut 面板,那个面板只由 Enter、显示栏的 feedback 按钮打开)
   const onAppClick = (p: any) => {
+    // 图上的字(行名 user / bracket、表头的 app_only)只为弹说明才接鼠标,点它们仍算点空白
+    if (p?.componentType === 'graphic') { clearAllOnBlank(); return }
     if (!annotating.value && KLINE_BLANK_SERIES.includes(p?.seriesName)) { clearAllOnBlank(); return }
     handleAppClick(p, effectiveAnalysis.value?.hits ?? [], view, {
       comparing: comparing.value, compareReady: compareReady.value,
