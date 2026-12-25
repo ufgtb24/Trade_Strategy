@@ -8,7 +8,8 @@
 #   seed:<pattern>       在临时后端上现扫几只种子股票（new_step 或 bottom_burst），打开扫描、选一只有命中的
 #   symbol:<代码>        在搜索框里打开一只股票
 #   click:<选择器>       点一下（Playwright 选择器，如 'text=打开历史'、'role=button[name="Open"]'、'.sidebar .tab'）
-#   hover:<选择器或 x,y>  鼠标停在那里（图画在 canvas 上的用 x,y）；浏览器自带的悬停框截图拍不到，会打印原文、照原文在旁边画一个框
+#   hover:<选择器或 x,y>  鼠标停在那里。写选择器的，浏览器自带的悬停框截图拍不到，会打印原文、照原文在旁边画一个框；
+#                        图画在 canvas 上、没有选择器的写 x,y，图自己弹的提示拍得到
 #   press:<键>           按键，如 press:Escape
 #   wait:<毫秒>          等一会儿
 #   eval:<js>            在页面里执行一段 JS（如调 window.__e2e 上的函数）

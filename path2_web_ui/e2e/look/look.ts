@@ -27,7 +27,7 @@ function shotPath(p?: string): string {
   return isAbsolute(p) ? p : resolve(cwd, p)
 }
 
-/** 停在一处。浏览器自带的悬停框(title)截图拍不到:把原文打印出来,并照原文在旁边画一个框,下一步再去掉。 */
+/** 停在一处。浏览器自带的悬停框(title)截图拍不到:把原文打印出来,并照原文在旁边画一个框,到下一个操作再去掉。 */
 async function hover(page: Page, arg: string): Promise<void> {
   const at = /^(\d+),(\d+)$/.exec(arg)
   if (at) return page.mouse.move(Number(at[1]), Number(at[2]))   // 图画在 canvas 上,没有选择器可用
@@ -71,7 +71,7 @@ test('look', async ({ page }) => {
       const i = step.indexOf(':')
       const [kind, arg] = i < 0 ? [step, ''] : [step.slice(0, i), step.slice(i + 1)]
       if (kind === 'mine') continue
-      if (kind !== 'shot') await page.evaluate(() => document.getElementById('look-title')?.remove())
+      if (kind !== 'shot' && kind !== 'wait') await page.evaluate(() => document.getElementById('look-title')?.remove())
       if (kind === 'goto') opened = true
       else if (kind !== 'size' && !opened) { await page.goto('/'); opened = true }
       if (kind === 'goto') await page.goto(arg || '/')

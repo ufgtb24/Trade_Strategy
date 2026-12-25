@@ -83,7 +83,7 @@ FastAPI 后端（pattern 发现 / 扫描 / 序列化 / 诊断）+ Vue3 前端（
 
 ## 在 git worktree 里开发
 
-普通对话改代码或标注工具，先从工作分支开一个 worktree（`git worktree add .claude/worktrees/<名字> -b <名字>`），不在主目录里改：我开着的页面、标注对话用的脚本都是主目录那一份，一存就生效。按合并算，合一次开一个：还没合回去的几轮修改、有关联的几件都在同一个里，不相干的另开；合回后连分支删掉，下一件重新开。只问答、只改几行文档的不用开。
+普通对话改代码或标注工具，先从工作分支开一个 worktree（`git worktree add .claude/worktrees/<名字> -b <名字>`），不在主目录里改：我开着的页面、标注对话用的脚本都是主目录那一份，一存就生效。按合并算，合一次开一个：还没合回去的几轮修改、有关联的几件都在同一个里，不相干的另开；合回后连分支删掉，下一件重新开。只问答、只改几行文档的不用开；标注的一轮、调参照各自的说明，在主目录做。
 
 开 worktree 后，先在 worktree 根目录运行 `bash ~/.claude/skills/worktree-prep/scripts/worktree_prep.sh`，按清单 `.worktree-prep` 补齐被忽略的资源。
 

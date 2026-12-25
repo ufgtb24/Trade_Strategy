@@ -8,7 +8,7 @@
     uv run python $P show <分支>…                  # 给他看之前跑:标成在等他看、发桌面提醒,打印那条消息的开头
     uv run python $P ask <编号>…                   # 有一处要他定,问之前跑:标成在等他回、发桌面提醒
     uv run python $P ok <分支>                     # 他点了头:当场跑,不再算在等他
-    uv run python $P land <分支> --reviewed "<审查指出几处、各怎么了结>" --pages "<挑的页面测试,空格隔开;不相干写 none>"    # 审完、补完以后在后台跑:排队、并进工作分支、测,他点过头就合
+    uv run python $P land <分支> --reviewed "<审查指出几处、各怎么了结>" --pages "<挑的页面测试,空格隔开;不相干写 none>：<为什么>"    # 审完、补完以后在后台跑:排队、并进工作分支、测,他点过头就合
     uv run python $P merge <分支>                 # land 测过了、他后来才点头的:核过就合进来,把合进来的几条标成修好
     uv run python $P dispatch <编号>… [<实施目录>]  # 拆成票的大件:弹一个调度窗口去做;停着的接着做也是它(哪个对话都能跑)
 
@@ -90,7 +90,7 @@ SUITE_LIST = ".test-suite"                    # 全量的清单
 # 把测试文件当文字读的测试,挑测试的看不出来:动了测试文件就一起跑。没写进来的,要等下一遍全量才发现
 READS_TESTS = ("tests/test_no_research_refs.py",)
 WRITE = '--reviewed "<审查指出几处、各怎么了结>"'
-WRITE_PAGES = '--pages "<挑的页面测试，如 feedback columns；都不相干写 none>"'
+WRITE_PAGES = '--pages "<挑的页面测试，如 feedback columns；都不相干写 none>：<为什么>"'
 PAGE_UNIT = "cmd:e2e-"
 SPEC = re.compile(rf"{re.escape(F.PAGE_DIR)}e2e/([^/.]+)\.spec\.ts")       # 一份页面测试;它在清单里叫 PAGE_UNIT 加这个名字(.test-suite-e2e 的 command-each)
 
@@ -325,12 +325,12 @@ def _has_pages(main: Path, branch: str) -> bool:
 
 
 def _pages(main: Path, branch: str, said: str) -> set[str]:
-    """该过的页面测试:窗口挑的(said,写法见 WRITE_PAGES),加上这个分支新写、改过的(删掉的不算)。分支上没有页面测试的清单为空。没挑、写了没有的 → Refused。"""
+    """该过的页面测试:窗口挑的(said,写法见 WRITE_PAGES,「：」后面是理由),加上这个分支新写、改过的(删掉的不算)。分支上没有页面测试的清单为空。没挑、写了没有的 → Refused。"""
     if not _has_pages(main, branch):
         return set()
     if not said:
         raise tb.Refused([f"没写挑了哪几份页面测试。读一遍这个分支的改动，可能受影响的都算上、拿不准的也算，跑 `{_land_cmd(main, branch)}`"])
-    names = {Path(x).name.removesuffix(".spec.ts").removeprefix(PAGE_UNIT) for x in re.split(r"[\s,，、]+", said) if x}
+    names = {Path(x).name.removesuffix(".spec.ts").removeprefix(PAGE_UNIT) for x in re.split(r"[\s,，、]+", said.partition("：")[0]) if x}
     there = _specs(_git(main, "ls-tree", "--name-only", branch, f"{F.PAGE_DIR}e2e/").stdout)
     if gone := sorted(names - there - {"none"}):
         raise tb.Refused([f"没有这几份页面测试：{'、'.join(gone)}。写 {F.PAGE_DIR}e2e/ 里的文件名，去掉 .spec.ts"])
@@ -392,6 +392,8 @@ def _untested(main: Path, branch: str, pages: set[str]) -> list[Left]:
         bad = {x["file"] for x in results} & set(some)
         left.append(Left("全量", f"过了，后来动到的测试{'没过' if bad else '还没补跑'}：{'、'.join(sorted(bad) or some)}",
                          f"python3 {SUITE}/run_suite.py run --only {' '.join(some)}"))
+    # 没挑、但在现在的内容上跑过没过的,也要它过:不然重跑时不写它就合进去了
+    pages = pages | {x["file"] for x in results if x["file"].startswith(PAGE_UNIT) and x["final"] not in PASSED | {"not-run"}}
     if some := pages - passed:                      # 只补没过的那几份
         say("页面测试", [x for x in results if x["file"] in some], f"run_suite.py --manifest {F.PAGE_TESTS} run --only {' '.join(sorted(some))}")
     return left
@@ -425,6 +427,8 @@ def _land_cmd(main: Path, branch: str) -> str:
     need = [(REVIEWED, WRITE), *([(PAGES, WRITE_PAGES)] if _has_pages(main, branch) else [])]
     return " ".join([f"{SELF} land {branch}", *(w for key, w in need if not _told(main, branch, key))])
 
+
+# ---------------------------------------------------------------- 各条命令
 
 def _open(a, main: Path, rounds: Path, machine: str) -> int:
     big = [e for i in a.id if "tickets" in (e := tb.get(rounds, i)) and e["status"] == tb.RECORDED]
@@ -766,7 +770,7 @@ def _bring_in(main: Path, copy: Path, branch: str) -> None:
             _git(copy, "merge", "--abort")
     if r.returncode:
         raise tb.Refused([(f"{work} 并进来有冲突，没测，副本退回了原样。撞在：{'、'.join(files)}。看清那边改了什么，在 {copy} 里 `git merge {work}`、"
-                           f"解开、提交，再跑 {SELF} land {branch} --reviewed \"<审查指出几处、各怎么了结，冲突怎么解的>\"")
+                           f"解开、提交，再跑 {SELF} land {branch} --reviewed \"<审查指出几处、各怎么了结，冲突怎么解的>\"{' ' + WRITE_PAGES if _has_pages(main, branch) else ''}")
                           if files else f"{work} 并不进副本 {copy}，没测：{(r.stderr or r.stdout).strip()}"])
 
 
@@ -805,7 +809,8 @@ def _merge(a, main: Path, rounds: Path, machine: str) -> int:
     _agreed(main, rounds, a.branch)
     tip = _git(main, "rev-parse", a.branch).stdout
     _rules_fit(main, a.branch)
-    if left := _untested(main, a.branch, _pages(main, a.branch, " ".join((a.pages or "").split()) or _told(main, a.branch, PAGES))):
+    picked = " ".join((a.pages or "").split()) or _told(main, a.branch, PAGES)
+    if left := _untested(main, a.branch, _pages(main, a.branch, picked)):
         raise tb.Refused(["测试还没过，不合：\n- " + "\n- ".join(x.what + x.why for x in left)
                           + f"\n审完、补完了就在后台跑 `{_land_cmd(main, a.branch)}`：只跑还差的，过了就合"])
     if not (reviewed := (a.reviewed or "").strip() or _told(main, a.branch, REVIEWED)):
@@ -814,10 +819,10 @@ def _merge(a, main: Path, rounds: Path, machine: str) -> int:
     with _locked(main) as release:                    # 等锁的时候他可能改了口、分支又加了提交、又合进来一张、又开了一轮:会变的在锁里再核一次
         if _git(main, "rev-parse", a.branch).stdout != tip:
             raise tb.Refused([f"正要合的时候 {a.branch} 上又加了提交，没审过、没测过：审完、补完再跑 {_land_cmd(main, a.branch)}"])
-        return _merge_in(main, rounds, machine, a.branch, reviewed, release)
+        return _merge_in(main, rounds, machine, a.branch, reviewed, picked, release)
 
 
-def _merge_in(main: Path, rounds: Path, machine: str, branch: str, reviewed: str, release) -> int:
+def _merge_in(main: Path, rounds: Path, machine: str, branch: str, reviewed: str, picked: str, release) -> int:
     """拿着合并锁:合进来、标成修好、删掉副本,打印怎么告诉他、别的几批还差什么。release 放开那把锁。"""
     work, (on, entries) = tb.checked_out_branch(main), _agreed(main, rounds, branch)
     if (now := open_now(rounds)) and (files := _beyond_page(main, branch)):
@@ -828,7 +833,8 @@ def _merge_in(main: Path, rounds: Path, machine: str, branch: str, reviewed: str
     if _merging(main):
         raise tb.Refused(["主目录里有人合到一半，还没提交：等那边弄完再合。不是你起的，别替他取消"])
     names, later = [F.what(e) for e in entries], _since_ok(main, branch, entries, on)
-    r = _git(main, "merge", "--no-ff", "-m", f"合并 {branch}：{'；'.join(names)}", "-m", f"审查：{reviewed}", branch, check=False)
+    r = _git(main, "merge", "--no-ff", "-m", f"合并 {branch}：{'；'.join(names)}", "-m", f"审查：{reviewed}",
+             *(["-m", f"页面测试：{picked}"] if picked else []), branch, check=False)
     if r.returncode:
         if _merging(main):                            # 起合并之前没有:是这一次的
             _git(main, "merge", "--abort", check=False)
@@ -909,8 +915,8 @@ def main(argv=None) -> int:
         x.add_argument("branch", help="改好的分支")
     for x in (n, m):
         x.add_argument("--reviewed", metavar="结果", help="独立审查指出几处、各怎么了结的;写进合并说明。land 记着的不用再写,没有不测、不合")
-        x.add_argument("--pages", metavar="名字", help="挑的页面测试:path2_web_ui/e2e/ 里的文件名去掉 .spec.ts,空格隔开;都不相干写 none。这个分支新写、改过的"
-                       "自动算上。land 记着的不用再写,没有不测、不合")
+        x.add_argument("--pages", metavar="名字", help="挑的页面测试:path2_web_ui/e2e/ 里的文件名去掉 .spec.ts,空格隔开,都不相干写 none,「：」后面写为什么;原样进合并说明。"
+                       "这个分支新写、改过的自动算上。land 记着的不用再写,没有不测、不合")
     d = sub.add_parser("dispatch", help="拆成票的大件:弹一个调度窗口去做")
     d.add_argument("what", nargs="+", help="毛病编号…,和实施目录(以前交过的可以不写)")
     for x in (p, h, k, s, o, n, m, d):

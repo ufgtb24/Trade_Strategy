@@ -1167,7 +1167,7 @@ def _pages(*names) -> str:
     return f"run_suite.py --manifest {F.PAGE_TESTS} run --only {' '.join(f'cmd:e2e-{x}' for x in names)}"
 
 
-PICK = ("--reviewed", "没有要改的", "--pages", "a b")
+PICK = ("--reviewed", "没有要改的", "--pages", "a b：只动了这两处")
 
 
 @pytest.mark.skipif(not SUITE.is_dir(), reason="这台没装 test-suite")
@@ -1179,10 +1179,13 @@ def test_land_runs_what_merge_reads(window, repo, home, real_suite, tmp_path, ca
     assert window.main(["land", "fix-1", *PICK]) == 1
     out = capfd.readouterr().out
     assert _asked(out) == ["run_suite.py run", _pages("a", "b")] and "页面测试没过：cmd:e2e-b。" in out
+    assert window.main(["land", "fix-1", "--reviewed", "没有要改的", "--pages", "a"]) == 1            # 没过的,不写它也绕不开
+    assert "页面测试没过：cmd:e2e-b。" in capfd.readouterr().out
     assert re.search(r"^cmd:e2e-a +ok", out, re.M) and "cmd:e2e-c" not in out
     (tmp_path / "好了").touch()
     assert window.main(["land", "fix-1", *PICK]) == 0
     assert _asked(capfd.readouterr().out) == [_pages("b")]
+    assert "\n页面测试：a b：只动了这两处\n" in _git(repo, "log", "-1", "--format=%B") + "\n"
 
 
 @pytest.mark.skipif(not SUITE.is_dir(), reason="这台没装 test-suite")
@@ -1208,7 +1211,7 @@ def test_the_window_says_which_page_tests(window, repo, home, real_suite, tmp_pa
         assert window.main(["land", "fix-1", "--reviewed", "没有要改的", *(["--pages", said] if said else [])]) == 0
         return _asked(capfd.readouterr().out)
     assert land("none") == ["run_suite.py run"]
-    assert land("cmd:e2e-a, path2_web_ui/e2e/b.spec.ts") == [_pages("a", "b")]        # 怎么写都认得
+    assert land("cmd:e2e-a, path2_web_ui/e2e/b.spec.ts：c 不相干") == [_pages("a", "b")]        # 怎么写都认得
     _commit(window.copy, "path2_web_ui/e2e/b.spec.ts", "// 改过\n", f"补一处\n\n{tb.trailer_line(a['id'])}")
     _git(window.copy, "rm", "-q", "path2_web_ui/e2e/c.spec.ts")
     _git(window.copy, "commit", "-q", "-m", f"删一份\n\n{tb.trailer_line(a['id'])}")
