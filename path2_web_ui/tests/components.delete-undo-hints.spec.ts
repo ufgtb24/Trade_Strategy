@@ -155,11 +155,11 @@ describe('attrs 里「⊂ 词」一行:源自哪只股票上的框、泛化到�
     try {
       tipLang.value = 'zh'
       await nextTick()
-      expect(row.get('.ann-sym').attributes('title')).toBe('是什么：⊂ = 属于：「放量」的框可以属于「横盘」的框。这一行问的是，这个框里有没有\n'
+      expect(row.get('.ann-sym').attributes('title')).toBe('是什么：⊂ = 属于：有没有「放量」的框属于这个框（parent 那行反过来，是这个框属于谁）\n'
         + '怎么来的：源自实例：BBB 上有「放量」的框属于「横盘」的框（日期整个落在它里面，或你点亮 ⊂ 挂上的）。泛化到特征（class）：所有股票上「横盘」的框都列出这一行，不表示它们已经有\n'
         + '对应：有没有，每个框（实例）各判各的，在这里判不改别的框\n'
-        + '有：在这个框里面画一个「放量」的框，变成 true；没变，是它归了另一个框：选中它，在它的 parent 里点亮这个框的 ⊂ · 没有：点 false · null：还没判\n'
-        + '去掉 ⊂：这里点不了；到 BBB 上把这样的「放量」框逐个选中，在它的 parent 里点灭 ⊂（或删掉它），所有框上的 ⊂ 就都没了；只要有一个框点过 true / false，这一行仍留在所有框上，当普通属性')
+        + '有：在这个框里面画一个「放量」的框，变成 true；没变，是新画的归了别的框：选中新画的，在它的 parent 里点亮现在这个框的 ⊂ · 没有：点 false · null：还没判\n'
+        + '去掉 ⊂：这里点不了；到 BBB 上把这样的「放量」框逐个选中，在它的 parent 里点灭 ⊂（或删掉它），所有框上的 ⊂ 就都没了；同名的框里有一个点过 true / false 的，就只去掉 ⊂，这一行还留在所有框上，当普通属性')
       expect(w.findAll('.ann-k').find(e => e.text() === 'attrs')!.attributes('title')).toContain('只要一只股票上有一个，所有股票上同名的框就都列出它')
     } finally { tipLang.value = 'en' }
   })

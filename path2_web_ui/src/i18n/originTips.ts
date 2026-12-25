@@ -53,8 +53,8 @@ export function kidOrigin(kid: string, parent: string, symbols: readonly string[
   const few = symbols.slice(0, 3), more = symbols.length - few.length
   const one = symbols.length === 1
   return originTip(
-    bi(`⊂ = belongs to: a “${kid}” box can belong to a “${parent}” box. This row asks whether this box has one`,
-       `⊂ = 属于：「${kid}」的框可以属于「${parent}」的框。这一行问的是，这个框里有没有`),
+    bi(`⊂ = belongs to: whether a “${kid}” box belongs to this box (the parent row is the other way round: which box this one belongs to)`,
+       `⊂ = 属于：有没有「${kid}」的框属于这个框（parent 那行反过来，是这个框属于谁）`),
     bi(`from an instance: on ${few.join(', ')}${more ? ` and ${more} more` : ''} a “${kid}” box belongs to a “${parent}” box `
        + '(its dates lie entirely inside, or you clicked ⊂ on to attach it). '
        + `Generalized to the 特征 (class): the “${parent}” boxes on every stock list this row, which does not mean they have one`,
@@ -64,14 +64,14 @@ export function kidOrigin(kid: string, parent: string, symbols: readonly string[
     bi('each box (instance) has its own value; judging it here changes no other box',
        '有没有，每个框（实例）各判各的，在这里判不改别的框'),
     biJoin([
-      bi(`has: draw a “${kid}” box inside this box, and it turns true; if it does not, it went to another box: select it and click ⊂ on for this box in its parent row · `
+      bi(`has: draw a “${kid}” box inside this box, and it turns true; if it does not, the new box went to another box: select the new box and, in its parent row, click ⊂ on for the present box · `
          + 'lacks: press false · null: not judged yet',
-         `有：在这个框里面画一个「${kid}」的框，变成 true；没变，是它归了另一个框：选中它，在它的 parent 里点亮这个框的 ⊂ · `
+         `有：在这个框里面画一个「${kid}」的框，变成 true；没变，是新画的归了别的框：选中新画的，在它的 parent 里点亮现在这个框的 ⊂ · `
          + '没有：点 false · null：还没判'),
       bi(`to remove ⊂: not here; on ${one ? few[0] : 'those stocks'}, select each such “${kid}” box and click ⊂ off in its parent row (or delete it), and ⊂ leaves every box; `
-         + 'if even one box has true / false pressed, the row stays on all of them as an ordinary attribute',
+         + 'if any of these boxes has true / false pressed, only ⊂ goes: the row stays on all of them as an ordinary attribute',
          `去掉 ⊂：这里点不了；到${one ? ` ${few[0]} ` : '那几只股票'}上把这样的「${kid}」框逐个选中，在它的 parent 里点灭 ⊂（或删掉它），所有框上的 ⊂ 就都没了；`
-         + '只要有一个框点过 true / false，这一行仍留在所有框上，当普通属性'),
+         + '同名的框里有一个点过 true / false 的，就只去掉 ⊂，这一行还留在所有框上，当普通属性'),
     ], '\n'))
 }
 
