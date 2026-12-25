@@ -95,7 +95,7 @@ import {
   emptyEventBundle, mainGridLayout, mainGridTop, MAIN_GRID_LEFT, MAIN_GRID_RIGHT, type BandLabelExtra, type EventBundle,
 } from '../render/chart'
 import {
-  computeSubGeometry, composeEffectiveSubH, SUB_CANVAS_MIN_H, MIN_SUB_H,
+  computeSubGeometry, composeEffectiveSubH, SUB_CANVAS_MIN_H, SUB_GRID_LEFT, MIN_SUB_H,
   MAIN_MIN_H, BAND_ZOOM_MIN, BAND_ZOOM_MAX, LS_KEY_BAND_ZOOM,
   BAND_ZOOM_STEP_BUTTON, BAND_ZOOM_STEP_WHEEL,
 } from '../render/subGeometry'
@@ -1121,7 +1121,7 @@ function renderAnnotateLayers() {
     chartSub.setOption(buildAnnotateSubOption(bars.value, {
       lanes: annLanes.value, geom, nameOf: ann.nameOf, selectedId: ann.selectedBoxId,
       preview: preview.value, draft: draft.value, zoom: readZoomOverride(), width: chartSub.getWidth(),
-      bracket: annBracket.value, marks: annMarks.value,
+      bracket: annBracket.value, marks: annMarks.value, getChartEl: () => subInnerEl.value,
     }) as any, true)
     reapplyTipOff()
   }
@@ -1159,7 +1159,7 @@ function renderCompareSub() {
     lanes: annLanes.value, geom: cmpUserLanes.value.geom, nameOf: ann.nameOf,
     selectedId: hl.focus?.kind === 'box' ? hl.focus.boxId : null,
     preview: preview.value, draft: draft.value, zoom, width: chartSub.getWidth(),
-    bracket: annBracket.value, marks: annMarks.value,
+    bracket: annBracket.value, marks: annMarks.value, getChartEl: () => subInnerEl.value,
     compare: { laneNode: lay.laneNode, unmapped: lay.unmapped, edges: subGeom.userAppEdges, highlight: hl },
   })
   opt.graphic.push(...layer.graphics)
@@ -1412,6 +1412,12 @@ function clearAllOnBlank(): void {
 /** 主图上点到它们算点空白:K 线本身与铺满整列的透明命中区(K 线区、成交量带),只用来悬停出 K 线读数 */
 const KLINE_BLANK_SERIES: readonly string[] = ['kline', 'kline-hit-spanner', 'volume-hit-spanner']
 
+/** 副图这一高度归不归画框手势:annotate 整张都归;compare 只有用户区(特征轨与 user 行),下面 app 区留给图表的点击 */
+function inUserArea(y: number): boolean {
+  if (!compareReady.value) return true
+  const bg = annBracket.value.geom
+  return y < bg.top + bg.h
+}
 const annGestures = createAnnotateGestures({
   main: () => chartMain, sub: () => chartSub, mainEl: () => mainEl.value, subEl: () => subInnerEl.value,
   active: () => annotating.value && bars.value.length > 0 && ann.status === 'ready',
@@ -1468,12 +1474,7 @@ const annGestures = createAnnotateGestures({
   cutEndAt,
   cutEndMove,
   cutEndDone: swallowClickAfterCutDrag,
-  // compare:用户区(特征轨与 user 行)归画框手势,下面 app 区的 hit 行、band 留给图表的点击
-  claims: (y) => {
-    if (!compareReady.value) return true
-    const bg = annBracket.value.geom
-    return y < bg.top + bg.h
-  },
+  claims: inUserArea,
 })
 
 // ── 主图上按住 Shift 复制一天、一段(四档,spec 1.14;见 ./shiftCopyGesture)────────────
@@ -1529,8 +1530,13 @@ onMounted(() => {
   // 双击 = 点一下选中、再按 Enter,对选中的那一个打开反馈面板:见 handleAppDblClick(副图 band 上的事件除外:
   // 双击它不开 cut 面板,那个面板只由 Enter、显示栏的 feedback 按钮打开)
   const onAppClick = (p: any) => {
-    // 图上的字(行名 user / bracket、表头的 app_only)只为弹说明才接鼠标,点它们仍算点空白
-    if (p?.componentType === 'graphic') { clearAllOnBlank(); return }
+    // 图上的字(行名、表头)只为弹说明才接鼠标,点它们仍算点空白。用户区里伸进图区的那一截除外:画框手势松手时
+    // 已经处理过这一下(字底下有框就选中了它),这里再清会把刚选中的清掉
+    if (p?.componentType === 'graphic') {
+      const x = p.event?.offsetX, y = p.event?.offsetY
+      if (!(annotating.value && x >= SUB_GRID_LEFT && inUserArea(y))) clearAllOnBlank()
+      return
+    }
     if (!annotating.value && KLINE_BLANK_SERIES.includes(p?.seriesName)) { clearAllOnBlank(); return }
     handleAppClick(p, effectiveAnalysis.value?.hits ?? [], view, {
       comparing: comparing.value, compareReady: compareReady.value,

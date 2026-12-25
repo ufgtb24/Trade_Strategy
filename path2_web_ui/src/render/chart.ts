@@ -12,7 +12,9 @@ import { NO_HIGHLIGHT, dimOpacity, eventMarkDim, familyLineDim, hitMarkDim, hitM
          type Highlight } from './selHighlight'
 import { MONO } from './fonts'
 import { CHIP_BG, CHIP_BG_ON_STRIPE } from './annotateLanes'
-import { tipText, type Bi } from '../i18n/tipText'
+import { type Bi } from '../i18n/tipText'
+import { HITS_ROW_TIP, nodeRowTip } from '../i18n/originTips'
+import { makeViewportAwarePosition, rowTip } from './rowTip'
 import {
   FEEDBACK_MARK_PAD, FEEDBACK_SELECTED_OUTSET, FEEDBACK_SERIES, FEEDBACK_TEXT_PAD,
   FEEDBACK_FONT_PX, feedbackLabelText, feedbackMarkStyle, type FeedbackMark,
@@ -144,8 +146,8 @@ export interface FeedbackStripInput {
   tip: (id: string) => string
 }
 
-/** band 表头 node 名后面跟的东西:用户特征名(浅灰底)、程序标记(如 app_only,等宽)及它的悬停说明
- *  (给了 tagTip(两版,悬停时才取当前语言),这条表头就接鼠标、悬停弹说明;没给的表头照旧不接鼠标,点击落到底下的格上)。 */
+/** band 表头 node 名后面跟的东西:用户特征名(浅灰底)、程序标记(如 app_only,等宽)及它的悬停说明 tagTip
+ *  (接在这条表头「node 是什么、怎么来的」的说明后面)。 */
 export interface BandLabelExtra { feature?: string | null; tag?: string | null; tagTip?: Bi | null }
 
 // ─── Task 5: 共享 event 数据抽取(供 buildMainOption/buildSubOption 消费) ──────
@@ -743,7 +745,8 @@ export function buildMainOption(
 // spec: docs/superpowers/specs/2026-07-01-path2-web-subchart-fixed-decor-design.md
 // 返回顺序: zebra(z=1) → subDivider(z=2) → bandLabels/hitsLabel(z=5)。band 里行与行之间不画线:
 // 每一行靠自己的族底线(起点带竖头)和格读,全宽的线只留给分区(bracket 与 band、compare 下用户轨与 app 轨)。
-// 用于 buildSubOption 的 option.graphic 字段;所有元素 silent=true 避免抢 hover 事件。
+// 用于 buildSubOption 的 option.graphic 字段;轨名与 hits 接鼠标、只为弹说明(点它们算点空白,见 KlineChart.vue),
+// 其余元素 silent=true 避免抢 hover 事件。
 const TREE_INDENT = 14   // 子轨名每深一层往右缩进的像素(待验证)
 const HOVER_BAND_FILL = 'rgba(26, 128, 186, 0.16)'   // 悬停的 node 所在 band 的底(待验证:截图过目)
 const HOVER_BAND_STROKE = 'rgb(26, 128, 186)'        // 它的边:中蓝
@@ -756,12 +759,13 @@ export function buildSubDecorGraphics(
   chartSubWidth: number,
   zoomFactor: number = 1.0,
   // linked:选中框对的 band 表头加粗;hover:反馈面板悬停的 node 所在 band 加亮;
-  // hidden:选中的 event 画不出来,它那条轨名旁挂 hidden 并框住(轨名不能选中、不接鼠标)
+  // hidden:选中的 event 画不出来,它那条轨名旁挂 hidden 并框住(轨名不能选中)
   active: { linked?: readonly number[]; hover?: number; hidden?: number } = {},
   extras: readonly (BandLabelExtra | null)[] = [],  // 表头 node 名后跟的用户特征名 / app_only(按 band 下标)
   hitsTop: number = BAND_TOP_PAD,                    // hits 表头的顶 = hit 第 0 行的顶(compare 下在分界线下面)
   tree: readonly ({ depth: number; last: boolean } | null)[] = [],  // 轨在父子树里的位置(subBandTree),子轨名缩进挂 ├ / └
   hitsAreaTop: number = 0,                           // hits 区的顶,浅黄底从这里铺起(compare 下是那道分界线)
+  getChartEl?: () => HTMLElement | null,             // 副图容器:行名的说明按屏幕位置翻转用
 ): any[] {
   const graphics: any[] = []
   // 行的底色、分隔线从容器最左起(盖住左边的轨名栏),轨名写在轨名栏里
@@ -858,10 +862,8 @@ export function buildSubDecorGraphics(
             ...bg,
           },
       z: SUB_TITLE_Z,
-      // 接不接鼠标:带 tagTip 的接(悬停说明);其余不接(轨名不能选中)
-      ...(ex?.tag && ex.tagTip
-        ? { silent: false, tooltip: { show: true, formatter: () => `<span style='font-family:${MONO};color:#000000'>${tipText(ex.tagTip)}</span>` } }
-        : { silent: true }),
+      // 接鼠标只为弹说明(轨名不能选中)
+      ...rowTip(nodeRowTip({ feature: !!ex?.feature, more: ex?.tag ? ex.tagTip : null }), getChartEl),
     })
   })
 
@@ -883,7 +885,7 @@ export function buildSubDecorGraphics(
         padding: [0, 2],
       },
       z: SUB_TITLE_Z,
-      silent: true,
+      ...rowTip(HITS_ROW_TIP, getChartEl),
     })
   }
 
@@ -947,6 +949,7 @@ export function buildSubOption(
     bracketTop,
     subBandTree(bandLabelTexts, input.topology),
     subGeom.hitsAreaTop ?? 0,
+    opts?.getChartEl,
   )
 
   return {
@@ -1838,46 +1841,6 @@ function viewportAwareTooltipPosition(
   }
   // 返回 chart-local(ECharts 会经 transformLocalCoord 转回 body-local 因 appendToBody:true)
   return [pageX - chartRect.left, pageY - chartRect.top]
-}
-
-/**
- * Viewport-aware tooltip position factory —— 双实例架构下必须用此 factory 传入
- * 正确的源 chart element getter,否则 querySelector('[_echarts_instance_]') 返回
- * DOM 第一个匹配(通常 chartMain),副图 markerTooltip 与族底线摘要的 flip 判定会拿到错的
- * chartRect(cursorPageY 少了副图 top offset)导致不翻转、tooltip 超屏。
- * 逻辑与 legacy `viewportAwareTooltipPosition` 一致,只是 chartRect 源改自参数。
- */
-export function makeViewportAwarePosition(getChartEl: () => HTMLElement | null) {
-  return function viewportAwarePositionFn(
-    point: [number, number],
-    _params: unknown,
-    _dom: HTMLElement,
-    _rect: unknown,
-    size: { contentSize: [number, number]; viewSize: [number, number] },
-  ): [number, number] {
-    const [tooltipW, tooltipH] = size.contentSize
-    const margin = 8
-    const chartEl = getChartEl()
-    const chartRect = chartEl
-      ? chartEl.getBoundingClientRect()
-      : { left: 0, top: 0 }
-    const cursorPageX = chartRect.left + point[0]
-    const cursorPageY = chartRect.top + point[1]
-    let pageX = cursorPageX + margin
-    if (pageX + tooltipW > window.innerWidth - margin) {
-      pageX = cursorPageX - tooltipW - margin
-    }
-    if (pageX < margin) pageX = margin
-    let pageY = cursorPageY + margin
-    if (pageY + tooltipH > window.innerHeight - margin) {
-      pageY = cursorPageY - tooltipH - margin
-    }
-    if (pageY < margin) pageY = margin
-    if (pageY + tooltipH > window.innerHeight - margin) {
-      pageY = margin
-    }
-    return [pageX - chartRect.left, pageY - chartRect.top]
-  }
 }
 
 /**

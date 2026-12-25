@@ -154,17 +154,31 @@ describe('compare 的标注层', () => {
       .toBe(true)
     expect(a.graphics.find(g => g.type === 'text' && g.style.text === 'bracket').style.backgroundColor).toBe(TITLE_BG)
   })
-  it('停在行名 user / bracket 上弹虚线怎么来的(两版,弹的时候才取当前语言);别的行名不接鼠标', () => {
+  it('停在行名 user / bracket 上弹虚线怎么来的(两版,弹的时候才取当前语言)', () => {
     const named = (l: ReturnType<typeof layer>, t: string) => l.graphics.find(g => g.type === 'text' && g.style.text === t)
     const cmp = layer(CMP), user = named(cmp, 'user'), own = named(layer(null), 'bracket')
-    expect([user.silent, user.cursor]).toEqual([undefined, 'default'])
+    expect([user.silent, user.cursor]).toEqual([false, 'default'])
     expect(user.tooltip.formatter()).toContain('each dashed box in this row spans one sample')
     tipLang.value = 'zh'
     try {
       for (const w of ['左端：它最早那个 member box 的起点', '右端：它的 sample date', '没有 member box 的：只有 sample date 那一天宽']) expect(user.tooltip.formatter()).toContain(w)
       expect(own.tooltip.formatter()).toBe(user.tooltip.formatter())
     } finally { tipLang.value = 'en' }
-    expect(cmp.graphics.filter(g => g.type === 'text' && g !== user).every(g => g.silent)).toBe(true)
+  })
+  it('停在特征轨的行名上弹它怎么来的:行名是 class、框是实例;⇣ node、unmapped、unnamed 各说各的;分隔线、底色不接鼠标', () => {
+    const l = layer(CMP)
+    const [, mapped, unmapped, unnamed] = l.graphics.filter(g => g.type === 'text')
+    const own = layer(null).graphics.filter(g => g.type === 'text')[1]
+    tipLang.value = 'zh'
+    try {
+      const tip = (g: any) => g.tooltip.formatter() as string
+      for (const g of [mapped, unmapped, own]) expect(tip(g)).toContain('对应：行名是 class，这一行的每个框是它的一个实例')
+      expect(tip(mapped)).toContain('<br>⇣ plateau：app 里认这个特征的 node，由 skill 定')
+      expect(tip(unmapped)).toContain('unmapped：app 还没有哪一部分认这个特征')
+      expect(tip(own)).not.toMatch(/⇣|unmapped/)
+      expect(tip(unnamed)).toContain('起了名，就成了那个特征的实例')
+    } finally { tipLang.value = 'en' }
+    expect(l.graphics.filter(g => g.type !== 'text').every(g => g.silent)).toBe(true)
   })
   it('用户的框与 app 的轨相邻处:每个给定的 y 一道全宽分界线', () => {
     const l = layer({ ...CMP, edges: [40, 120] })
@@ -250,11 +264,12 @@ describe('合进的主视图副图', () => {
     expect(t[0].rich.biz.fontFamily).toBeUndefined()
     expect(t[1].text).toBe('{n|step}  {tag|app_only}')
     expect(t[1].rich.tag.fontFamily).toMatch(/mono/i)
-    // 挂了 app_only 的表头接鼠标、悬停弹说明;别的表头照旧不接鼠标(点击落到底下的格上)
+    // 每条表头悬停都说 node 怎么来的;跟着特征名的多说灰底是什么,挂了 app_only 的把它的说明接在后面
     const titles = g.filter(x => x.type === 'text')
-    expect([titles[0].silent, titles[0].tooltip]).toEqual([true, undefined])
-    expect(titles[1].silent).toBe(false)
-    expect(titles[1].tooltip.formatter()).toContain('why app_only')
+    expect(titles.map(x => x.silent)).toEqual([false, false])
+    for (const x of titles) expect(x.tooltip.formatter()).toContain('a node is a class')
+    expect(titles.map(x => x.tooltip.formatter().includes('on gray: your 特征'))).toEqual([true, false])
+    expect(titles.map(x => x.tooltip.formatter().includes('why app_only'))).toEqual([false, true])
     // 悬停时才取语言:切到 zh 后同一个 formatter 写中文版
     tipLang.value = 'zh'
     try { expect(titles[1].tooltip.formatter()).toContain('为什么 app_only') } finally { tipLang.value = 'en' }

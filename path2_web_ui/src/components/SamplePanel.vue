@@ -18,7 +18,7 @@
               @click="asking = false">cancel</button>
     </div>
     <div class="ann-kv">
-      <span class="ann-k" :title="tipText(pending ? PICK_PATTERN_TIP : SAMPLE_PATTERN_TIP)">pattern</span>
+      <span class="ann-k" :title="tipText(pending ? PICK_PATTERN_TIP : SAMPLE_PATTERN_ORIGIN)">pattern</span>
       <PatternPicker :value="sel.sample.pattern" :pending="pending" tid="sample-pattern"
                      :tip="SAMPLE_PATTERN_TIP" @pick="pickPattern" />
 
@@ -125,6 +125,9 @@ import { isDrag } from '../annotate/boxGeometry'
 import { cannotSaveYet, keepsKeyInPanel, panelKeyAction, typesText } from './feedbackPanel'
 import LinesEditor from './LinesEditor.vue'
 import { bi, biJoin, rawTip, tipText, type Bi } from '../i18n/tipText'
+import {
+  judgmentOrigin, membersOrigin, SAMPLE_PATTERN_ORIGIN, sampleNodesOrigin, sampleNoteOrigin, sampleOrigin,
+} from '../i18n/originTips'
 /** pattern 那一格(PatternPicker)的悬停 */
 const SAMPLE_PATTERN_TIP = bi('pattern this sample belongs to', '这个 sample 归属的 pattern')
 import { emptySlots } from '../annotate/membership'
@@ -140,23 +143,22 @@ const JUDGMENTS = ['pos', 'neg'] as const
 const TRIAGE = bi('visible that day it should not buy → neg; not this pattern at all → move to unsorted or another pattern; '
   + 'bad data → delete',
 '当天就看得出不该买 → neg；根本不是这个 pattern → 挪到 unsorted 或别的 pattern；数据有错 → delete')
-const JUDGMENT_TIP = biJoin([bi("pos: the pattern's app should buy on this date; neg: looks like the pattern but should not be bought; "
+const JUDGMENT_TIP = judgmentOrigin(biJoin([bi("pos: the pattern's app should buy on this date; neg: looks like the pattern but should not be bought; "
   + 'judge only by what is visible on or before the sample date; ',
-'pos：这个 pattern 的 app 应该在这天买；neg：看着像这个 pattern 但不该买；只按 sample date 当天及之前看得到的来判；'), TRIAGE])
+'pos：这个 pattern 的 app 应该在这天买；neg：看着像这个 pattern 但不该买；只按 sample date 当天及之前看得到的来判；'), TRIAGE]))
 const DELETE_TIP = biJoin([bi('delete this sample (asks first if some boxes serve only it); ',
                               '删掉这个 sample（有只服务它的框时先问）；'), TRIAGE])
 // 页头、删样本那一行、pattern 那一格、members / others 的悬停
-const HEAD_TIP = bi('sample date', 'sample date')
-const HEAD_LETTER_TIP = bi('sample date; letter = order among samples of the current pattern on this chart',
-                           'sample date；字母 = 这张图上当前 pattern 的 sample 里的先后')
+const HEAD_TIP = sampleOrigin(null)
+const HEAD_LETTER_TIP = sampleOrigin(bi('letter = order among samples of the current pattern on this chart',
+                           '字母 = 这张图上当前 pattern 的 sample 里的先后'))
 const ASK_TIP = bi('member boxes of this sample and of no other sample; kept, they show up as drawn-but-not-added slots on other samples',
                    '只是这个 sample、不是别的 sample 的 member box；留着的话，它们在别的 sample 上显示成画了没加进来的空槽')
 const ASK_YES_TIP = bi('delete the sample and these boxes', '把 sample 和这些框一起删掉')
 const ASK_NO_TIP = bi('delete only the sample; the boxes stay on the chart', '只删 sample；框留在图上')
 const ASK_CANCEL_TIP = bi('keep the sample', '留着这个 sample')
 const PICK_PATTERN_TIP = bi('pick the pattern it looks like', '选它像的那个 pattern')
-const MEMBERS_TIP = bi('member boxes: the basis of this judgment; click a box to remove it, a dashed slot to add it',
-                       'member box：这次判断的依据；点框把它移出，点虚线空槽把它加进来')
+const MEMBERS_TIP = membersOrigin(bi('In the row below, click a box to remove it, or a dashed one with ◂ to add it', '在下面这一行里点框，把它移出；点带 ◂ 的虚线框，把它加进来'))
 const OTHERS_TIP = bi('boxes starting on or before the sample date that are not member boxes; click to add',
                       '起点不晚于 sample date、又不是 member box 的框；点一下加进来')
 /** others 里一个框的悬停:起止(数据)+ 一句 */
@@ -212,14 +214,14 @@ const places = { count: (word: string) => peek.countOf(word),
                  open: (word: string) => { peek.open(word, { from: sn.hints?.selfId ?? null }) } }
 const editor = ref<InstanceType<typeof LinesEditor> | null>(null)
 
-const NODES_TIP = bi("every node of the app, in band order: click one to put it on the current line's 行首 "
+const NODES_TIP = sampleNodesOrigin(bi("every node of the app, in band order: click one to put it on the current line's 行首 "
   + '(whether or not it already has text; for a new line use Shift+Enter or +line), click again to take it off. '
   + 'Nodes can be put on in compare, on a sample of the current pattern, once the app has run on this symbol',
 'app 的全部 node，按 band 的顺序：点一个挂到当前这一行的行首上（写没写字都挂这一行；要另起一行用 Shift+Enter 或 +line），再点一次拿掉。'
-  + '只有在 compare 下、当前 pattern 的 sample 上、app 在这只股票上跑完之后才挂得上')
-const NOTE_TIP = bi('note on this sample, in your own words, one line per point; may stay empty. '
+  + '只有在 compare 下、当前 pattern 的 sample 上、app 在这只股票上跑完之后才挂得上'))
+const NOTE_TIP = sampleNoteOrigin(bi('One line per point; may stay empty. '
   + 'Enter saves; Shift+Enter or +line starts a new line; Esc drops the changes not saved',
-'这个 sample 的 note，用你自己的话写，一点一行；可以空着。Enter 保存；Shift+Enter 或 +line 另起一行；Esc 丢掉没存的改动')
+'一点一行；可以空着。Enter 保存；Shift+Enter 或 +line 另起一行；Esc 丢掉没存的改动'))
 const SAVE_TIP = bi('save (Enter); Shift+Enter starts a new line; Esc drops the changes not saved',
                     '保存（Enter）；Shift+Enter 另起一行；Esc 丢掉没存的改动')
 const UNSAVED_TIP = bi('the note or the 行首 here differ from what is saved: clicking elsewhere keeps them; Esc in the note drops them',

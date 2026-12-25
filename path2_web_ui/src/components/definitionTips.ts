@@ -3,13 +3,14 @@
  * (./DefinitionPanel.vue)。定义的锁(头一句释义意思不改,条目可加可删、单条不改字)在写之前、改之前就提示。
  */
 import { bi } from '../i18n/tipText'
+import { definitionOrigin } from '../i18n/originTips'
 
-/** 写定义那一格的悬停:它是什么、锁 */
-export const DEF_TIP = bi('what it is; shared across charts. First line is the gloss: keep its meaning, or start a new 特征. '
+/** 写定义那一格的悬停:它是什么、怎么来的、锁 */
+export const DEF_TIP = definitionOrigin(bi('First line is the gloss: keep its meaning, or start a new 特征. '
   + 'Items can be added or deleted; to reword one, delete it and add it with a new number. '
   + 'The session sees every change next round',
-'它是什么；各张图共用。第一行是释义：意思不改，要改就另起一个特征。'
-  + '条目可以加、可以删；要改某一条的字，就删掉它、用新编号再加一条。会话下一轮会看到每一处改动')
+'第一行是释义：意思不改，要改就另起一个特征。'
+  + '条目可以加、可以删；要改某一条的字，就删掉它、用新编号再加一条。会话下一轮会看到每一处改动'))
 /** 写定义那一格空着时的占位提示(程序固定文字) */
 export const DEF_PLACEHOLDER = 'gloss fixed · items add / delete · no reword'
 /** ✎ 的悬停 */

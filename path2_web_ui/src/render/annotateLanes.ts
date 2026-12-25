@@ -45,6 +45,8 @@ import {
 } from './subGeometry'
 import { MONO } from './fonts'
 import { bi, biJoin, tipText, type Bi } from '../i18n/tipText'
+import { featureLaneTip } from '../i18n/originTips'
+import { rowTip } from './rowTip'
 import { DIM_USER_OPACITY, userMarkDim, type Highlight } from './selHighlight'
 
 export const LANE_ROW_H = 18          // 轨里一行的高度
@@ -87,13 +89,13 @@ export { MONO }
 const monoTip = (html: string) => `<span style='font-family:${MONO};color:${INK}'>${html}</span>`
 
 /** 样本跨度那一行(annotate 的 bracket、compare 的 user)的虚线怎么来的(annotate/samples.ts 的 sampleRange),停在行名上弹。 */
-const SPAN_TIP = bi('each dashed box in this row spans one sample<br>'
-                    + 'left end: start of its earliest member box<br>'
-                    + 'right end: its sample date (▲ / △)<br>'
+const SPAN_TIP = bi('each dashed box in this row spans one sample\n'
+                    + 'left end: start of its earliest member box\n'
+                    + 'right end: its sample date (▲ / △)\n'
                     + 'no member box: one day wide, the sample date',
-                    '这一行的每个虚线框是一个 sample 的跨度<br>'
-                    + '左端：它最早那个 member box 的起点<br>'
-                    + '右端：它的 sample date（▲ / △ 那天）<br>'
+                    '这一行的每个虚线框是一个 sample 的跨度\n'
+                    + '左端：它最早那个 member box 的起点\n'
+                    + '右端：它的 sample date（▲ / △ 那天）\n'
                     + '没有 member box 的：只有 sample date 那一天宽')
 
 /** 轨的位置与高度;rowH 只有 bracket 轨用(一行样本跨度的高度,缺省 BRACKET_ROW_H)。 */
@@ -243,6 +245,8 @@ export interface LaneDraw {
   width: number
   /** compare 下多画的东西(不给就是 annotate) */
   compare?: CompareMarks | null
+  /** 副图容器:行名的说明按屏幕位置翻转用 */
+  getChartEl?: () => HTMLElement | null
 }
 
 /** compare 下标注层多画的东西(只是记号与标题,app 的条、hit 画在 app 那张副图里)。 */
@@ -348,8 +352,7 @@ export function annotateLayer(bars: Bar[], d: LaneDraw): { graphics: any[]; seri
       graphics.push({ type: 'rect', left: SUB_ROW_LEFT, top: g.top + g.h - 0.5, shape: { width: w, height: 1 },
                       style: { fill: LANE_LINE }, z: 1, silent: true })
     }
-    graphics.push({ type: 'text', left: SUB_TITLE_LEFT, top: g.top + LANE_PAD - 1, z: 30, cursor: 'default',
-                    tooltip: { show: true, formatter: () => monoTip(tipText(SPAN_TIP)) },
+    graphics.push({ type: 'text', left: SUB_TITLE_LEFT, top: g.top + LANE_PAD - 1, z: 30, ...rowTip(SPAN_TIP, d.getChartEl),
                     style: { text: cmp ? 'user' : 'bracket', fontFamily: MONO, fontSize: 12, fill: INK,
                              backgroundColor: cmp ? HITS_FILL : TITLE_BG, padding: [0, 2] } })
   }
@@ -357,8 +360,10 @@ export function annotateLayer(bars: Bar[], d: LaneDraw): { graphics: any[]; seri
     if (!g) return
     graphics.push({ type: 'rect', left: SUB_ROW_LEFT, top: g.top + g.h - 0.5, shape: { width: w, height: 1 },
                     style: { fill: LANE_LINE }, z: 1, silent: true })
-    const t = laneTitle(d.lanes[i], d.nameOf, { node: cmp?.laneNode.get(i) ?? null, unmapped: cmp?.unmapped.has(i) })
-    graphics.push({ type: 'text', left: SUB_TITLE_LEFT, top: g.top + LANE_PAD, z: 30, silent: true,
+    const own = { node: cmp?.laneNode.get(i) ?? null, unmapped: cmp?.unmapped.has(i) }
+    const t = laneTitle(d.lanes[i], d.nameOf, own)
+    const tip = featureLaneTip({ ...own, unnamed: d.lanes[i].key === null, parent: !!d.lanes[i].parent })
+    graphics.push({ type: 'text', left: SUB_TITLE_LEFT, top: g.top + LANE_PAD, z: 30, ...rowTip(tip, d.getChartEl),
                     style: { ...t, fill: INK, fontSize: 12, backgroundColor: TITLE_BG, padding: [0, 2] } })
   })
   for (const y of cmp?.edges ?? []) {

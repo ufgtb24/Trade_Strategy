@@ -95,7 +95,8 @@ import { useCompareStore } from '../stores/compare'
 import { useViewStore } from '../stores/view'
 import { useAnnotationStore } from '../stores/annotation'
 import type { Tier } from '../types'
-import { bi, tipText, type Bi } from '../i18n/tipText'
+import { bi, biJoin, tipText, type Bi } from '../i18n/tipText'
+import { diagnoseNodeOrigin, hitsOrigin, matchOrigin, notInHitOrigin } from '../i18n/originTips'
 
 const cmp = useCompareStore()
 const view = useViewStore()
@@ -108,10 +109,9 @@ const TIER_TIP: Record<Tier, Bi> = {
   detected: bi('detected: found by the detector, but failed a where of its node',
                'detected：detector 找到了，但没过它那个 node 的某条 where'),
 }
-const HITS_TIP = bi('hits present on the sample date (the 事件 of this node in each hit covers the day and is confirmed by then); one card per hit',
-                    'sample date 那天在场的 hit（每次 hit 里这个 node 的事件盖住这一天，且到那天已确认）；一次 hit 一张卡片')
-const NOT_IN_HIT_TIP = bi('事件 of this node present on the sample date that are in no hit, counted by level',
-                          'sample date 那天在场、但不在任何 hit 里的这个 node 的事件，按 level 分别计数')
+const HITS_TIP = hitsOrigin(bi('Present: the 事件 of the node above in the hit covers the day, and the app could already tell by that day. One card per hit',
+                               '在场：hit 里上面那个 node 的事件盖住这一天，而且 app 到那天已经认得出它。一次 hit 一张卡片'))
+const NOT_IN_HIT_TIP = notInHitOrigin(bi('Only 事件 of this node, counted by level', '只列这个 node 的事件，按 level 分别计数'))
 const FIRST_DIFF_HIT_TIP = bi('these hits have the same start and end; this is the first part inside them that differs, and where that part ends in this hit (it is not a type)',
                               '这几次 hit 起止相同；这是它们内部第一处不一样的部分，以及这一部分在这次 hit 里的终点（不是类型）')
 const FIRST_DIFF_TIP = bi('these 事件 have the same start and end; this is the first part inside them that differs, and where that part ends in this 事件 (it is not the 事件\'s type)',
@@ -120,7 +120,7 @@ const PAIRED_TIP = bi('the 事件 paired with this sample: the one in a hit that
                       '和这个 sample 配对的事件：那天在 hit 里的那个；没有的话取走得最远的，再取起点最晚的')
 const AGREES_TIP = bi('app agrees with the judgment', 'app 和 judgment 一致')
 const DISAGREES_TIP = bi('app disagrees with the judgment', 'app 和 judgment 相反')
-const NODE_TIP = bi('the node whose 事件 are listed below: the node the app buys on', '下面列的是这个 node 的事件：app 在它上面买的那个 node')
+const NODE_TIP = diagnoseNodeOrigin(bi('The buy points of the app come from this node', 'app 的 buy point 取自这个 node'))
 const DATE_TIP = bi('the sample date: 事件 present on this day are listed', 'sample date：列的是这一天在场的事件')
 const PICK_HIT_TIP = bi('click to select this hit on the chart; ↑/↓ walks the hits of this group in this order',
                         '点一下在图上选中这次 hit；↑/↓ 按这个顺序走过这一组的 hit')
@@ -137,11 +137,12 @@ const hiddenTip = computed(() => bi(`not drawn at 显示档位 ${view.level}; sw
 /** 容差只读后端标注路由带回的那一份(path2_web/annotation/match.py),这里不另写数。 */
 const MATCH_TIP = computed(() => {
   const t = ann.match
-  return t
+  return matchOrigin(biJoin([t
     ? bi(`matched: an app buy point is within ${bars(t.pos)} (positive sample) / ${bars(t.neg)} (negative sample) of the sample date`,
          `matched：sample date 前后 ${t.pos} 根（positive sample）/ ${t.neg} 根（negative sample）以内有 app 的 buy point`)
     : bi('matched: an app buy point is within the tolerance of the sample date',
-         'matched：sample date 前后容差以内有 app 的 buy point')
+         'matched：sample date 前后容差以内有 app 的 buy point'),
+  bi('. For a negative sample, matched means the app bought where it should not', '。negative sample 的 matched 是 app 买错了')]))
 })
 const d = computed(() => cmp.diagnose)
 const node = computed(() => cmp.pairNode ?? '')
