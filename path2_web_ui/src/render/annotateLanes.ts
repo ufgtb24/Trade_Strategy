@@ -86,6 +86,16 @@ export { MONO }
 /** 悬停文字:等宽、黑字。MONO 里有双引号,属性值用单引号括,否则 style 在字体名那里就断了。 */
 const monoTip = (html: string) => `<span style='font-family:${MONO};color:${INK}'>${html}</span>`
 
+/** 样本跨度那一行(annotate 的 bracket、compare 的 user)的虚线怎么来的(annotate/samples.ts 的 sampleRange),停在行名上弹。 */
+const SPAN_TIP = bi('one dashed line per sample, not per box<br>'
+                    + 'left end: where its earliest member box starts; right end: its sample date (▲ / △)<br>'
+                    + 'a sample with no member box is only one day wide: its sample date',
+                    '一条虚线是一个 sample，不是一个框<br>'
+                    + '左端：它最早那个 member box 的起点；右端：sample date（▲ / △ 那天）<br>'
+                    + '一个 member box 都没有的 sample，只有 sample date 那一天宽')
+const USER_LANE_TIP = biJoin([SPAN_TIP, bi('lines and ▲ / △ come from your samples; only ✓ / ✗ involves the app: ✓ = the app agrees with your sample, ✗ = it does not',
+                                           '虚线和 ▲ / △ 都来自你的 sample；只有 ✓ / ✗ 是和 app 比出来的：✓ 是 app 和你的 sample 一致，✗ 是不一致')], '<br>')
+
 /** 轨的位置与高度;rowH 只有 bracket 轨用(一行样本跨度的高度,缺省 BRACKET_ROW_H)。 */
 export interface LaneGeom { top: number; h: number; rowH?: number }
 
@@ -338,7 +348,9 @@ export function annotateLayer(bars: Bar[], d: LaneDraw): { graphics: any[]; seri
       graphics.push({ type: 'rect', left: SUB_ROW_LEFT, top: g.top + g.h - 0.5, shape: { width: w, height: 1 },
                       style: { fill: LANE_LINE }, z: 1, silent: true })
     }
-    graphics.push({ type: 'text', left: SUB_TITLE_LEFT, top: g.top + LANE_PAD - 1, z: 30, silent: true,
+    const tip = cmp ? USER_LANE_TIP : SPAN_TIP
+    graphics.push({ type: 'text', left: SUB_TITLE_LEFT, top: g.top + LANE_PAD - 1, z: 30, cursor: 'default',
+                    tooltip: { show: true, formatter: () => monoTip(tipText(tip)) },
                     style: { text: cmp ? 'user' : 'bracket', fontFamily: MONO, fontSize: 12, fill: INK,
                              backgroundColor: cmp ? HITS_FILL : TITLE_BG, padding: [0, 2] } })
   }

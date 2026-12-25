@@ -13,7 +13,7 @@ import { closeDisplay, openDisplay } from './displayPopover'
  * 1. 用现成的 app bo_only 加一份手写的 mapping(pattern W底:突破 → bo、横盘 → pk;e2e 后端从临时目录读它,
  *    见 e2e/annotationBackend.py):没有 mapping 的 pattern 下 compare、app 是灰的;W底 下切到 compare,
  *    app 的每个 event 都画出来(bo、pk 画在 K 线区)、每个 hit 都在 bracket 的 hit 行上,数目与后端 /preview 给的一致;
- *    用户轨照 annotate 的顺序,map 了的写 ⇣ node、没 map 的挂 unmapped;档位按钮在、和 app 模式同一份状态;
+ *    用户轨照 annotate 的顺序,map 了的写 ⇣ node、没 map 的挂 unmapped,停在 user 这个字上弹出虚线怎么来的;档位按钮在、和 app 模式同一份状态;
  *    选中的样本 → 当前日落在样本日,selection 页出 diagnose;→ 走到下一个样本;选中框后点 app 的东西,Delete 删不到框;
  *    选中框后点 ▲ 选中样本,Delete 既不删样本、也删不到之前选中的框;
  *    app 的全部输出都落在截到 2025-12-31 的 K 线里;参照层 peaks 在 compare 下照样能开。
@@ -23,7 +23,7 @@ import { closeDisplay, openDisplay } from './displayPopover'
  *    链接一律落在 annotate。从 scan 档用 random 落在 annotate、左栏找图清单换图不换档,由 e2e/annotate-rally-random.spec.ts 验。
  *
  * 标注用 tests/path2_web/fixtures/annotation_grouping_v1 的例子批次(指纹换成测试后端本机副本的),写在临时目录里。
- * 整页截图挂在测试结果里(compare-*.png、app-*.png)。
+ * 整页截图挂在测试结果里(compare-*.png、app-*.png);环境变量 PATH2_E2E_SHOTS 给了目录时,停在 user 上的那张另存一份到那里。
  */
 
 const GROUPING = join(REPO, 'tests/path2_web/fixtures/annotation_grouping_v1/batches')
@@ -161,6 +161,24 @@ test.describe('compare / app 叠画(bo_only + 手写 mapping)', () => {
     expect(titles).toEqual(['横盘  ⇣ pk', '缩量 ⊂ 横盘  unmapped', '突破  ⇣ bo', '派发  unmapped', 'user', 'hits'])
     const graphic = await page.evaluate(() => JSON.stringify((window as any).__e2e.chartSub().getOption().graphic ?? []))
     for (const w of TAG_WORDS) expect(graphic).not.toContain(w)
+
+    // 鼠标停在 user 这个字上:弹出下面的虚线怎么来的;移开就没了
+    await page.getByTestId('tip-zh').click()
+    const at = await page.evaluate(() => {
+      const el = (window as any).__e2e.chartSub().getZr().storage.getDisplayList(true).find((x: any) => (x.parent?.style?.text ?? x.style?.text) === 'user')
+      const r = el.getPaintRect()
+      const c = document.querySelector('.sub-inner')!.getBoundingClientRect()
+      return { x: c.left + r.x + r.width / 2, y: c.top + r.y + r.height / 2 }
+    })
+    await page.mouse.move(at.x, at.y)
+    const laneTip = page.getByText('一条虚线是一个 sample，不是一个框')
+    await expect(laneTip).toBeVisible()
+    await expect(laneTip).toContainText('✓ 是 app 和你的 sample 一致')
+    const shots = [testInfo.outputPath('compare-user-tip.png'), ...(process.env.PATH2_E2E_SHOTS ? [join(process.env.PATH2_E2E_SHOTS, 'compare-user-tip.png')] : [])]
+    for (const path of shots) await page.screenshot({ path, scale: 'device' })
+    await page.mouse.move(at.x + 400, 5)
+    await expect(laneTip).toBeHidden()
+    await page.getByTestId('tip-en').click()
 
     // 选中的样本:当前日落在样本日,选中路径从样本起;selection 页出 diagnose(配对 node 是 eval_meta 的买点 node)
     const smp = await page.evaluate(() => {
