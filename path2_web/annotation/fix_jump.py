@@ -62,10 +62,10 @@ def seat_of(b: F.Board, e: dict, p: F.Place) -> Optional[Seat]:
 
 
 def page(b: F.Board) -> list[dict]:
-    """维修看板的四组,照 GROUPS 的先后:[{group, name, rows: [{kind, word, text, quote, noted, why, to}]}]。text 是哪件事那一句,quote 是它原来说的事(text
-    就是它的为 None),noted 是哪天记下的(_day),to 是去处(Seat)。毛病编号不给页面。"""
+    """维修看板的四组,照 GROUPS 的先后:[{group, name, rows: [{kind, no, word, text, quote, noted, why, to}]}]。no 是短编号(tool_bugs.short_numbers),text 是
+    哪件事那一句,quote 是它原来说的事(text 就是它的为 None),noted 是哪天记下的(_day),to 是去处(Seat)。长的那个毛病编号不给页面。"""
     return [{"group": g, "name": F.GROUPS[g], "rows": [
-        {"kind": p.kind, "word": F.PLACES[p.kind][1], "text": F.title(e), "quote": F.told(e) if e["summary"] else None,
+        {"kind": p.kind, "no": e["no"], "word": F.PLACES[p.kind][1], "text": F.title(e), "quote": F.told(e) if e["summary"] else None,
          "noted": _day(e["created"]), "why": p.why, "to": (seat := seat_of(b, e, p)) and asdict(seat)} for e, p in rows]}
         for g, rows in F.by_turn(b).items()]
 

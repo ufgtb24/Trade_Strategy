@@ -68,7 +68,7 @@ def test_each_source_is_recorded_with_all_fields(tmp_path):
     r = tb.read(tmp_path)
     assert r.problems == [] and [e["id"] for e in r.entries] == sorted([said["id"], moved["id"]])
     for e in r.entries:
-        assert set(e) == set(tb._KEYS)
+        assert set(e) == {*tb._KEYS, "no"}
         assert e["status"] == tb.RECORDED and e["history"][0]["status"] == tb.RECORDED
         assert e["summary"] is None and e["tier"] is None
     by = {e["source"]: e for e in r.entries}
@@ -98,7 +98,7 @@ def test_entries_of_the_old_kinds_still_read(tmp_path):
         old(3, "moved_out", moved_out=True, place="feedback:f-pc-92", reason="检查判错"),
         old(4, "said", files=["path2_web_ui/src/a.ts"])]
     r = tb.read(tmp_path)
-    assert r.problems == [] and r.entries == entries
+    assert r.problems == [] and r.entries == [{**e, "no": 2 * k + 1} for k, e in enumerate(entries)]
     for e in entries:
         assert tb.update(tmp_path, e["id"], machine="pc", status="recorded")["history"][:-1] == e["history"]
 
@@ -166,6 +166,46 @@ def test_open_entries_put_his_words_first(tmp_path):
     done = _said(tmp_path, now=T0 + dt.timedelta(seconds=3))
     tb.update(tmp_path, done["id"], machine="pc", status="unfounded", note="会话判错了")
     assert [e["id"] for e in tb.open_entries(tb.read(tmp_path).entries)] == [said["id"], moved["id"], moved2["id"]]
+
+
+# ---------------------------------------------------------------- 短编号
+
+def test_a_short_number_never_changes(tmp_path):
+    """一件一个号:两台各自记、互相还看不到时也不撞,同步过来以后还是原来的号;后来又记、改状态、修好、写坏,都不变。号不存进文件。"""
+    def note(folder, machine, minute):
+        return _said(folder, machine=machine, now=dt.datetime(2026, 12, 14, 3, minute, tzinfo=dt.timezone.utc))
+    upc, pc = tmp_path / "upc", tmp_path / "pc"
+    first, second = note(upc, "upc", 0), note(upc, "pc", 1)
+    shutil.copytree(upc, pc)
+    here = [note(upc, "upc", m) for m in (2, 5)]                                          # 各记各的
+    there = [note(pc, "pc", m) for m in (3, 4)]
+    want = {e["id"]: e["no"] for e in (first, second, *here, *there)}
+    assert list(want.values()) == [1, 2, 3, 5, 4, 6]
+    for a, b in ((upc, pc), (pc, upc)):
+        shutil.copytree(a, b, dirs_exist_ok=True)
+    for folder in (upc, pc):
+        assert {e["id"]: e["no"] for e in tb.read(folder).entries} == want
+        assert {i: tb.get(folder, i)["no"] for i in want} == want
+        assert {no: tb.full_id(folder, f"#{no}") for no in want.values()} == {no: i for i, no in want.items()}
+    assert tb.update(upc, here[0]["id"], machine="pc", status=tb.FIXED)["no"] == 3
+    (tb.bug_dir(upc) / f"{first['id']}.bug").write_text("{半截", encoding="utf-8")
+    assert {e["id"]: e["no"] for e in tb.read(upc).entries} == {i: no for i, no in want.items() if no != 1}
+    new = note(upc, "laptop", 6)                                                          # 又多一个机器名:前两台的都不动
+    assert new["no"] == 30001 and note(upc, "upc", 7)["no"] == 7 and tb.get(upc, there[1]["id"])["no"] == 6
+    assert not any('"no"' in f.read_text(encoding="utf-8") for f in tb.bug_dir(upc).iterdir())
+
+
+def test_his_number_is_understood_by_the_commands(tmp_path, repo, capsys):
+    """他说「修 3」「撤 3」,会话在命令里写 3 就认得出是哪件;没有这个号的照实说,什么也不改。"""
+    cli, rounds = _cli(), tmp_path / "rounds"
+    base = ["--rounds-dir", str(rounds), "--repo", str(repo)]
+    a, b = _said(rounds), _said(rounds)
+    for said in ("3", "#3"):
+        assert cli.main(["show", *base, said]) == 0 and f'"id": "{b["id"]}"' in capsys.readouterr().out
+    assert cli.main(["update", *base, "3", "--status", "unfounded", "--note", "记错了"]) == 0
+    assert [tb.get(rounds, e["id"])["status"] for e in (a, b)] == [tb.RECORDED, tb.UNFOUNDED]
+    capsys.readouterr()
+    assert cli.main(["update", *base, "4", "--status", "fixed"]) == 1 and capsys.readouterr().out == "没改：没有 #4 这一件\n"
 
 
 # ---------------------------------------------------------------- 写坏的文件、两台同时写
@@ -337,7 +377,7 @@ def test_cli_round_trip(tmp_path, repo, capsys):
     bug = out.split("记下：")[1].split()[0]
     assert "\n📝 **记下了，已经交给「维修窗口」**：「deny / add 是啥意思」。你接着标，" in out and "试跑：不交给维修窗口" in out
     assert cli.main(["update", *base, bug, "--status", "fixed"]) == 0
-    assert capsys.readouterr().out == f"改好：{bug} 状态 fixed\n"
+    assert capsys.readouterr().out == f"改好：{bug} 「deny / add 是啥意思」，状态 fixed\n"
     assert cli.main(["list", *base, "--open"]) == 0
     assert capsys.readouterr().out.startswith("没修的 0 条\n14 天内修好的 1 条")
     assert cli.main(["list", *base, "--open", "--status", "recorded"]) == 0      # 原来的筛法照旧
