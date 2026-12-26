@@ -190,7 +190,7 @@ export interface DraftHost {
 export interface SaveProblem { code: string; message: string; message_bi?: Bi | null; sample?: string; box?: string }
 
 /** 没存成、又放不回原处的字:field 是它写在哪一格(界面上照写);at 是哪一处的(股票与日期、题号、特征或 pattern 的名字)。 */
-export interface LostWords { field: 'feedback' | 'cut' | 'note' | 'question' | 'definition'; at: string; text: string }
+export interface LostWords { field: 'feedback' | 'cut' | 'note' | 'question' | 'definition' | 'feature' | 'attr'; at: string; text: string }
 /** 股票与起止写成 at。 */
 export const placeOf = (symbol: string, start: string, end = start): string =>
   `${symbol} ${start}${end === start ? '' : ` – ${end}`}`
@@ -750,6 +750,12 @@ export const useAnnotationStore = defineStore('annotation', () => {
       ? [{ kind: 'feature', id: create.id, base: null, value: featureValue(create) }] : []
   }
 
+  /** 改框的同一批里先建它要用的新词;框已经不在了就什么都不做,不留下一个没人用的词。 */
+  const withWord = (create: AnnFeature | null, box: Intent): Intent => (r) => {
+    const ops = box(r)
+    return ops.length ? [...createIfMissing(r, create), ...ops] : []
+  }
+
   // ── 框 ──
 
   /**
@@ -801,11 +807,20 @@ export const useAnnotationStore = defineStore('annotation', () => {
     if (selectedBoxId.value === id) selectBox(null)
   }
 
+  const boxNow = (id: string): AnnBox | null => (state.value ? findBox(state.value, id)?.box ?? null : null)
+  /** 这个框在哪(股票与起止),没存成的字照它写是哪一处的。 */
+  function boxPlace(id: string): string {
+    const hit = state.value ? findBox(state.value, id) : null
+    return hit ? placeOf(hit.chart.symbol, hit.box.start, hit.box.end) : ''
+  }
+
   /** 给框定特征:选已有的词(给编号),或输入一个名字(有同名的就用它,没有就新起)。 */
   function setBoxFeature(boxId: string, pick: { id: string } | { name: string }): void {
     if ('name' in pick && !pick.name.trim()) return
     const { id: fid, create } = 'id' in pick ? { id: pick.id, create: null } : wordFor(pick.name)
-    commit((r) => [...createIfMissing(r, create), ...boxIntent(boxId, b => ({ ...b, feature: fid }))(r)])
+    const at = boxPlace(boxId)
+    commit(withWord(create, boxIntent(boxId, b => ({ ...b, feature: fid }))))
+    if ('name' in pick) ifLost(`box-feature:${boxId}`, () => boxNow(boxId)?.feature === fid, () => keepWords('feature', at, pick.name))
     renaming.value = false
   }
 
@@ -816,8 +831,8 @@ export const useAnnotationStore = defineStore('annotation', () => {
       else delete next.note
       return next
     }))
-    const hit = state.value ? findBox(state.value, boxId) : null
-    ifLost(`box:${boxId}`, () => !!state.value && !!findBox(state.value, boxId), () => keepWords('note', hit ? placeOf(hit.chart.symbol, hit.box.start, hit.box.end) : '', note))
+    const at = boxPlace(boxId)
+    ifLost(`box:${boxId}`, () => !!boxNow(boxId), () => keepWords('note', at, note))
   }
 
   /** 属性三态:点 true / false;已按下的再点一下回到 null。 */
@@ -828,12 +843,12 @@ export const useAnnotationStore = defineStore('annotation', () => {
   /** 挂一条新属性(词表里的词;没有就新起),先判成 true。 */
   function addAttr(boxId: string, name: string): void {
     if (!name.trim()) return
-    const w = wordFor(name)
-    commit((r) => [...createIfMissing(r, w.create),
-      ...boxIntent(boxId, b => (b.attrs && w.id in b.attrs ? b : { ...b, attrs: { ...(b.attrs ?? {}), [w.id]: true } }))(r)])
+    const w = wordFor(name), at = boxPlace(boxId)
+    commit(withWord(w.create, boxIntent(boxId, b => (b.attrs && w.id in b.attrs ? b : { ...b, attrs: { ...(b.attrs ?? {}), [w.id]: true } }))))
+    ifLost(`box-attr:${boxId}:${w.id}`, () => w.id in (boxNow(boxId)?.attrs ?? {}), () => keepWords('attr', at, name))
   }
 
-  /** 点 parent 一行的 ⊂(detach / attach,规则见 annotate/model.ts 的 parentRow)。 */
+  /** 点 parent 一行的 ∩(detach / attach,规则见 annotate/model.ts 的 parentRow)。 */
   function toggleBoxParent(boxId: string, row: ParentRow): void {
     commit(boxIntent(boxId, b => toggleParent(b, row)))
   }

@@ -805,7 +805,7 @@ export function chartParents(boxes: readonly AnnBox[], samples: readonly AnnSamp
 }
 
 /**
- * 在这个特征的框里画成过子框的特征(全部图)→ 是哪几只股票上画的,都按第一次出现的先后:界面上这些词写「⊂ 词」,不给 true。
+ * 在这个特征的框里画成过子框的特征(全部图)→ 是哪几只股票上画的,都按第一次出现的先后:界面上这些词写「∪ 词」,不给 true。
  * daysOf(symbol) 给得出这张图的交易日就用它,给不出用周一到周五代替。
  */
 export function kidWordsOf(fid: string, charts: readonly AnnChart[],
@@ -828,17 +828,17 @@ export function kidWordsOf(fid: string, charts: readonly AnnChart[],
 // ── 框套框:选中框时的 parent 一行 ──────────────────────────────────────
 
 /**
- * 选中框时 parent 下面列的几行,每行一个别的框,点它的 ⊂ 会怎样:
- * - default:被这个框包住,默认属于它(⊂ 亮);点掉 = detach;
- * - attach:手动挂在这个交叠、更长的框上(⊂ 亮);点掉 = 拿掉 attach,回到默认;
- * - detached:被这个框包住、但点掉过(⊂ 灭);再点 = 拿掉 detach;
- * - candidate:和它交叠、比它长、可以手动挂上的框(⊂ 灭);点上 = attach 到它。
+ * 选中框时 parent 下面列的几行,每行一个别的框,点它的 ∩ 会怎样:
+ * - default:被这个框包住,默认属于它(∩ 亮);点掉 = detach;
+ * - attach:手动挂在这个交叠、更长的框上(∩ 亮);点掉 = 拿掉 attach,回到默认;
+ * - detached:被这个框包住、但点掉过(∩ 灭);再点 = 拿掉 detach;
+ * - candidate:和它交叠、比它长、可以手动挂上的框(∩ 灭);点上 = attach 到它。
  * 只列它范围里的框(membership.ts 的 chartScope):它被样本收着时,只列和它同被一个样本收着的框;
  * 没被任何样本收着时,列整张图上的。
  * 第一行是它现在属于(或点掉前属于)的框,其后是其余能挂上的框,按长短排。都没有为空数组。
  * detach 与 attach 互斥:改其中一个时另一个一并拿掉。
  *
- * rel 是两个框在日期上的关系(只看起止,不看点没点 ⊂),界面照它在每行写一个词:
+ * rel 是两个框在日期上的关系(只看起止,不看点没点 ∩),界面照它在每行写一个词:
  * - contains:那个框把它整个包住。只有这种才会默认属于(包住它的框里最短的那个);
  * - overlaps:只有一部分日子重合,那个框更长。不会默认属于,要用户手动点上。
  */
@@ -869,7 +869,7 @@ export function parentRows(b: AnnBox, boxes: readonly AnnBox[], samples: readonl
   return [...rows, ...cands.map(o => ({ other: o, on: false, via: 'candidate' as const, rel: relTo(o) }))]
 }
 
-/** 点一下 parent 某一行的 ⊂ 之后的框(规则见 parentRows)。 */
+/** 点一下 parent 某一行的 ∩ 之后的框(规则见 parentRows)。 */
 export function toggleParent(b: AnnBox, row: ParentRow): AnnBox {
   const next: AnnBox = { ...b }
   delete next.detach
