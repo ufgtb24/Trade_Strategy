@@ -69,6 +69,14 @@ export const YOURS_WORD: Record<string, { word: string; tip: Bi }> = {
 export const yoursWord = (r: RepairRow): { word: string; tip: Bi } =>
   YOURS_WORD[r.kind] ?? { word: r.word, tip: bi('the board says what it is waiting for', '在等什么，看板上写着') }
 
+/** 维修看板那一页;各处都开在同一个标签页里(BOARD_TAB) */
+export const BOARD_URL = '/board.html'
+export const BOARD_TAB = 'path2_repair_board'
+/** 从页头 needs you 过来的带着它:等他看图的几行一打开就展开着 */
+export const LOOK_HASH = '#look'
+/** 等他看图、看板上有得看的(维修窗口存了正文的) */
+export const toLook = (rows: readonly RepairRow[]): RepairRow[] => rows.filter(r => r.kind === 'review' && r.shown)
+
 export const rowsOf = (groups: readonly RepairGroup[], key: RepairGroupKey): RepairRow[] =>
   groups.find(g => g.group === key)?.rows ?? []
 
