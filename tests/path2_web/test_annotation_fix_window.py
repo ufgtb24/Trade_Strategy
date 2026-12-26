@@ -831,6 +831,36 @@ def test_a_conflict_touches_nothing(window, repo, home, capsys):
     assert window.main(["merge", "fix-1"]) == 0 and (repo / PAGE).read_text(encoding="utf-8") == "解开了\n"
 
 
+def test_the_batch_before_goes_in_first(window, repo, home, capsys):
+    """后一批从前一批的末尾长出来,他两批都点过头:后一批先不合,写明带着哪件、在哪个分支——前一批可能还在审;前一批合了以后才合得进。"""
+    a, b, _ = window.three
+    _fix(repo, window.copy, "fix-1", a)
+    assert window.main(["show", "fix-1"]) == window.main(["ok", "fix-1"]) == 0
+    _git(window.copy, "switch", "-q", "-c", "fix-2")
+    _fix(repo, window.copy, "fix-2", b)
+    assert window.main(["show", "fix-2"]) == window.main(["ok", "fix-2"]) == 0
+    capsys.readouterr()
+    assert window.main(["merge", "fix-2"]) == 1 and "还带着前一批没合的：拨不到 1-31（fix-1）。先合前一批" in capsys.readouterr().out
+    assert _now(repo, a)["status"] == _now(repo, b)["status"] == tb.RECORDED
+    assert window.main(["merge", "fix-1"]) == window.main(["merge", "fix-2"]) == 0 and _now(repo, b)["status"] == tb.FIXED
+
+
+def test_rules_that_were_already_over_do_not_block_him(window, repo, home, capsys):
+    """工作分支上的规则总量早就超了:没让它更多的照合,更多了的不合。"""
+    a, b, _ = window.three
+    (repo / RULES_FILE).write_text("import subprocess, sys\nn = len(subprocess.run(['git', 'show', sys.argv[3] + ':规则'], capture_output=True).stdout)\n"
+                                   "print(f'规则总量 {n},超过上限')\nsys.exit(n > 3)\n", encoding="utf-8")
+    _commit(repo, "规则", "12345")
+    _git(repo, "commit", "-qam", "数规则的")
+    _fix(repo, window.copy, "fix-1", a)
+    _fix(repo, window.copy.with_name("copy-2"), "fix-2", b, path="规则")
+    for br in ("fix-1", "fix-2"):
+        assert window.main(["show", br]) == window.main(["ok", br]) == 0
+    capsys.readouterr()
+    assert window.main(["merge", "fix-2"]) == 1 and "超过上限" in capsys.readouterr().out
+    assert window.main(["merge", "fix-1"]) == 0
+
+
 def test_what_was_not_committed_is_not_left_behind(window, repo, home, capsys):
     """副本里有没提交的改动(没加进提交的新文件也算):不合,写明是哪几个文件。"""
     _fix(repo, window.copy, "fix-1", window.three[0])

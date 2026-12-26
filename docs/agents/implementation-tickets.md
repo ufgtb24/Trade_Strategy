@@ -354,7 +354,7 @@ the user reads the same file.
    awaiting-acceptance stage.
 3. Write the completion explanation with observed behavior, commands/results,
    artifact or commit references, limitations, validation-item outcomes, and any
-   tests left unrun or newly registered as known failures; for a
+   tests left unrun and unrelated failures seen; for a
    human review gate, the reviewed version (commit or artifact hash) and whether the
    result changed materially afterwards. Do not present unexecuted checks as passed.
 4. Set `Progress: done` only after this ticket's requirements are satisfied. Do not
@@ -503,9 +503,10 @@ with its reason, or the user directs it for that ticket.
 5. **Merge the base branch in**, after review fixes, any human review gate and any
    open question are settled. Resolve conflicts first, and test what you judge the
    merge could have broken. A material change to a reviewed result voids that review
-   (review-planning.md, Which version). A failure that also fails on the commit
-   before the ticket's changes is registered as a known failure and does not block
-   the merge.
+   (review-planning.md, Which version). A failure unrelated to this ticket
+   does not block the merge: note it in the completion explanation, but do not
+   register it as known, since an earlier ticket of the batch may have caused it;
+   the batch-end run settles it.
 6. **Leave the worktree, keeping it.** In the checkout holding the base branch (the
    tracker checkout for the tracker branch) merge back with `--no-ff`, never squash
    or rebase: evidence pins commit ids and the completion record cites the merge
@@ -519,8 +520,9 @@ with its reason, or the user directs it for that ticket.
 When the last ticket of a batch is done, the dispatcher, or without one the
 executor of that ticket, has the full suite run once on the base branch, as the
 project's test manifest says (test-suite skill) or its instruction file where it has
-none. New failures are traced to the ticket that caused them and fixed on a worktree
-branch like any other change; the project's known failures, and tests the runner
+none. New failures are traced to the change that caused them and fixed on a worktree
+branch like any other change; only those that also fail on the commit before the
+batch started are registered as known. The project's known failures, and tests the runner
 left unrun because another job holds a resource they need, are reported to the user,
 and the unrun ones rerun once that resource is free.
 
@@ -557,4 +559,4 @@ Applies to every ticket that changes the annotation tool (`.claude/skills/annota
 - **No `Tool-Bug:` trailer.** The one `round_step.py open` asks for is for ordinary fixes;
   for tickets the problem list reads their `Status` and `Progress` instead.
 
-<!-- customize-issue-tracker source: references/implementation-tickets.md e2be000c24b8 -->
+<!-- customize-issue-tracker source: references/implementation-tickets.md 63291a143603 -->

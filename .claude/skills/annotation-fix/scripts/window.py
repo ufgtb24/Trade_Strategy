@@ -28,7 +28,7 @@ show:几个分支一起给他看就一起写,提醒只发一条。已经在等�
 点过头的,不写就用上次存的——他要重看一遍时,只跑 show <分支>;图打不开、要重新贴的,重新生成链接,带 --text 只写那一件。
 ok:这一批里在等他看的几条记成点过头。前一批(这个分支从它的末尾长出来)的、还没给他看过的、他说先不修的不算在他那句「好」里,列出来。
 merge:他点过头就合,不核测过什么、审没审:要测哪些、要不要审由窗口自己定,审过的把结果写进合并说明(--reviewed)。不合的几种——分支上有他不要的、说先不修的、拆成票在做的、
-没点头的、没带编号的提交;副本里有没提交的改动(合进来就没有它);和工作分支有冲突(先算一遍并起来的样子,不动工作区,写明撞在哪几个文件);并起来规则总量超了上限;主目录里
+没点头的、没带编号的提交;还带着前一批没合的(前一批可能还在审);副本里有没提交的改动(合进来就没有它);和工作分支有冲突(先算一遍并起来的样子,不动工作区,写明撞在哪几个文件);并起来规则总量超了上限;主目录里
 有人合到一半;开着一轮而动到页面以外的文件(等交还)。合好把这个分支的副本删掉。一个分支合的是给他看过的全部:他不要的那件,先把它的每个提交逐个 git revert,清单就认得出
 没生效。他点头之后又加的提交,合好时逐条列出来给他。
 主目录的合并锁(_locked)只在合的那几秒拿着,票的执行者也在等它:他们在锁里核过分支没变才合,中间不能插进来别的合并。那几秒不响应终止信号(_unstoppable):合并锁记的持有者
@@ -40,6 +40,7 @@ dispatch:实施目录记进这几条(tool_bugs 的 tickets),省略时用记着�
 from __future__ import annotations
 
 import argparse
+import fcntl
 import os
 import re
 import signal
@@ -330,7 +331,7 @@ def _here(a, main: Path, rounds: Path, machine: str) -> int:
         print("手上只剩等他的了：后台也没有代理在跑，就用选择框问他（说明第 4 节末尾「怎么问他」）")
     for line in F.resume_lines(b):
         print(line)
-    print(f"这个窗口的副本 {len(copies)} 份（都在副本里改，不在主目录里改）：")
+    print(f"这个窗口的副本 {len(copies)} 份（都在副本里改，不在主目录里改；只动字号、颜色、间距的除外）：")
     for br, d in copies.items():
         print(f"- {d} | 分支 {br} | " + ("；".join(F.what(e) for e in mine if where.get(e["id"]) == br) or "还没有带编号的提交"))
     base, used = main / ".claude" / "worktrees" / f"fix-{me[:8]}", {d.name for d in copies.values()}
@@ -474,11 +475,8 @@ def _ok(a, main: Path, rounds: Path, machine: str) -> int:
     entries = [e for e in entries if not _dropped([e])]
     where = _where(main, F.look(rounds, lambda: main, machine))
 
-    def of_this_batch(e: dict) -> bool:
-        """没有更早的分支带着它;刚长出下一批、还没改时,两个分支末尾是同一个提交,也算。"""
-        return not _git(main, "rev-list", "-1", f"{where[e['id']]}..{a.branch}").stdout
     look = [e for e in entries if F.waits(e) == tb.LOOK]
-    seen = [e for e in look if of_this_batch(e)]
+    seen = [e for e in look if not _earlier(main, a.branch, where, e)]
     _mark(rounds, [e["id"] for e in seen], waits=tb.OK, tip=_git(main, "rev-parse", a.branch).stdout.strip(),
           **({"beyond": True} if _beyond_page(main, a.branch) else {}))
     if seen:
@@ -500,6 +498,12 @@ def _ok(a, main: Path, rounds: Path, machine: str) -> int:
 def _few(names: list[str]) -> str:
     """只列前三个。"""
     return "、".join(names[:3]) + (" 等" if len(names) > 3 else "")
+
+
+def _earlier(main: Path, branch: str, where: dict[str, str], e: dict) -> Optional[str]:
+    """这个分支从前一批的末尾长出来、也带着 e 时,e 归的前一批那个分支;就归这一批为 None。刚长出下一批、还没改时,两个分支末尾是同一个提交,也算这一批。"""
+    first = where.get(e["id"], branch)
+    return first if first != branch and _git(main, "rev-list", "-1", f"{first}..{branch}").stdout else None
 
 
 def _wanted(main: Path, rounds: Path, branch: str) -> tuple[dict[str, list[str]], list[dict]]:
@@ -528,19 +532,23 @@ def _combined(main: Path, branch: str) -> str:
     work = tb.checked_out_branch(main)
     r = _git(main, "merge-tree", "--write-tree", "--name-only", "--no-messages", work, branch, check=False)
     if r.returncode == 1:
-        raise tb.Refused([f"和 {work} 有冲突，没合，什么也没动。撞在：{'、'.join(r.stdout.split()[1:])}。看清那边改了什么，在副本里 `git merge {work}`、"
-                          f"解开、测过、提交，再跑 {SELF} merge {branch}"])
+        raise tb.Refused([f"和 {work} 有冲突，没合，什么也没动。撞在：{'、'.join(r.stdout.splitlines()[1:])}。看清那边改了什么，在副本里 `git merge {work}`、"
+                          f"解开、测过、提交；解的时候动到他看过的样子的，先再给他看那一处。然后再跑 {SELF} merge {branch}"])
     if r.returncode:
         raise tb.Refused([f"{branch} 和 {work} 并不起来，什么也没动：{(r.stderr or r.stdout).strip()}"])
     return r.stdout.strip()
 
 
 def _rules_fit(main: Path, tree: str) -> None:
-    """并起来规则总量没超上限。"""
-    count = subprocess.run([sys.executable, "-", "count", "--rev", tree], cwd=main, capture_output=True, text=True,
+    """并起来规则总量没超上限;工作分支上早就超了、这个分支没让它更多的放过,不替别人写的规则拦住他要的修改。"""
+    def count(rev: str) -> tuple[bool, str, int]:
+        r = subprocess.run([sys.executable, "-", "count", "--rev", rev], cwd=main, capture_output=True, text=True,
                            input=_git(main, "show", f"{tree}:{RULES}").stdout)         # 上限照并起来写的
-    if count.returncode:
-        raise tb.Refused([(count.stdout + count.stderr).strip()])
+        said = (r.stdout + r.stderr).strip()
+        return not r.returncode, said, int(m[1]) if (m := re.search(r"规则总量 (\d+)", said)) else 0
+    fits, said, total = count(tree)
+    if not fits and not 0 < total <= count("HEAD")[2]:
+        raise tb.Refused([said])
 
 
 def _all_committed(main: Path, branch: str) -> None:
@@ -573,13 +581,18 @@ def _merge_in(main: Path, rounds: Path, machine: str, branch: str, reviewed: str
         return 1
     if _merging(main):
         raise tb.Refused(["主目录里有人合到一半，还没提交：等那边弄完再合。不是你起的，别替他取消"])
+    where = _where(main, F.look(rounds, lambda: main, machine))
+    if before := [f"{F.what(e)}（{br}）" for e in entries if (br := _earlier(main, branch, where, e))]:
+        raise tb.Refused([f"还带着前一批没合的：{'；'.join(before)}。先合前一批（还在审的，等它审完、改完），再合这一批"])
     _all_committed(main, branch)
     _rules_fit(main, _combined(main, branch))
     names, later = [F.what(e) for e in entries], _since_ok(main, branch, entries, on)
-    r = _git(main, "merge", "--no-ff", "-m", f"合并 {branch}：{'；'.join(names)}", *(["-m", f"审查：{reviewed}"] if reviewed else []), branch, check=False)
-    if r.returncode:
-        if _merging(main):                            # 起合并之前没有:是这一次的
+    with (main / ".git/land.lock").open("w") as turn:                    # 普通对话合进来也拿这把(CLAUDE.md「交付」):两边同时合,主目录会留下半截
+        fcntl.flock(turn, fcntl.LOCK_EX)
+        r = _git(main, "merge", "--no-ff", "-m", f"合并 {branch}：{'；'.join(names)}", *(["-m", f"审查：{reviewed}"] if reviewed else []), branch, check=False)
+        if r.returncode and _merging(main):           # 起合并之前没有:是这一次的
             _git(main, "merge", "--abort", check=False)
+    if r.returncode:
         raise tb.Refused([f"git 没合成，什么也没动：{(r.stderr or r.stdout).strip()}\n主目录里有没提交的改动挡着的，先查清是哪段对话"
                           "写的，带着推荐问他"])
     release()
