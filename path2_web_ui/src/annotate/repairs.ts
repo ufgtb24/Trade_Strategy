@@ -24,6 +24,8 @@ export interface Seat {
 export interface RepairRow {
   /** 状态(后端 fix_window.py 的 PLACES);word 是看板上的叫法 */
   kind: string
+  /** 短编号,看板上写成 #63;从记下到修好不变,他照着跟会话说「修 63」 */
+  no: number
   word: string
   /** 哪件事;quote 是它原来说的事(text 就是它的为 null) */
   text: string

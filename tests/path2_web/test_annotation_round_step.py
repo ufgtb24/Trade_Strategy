@@ -551,7 +551,7 @@ def test_opening_digs_up_what_was_never_written_down(ask, rounds, tmp_path, monk
     _hand_back(R)
     f = tmp_path / "home/.claude/projects/-x/s-mark.jsonl"
     f.parent.mkdir(parents=True)
-    _noted_like = {"summary": "我就修这一处", "quotes": []}
+    _noted_like = {"no": 1, "summary": "我就修这一处", "quotes": []}
     said = [("assistant", "2026-12-14T09:00:00.000Z", "定格之前：回「好」我就修 A"),
             ("assistant", "2026-12-14T11:00:00.000Z", "范围从 02-01 开始。\n拨不到是工具的毛病，回「好」我就修拨日期\n"
              "📝 **记下了，已经交给「维修窗口」**：记过的，也是工具的毛病。\n" + F.choice_lines([_noted_like], []) + "\n能加，就在 save 旁边。**要加吗？**"),

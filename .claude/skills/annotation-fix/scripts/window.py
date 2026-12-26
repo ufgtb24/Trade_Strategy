@@ -2,7 +2,8 @@
 模块说明里;弹窗与转交在 path2_web/annotation/fix_launch.py。
 
     P=.claude/skills/annotation-fix/scripts/window.py
-    uv run python $P open [<编号>…] [--to <窗口名> | --new | --to-desk] [--arranged] [--dry-run]    # 把这几条和断了的交给维修窗口;不带编号另叫它从头看一遍标注时的对话
+    uv run python $P open <编号>… [--to <窗口名> | --new | --to-desk] [--arranged] [--dry-run]    # 把这几条和断了的交给维修窗口
+    uv run python $P open --read-through            # 叫维修窗口从头看一遍标注时的对话
     uv run python $P here [<编号>…] [--start]      # 维修窗口跑:认领,打印每件到哪了、副本在哪、有没有开着的轮
     uv run python $P here --agreed "<他的原话>"     # 他明确说要这个对话收工具毛病:登记成维修窗口
     uv run python $P show <分支>…                  # 给他看之前跑:标成在等他看、发桌面提醒,打印那条消息的开头
@@ -16,6 +17,7 @@ open:标注对话里点名几条(普通对话带 --to-desk 也是)、客服开�
 都没开就弹一个。写明了归谁的,在维修窗口手上正在改的也转得走;维修窗口转走自己的,分支上那件的提交要先退掉,不然两份副本里各有一半。断了的不管写没写
 都各回原来的窗口(fix_launch.py)。拆成票的大件不在这里交,停着的用 dispatch 接着做。--arranged 是客服安排别的对话转来的那几件时带的
 (发给它的话和它的清单里都写着):只交还在等它安排的——他改了口、而那句「不用安排了」没送到时,不会又交出去。--dry-run 给改这几份代码的人在真弹窗之前核对,只打印会怎么开。
+叫它从头看一遍的要写明:编号写成 #63 的,shell 把 # 后面都当注释,到这里就是没带编号。
 here:登记过的维修窗口,顺手认下他说了修、又从没归过谁的;没问过他的、别的窗口关掉后留下的不认(后一种由 open 交回原来的对话)。没登记的对话只认带的编号。
 带编号的不管在不在里面都认,在别的活着的对话手上的除外(那边标了先放着的认得走:他要拿去单独谈);拆成票在做的除外,
 要收回来自己改,先标成先不修(tool_bug.py update <编号> --aside)再带编号跑。平常带编号跑
@@ -78,7 +80,7 @@ RULES = ".claude/skills/annotation-fix/scripts/rules.py"
 SUITE = "~/.claude/skills/test-suite/scripts"
 PASSED = {"ok", "known", "conflict?", "flaky?", "ok-after-oom"}       # 测试文件的这几种结果算过(run_suite.py);known 是登记过的旧失败
 LOCK_WAIT = 60                       # 有票正往主目录合时等多少秒:锁里只做几秒的事
-TAG = "他不要其中一件时退不干净，合了也没人告诉他。拆开、各带编号重新提交（`git reset --soft`；内容没变的，测试不用重跑）"
+TAG = "他不要其中一件时退不干净，合了也没人告诉他。拆开、各带编号（长的那个，#63 这样的不认）重新提交（`git reset --soft`；内容没变的，测试不用重跑）"
 RUN_KEYS = {"commit", "dirty", "complete", "unrun", "only", "collected_files", "collected_whole", "files"}
 SELF = "uv run python .claude/skills/annotation-fix/scripts/window.py"
 LAND_LOCK = "annotation-fix/land.lock"        # land 排队的锁,在主目录的 .git 里:各副本共用
@@ -431,6 +433,8 @@ def _land_cmd(main: Path, branch: str) -> str:
 # ---------------------------------------------------------------- 各条命令
 
 def _open(a, main: Path, rounds: Path, machine: str) -> int:
+    if not a.id and not a.read_through:
+        raise tb.Refused(["没收到编号：短编号只写数字，带着 # 的会被当成注释丢掉。要叫维修窗口从头看一遍标注时的对话的，加 --read-through"])
     big = [e for i in a.id if "tickets" in (e := tb.get(rounds, i)) and e["status"] == tb.RECORDED]
     if big:
         print(f"拆成票的大件不归维修窗口，没交：{''.join(map(F.named, big))}。停着的，他说接着做就跑 {F.DISPATCH} {' '.join(e['id'] for e in big)}")
@@ -469,7 +473,7 @@ def _open(a, main: Path, rounds: Path, machine: str) -> int:
         if not a.dry_run:
             print("\n".join(went.lines))
         return 0
-    sent = L.deliver(rounds, main, machine, small, to=a.to, new=a.new, read_through=not a.id, dry_run=a.dry_run)
+    sent = L.deliver(rounds, main, machine, small, to=a.to, new=a.new, read_through=a.read_through, dry_run=a.dry_run)
     if sent.lines or small and not sent.manual:
         print("\n".join(sent.lines or ["不用交：这几条已经修好，或者已经在改了"]))
     if sent.given:
@@ -643,17 +647,17 @@ def _show(a, main: Path, rounds: Path, machine: str) -> int:
         print(f"分支上有没带编号的提交，合不进：{'；'.join(bare)}。{TAG}")
     print("标成在等他看了，桌面提醒也发了。这条消息照下面写（尖括号里的换成你的）：")
     look = ("请看图：对就回「好」，不用等测试；不对，说哪里不对" if len(ids) == 1 else
-            "请看图：都对就回一个「好」，不用等测试；哪处不对，说第几处、哪里不对")
+            "请看图：都对就回一个「好」，不用等测试；哪处不对，说它的号、哪里不对")
     # 几个分支各合各的:不对的那处在另一个分支上时,别的不用等它
     rest = "" if len(ids) == 1 else (
         f"只说其中一处不对，另外的就算你点过头；那处改好再给你看{'，一起换上' if len(a.branch) == 1 else ''}。")
     print(f"**{len(ids)} 处改好了，{look}。**{rest}\n"
           "网页上还是旧的：你回了「好」、测试也过了，我就换上。")
-    for n, name in enumerate(names, 1):
-        print(f"{n}. {name}。换上后，<现在是什么样>。<它那张图的链接，或消息原文>")
+    for name in names:
+        print(f"- {name}。换上后，<现在是什么样>。<它那张图的链接，或消息原文>")
     later = [i for br, xs in on.items() if open_now(rounds) and _beyond_page(main, br) for i in xs if i in ids]
     if later:
-        print(f"第 {'、'.join(str(ids.index(i) + 1) for i in later)} 处还改了出题的规矩，要{F.AFTER_ROUND}才换；"
+        print(f"{'、'.join(f'#{entries[i]["no"]}' for i in later)} 还改了出题的规矩，要{F.AFTER_ROUND}才换；"
               "别的测试过了就换。")
     print("审查和测试大约还要 <几> 分钟。中间可能再补旁边的小处：样子和用法不变，就不再叫你，换上时列给你。")
     print("（不写给他）先在后台派一个没参与的代理审（说明第 4 节第 2 条），派出去就把上面这条发给他，不用等结果。它指出的都补完、提交了，再在后台跑 "
@@ -893,7 +897,8 @@ def _dispatch(a, main: Path, rounds: Path, machine: str) -> int:
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="维修窗口:交给它、认领、给他看、问他、合")
     sub = ap.add_subparsers(dest="cmd", required=True)
-    p = sub.add_parser("open", help="交给维修窗口;不带编号另叫它从头看一遍标注时的对话")
+    p = sub.add_parser("open", help="交给维修窗口")
+    p.add_argument("--read-through", action="store_true", help="叫维修窗口从头看一遍标注时的对话,不带编号")
     who = p.add_mutually_exclusive_group()
     who.add_argument("--to", metavar="窗口名", help="归哪个开着的维修窗口:它现在的名字,或对话编号的开头")
     who.add_argument("--new", action="store_true", help="另开一个维修窗口;开不了的拒绝,写明为什么")
@@ -905,7 +910,7 @@ def main(argv=None) -> int:
     h.add_argument("--start", action="store_true", help="现在开始改这几条(合成一件的一起写;要重改的也是):记下几时起在改,不再算在等他")
     k = sub.add_parser("ask", help="有一处要他定,问之前跑")
     for x, n in ((p, "*"), (h, "*"), (k, "+")):
-        x.add_argument("id", nargs=n, help="毛病编号")
+        x.add_argument("id", nargs=n, help="毛病编号,或短编号(只写数字 63,不带 #)")
     s = sub.add_parser("show", help="给他看之前跑:标成在等他看、发桌面提醒")
     s.add_argument("branch", nargs="+", help="改好的分支")
     o = sub.add_parser("ok", help="他点了头:当场跑,不再算在等他")
@@ -918,7 +923,7 @@ def main(argv=None) -> int:
         x.add_argument("--pages", metavar="名字", help="挑的页面测试:path2_web_ui/e2e/ 里的文件名去掉 .spec.ts,空格隔开,都不相干写 none,「：」后面写为什么;原样进合并说明。"
                        "这个分支新写、改过的自动算上。land 记着的不用再写,没有不测、不合")
     d = sub.add_parser("dispatch", help="拆成票的大件:弹一个调度窗口去做")
-    d.add_argument("what", nargs="+", help="毛病编号…,和实施目录(以前交过的可以不写)")
+    d.add_argument("what", nargs="+", help="毛病编号(或短编号)…,和实施目录(以前交过的可以不写)")
     for x in (p, h, k, s, o, n, m, d):
         x.add_argument("--rounds-dir", help="轮次目录(试跑用;缺省是主目录的 outputs/annotation_rounds)")
     a = ap.parse_args(argv)
@@ -926,6 +931,8 @@ def main(argv=None) -> int:
     rounds = Path(a.rounds_dir).resolve() if a.rounds_dir else tb.rounds_dir_of(top)
     run = {"open": _open, "here": _here, "show": _show, "ask": _ask, "ok": _ok, "land": _land, "merge": _merge, "dispatch": _dispatch}[a.cmd]
     try:
+        for k in {"id", "what"} & vars(a).keys():
+            setattr(a, k, [tb.full_id(rounds, x) for x in getattr(a, k)])
         return run(a, top, rounds, config.machine_name(config.load_config()))
     except tb.Refused as e:
         print("没做：" + "；".join(e.reasons))

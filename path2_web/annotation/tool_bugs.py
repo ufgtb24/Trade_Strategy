@@ -58,6 +58,10 @@
 写与读
 - 编号 = 机器名-UTC 时刻(到毫秒)。新条目先写隐藏的临时文件,再硬链接成正式名;正式名已存在就换下一毫秒,
   绝不覆盖。两台机器同时各写一条,编号带机器名,不会撞。
+- 短编号(no,给他说的,写成 #63):不存,读的时候照文件名现算(short_numbers)——同一台机器的按先后排,两台错开着取(先有记录的那台 1、3、5…,
+  另一台 2、4、6…;再多出一个机器名,如换了主机名,从 30001 起另取,前两台的不动)。两台离线时各记各的也不撞,后来又记、改状态、修好都不变,
+  读不出的文件照样占着它的号;只有同步时同一台的后一条先到,差的那条到之前(几秒)会小一号。所以记录只增不删:删一条,同一台后面的号全变;不要的
+  改成 unfounded。命令里写短编号的,先经 full_id 换成编号;提交说明里只认编号。
 - 改一条:先写临时文件再原子改名替换,读的人看不到写了一半的文件。两台机器同时改同一条,Syncthing 会留一份
   冲突副本,读的时候报出来。
 - 读:写坏的文件(写了一半、不是 JSON、字段不对、格式版本比这份代码新)和冲突副本逐个报进 unreadable(文件名、原因
@@ -226,7 +230,7 @@ def update(rounds_dir: Path, bug_id: str, *, machine: str, status: str | None = 
     if (context or "").strip():
         entry["context"] = "\n\n".join(filter(None, (entry.get("context"), context.strip())))
     _replace(path, entry)
-    return entry
+    return _numbered(rounds_dir, entry)
 
 
 def put_aside(rounds_dir: Path, bug_id: str, why: str | None = None) -> dict:
@@ -264,11 +268,12 @@ def put(rounds_dir: Path, bug_ids: Iterable[str], **fields) -> None:
 
 # check: none — 列出读不出的毛病记录文件,不是规矩
 def read(rounds_dir: Path) -> Reading:
-    """读全部条目;目录不存在就是一条也没有。"""
+    """读全部条目,各带短编号 no;目录不存在就是一条也没有。"""
     out = Reading()
     folder = bug_dir(rounds_dir)
     if not folder.is_dir():
         return out
+    numbers = short_numbers(rounds_dir)
     for f in sorted(folder.iterdir()):
         if f.name.startswith(".") or not f.name.endswith(SUFFIX) or not f.is_file():
             continue
@@ -278,15 +283,36 @@ def read(rounds_dir: Path) -> Reading:
             out.unreadable.append((f.name, what))
             continue
         try:
-            out.entries.append(_load(f))
+            out.entries.append({**_load(f), "no": numbers.get(stem) or short_numbers(rounds_dir)[stem]})      # 刚记下的,上面那遍还没有
         except Refused as e:
             out.unreadable.append((f.name, str(e)))
     return out
 
 
 def get(rounds_dir: Path, bug_id: str) -> dict:
-    """某一条。不存在、读不出 → Refused。"""
-    return _load(_path(rounds_dir, bug_id))
+    """某一条,带短编号 no。不存在、读不出 → Refused。"""
+    return _numbered(rounds_dir, _load(_path(rounds_dir, bug_id)))
+
+
+def short_numbers(rounds_dir: Path) -> dict[str, int]:
+    """每一条的短编号 {编号: 短编号}(模块说明),只看文件名。"""
+    folder, by_machine = bug_dir(rounds_dir), {}
+    names = sorted(f.name[:-len(SUFFIX)] for f in folder.iterdir() if f.name.endswith(SUFFIX)) if folder.is_dir() else []
+    for i in filter(BUG_ID.fullmatch, names):
+        by_machine.setdefault(i.rpartition("-")[0], []).append(i)
+    lanes = sorted(by_machine.values(), key=lambda ids: ids[0].rpartition("-")[2])
+    return {i: k * 2 + lane if lane <= 2 else lane * 10_000 + k + 1 for lane, ids in enumerate(lanes, 1) for k, i in enumerate(ids)}
+
+
+# check: none — 认短编号,不是规矩
+def full_id(rounds_dir: Path, said: str) -> str:
+    """他说的短编号(63、#63)是哪一条的编号;不是短编号的原样返回。没有这个号 → Refused。"""
+    if not (m := re.fullmatch(r"#?(\d+)", said)):
+        return said
+    found = next((i for i, no in short_numbers(rounds_dir).items() if no == int(m[1])), None)
+    if not found:
+        raise Refused([f"没有 #{m[1]} 这一件"])
+    return found
 
 
 def open_entries(entries: Iterable[dict]) -> list[dict]:
@@ -405,12 +431,17 @@ def _write_new(rounds_dir: Path, machine: str, now: dt.datetime | None, **fields
         tmp.write_text(_dump(entry), encoding="utf-8")
         try:
             os.link(tmp, path)
-            return entry
+            return _numbered(rounds_dir, entry)
         except FileExistsError:
             t += dt.timedelta(milliseconds=1)
         finally:
             tmp.unlink()
     raise RuntimeError("连着 1000 个编号都被占了")
+
+
+def _numbered(rounds_dir: Path, entry: dict) -> dict:
+    """交给外面用的一条:带上短编号。存进文件的不带。"""
+    return {**entry, "no": short_numbers(rounds_dir)[entry["id"]]}
 
 
 def _replace(path: Path, entry: dict) -> None:

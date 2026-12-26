@@ -479,7 +479,7 @@ def test_nothing_goes_to_the_talk_he_annotates_in(cli, repo, home, two, capsys):
     a, b, c = (_said(repo, x) for x in ("甲", "乙", "丙"))
     _give(repo, b, ONE)
     _give(repo, c, TWO)
-    out = _run(cli, capsys, "open", a["id"], "--to", "后开的") + _run(cli, capsys, "open", c["id"], "--to", "先开的") + _run(cli, capsys, "open")
+    out = _run(cli, capsys, "open", a["id"], "--to", "后开的") + _run(cli, capsys, "open", c["id"], "--to", "先开的") + _run(cli, capsys, "open", "--read-through")
     two(MARK)
     d = _said(repo, "丁")
     out += _run(cli, capsys, "open", d["id"]) + _run(cli, capsys, "open", a["id"], "--to", "先开的")
