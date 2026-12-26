@@ -686,7 +686,7 @@ def _show(a, main: Path, rounds: Path, machine: str) -> int:
           "网页上还是旧的：你回了「好」、测试也过了，我就换上。")
     for i, name in zip(ids, names):
         print(f"- {name}\n" + "\n".join(f"  {ln}".rstrip() for ln in texts[i].splitlines()))
-    print("这条后来被别的话顶上去了，不用往上翻：维修看板上点开那一行，也是这些字和图。")
+    print("以后要是被别的话顶上去，不用往上翻：维修看板上点开那一行，也是这些字和图。")
     later = [i for br, xs in on.items() if open_now(rounds) and _beyond_page(main, br) for i in xs if i in ids]
     if later:
         print(f"{'、'.join(f'#{entries[i]["no"]}' for i in later)} 还改了出题的规矩，要{F.AFTER_ROUND}才换；"
