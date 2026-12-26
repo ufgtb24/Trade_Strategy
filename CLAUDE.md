@@ -79,13 +79,11 @@ FastAPI 后端（pattern 发现 / 扫描 / 序列化 / 诊断）+ Vue3 前端（
   - **全量**：`python3 ~/.claude/skills/test-suite/scripts/run_suite.py run`（Python、前端单元测试、类型检查，约 1.5 分钟；测什么、测多少你自己定）；没装这个 skill 就照 `.test-suite` 里的 `serial-command` 跑。
   - **单个文件**：在仓库根目录 `uv run pytest <文件>`。前端在 `path2_web_ui/` 里 `npx vitest run <文件>`。
   - **页面测试**（`path2_web_ui/e2e/`）：单开在 `.test-suite-e2e`，不进全量。写或跑之前先读 `~/.claude/skills/test-suite/references/页面测试.md`。跑一份：`sh path2_web_ui/e2e/runSpec.sh <文件名>`；跑几份：`python3 ~/.claude/skills/test-suite/scripts/run_suite.py --manifest .test-suite-e2e run --only cmd:e2e-<文件名去掉 .spec.ts> …`（全跑约 10 分钟）。没装这个 skill 就照 `.test-suite-e2e` 里的 `serial-command` 跑。通过的结果目录会自动删，截图要当验收证据时，跑之前加 `PATH2_E2E_KEEP=1`。
-- **看页面**：`sh path2_web_ui/e2e/look/look.sh [步骤...]`（步骤写法见它开头）起一套隔离的前后端、拍整页图，不碰我开着的页面和真标注。想看页面就用它（能停上去看悬停，能用真标注的拷贝），不手写临时测试。改了页面的，合回前整页看一次（只动字号、颜色、间距的不用，由用户自己看），看到测试目标以外的问题，影响后续票的按实施票规则写问题，不影响的写进完成记录；字或布局变了的，把截图交给 `first-reader` 读（只给图和「用户什么时候看到」），读错的改掉。图不提交，当验收证据的存进 `evidence/<NN>/`。
+- **看页面**：`sh path2_web_ui/e2e/look/look.sh [步骤...]`（步骤写法见它开头）起一套隔离的前后端、拍整页图，不碰我开着的页面和真标注。想看页面就用它（能停上去看悬停，能用真标注的拷贝），不手写临时测试。改了页面的，合回前整页看一次（只动字号、颜色、间距的不用），看到测试目标以外的问题，影响后续票的按实施票规则写问题，不影响的写进完成记录；字或布局变了的，把截图交给 `first-reader` 读（只给图和「用户什么时候看到」），读错的改掉。图不提交，当验收证据的存进 `evidence/<NN>/`。
 
 ## 在 git worktree 里开发
 
-**普通对话里只动字号、颜色、间距的**：直接在主目录改，不开 worktree、不测、不审，改完就提交（只提交这几个文件），告诉我改了哪、刷新页面看（开着的那份关了热更新，不刷新看不到），我说不好再调或退掉。要改的文件在主目录里已经有没提交的改动（别的对话正在改），照旧开 worktree。
-
-普通对话改代码或标注工具的其余改动，先从工作分支开一个 worktree（`git worktree add .claude/worktrees/<名字> -b <名字>`），不在主目录里改：我开着的页面、标注对话用的脚本都是主目录那一份，一存就生效。按合并算，合一次开一个：还没合回去的几轮修改、有关联的几件都在同一个里，不相干的另开；合回后连分支删掉，下一件重新开。只问答、只改几行文档的不用开；标注的一轮、调参照各自的说明，在主目录做。
+普通对话改代码或标注工具，先从工作分支开一个 worktree（`git worktree add .claude/worktrees/<名字> -b <名字>`），不在主目录里改，只改一个字号也一样：我开着的页面、标注对话用的脚本都是主目录那一份，一存就生效；我还会在几个窗口里同时提页面的修改，各改各的副本才不会互相盖掉。按合并算，合一次开一个：还没合回去的几轮修改、有关联的几件都在同一个里，不相干的另开；合回后连分支删掉，下一件重新开。只问答、只改几行文档的不用开；标注的一轮、调参照各自的说明，在主目录做。
 
 开 worktree 后，先在 worktree 根目录运行 `bash ~/.claude/skills/worktree-prep/scripts/worktree_prep.sh`，按清单 `.worktree-prep` 补齐被忽略的资源。
 
@@ -111,7 +109,7 @@ FastAPI 后端（pattern 发现 / 扫描 / 序列化 / 诊断）+ Vue3 前端（
 
 - **后台会话为本任务自己开了 worktree 的**（`claude agents`、`/bg`、`claude --bg` 起的）：做完提交、推送该分支到 `origin`、报分支名就停。没开 worktree 的不走这条。
 - **实施票**（`.scratch/<effort>-implementation/issues/` 下的）：审查通过后由执行者用 `--no-ff` 合回调度分支（主目录当前检出的工作分支）并写完成记录，照 `docs/agents/implementation-tickets.md`「Execution in linked worktrees」和 parallel-tickets 的 `references/ticket-agent.md`。后台会话做实施票也照这条，不走上一条。
-- **其余对话**（不是上面两种，也不在维修窗口里）做完、测过就直接合，不等我看：合了告诉我改了哪几处、附图，我说不对再改或退；会改变我怎么操作的（点哪里、按什么键），先问。在主目录 `flock .git/land.lock git merge --no-ff <分支>`（几个对话同时合，主目录会留下半截）；合出冲突的马上 `git merge --abort`，在分支里并进工作分支、解开再合。
+- **其余对话**（不是上面两种，也不在维修窗口里）做完、测过就直接合，不等我看：合了告诉我改了哪几处、附图（只动字号、颜色、间距的不用附），动到页面的提醒我刷新（开着的那份关了热更新），我说不对再改或退；会改变我怎么操作的（点哪里、按什么键），先问。在主目录 `flock .git/land.lock git merge --no-ff <分支>`（几个对话同时合，主目录会留下半截）；合出冲突的马上 `git merge --abort`，在分支里并进工作分支、解开再合。
 - **都不开 PR**（`gh`、API、`curl` 都不行）。后台会话推上去的分支、调度分支合进 `master`，都由我手动合。
 
 ## 修改 CLAUDE.md 时的动态化建议
