@@ -55,7 +55,7 @@ const seats = computed(() => seatsOf(yours.value))
 const only = computed(() => (seats.value.length === 1 ? seats.value[0] : null))
 const look = computed(() => toLook(yours.value))
 const needsTip = computed<Bi>(() => biJoin([NEEDS_TIP, look.value.length
-  ? bi('Click to open the board: what changed and its screenshots are unfolded there', '点一下到维修看板，改了什么和图都展开着')
+  ? bi('Click to open the board: the ones with screenshots to look at are unfolded there', '点一下到维修看板，等你看图的几件都展开着')
   : only.value
   ? bi(`Click to go to the window 「${only.value.name}」`, `点一下到「${only.value.name}」窗口去`)
   : bi('Click to list them, then click a row to go to its window', '点一下列出来，再点哪行就到哪个窗口去')]))

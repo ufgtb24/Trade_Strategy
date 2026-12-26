@@ -72,10 +72,10 @@ describe('页头 · board 与 needs you', () => {
     const btn = () => get(w, 'needs-you')
     expect([btn().text(), btn().attributes('href'), btn().attributes('target')]).toEqual(['needs you 2', '/board.html#look', get(w, 'board-link').attributes('target')])
     expect(btn().attributes('title')).toBe(
-      'needs you: problems of the annotation tool waiting for you. Click to open the board: what changed and its screenshots are unfolded there')
+      'needs you: problems of the annotation tool waiting for you. Click to open the board: the ones with screenshots to look at are unfolded there')
     setTipLang('zh')
     await flushPromises()
-    expect(btn().attributes('title')).toBe('needs you：标注工具有几件在等你。点一下到维修看板，改了什么和图都展开着')
+    expect(btn().attributes('title')).toBe('needs you：标注工具有几件在等你。点一下到维修看板，等你看图的几件都展开着')
     await click(btn())
     expect(has(w, 'needs-you-list')).toBe(false)
     expect(api.postRepairJump).not.toHaveBeenCalled()
