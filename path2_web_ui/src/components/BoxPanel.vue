@@ -203,8 +203,8 @@ const NO_SAMPLE_TIP = bi('no sample on or after its start yet', '它的起点当
 const ATTRS_TIP = attrsOrigin(bi('true: has · false: lacks · null: not judged yet. Judge only by what is visible on or before the sample date',
                      'true：有 · false：没有 · null：还没判。只按 sample date 当天及之前看得到的来判'))
 const HAS_CHILD_TIP = bi('a child box with this 特征 is drawn inside', '里面画了这个特征的子框')
-const OLD_TRUE_TIP = bi('has: pressed when this was an ordinary attribute, no box is drawn inside for it; click again = back to null',
-                        '有：还是普通属性时点的，框里面没画它的框；再点一次 = 回到 null')
+const OLD_TRUE_TIP = bi('has: pressed when this was an ordinary attribute, no box is drawn inside for it; click again = back to null, and then there is no true here to click',
+                        '有：还是普通属性时点的，框里面没画它的框；再点一次 = 回到 null，之后这里就没有 true 可点了')
 const HAS_TIP = bi('has; click again = back to null', '有；再点一次 = 回到 null')
 const LACKS_TIP = bi('lacks; click again = back to null', '没有；再点一次 = 回到 null')
 const NOT_JUDGED_TIP = bi('not judged yet', '还没判')

@@ -38,9 +38,9 @@ export const attrsOrigin = (more: Bi): Bi => originTip(
   bi('whether this box has each thing listed below (each is itself a 特征)', '这个框上有没有下面这几样（每样自己也是一个特征）'),
   bi('you added them: type a name on any box with the same name and press + attr, and every such box lists it. Then you press '
      + 'true / false on each box; not pressed = null. One with ∪ comes from a smaller box you drew inside such a box: one on a '
-     + 'single stock is enough for every such box on every stock to list it. It has no true button: if this box has it, draw it inside',
+     + 'single stock is enough for every such box on every stock to list it. It has no true button (a true you pressed before is still shown, until you click it off): if this box has it, draw it inside',
      '你加的：在任一同名的框上打名字、点 + attr，同名的框就都列出它；再由你在每个框上点 true / false，没点是 null。'
-     + '带 ∪ 的来自你在同名的框里画的小框：只要一只股票上有一个，所有股票上同名的框就都列出它。它没有 true 按钮：有，就在这个框里面画出来'),
+     + '带 ∪ 的来自你在同名的框里画的小框：只要一只股票上有一个，所有股票上同名的框就都列出它。它没有 true 按钮（以前点过的 true 还显示着，点掉就没了）：有，就在这个框里面画出来'),
   bi('what is listed goes with the 特征 of this box (class); what you pressed belongs to this box only (instance)',
      '列哪几样，跟着这个框的特征（class）走；点了什么，只属于这个框（实例）'),
   more)
