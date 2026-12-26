@@ -14,8 +14,8 @@
 
 上限(LIMIT)
 -----------
-总量有一个上限,谁改都算:超过了 count 以 1 退出,全量里的
-tests/path2_web/test_annotation_check_kinds.py 不过,提示里写明怎么办(over_limit)。上限是一批整理做完时的总量、不留余量,
+总量有一个上限,谁改都算:超过了 count 以 1 退出,合不进来,
+tests/path2_web/test_annotation_check_kinds.py 也不过,提示里写明怎么办(over_limit)。上限是一批整理做完时的总量、不留余量,
 要加一句就先删并一句;提高它要用户同意。
 
 检查分两种(D26)与标记
@@ -98,12 +98,12 @@ def repo_root(start: Path) -> Path:
 
 
 class Source:
-    """一份代码:rev 为 None 时是工作目录现在的样子(含没提交的改动、没跟踪的新文件),否则是那个提交。"""
+    """一份代码:rev 为 None 时是工作目录现在的样子(含没提交的改动、没跟踪的新文件),否则是那个提交(或 git 的 tree)。"""
 
     def __init__(self, root: Path, rev: Optional[str] = None):
         self.root, self.rev = root, rev
         if rev is not None:
-            r = subprocess.run(["git", "-C", str(root), "rev-parse", "--verify", f"{rev}^{{commit}}"],
+            r = subprocess.run(["git", "-C", str(root), "rev-parse", "--verify", f"{rev}^{{tree}}"],
                                capture_output=True, text=True)
             if r.returncode != 0:
                 raise SystemExit(f"认不出提交 {rev}")

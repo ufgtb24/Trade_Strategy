@@ -28,7 +28,7 @@ from path2_web.annotation import tool_bugs as tb
 from path2_web.app import create_app
 from tests.path2_web.conftest import data_cfg
 from tests.path2_web.test_annotation_fix_window import (  # noqa: F401  home、repo、cli 是 fixture
-    GATE, REPO, _alive, _fix, _git, _now, _open_round, _ran, _said, _transcript, cli, home, repo)
+    GATE, REPO, _alive, _fix, _git, _now, _open_round, _said, _transcript, cli, home, repo)
 
 ONE, TWO, DESK, BIG, TALK, ME = (f"{i}0000000-aaaa-bbbb-cccc-000000000000" for i in range(1, 7))
 DIR = ".scratch/x-implementation"
@@ -138,7 +138,7 @@ def test_each_row_of_the_table(repo, home, monkeypatch):
     F.register(repo, DESK, "测试", kind=tb.DESK)
     _alive(home, (ONE, "busy", "维修窗口"), (TWO, "waiting", "维修窗口 2"), (DESK, "idle", "客服"), (TALK, "idle", "随便聊聊"))
     e = {n: _said(repo, n) for n in ("看图的", "选改法的", "弹着框的", "停在对话里的", "窗口关了的", "没交成的", "答题时的 note 换成原话框", "排着的", "改过没给看的",
-                                     "等测试的", "昨天点头等交还的", "别的机器上的", "别的机器上看图的", "今天换上的", "昨天换上的")}
+                                     "等着合的", "昨天点头等交还的", "别的机器上的", "别的机器上看图的", "今天换上的", "昨天换上的")}
     _in(repo, e["看图的"], ONE, waits=tb.LOOK, since=_ago(minutes=12, seconds=5))
     _in(repo, e["选改法的"], ONE, waits=tb.ANSWER, since=_ago(hours=3, minutes=5))
     _in(repo, e["弹着框的"], TWO)
@@ -152,7 +152,7 @@ def test_each_row_of_the_table(repo, home, monkeypatch):
     _git(repo, "commit", "-q", "--allow-empty", "-m", "修", "-m", tb.trailer_line(e["改过没给看的"]["id"]))
     _git(repo, "checkout", "-q", "work")
     just = _ago(seconds=1)
-    _in(repo, e["等测试的"], ONE, waits=tb.OK, since=just)
+    _in(repo, e["等着合的"], ONE, waits=tb.OK, since=just)
     _in(repo, e["昨天点头等交还的"], ONE, waits=tb.OK, since=_ago(days=1), beyond=True)
     _in(repo, e["别的机器上的"], "far", "upc")
     _in(repo, e["别的机器上看图的"], "far", "upc", waits=tb.LOOK, since=_ago(minutes=5, seconds=5))
@@ -178,7 +178,7 @@ def test_each_row_of_the_table(repo, home, monkeypatch):
         "窗口关了的": (F.YOURS, "stalled", "原来修它的窗口关了，去「客服」说一声接着修"), "没交成的": (F.YOURS, "stalled", "还没交到维修窗口，去「客服」说一声接着修"),
         "答题时的 note 换成原话框": (F.GOING, "fixing", "修了 8 分钟"), "改过没给看的": (F.GOING, "fixing", "改过了，还没给你看"),
         "排着的": (F.GOING, "queued", "排在「答题时的 note …」后面"),
-        "等测试的": (F.GOING, "agreed", f"{at:%H:%M} 你点过头，在等测试"),
+        "等着合的": (F.GOING, "agreed", f"{at:%H:%M} 你点过头，审完就换上"),
         "昨天点头等交还的": (F.GOING, "agreed", "昨天你点过头，等这一轮的新版 app 交给你以后换上"),
         "别的机器上的": (F.GOING, "away", "在 upc 上"),
         "攒着的": (F.HELD, "piled", "12-03 起先攒着"), "没问过的": (F.HELD, "unasked", "12-03 你说到的，没说要不要修"),
@@ -322,9 +322,7 @@ def test_when_each_step_began(cli, repo, home, monkeypatch, capsys):
     assert step(a) == (tb.OK, True) and _now(repo, a)["window"]["since"] >= shown and "tip" in _now(repo, a)["window"]
     tb.put_aside(tb.rounds_dir_of(repo), c["id"])
     assert step(c) == (None, False)
-    (home / ".claude/skills/test-suite/scripts").mkdir(parents=True)
-    _ran(home, copy)
-    run("merge", "fix-1", "--reviewed", "没有要改的")
+    run("merge", "fix-1")
     assert step(a) == (None, False) and _where(repo)["甲"][:2] == (F.LANDED, "landed")
     run("here", b["id"], "--start")
     F.register(repo, TWO, "测试")
@@ -360,7 +358,7 @@ def test_old_records_without_the_time(repo, home):
     for w, x in e.items():
         _in(repo, x, ONE, waits=w)
     assert {t: why for t, (_, _, why) in _where(repo).items()} == {
-        "look": "改好了，等你看图", "answer": "有几种改法，等你选", "ok": "你点过头，在等测试"}
+        "look": "改好了，等你看图", "answer": "有几种改法，等你选", "ok": "你点过头，审完就换上"}
     _in(repo, e["look"], ONE, since=5)
     assert len(tb.read(tb.rounds_dir_of(repo)).unreadable) == 1
 

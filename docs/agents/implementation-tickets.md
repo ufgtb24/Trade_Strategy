@@ -340,11 +340,9 @@ the user reads the same file.
    before implementation, then implement in the ticket's worktree (see Execution
    in linked worktrees).
 2. Execute acceptance checks, retaining inputs, versions and reproducible evidence.
-   Perform the applicable tests and commit requirements. Until the merge step, run
-   the tests covering the changed code and its known callers, not the full suite
-   (pick them yourself; where the project has a test manifest, the test-suite
-   skill's selector can list them when the reach is unclear); the full suite runs
-   once, just before merging back (Execution in linked worktrees, step 5). Then an independent code review:
+   What to test, and how much, is the executor's call; the full suite is not required
+   per ticket, it runs once when the batch ends (Execution in linked worktrees, last
+   steps). Commit as the project requires. Then an independent code review:
    run the code-review skill on the ticket branch against its base, so two separate
    sub-agents check the diff against the documented coding standards (with the
    skill's smell baseline) and
@@ -356,7 +354,7 @@ the user reads the same file.
    awaiting-acceptance stage.
 3. Write the completion explanation with observed behavior, commands/results,
    artifact or commit references, limitations, validation-item outcomes, and any
-   tests left unrun or newly registered as known failures; for a
+   tests left unrun and unrelated failures seen; for a
    human review gate, the reviewed version (commit or artifact hash) and whether the
    result changed materially afterwards. Do not present unexecuted checks as passed.
 4. Set `Progress: done` only after this ticket's requirements are satisfied. Do not
@@ -502,36 +500,31 @@ with its reason, or the user directs it for that ticket.
 4. **Review**: run the independent code review and apply its fixes (Claim,
    complete, fail and hand off, step 2). If the ticket ends with a human review
    gate, stop for it now, on the fixed version.
-5. **Merge the base branch in and run the full suite once**, after review fixes,
-   any human review gate and any open question are settled. Resolve conflicts
-   first. If the suite forces a change, fix it and rerun: the full suite when the
-   fix touches anything besides test files, otherwise only the changed test files
-   and the test files that import them. A material change to a reviewed result
-   voids that review (review-planning.md, Which version). Run it as the project's
-   test manifest says (test-suite skill), or as its instruction file says where it
-   has none. A failure that also fails on the commit before the ticket's changes
-   is registered as a known failure and does not block the merge. Tests the
-   test runner reports as unrun (skipped because another job holds a resource
-   they need) are listed as unrun in the completion explanation and rerun when
-   the batch ends.
+5. **Merge the base branch in**, after review fixes, any human review gate and any
+   open question are settled. Resolve conflicts first, and test what you judge the
+   merge could have broken. A material change to a reviewed result voids that review
+   (review-planning.md, Which version). A failure unrelated to this ticket
+   does not block the merge: note it in the completion explanation, but do not
+   register it as known, since an earlier ticket of the batch may have caused it;
+   the batch-end run settles it.
 6. **Leave the worktree, keeping it.** In the checkout holding the base branch (the
    tracker checkout for the tracker branch) merge back with `--no-ff`, never squash
    or rebase: evidence pins commit ids and the completion record cites the merge
-   commit. If the merged code differs from the tested code, rerun the full suite.
-   Changes confined to the tracker store, or to paths the suite does not read, do
-   not count. Those paths are the `unread` lines of the project's test manifest
-   (test-suite skill), or, in a project without one, the paths its instruction file
-   declares. Compare with `git diff --quiet <tested> HEAD -- . ':!.scratch'` plus one
-   `':(exclude,glob)<path>'` per such path, so `*` stays within one directory.
+   commit. If the base branch has moved on since step 5, merge it in again; a clean
+   merge needs no retest.
 7. **Record completion**, and only then set `Progress: done`, so successors are
    not released before their prerequisite code is reachable.
 8. **Remove the worktree** from the tracker checkout: links as links, any ignore
    entry added for it, then `git branch -d`.
 
 When the last ticket of a batch is done, the dispatcher, or without one the
-executor of that ticket, reports the project's known failures and the batch's
-unrun tests to the user, and reruns the unrun tests once the resource they
-waited for is free.
+executor of that ticket, has the full suite run once on the base branch, as the
+project's test manifest says (test-suite skill) or its instruction file where it has
+none. New failures are traced to the change that caused them and fixed on a worktree
+branch like any other change; only those that also fail on the commit before the
+batch started are registered as known. The project's known failures, and tests the runner
+left unrun because another job holds a resource they need, are reported to the user,
+and the unrun ones rerun once that resource is free.
 
 Worktrees isolate code only: interfaces, data reached through links and compute stay
 shared, so check them before simultaneous work. Sessions sharing one checkout stage
@@ -566,4 +559,4 @@ Applies to every ticket that changes the annotation tool (`.claude/skills/annota
 - **No `Tool-Bug:` trailer.** The one `round_step.py open` asks for is for ordinary fixes;
   for tickets the problem list reads their `Status` and `Progress` instead.
 
-<!-- customize-issue-tracker source: references/implementation-tickets.md f346d44e1589 -->
+<!-- customize-issue-tracker source: references/implementation-tickets.md 63291a143603 -->
