@@ -703,10 +703,13 @@ def _digest_definitions(state: Mapping, pattern: str, m: Optional[Mapping], uses
         lines += ["pattern 定义：", *_quoted(pat.get("definition")), ""]
     features = {f["id"]: f for f in state["features"]}
     mapped = dict(m["features"]) if m is not None else {}
+    by_where = dict(m.get("feature_wheres") or {}) if m is not None else {}
     listed = set(feature_checks.node_list(uses))
 
     def row(fid: str) -> list[str]:
-        node = f" → node `{mapped[fid]}`" if fid in mapped else ""
+        # 两种「认」都写出来:feature_wheres 漏写了,这里会说成 node 本身就是它,一眼看得见
+        how = f"，由 `{by_where[fid]}` 认" if fid in by_where else "（node 本身就是它）"
+        node = f" → node `{mapped[fid]}`{how}" if fid in mapped else ""
         used = f"（用在：{_use_text(uses[fid])}）"
         if fid not in features:
             return [f"- `{fid}`（词表里没有这个编号）{node}{used}"]

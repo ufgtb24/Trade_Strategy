@@ -60,7 +60,7 @@ def _parser() -> argparse.ArgumentParser:
 
 # check: verdict
 def _mappings(a, registry) -> list:
-    """全部 app 的 mapping;--mapping 给了的 pattern 换成那份文件(试跑用:只读其中的 notes、features、session,不做
+    """全部 app 的 mapping;--mapping 给了的 pattern 换成那份文件(试跑用:只读其中的 notes、features、feature_wheres、session,不做
     mapping 的形状检查,四项核对和考题也只用这几样)。"""
     import yaml
     from path2_web.mapping import read_mappings
@@ -74,7 +74,8 @@ def _mappings(a, registry) -> list:
         except (OSError, yaml.YAMLError) as e:
             raise Refused(f"{path} 读不出：{type(e).__name__}") from e
         given[pattern] = {"app": Path(path).parent.name, "pattern": pattern, "notes": raw.get("notes") or {},
-                          "features": raw.get("features") or {}, "session": raw.get("session"), "session_problem": None}
+                          "features": raw.get("features") or {},
+                          "feature_wheres": raw.get("feature_wheres") or {}, "session": raw.get("session"), "session_problem": None}
     out = [m for m in (read_mappings(registry) if registry is not None else []) if m["pattern"] not in given]
     return out + list(given.values())
 

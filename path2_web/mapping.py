@@ -16,6 +16,9 @@ mapping 随 app 进 git,不进标注文件:标注文件只由工具写,会话不
     features:                 # 特征编号: 认它的 node(app 的 node_id)
       w-pc-3: bo
       w-pc-7: tb_seg
+      w-pc-9: bo
+    feature_wheres:           # 可选。特征编号: 认它的那条 where(node.where 名);不写的就是上面那个 node 本身认它
+      w-pc-9: bo.vol_big
     notes:                    # 可选。node 或 node.where 名: 一句给用户看的话
       bo: 放量突破那一根
       bo.vol_big: 放量
@@ -28,8 +31,12 @@ mapping 随 app 进 git,不进标注文件:标注文件只由工具写,会话不
 - 特征编号是词表里的编号(`w-<机器名>-<n>`),不是特征名:用户改特征名不影响 mapping。会话从
   `path2_web.annotation.store.read_annotations(load_config())["state"]["features"]` 查编号;
 - 一个特征只对一个 node;几个特征可以对同一个 node;
-- mapping 只决定框轨挨着哪组 band、表头写什么,不决定画不画:compare 的副图就是主视图那张,app 的每个 node
-  照常各占一条 band;没写进 features 的 node 照样画,只是不挨着任何框轨(表头挂 app_only);
+- feature_wheres(可选)把两种「认」分开:说一段走势的特征,node 找到的就是它(plateau 找的就是「站上新平台」),只写
+  features;说某一段的性质的特征(「放量」「稳定」),认它的是一条 where,node 只是它说的那一段,没满足的也还是这个
+  node 的 event,features 写那一段,这里再写那条 where。where 可以挂在别的 node 上(new_step 的「稳定」说的是 new_plat
+  那一段,where 挂在父 node 上:plateau.settled)。键要在 features 里,值是 dag 里有的 `node_id.where 名`;
+- mapping 只决定行名后面写什么,不决定画不画:compare 的副图就是主视图那张,app 的每个 node 照常各占一条 band;所在的组
+  (根 node 和它的子 node)里没有 node 写进 features 的,band 表头挂 app_only;
 - notes 只是附注,不影响谁认哪个特征:界面上 where 名、node 名是 app 的英文标识符,用户对不上自己定义里的词,
   notes 用用户定义里的原话(或一句只描述 app 当前做法的话)写给它们,前端在 compare 的 diagnose 与框的 level 行里
   node 名、条件名旁显示。
@@ -72,15 +79,16 @@ mapping 随 app 进 git,不进标注文件:标注文件只由工具写,会话不
 - 反馈编号、样本编号在不在标注里由前端核对(后端不读标注);where 不对着 dag 查(推出的条件可能还没写进 app)。
 
 compare 怎么用它(前端):当前 pattern 恰好有一个没有问题的 mapping 时,`compare` / `app` 两档可用;
-compare 把 map 了的特征轨放在它对的 node 那组 band(这个 node 及其子 node)正上方,轨标题写 `⇣ node`;
+compare 的用户区只有这张图上画过框的特征轨,map 了的轨标题写 `→ node`(由 where 认的后面再写 where);
 样本、框和 app 怎么对、认没认出,按样本日 / 框终点那天配对那一格读(path2_web_ui/src/stores/compare.ts)。
-app 模式与 compare 的 band 表头都在 node 名后写对到它的特征名。
+app 模式与 compare 的 band 表头都在 node 名后写对到它的特征名,由 where 认的写在 where 后面。
 
 读的时候查出来的问题(problem,一句英文;悬停用的两版在 problem_bi;有问题的 mapping 不能用:compare 叠加与反馈状态
 都停用):
 - 文件读不懂、pattern 不是非空字符串、features 不是「字符串 → 字符串」;
 - 没写 reference、reference 不是非空字符串,或它指的 node 不在这个 app 的 dag 里(含指向子结构 node 的子 node);
 - features 里的 node 不在这个 app 的 dag 里;
+- feature_wheres 不是「字符串 → 字符串」,键不在 features 里,或值不是 dag 里有的 `node_id.where 名`;
 - notes 不是「非空字符串 → 非空字符串」,或键指向 dag 里没有的 node / 那个 node 上没有的 where;
 - 两个 app 的 mapping 写了同一个 pattern(哪个都不能用,删掉一个)。
 特征编号在不在词表里由前端核对(后端不读标注)。
@@ -276,7 +284,7 @@ def _set_problem(out: dict, key: str, b: dict) -> None:
 def _read_one(app: str, mod, path: Path | None = None) -> dict | None:
     """读一个 app 的 mapping 文件;没有文件返回 None。
 
-    返回 {app, pattern, reference, features, notes, problem, problem_bi, session, session_problem,
+    返回 {app, pattern, reference, features, feature_wheres, notes, problem, problem_bi, session, session_problem,
     session_problem_bi}(_bi 是悬停说明的两版,见 path2_web/tip_text.py;原字段为 None 时也为 None)。会话段和 reference 在
     任何别的检查之前读:pattern、features 等写坏了(problem 非空)也照样带出会话段与合格的 reference(会话的
     version_diff 不拦 problem,要靠它判整族反馈);会话段的问题只进 session_problem,reference 的问题进 problem
@@ -286,7 +294,7 @@ def _read_one(app: str, mod, path: Path | None = None) -> dict | None:
     path = mapping_path(mod) if path is None else Path(path)
     if not path.is_file():
         return None
-    out = {"app": app, "pattern": None, "reference": None, "features": {}, "notes": {}, "problem": None,
+    out = {"app": app, "pattern": None, "reference": None, "features": {}, "feature_wheres": {}, "notes": {}, "problem": None,
            "problem_bi": None, "session": None, "session_problem": None, "session_problem_bi": None}
     try:
         raw = yaml.safe_load(path.read_text(encoding="utf-8"))
@@ -320,6 +328,13 @@ def _read_one(app: str, mod, path: Path | None = None) -> dict | None:
         _set_problem(out, "problem", bi("features must map 特征 ids to node ids", "features 要把特征编号对到 node_id"))
         return out
     out["features"] = dict(feats)
+    wheres = raw.get("feature_wheres")
+    if wheres is not None and (not isinstance(wheres, dict) or not all(
+            isinstance(k, str) and k and isinstance(v, str) and v for k, v in wheres.items())):
+        _set_problem(out, "problem", bi("feature_wheres must map 特征 ids to node.where names",
+                                        "feature_wheres 要把特征编号对到 node.where 名"))
+        return out
+    out["feature_wheres"] = dict(wheres or {})
     notes = raw.get("notes")
     if notes is not None and (not isinstance(notes, dict) or not all(
             isinstance(k, str) and k and isinstance(v, str) and v.strip() for k, v in notes.items())):
@@ -336,6 +351,16 @@ def _read_one(app: str, mod, path: Path | None = None) -> dict | None:
         _set_problem(out, "problem", bi(f"node not in app {app}: {', '.join(unknown)}",
                                         f"node 不在 app {app} 里：{', '.join(unknown)}"))
         return out
+    stray = sorted(k for k in out["feature_wheres"] if k not in feats)
+    if stray:
+        _set_problem(out, "problem", bi(f"feature_wheres has 特征 that features does not: {', '.join(stray)}",
+                                        f"feature_wheres 里的特征没写进 features：{', '.join(stray)}"))
+        return out
+    gone = sorted({v for v in out["feature_wheres"].values() if v in dag or not _note_key_ok(v, dag)})
+    if gone:
+        _set_problem(out, "problem", bi(f"where not in app {app}: {', '.join(gone)}",
+                                        f"where 不在 app {app} 里：{', '.join(gone)}"))
+        return out
     bad = sorted(k for k in out["notes"] if not _note_key_ok(k, dag))
     if bad:
         _set_problem(out, "problem", bi(f"notes refer to nothing in app {app}: {', '.join(bad)}",
@@ -344,8 +369,8 @@ def _read_one(app: str, mod, path: Path | None = None) -> dict | None:
 
 
 def read_mappings(registry) -> list[dict]:
-    """全部已注册 app 的 mapping 文件,按 app 名排:[{app, pattern, reference, features, notes, problem, problem_bi,
-    session, session_problem, session_problem_bi}](_bi 见 _read_one)。problem 为 None 才能用;两个 app 写了同一个
+    """全部已注册 app 的 mapping 文件,按 app 名排:[{app, pattern, reference, features, feature_wheres, notes, problem,
+    problem_bi, session, session_problem, session_problem_bi}](_bi 见 _read_one)。problem 为 None 才能用;两个 app 写了同一个
     pattern 时,两边都记上问题。
     session / session_problem 见模块说明「会话段」,与 problem 互不影响。"""
     out = [m for app in registry.ids() if (m := _read_one(app, registry.get(app))) is not None]

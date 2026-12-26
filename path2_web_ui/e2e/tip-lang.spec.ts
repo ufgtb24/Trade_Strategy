@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { REPO, routeTo, startBackend, stopBackend, type Backend } from './annotateHelpers'
+import { REPO, drawOnKline, name, routeTo, startBackend, stopBackend, type Backend } from './annotateHelpers'
 import { hitShapes } from '../src/annotate/lineHeads'
 
 /**
@@ -12,13 +12,15 @@ import { hitShapes } from '../src/annotate/lineHeads'
  *    才取语言)切到 zh 变中文、按钮的字不变;刷新后仍是 zh;切回 en 恢复。对开关那一组截一张元素图(环境变量
  *    PATH2_E2E_SHOTS 给了目录时另复制一份到那里,给人过目)。
  * 2. compare 下 CRNC 的 new_step(W底,基准 node step):对一个 buy point 打开 feedback 面板、挂 step,块上 deny 的悬停
- *    切到 zh 变中文。
+ *    切到 zh 变中文。mapping 里「突破」由 plateau 本身认,「放量」「回踩」各由一条 where 认:副图 node 行、面板的 node 按钮、
+ *    框页的 node 一行都把后一种写在 where 后面,悬停分开说。
  */
 
 const GROUPING = join(REPO, 'tests/path2_web/fixtures/annotation_grouping_v1/batches')
 const MAPPING = [
-  'pattern: W底', 'reference: step', 'features:', '  w-pc-3: plateau', 'notes:',
-  '  old_plat: 旧平台', '  step: 阶跃', '  new_plat: 新平台', '  today: 当天(买点)', '',
+  'pattern: W底', 'reference: step', 'features:', '  w-pc-3: plateau', '  w-pc-4: step', '  w-pc-5: new_plat',
+  'feature_wheres:', '  w-pc-4: step.step_vol', '  w-pc-5: plateau.settled', 'notes:',
+  '  step.step_vol: 平台交界放量', '  old_plat: 旧平台', '  step: 阶跃', '  new_plat: 新平台', '  today: 当天(买点)', '',
 ].join('\n')
 const KEY = 'path2_web_ui.tip_lang.v1'
 
@@ -122,6 +124,18 @@ test.describe('悬停说明的语言开关', () => {
       .toBe('CRNC')
     await expect.poll(() => fbOf(page, 'loading'), { timeout: 120_000 }).toBe(false)
 
+    // 副图的 node 行:node 本身认的直接跟在后面,由 where 认的写在 where 后面;悬停写明是哪条 where
+    const rows = () => page.evaluate(() => (window as any).__e2e.chartSub().getOption().graphic[0].elements
+      .filter((e: any) => e.type === 'text' && /(plateau|step|new_plat)\}/.test(String(e.style?.text)) && String(e.style.text).startsWith('{n|'))
+      .map((e: any) => ({ text: String(e.style.text).replace(/\{\w+\|([^}]*)\}/g, '$1'), tip: String(e.tooltip.formatter()) })))
+    await expect.poll(async () => (await rows()).map((r: any) => r.text.replace(/^[├└] /, '')))
+      .toEqual(['plateau  突破', 'step  where 放量', 'new_plat  where 回踩'])
+    const [plateau, step, newPlat] = await rows()
+    expect(plateau.tip).toContain('the 特征 of yours that this node looks for')
+    expect(plateau.tip).not.toContain('on gray after where')
+    expect(step.tip).toContain('The app checks it with a where (step.step_vol)')
+    expect(newPlat.tip).toContain('The app checks it with a where (plateau.settled)')
+
     // 挑一个 buy point,选中它再按 Enter 打开 feedback 面板
     const got = await page.evaluate(() => {
       const v = (window as any).__e2e.view
@@ -139,6 +153,8 @@ test.describe('悬停说明的语言开关', () => {
     await page.keyboard.press('Enter')
     const panel = page.getByTestId('feedback-panel')
     await expect(panel).toBeVisible()
+    await expect(panel.locator('[data-testid="feedback-node"][data-node="step"]')).toHaveText('stepwhere放量')
+    await expect(panel.locator('[data-testid="feedback-node"][data-node="plateau"]')).toHaveText('plateau突破')
     await panel.locator('[data-testid="feedback-node"][data-node="step"]').click()
     const deny = panel.locator('[data-testid="feedback-head-deny"][data-node="step"]').last()
     await expect(deny).toHaveText('deny')
@@ -154,5 +170,14 @@ test.describe('悬停说明的语言开关', () => {
     await page.getByTestId('tip-en').click()
     await expect(deny).toHaveAttribute('title', /^deny: this 事件 should not be here at all/)
     await page.keyboard.press('Escape')
+    await expect(panel).toBeHidden()
+
+    // 框页的 node 一行:由 where 认的特征写 node where,后面是那条 where 的说明,不是那一段的
+    const at = await page.evaluate(() =>
+      ((window as any).__e2e.chartMain().getOption().xAxis[0].data as string[]).indexOf('2025-01-02'))
+    await drawOnKline(page, at - 12, at - 4)
+    await name(page, '放量')
+    await expect(page.getByTestId('box-node')).toHaveText('step where平台交界放量')
+    await page.getByTestId('box-delete').click()
   })
 })
