@@ -343,6 +343,7 @@ def test_opening_rule10_no_app_yet(env):
     _save(env, _pat(), _sample("s-pc-1", "AAA", D[10]))
     op = _open(env, registry=_registry({}))
     assert op.conclusion.startswith("新开一轮（还没有 app）") and "--no-app" in op.conclusion
+    assert "想开就说「p 做 app」" in op.conclusion           # 和页面流程面板写的说法一致
     assert "2026-11-18-1.json" in op.conclusion
 
 

@@ -342,9 +342,9 @@ the user reads the same file.
 2. Execute acceptance checks, retaining inputs, versions and reproducible evidence.
    Perform the applicable tests and commit requirements. Until the merge step, run
    the tests covering the changed code and its known callers, not the full suite
-   (where the project has a test manifest, the test-suite skill's selector picks
-   them; add the ones it cannot see); the full suite runs once, just before merging
-   back (Execution in linked worktrees, step 5). Then an independent code review:
+   (pick them yourself; where the project has a test manifest, the test-suite
+   skill's selector can list them when the reach is unclear); the full suite runs
+   once, just before merging back (Execution in linked worktrees, step 5). Then an independent code review:
    run the code-review skill on the ticket branch against its base, so two separate
    sub-agents check the diff against the documented coding standards (with the
    skill's smell baseline) and
@@ -566,4 +566,4 @@ Applies to every ticket that changes the annotation tool (`.claude/skills/annota
 - **No `Tool-Bug:` trailer.** The one `round_step.py open` asks for is for ordinary fixes;
   for tickets the problem list reads their `Status` and `Progress` instead.
 
-<!-- customize-issue-tracker source: references/implementation-tickets.md 43996efe33e2 -->
+<!-- customize-issue-tracker source: references/implementation-tickets.md f346d44e1589 -->

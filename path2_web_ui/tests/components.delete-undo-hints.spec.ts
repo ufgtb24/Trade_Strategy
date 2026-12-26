@@ -135,6 +135,69 @@ describe('悬停与占位提示', () => {
   })
 })
 
+describe('attrs 里「⊂ 词」一行:源自哪只股票上的框、泛化到所有同名的框、值按框各判', () => {
+  const kidBoxes = (sym: string) => ({ symbol: sym, samples: [], boxes: [
+    { id: `b-${sym}-1`, feature: 'w-pc-9', start: '2025-01-06', end: '2025-01-17' },
+    { id: `b-${sym}-2`, feature: 'w-pc-8', start: '2025-01-07', end: '2025-01-09' }] })
+  const tipOn = async (...syms: string[]) => {
+    fake.read.state.charts.push(...syms.map(kidBoxes))
+    const ann = await setup()
+    ann.selectBox('b-pc-1')
+    const w = mount(BoxPanel)
+    await flushPromises()
+    return w
+  }
+  it('选中的框里没画,⊂ 照样列出,悬停写明是从哪只股票来的;两版', async () => {
+    const w = await tipOn('BBB')
+    const row = w.get('[data-testid="kid-放量"]')
+    expect(row.text()).toContain('null')
+    expect(row.get('.ann-sym').attributes('title')).toContain('from an instance: on BBB a “放量” box belongs to a “横盘” box')
+    try {
+      tipLang.value = 'zh'
+      await nextTick()
+      expect(row.get('.ann-sym').attributes('title')).toBe('是什么：⊂ = 属于：有没有「放量」的框属于这个框（parent 那行反过来，是这个框属于谁）\n'
+        + '怎么来的：源自实例：BBB 上有「放量」的框属于「横盘」的框（日期整个落在它里面，或你点亮 ⊂ 挂上的）。泛化到特征（class）：所有股票上「横盘」的框都列出这一行，不表示它们已经有\n'
+        + '对应：有没有，每个框（实例）各判各的，在这里判不改别的框\n'
+        + '有：在这个框里面画一个「放量」的框，变成 true；没变，是新画的归了别的框：选中新画的，在它的 parent 里点亮现在这个框的 ⊂ · 没有：点 false · null：还没判\n'
+        + '去掉 ⊂：这里点不了；到 BBB 上把这样的「放量」框逐个选中，在它的 parent 里点灭 ⊂（或删掉它），所有框上的 ⊂ 就都没了；同名的框里有一个点过 true / false 的，就只去掉 ⊂，这一行还留在所有框上，当普通属性')
+      expect(w.findAll('.ann-k').find(e => e.text() === 'attrs')!.attributes('title')).toContain('只要一只股票上有一个，所有股票上同名的框就都列出它')
+    } finally { tipLang.value = 'en' }
+  })
+  it('来自好几只的:列前三只,多的写总数', async () => {
+    const w = await tipOn('BBB', 'CCC', 'DDD', 'EEE')
+    const sym = w.get('[data-testid="kid-放量"] .ann-sym')
+    expect(sym.attributes('title')).toContain('on BBB, CCC, DDD and 1 more a “放量” box belongs')
+    try {
+      tipLang.value = 'zh'
+      await nextTick()
+      expect(sym.attributes('title')).toContain('源自实例：BBB、CCC、DDD 等 4 只股票上有「放量」的框')
+      expect(sym.attributes('title')).toContain('到那几只股票上把这样的「放量」框逐个选中')
+    } finally { tipLang.value = 'en' }
+  })
+  it('说明里写的去掉 ⊂ 照着做得到:同一只股票上两个,去掉一个还在、都去掉才没;有框点过 false 的,这一行在没点过的框上也留着', async () => {
+    const two = kidBoxes('BBB')
+    two.boxes.push({ id: 'b-BBB-3', feature: 'w-pc-8', start: '2025-01-13', end: '2025-01-14' },
+                   { id: 'b-BBB-4', feature: 'w-pc-9', start: '2025-02-03', end: '2025-02-07', attrs: { 'w-pc-8': false } } as any)
+    fake.read.state.charts.push(two)
+    const ann = await setup()
+    ann.selectBox('b-pc-1')
+    const w = mount(BoxPanel)
+    await flushPromises()
+    const has = (t: string) => w.find(`[data-testid="${t}-放量"]`).exists()
+    ann.deleteBox('b-BBB-2')
+    await flushPromises()
+    ann.selectBox('b-pc-1')
+    await nextTick()
+    expect([has('kid'), has('attr')]).toEqual([true, false])
+    ann.deleteBox('b-BBB-3')
+    await flushPromises()
+    ann.selectBox('b-pc-1')
+    await nextTick()
+    expect([has('kid'), has('attr')]).toEqual([false, true])
+    expect(w.get('[data-testid="attr-null-放量"]').text()).toBe('null')
+  })
+})
+
 describe('标注面板的悬停两版:切到 zh 后各处 title 都换成中文那版,没有漏成 [object Object] / undefined', () => {
   type Ann = ReturnType<typeof useAnnotationStore>
   // LinesEditor 归别的组件,桩掉;s-pc-6 只有共用的 b3,b1、b2 落在 others 里

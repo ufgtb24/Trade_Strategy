@@ -9,7 +9,7 @@ import { REPO, routeTo, startBackend, stopBackend, type Backend } from './annota
  * 题没答;悬停中英两版齐。
  *
  * 临时后端 + 临时标注目录 + 临时轮次目录(e2e/annotationBackend.py:轮次目录是标注目录旁的 rounds/)。标注用
- * tests/path2_web/fixtures/annotation_grouping_v1 的例子批次(里面有 pattern W底),页面打开前把当前 pattern 记成 W底。
+ * tests/path2_web/fixtures/annotation_grouping_v1 的例子批次(里面有 pattern W底,没有 mapping:悬停是还没有 app 的那一套),页面打开前把当前 pattern 记成 W底。
  * round 文件手写一份最小的(步只认它在、是定格写的格式);题经 scripts/questions.py、开轮与一轮的记号经
  * scripts/round_step.py 写进临时轮次目录,交还手写一份交还记录(.handback.md)。每写一次,窗口重新拿到焦点后页头重取。
  * 不碰主目录的轮次目录与真标注。
@@ -92,7 +92,7 @@ test.describe('页头流程导航:会话记一步', () => {
         '--option', '算', '--option', '不算', '--recommendation', 'a', '--round', ROUND, '--rounds-dir', rounds())
     await refocus(page)
     await expectCell(page, '1', 'ask', 'skill', 'questions 1')
-    await expect(stepEl(page, 'ask')).toHaveAttribute('title', /^ask\(skill\): annotation-round is asking/)
+    await expect(stepEl(page, 'ask')).toHaveAttribute('title', /^ask\(skill\): annotation-round reads your annotation/)
 
     // 出题完 → 第 3 步;悬停两版
     expect(run('round_step.py', 'asked', roundFile())).toContain('记下：')

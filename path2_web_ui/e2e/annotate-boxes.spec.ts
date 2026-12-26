@@ -10,7 +10,7 @@ import {
 /**
  * 画框、起名与词表(annotate):
  * 1. 按代码打开 → 在 K 线区拖框 → 起名 → 刷新,框和名字都还在;在特征轨上拖出的框直接带这个名字;
- *    拖框边改起止;属性 true → 再点一下 → null(存下的是「没有这个键」);框套框的子框轨与 ⊂;
+ *    拖框边改起止;属性 true → 再点一下 → null(存下的是「没有这个键」),上面列着的名字不能再加;框套框的子框轨与 ⊂;
  *    改名后所有用到这个名字的框处处跟着变(两只股票);合并先显示会波及几个框,刷新后照样能拆回,拆回后恢复原样。
  * 1b. 工具默认都不亮:K 线区、副图上拖动是平移、不画框,拖框边不改起止;Shift+B 点亮 box,画完一个框就熄;
  *    亮着时 Esc 只熄灭工具,选中的框还在。
@@ -96,6 +96,14 @@ test.describe('画框、起名与词表', () => {
     await expect(page.getByTestId('attr-true-放量')).toHaveClass(/on/)
     await page.getByTestId('attr-true-放量').click()
     await expect(page.getByTestId('attr-null-放量')).toBeVisible()
+    // 上面还列着(没判):再打一次名字加不进去,+ attr 灰,悬停写该点哪里
+    await page.getByTestId('attr-input').fill('放量')
+    await expect(page.getByTestId('attr-add')).toBeDisabled()
+    await expect(page.getByTestId('attr-add')).toHaveAttribute('title', /^already listed above/)
+    await page.getByTestId('attr-input').press('Enter')
+    await expect(page.getByTestId('attr-null-放量')).toBeVisible()
+    await page.screenshot({ path: testInfo.outputPath('02b-attr-listed.png'), fullPage: true })
+    await page.getByTestId('attr-input').fill('')
     await settled(page)
     st = await annState(page)
     const shrink = boxesOf(st, A).find((b: any) => b.feature === featureId(st, '缩量'))
