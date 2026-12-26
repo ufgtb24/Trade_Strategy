@@ -96,12 +96,15 @@ def _git(repo: Path, *args: str) -> str:
 
 @pytest.fixture
 def cli(repo, monkeypatch):
-    """window.py 的 main:轮次目录是临时主目录里的,机器名 pc。"""
+    """window.py 的 main:轮次目录是临时主目录里的,机器名 pc。给他看(show)没写 --text 的,每件的正文当写了「换好了」;真的怎么取在 cli.given。"""
     import path2_web.config as config
     monkeypatch.setattr(config, "load_config", lambda: {**config.DEFAULT_CONFIG, "machine": "pc"})
     spec = importlib.util.spec_from_file_location("_annotation_fix_window", SCRIPT)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
+    mod.given = mod._given
+    monkeypatch.setattr(mod, "_given", lambda f, entries, branches: mod.given(f, entries, branches) if f else {
+        i: "换好了" for i, e in entries.items() if "shown" not in e or F.waits(e) not in (tb.LOOK, tb.OK)})
     return mod
 
 
@@ -507,7 +510,7 @@ def test_he_reads_the_same_number_everywhere(window, repo, home, capsys, short_n
     _fix(repo, window.copy, "fix-1", a, b)
     capsys.readouterr()
     assert window.main(["here", "3", "--start"]) == 0 and f"- {b['id']} #3 存过了 save 还能点 | 正在改" in capsys.readouterr().out
-    assert window.main(["show", "fix-1"]) == 0 and "\n- #1 拨不到 1-31。换上后" in capsys.readouterr().out
+    assert window.main(["show", "fix-1"]) == 0 and "\n- #1 拨不到 1-31\n  换好了\n" in capsys.readouterr().out
     assert "#1「拨不到 1-31」#3「存过了 save 还能点」" in (home / "notified").read_text(encoding="utf-8")
     assert window.main(["ask", "7"]) == 1 and capsys.readouterr().out == "没做：没有 #7 这一件\n"
 
@@ -521,11 +524,11 @@ def test_show_marks_them_and_tells_him_once(window, repo, home, capsys):
     out = capsys.readouterr().out
     assert [F.waits(_now(repo, e)) for e in (a, b, c)] == [tb.LOOK, tb.LOOK, None]
     assert (home / "notified").read_text(encoding="utf-8") == (
-        "-- 标注工具 2 处改好了，请到「维修窗口」看图（网页还没换）：「拨不到 1-31」「存过了 save 还能点」\n")
+        "-- 标注工具 2 处改好了，请到「维修窗口」看图，看板上点开那一行也有（网页还没换）：「拨不到 1-31」「存过了 save 还能点」\n")
     assert "**2 处改好了，请看图：都对就回一个「好」，不用等测试；哪处不对，说它的号、哪里不对。**只说其中一处不对，另外的就算你点过头；那处改好再给你看，一起换上。\n" in out
     assert "没带编号" not in out
     assert "\n网页上还是旧的：你回了「好」、测试也过了，我就换上。\n- " in out
-    assert "- 拨不到 1-31。换上后" in out and "- 存过了 save 还能点。换上后" in out and "出题的规矩" not in out
+    assert "- 拨不到 1-31\n  换好了\n- 存过了 save 还能点\n  换好了\n" in out and "出题的规矩" not in out
     assert window.main(["here", b["id"], "--start"]) == 0 and F.waits(_now(repo, b)) is None
     _fix(repo, window.copy, "fix-1", b, path=RULE)
     _open_round(repo)
@@ -542,6 +545,40 @@ def test_show_marks_them_and_tells_him_once(window, repo, home, capsys):
     assert "没带编号的提交" in out and "照审查补的，混着两件" in out and "**2 处改好了" in out
     _git(repo, "branch", "空的")
     assert window.main(["show", "空的"]) == 1 and "没有带 `Tool-Bug: <编号>` 的提交" in capsys.readouterr().out
+
+
+def test_what_he_is_shown_is_kept_with_each_bug(window, repo, home, capsys, monkeypatch, tmp_path, short_numbers):
+    """给他看的正文每件一段,存进那件的记录、原样打印。缺一件、写了不在分支上的号、不知道是哪件的字,都什么也不做。重改过的要重写;还在等他看的
+    不写也行,重看一遍用上次存的。"""
+    monkeypatch.setattr(window, "_given", window.given)
+    a, b, c = window.three
+    _fix(repo, window.copy, "fix-1", a, b)
+    f = tmp_path / "给他看.txt"
+
+    def show(text: str | None) -> tuple[int, str]:
+        if text is not None:
+            f.write_text(text, encoding="utf-8")
+        got = window.main(["show", "fix-1", *(["--text", str(f)] if text is not None else [])])
+        return got, capsys.readouterr().out
+    link = "http://127.0.0.1:5190/1226-010203-abcdef/1.png"
+    for text, why in ((None, "还没写给他看什么：#1、#3。"), (f"#1\n拨得到了\n{link}\n\n#3\n\n", "还没写给他看什么：#3。"),
+                      ("#1\n拨得到了\n#5\n别的\n", "#5 不在这几个分支上：fix-1"), ("两处都改好了\n#1\n拨得到了\n#3\n灰了\n", "「两处都改好了」不知道是哪件的。"),
+                      ("#1\n拨得到了\n#3 灰了\n", "「#3 灰了」：号要单独一行")):
+        got, out = show(text)
+        assert got == 1 and out.startswith("没做：") and why in out
+    assert window.main(["show", "fix-1", "--text", str(tmp_path / "没有")]) == 1 and "读不出（FileNotFoundError）" in capsys.readouterr().out
+    assert not (home / "notified").exists() and not any(F.waits(_now(repo, e)) or "shown" in _now(repo, e) for e in (a, b))
+    got, out = show(f"#1\n1-31 拨得到了\n{link}\n\n别的日子照旧\n#3 \n存过了，save 是灰的\n")
+    assert got == 0 and [_now(repo, e).get("shown") for e in (a, b, c)] == [f"1-31 拨得到了\n{link}\n\n别的日子照旧", "存过了，save 是灰的", None]
+    assert f"\n- #1 拨不到 1-31\n  1-31 拨得到了\n  {link}\n\n  别的日子照旧\n- #3 存过了 save 还能点\n  存过了，save 是灰的\n" in out
+    got, out = show(None)
+    assert got == 0 and "  1-31 拨得到了\n" in out and "  存过了，save 是灰的\n" in out                  # 他要重看一遍
+    assert window.main(["here", b["id"], "--start"]) == 0
+    capsys.readouterr()
+    assert "还没写给他看什么：#3。" in show(None)[1] and show("#3\n灰了，悬停说为什么\n")[0] == 0
+    assert [_now(repo, e)["shown"] for e in (a, b)] == [f"1-31 拨得到了\n{link}\n\n别的日子照旧", "灰了，悬停说为什么"]
+    got, out = show("#1\n新的链接\n")                                                                       # 图重新贴:只列写了的那件
+    assert got == 0 and "\n- #1 拨不到 1-31\n  新的链接\n" in out and "- #3" not in out and _now(repo, a)["shown"] == "新的链接"
 
 
 def test_nothing_real_can_pop_up_in_a_test():

@@ -453,7 +453,7 @@ def test_each_window_signs_with_its_own_name(cli, repo, home, two, capsys):
     _run(cli, capsys, "ask", b["id"])
     (home / ".claude/skills/test-suite/scripts").mkdir(parents=True)
     said = (home / "notified").read_text(encoding="utf-8")
-    assert "请到「先开的」看图（网页还没换）：「甲」" in said and "请到「后开的」看图（网页还没换）：「乙」" in said and "请到「后开的」回一句：「乙」" in said
+    assert "请到「先开的」看图，看板上点开那一行也有（网页还没换）：「甲」" in said and "请到「后开的」看图，看板上点开那一行也有（网页还没换）：「乙」" in said and "请到「后开的」回一句：「乙」" in said
     text = "\n".join(F.list_lines(_board(repo), kind=tb.MARKING))
     assert "「甲」（看改好的图，在「先开的」：等了不到 1 分钟）" in text and "「乙」（选改法，在「后开的」：等了不到 1 分钟）" in text
     out = _run(cli, capsys, "open", _said(repo, "丙")["id"], "--to", "后开的")

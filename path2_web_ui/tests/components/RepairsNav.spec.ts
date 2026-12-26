@@ -3,6 +3,7 @@
 // - needs you N 是「等你」那组的件数,0 件、读不到时不出现;只牵涉一个窗口的点了直接去(几件都在它那里也一样),牵涉几个的展开单子,点哪行去哪个;
 // - 去不成的不问后端,直接写怎么办;到了还要自己点标签的、后端说没去成的、已经不在看板上的、后端没应答的,各写一句;能粘贴的一行有 copy;
 // - 看板:空的组不出现,今天换上的折叠着,一件都没有时写一句,读不到时写明、上一次的照旧留着,读不出的记录另列;
+// - 看板:带着正文的行点得开(整行都能点),看改了什么和图;自己刷新、换了组不收;图没取到写一句;别处的网址不当图取;
 // - 看得见时按各自的间隔重取;悬停与说明句中英两版。
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { mount, flushPromises, enableAutoUnmount } from '@vue/test-utils'
@@ -10,7 +11,7 @@ import { setActivePinia, createPinia } from 'pinia'
 import RepairBoard from '../../src/components/RepairBoard.vue'
 import RepairsNav from '../../src/components/RepairsNav.vue'
 import TopBar from '../../src/components/TopBar.vue'
-import { YOURS_WORD, type RepairGroup, type RepairRow, type Seat } from '../../src/annotate/repairs'
+import { YOURS_WORD, shownParts, type RepairGroup, type RepairRow, type Seat } from '../../src/annotate/repairs'
 import { HttpError } from '../../src/api'
 import * as api from '../../src/api'
 import { setTipLang } from '../../src/i18n/tipText'
@@ -31,7 +32,7 @@ const seat = (session: string | null, name = '维修窗口', more: Partial<Seat>
   ({ session, name, how: 'jump', say: null, paste: null, ...more })
 const CLOSED = seat(null, '客服', { how: 'closed', say: { en: 'not open; paste this:', zh: '没开着，粘贴这一行：' }, paste: 'cd /x && claude' })
 const row = (text: string, to: Seat | null, kind = 'review', more: Partial<RepairRow> = {}): RepairRow =>
-  ({ kind, no: 63, word: `叫法 ${kind}`, text, quote: null, noted: '12-23', why: `为什么 ${text}`, to, ...more })
+  ({ kind, no: 63, word: `叫法 ${kind}`, text, quote: null, noted: '12-23', why: `为什么 ${text}`, to, shown: null, ...more })
 const groups = (g: Partial<Record<RepairGroup['group'], RepairRow[]>>): RepairGroup[] =>
   ([['yours', '等你'], ['going', '不用你管'], ['held', '你说了才修'], ['landed', '今天换上的']] as const)
     .map(([group, name]) => ({ group, name, rows: g[group] ?? [] }))
@@ -194,6 +195,61 @@ describe('维修看板', () => {
     expect(get(w, 'board-held').find('[data-testid="seat-note"]').exists()).toBe(true)
     await click(get(w, 'seat-copy'))
     expect([wrote, get(w, 'seat-copy').text()]).toEqual([['cd /x && claude'], 'copied'])
+  })
+
+  it('带着正文的行点得开:字和图照原来的先后,再点收起;去窗口的按钮不算点它;自己刷新、换了组不收;没有正文的点不开', async () => {
+    const LINK = 'http://127.0.0.1:5190/1226-010203-abcdef/1.png'
+    const shown = `拨得到 1-31 了\n${LINK}\n\n存下的也是`
+    answer({ yours: [row('甲', seat('s-1'), 'review', { no: 1, shown }), row('丙', seat('s-1'), 'decide', { no: 3 })] })
+    vi.mocked(api.postRepairJump).mockResolvedValue(seat('s-1'))
+    const w = await mounted(RepairBoard)
+    expect(rowsIn(w, 'yours').map((t: string) => t.slice(0, 3))).toEqual(['▸#1', '#3叫'])
+    await click(get(w, 'board-go'))
+    expect(has(w, 'board-shown')).toBe(false)
+    await click(w.findAll('.cells')[1])
+    expect(has(w, 'board-shown')).toBe(false)
+    await click(w.findAll('.cells')[0])
+    const parts = () => [...get(w, 'board-shown').element.children].map((e: any) => e.tagName === 'A' ? e.querySelector('img').getAttribute('src') : e.textContent)
+    const LAST = '对，就到「维修窗口」回「好」；不对，说「#1」哪里不对'
+    expect(parts()).toEqual(['拨得到 1-31 了', LINK, '存下的也是', LAST])
+    expect(get(w, 'board-open').attributes('aria-expanded')).toBe('true')
+    await get(w, 'board-shown').get('img').trigger('error')
+    expect(parts()).toEqual(['拨得到 1-31 了', '图打不开：只有出图的那台电脑上有，重启过也打不开。要看，到「维修窗口」说「#1 的图重新贴」', '存下的也是', LAST])
+    await click(get(w, 'board-open'))
+    await click(get(w, 'board-open'))                                       // 重新点开:再取一次
+    expect(parts()[1]).toBe(LINK)
+    const range = document.createRange()                                    // 正文里选着字:▾ 照样收得起,点整行不算
+    range.selectNodeContents(get(w, 'board-shown').get('.words').element)
+    window.getSelection()!.addRange(range)
+    await click(w.findAll('.cells')[0])
+    expect(has(w, 'board-shown')).toBe(true)
+    await click(get(w, 'board-open'))
+    expect(has(w, 'board-shown')).toBe(false)
+    window.getSelection()!.removeAllRanges()
+    await click(get(w, 'board-open'))
+    answer({ yours: [row('甲', seat(null, '维修窗口', { how: 'elsewhere' }), 'review', { no: 1, shown })] })
+    window.dispatchEvent(new Event('focus'))
+    await flushPromises()
+    await get(w, 'board-shown').get('img').trigger('error')
+    expect(parts()[1]).toBe('图打不开：只有出图的那台电脑上有，重启过也打不开。到那台电脑上看')
+    answer({ yours: [row('甲', seat('s-1'), 'review', { no: 1, shown: '好了' }), row('丙', seat('s-1'), 'review', { no: 3 }), row('丁', seat('s-2', '维修窗口 2'))] })
+    window.dispatchEvent(new Event('focus'))
+    await flushPromises()
+    expect(parts()).toEqual(['好了', '等你看图的 2 件都对，就到「维修窗口」回「好」；这件不对，说「#1」哪里不对'])
+    answer({ landed: [row('甲', null, 'landed', { no: 1, shown: '拨得到 1-31 了' })] })
+    window.dispatchEvent(new Event('focus'))
+    await flushPromises()
+    await click(get(w, 'board-landed-fold'))
+    expect(parts()).toEqual(['拨得到 1-31 了'])
+    await click(get(w, 'board-open'))
+    expect(has(w, 'board-shown')).toBe(false)
+  })
+
+  it('正文里只有本机发图服务的链接当图,别的网址照字写', () => {
+    expect(shownParts('http://127.0.0.1:5190/a/1.png\nhttp://localhost:5191/a/2.jpg')).toEqual(
+      [{ image: 'http://127.0.0.1:5190/a/1.png' }, { image: 'http://localhost:5191/a/2.jpg' }])
+    expect(shownParts('看 https://example.com/1.png 和 /tmp/1.png')).toEqual([{ text: '看 https://example.com/1.png 和 /tmp/1.png' }])
+    expect(shownParts('第一行\n  缩进的')).toEqual([{ text: '第一行\n  缩进的' }])
   })
 
   it('点了去、那件刚变了(404):写在最上面,那一行没了也看得到;单子换成新的', async () => {

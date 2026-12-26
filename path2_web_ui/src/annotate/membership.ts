@@ -18,13 +18,15 @@
  *   样本收着的框在整张图的框里找;「被样本收着」同 currentMemberBoxes。两个样本各画一个同特征的框时,短的
  *   不会因为日期上被长的包住就算属于它。
  * - 成员框(sampleMembers):新放的样本 = 推断(候选只取样本日当天或之前结束的框,从样本日往前,终点离边界
- *   gap 根以内就并进来,边界更新为成员框里最早的起点,直到没有新增);已有成员框的样本,存下的就是冻结的那份,
+ *   gap 根以内就并进来,边界更新为成员框里最早的起点,直到没有新增;终点正好是同图同 pattern 别的样本的样本日的
+ *   不收,但照样拿它往前接);已有成员框的样本,存下的就是冻结的那份,
  *   它是当前样本期间新画的框里推断会收的并进来(只加不踢);手动点进点出最后生效;最后只留在样本日当天或之前
  *   结束的框。
  * - 骨架(skeleton):成员框树顶层框的特征编号按先后排;dup:顶层出现两次以上的特征(没标特征的不算)。
  * - 空槽(emptySlots):特征在同一 pattern(unsorted 自成一组)的样本成员框里出现过、既不是这个样本也不是
  *   同图同 pattern 别的样本的成员框;在样本日当天或之前结束且终点离样本范围起点 near 根以内的是 unclaimed
- *   (画了没收),起点不晚于样本日、终点晚于样本日的是 crosses_sample_date(跨过样本日收不进)。
+ *   (画了没收;终点正好是同图同 pattern 别的样本的样本日的除外,那是给那个样本画的),起点不晚于样本日、终点晚于
+ *   样本日的是 crosses_sample_date(跨过样本日收不进)。
  *
  * gap、near 不在这里设默认值:调用方传入后端读路由带出的那一对(GET /annotations 的 membership),
  * 和参照实现读的是同一处设定。
@@ -152,6 +154,8 @@ export interface MemberOpts {
   newBoxes?: Iterable<string>
   /** 手动点进点出:框编号 → true 收进 / false 拿掉 */
   manual?: Record<string, boolean> | null
+  /** 这张图上同一 pattern 别的样本的样本日;只有新放的样本用得到 */
+  otherDates?: Iterable<string>
   gap: number
 }
 
@@ -160,7 +164,9 @@ export function sampleMembers(date: string, boxes: readonly NestBox[], days: rea
   const p = pool(boxes, days)
   const auto = infer(date, p, days, o.gap)
   const fresh = new Set(o.newBoxes ?? [])
-  const chosen = o.stored == null ? new Set(auto)
+  const theirs = new Set(o.otherDates ?? [])
+  theirs.delete(date)
+  const chosen = o.stored == null ? new Set([...auto].filter(id => !theirs.has(p.get(id)!.end)))
     : new Set([...o.stored, ...[...auto].filter(id => fresh.has(id))])
   for (const [id, keep] of Object.entries(o.manual ?? {})) {
     if (keep) chosen.add(id)
@@ -265,8 +271,9 @@ export function emptySlots(charts: readonly MemberChart[], symbol: string, sampl
   for (const c of charts) for (const s of c.samples) if (s.pattern === pattern) {
     for (const b of currentMemberBoxes(s, c.boxes)) if (b.feature != null) used.add(b.feature)
   }
-  const others = new Set<string>()
+  const others = new Set<string>(), theirDates = new Set<string>()
   for (const s of chart.samples) if (s.id !== sampleId && s.pattern === pattern) {
+    if (s.date !== date) theirDates.add(s.date)
     for (const b of currentMemberBoxes(s, chart.boxes)) others.add(b.id)
   }
   const mine = new Set(currentMemberBoxes(sample, chart.boxes).map(b => b.id))
@@ -279,7 +286,7 @@ export function emptySlots(charts: readonly MemberChart[], symbol: string, sampl
     if (b.end > date) {
       if (b.start > date) continue
       reason = CROSSES_SAMPLE_DATE
-    } else if (b.e >= rangeStart - near) reason = UNCLAIMED
+    } else if (b.e >= rangeStart - near && !theirDates.has(b.end)) reason = UNCLAIMED
     else continue
     out.push({ box: b.id, feature: b.feature, reason })
   }

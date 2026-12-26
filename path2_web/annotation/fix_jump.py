@@ -62,12 +62,19 @@ def seat_of(b: F.Board, e: dict, p: F.Place) -> Optional[Seat]:
 
 
 def page(b: F.Board) -> list[dict]:
-    """维修看板的四组,照 GROUPS 的先后:[{group, name, rows: [{kind, no, word, text, quote, noted, why, to}]}]。no 是短编号(tool_bugs.short_numbers),text 是
-    哪件事那一句,quote 是它原来说的事(text 就是它的为 None),noted 是哪天记下的(_day),to 是去处(Seat)。长的那个毛病编号不给页面。"""
+    """维修看板的四组,照 GROUPS 的先后:[{group, name, rows: [{kind, no, word, text, quote, noted, why, to, shown}]}]。no 是短编号(tool_bugs.short_numbers),text 是
+    哪件事那一句,quote 是它原来说的事(text 就是它的为 None),noted 是哪天记下的(_day),to 是去处(Seat),shown 是给他看这件时的正文
+    (_shown)。长的那个毛病编号不给页面。"""
     return [{"group": g, "name": F.GROUPS[g], "rows": [
         {"kind": p.kind, "no": e["no"], "word": F.PLACES[p.kind][1], "text": F.title(e), "quote": F.told(e) if e["summary"] else None,
-         "noted": _day(e["created"]), "why": p.why, "to": (seat := seat_of(b, e, p)) and asdict(seat)} for e, p in rows]}
+         "noted": _day(e["created"]), "why": p.why, "to": (seat := seat_of(b, e, p)) and asdict(seat), "shown": _shown(e, p)}
+        for e, p in rows]}
         for g, rows in F.by_turn(b).items()]
+
+
+def _shown(e: dict, p: F.Place) -> Optional[str]:
+    """给他看这件时的正文(tool_bugs 的 shown),看板上点开那一行显示。只有等他看的、他点过头的、换上了的才有:他说不对、又在改的,存着的是改之前的样子。"""
+    return e.get("shown") if p.kind == "landed" or F.waits(e) in (tb.LOOK, tb.OK) else None
 
 
 def jump(b: F.Board, session: str) -> Optional[Seat]:

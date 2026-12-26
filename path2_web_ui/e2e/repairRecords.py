@@ -25,6 +25,11 @@ from path2_web.annotation import tool_bugs as tb  # noqa: E402
 ONE, TWO, DESK, TALK, GONE = (f"{i}0000000-aaaa-bbbb-cccc-000000000000" for i in range(1, 6))
 MACHINE = "e2e"
 NOW = dt.datetime.now(dt.timezone.utc)
+SHOWN = """CBUS 上 1-30 往后拨一格，停在 1-31；那天不开盘，图上的线画在前一个交易日。
+http://127.0.0.1:5190/e2e/1.png
+
+存下的也是 1-31：
+  start: 2023-01-31"""      # 图由测试拦下来给,不碰真的发图服务
 
 
 def main() -> None:
@@ -70,7 +75,9 @@ def main() -> None:
         noted("逐天题的顺序和图上不一样", ago=dt.timedelta(days=1), aside=True, by=tb.MARKING)
         tb.put_aside(rounds, noted("样本能不能按形状排"), "在走 wayfinder")
         return
-    given(noted("日期拨到哪天就停在哪天，不再变回前一个交易日", quote="CBUS 这张，1-30 之后是 2-01，我拨动不到 1-31"), ONE, 12.5, waits=tb.LOOK)
+    look = noted("日期拨到哪天就停在哪天，不再变回前一个交易日", quote="CBUS 这张，1-30 之后是 2-01，我拨动不到 1-31")
+    given(look, ONE, 12.5, waits=tb.LOOK)
+    tb.put(rounds, [look], shown=SHOWN)
     if which == "one":
         return
     given(noted("逐天题按同一条反馈并成一道", ago=dt.timedelta(days=1)), TWO, 3.5, waits=tb.ANSWER)
@@ -84,7 +91,9 @@ def main() -> None:
     tb.record_moved_out(rounds, rnd="W底/2026-12-14-1", step="第 4 步", place="q-pc-3", reason="交还前的检查把先拿掉的条件当成后改的", errors=["x"],
                         machine=MACHINE)
     big("反馈改成说一句、会话填好、看图点头才存")
-    tb.update(rounds, noted("点了 save 以后按钮变灰"), machine=MACHINE, status=tb.FIXED)
+    done = noted("点了 save 以后按钮变灰")
+    tb.put(rounds, [done], shown="存好了，save 就是灰的；再改一个字又点得了。\nhttp://127.0.0.1:9/gone/1.png")
+    tb.update(rounds, done, machine=MACHINE, status=tb.FIXED)
     (rounds / "W底").mkdir(exist_ok=True)
     (rounds / "W底/2026-12-14-1.json").write_text(json.dumps({"format": "path2_web.revision_round/2", "pattern": "W底"}), encoding="utf-8")
 

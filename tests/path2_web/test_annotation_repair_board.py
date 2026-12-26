@@ -507,13 +507,29 @@ def test_what_the_page_gets(client, repo, home):
     rows = {x["text"]: x for g in r.json()["groups"] for x in g["rows"]}
     assert {t: x["quote"] for t, x in rows.items()} == {
         "反馈 f-pc-92 那处不对 怎么回事": None, "日期拨不到某一天": "原话", "先前记在另一条": None}
-    assert set(rows["日期拨不到某一天"]) == {"kind", "no", "word", "text", "quote", "noted", "why", "to"} and rows["日期拨不到某一天"]["word"] == "攒着"
+    assert set(rows["日期拨不到某一天"]) == {"kind", "no", "word", "text", "quote", "noted", "why", "to", "shown"} and rows["日期拨不到某一天"]["word"] == "攒着"
     assert not any(e["id"] in r.text for e in (said, named, moved)) and [rows[t]["no"] for t in (
         "反馈 f-pc-92 那处不对 怎么回事", "日期拨不到某一天", "先前记在另一条")] == [1, 3, 5]
     (tb.bug_dir(rounds) / "pc-20261214T000000.000Z.bug").write_text("{半截", encoding="utf-8")
     body = client.get("/repairs").json()
     assert len(body["problems"]) == 1 and body["problems"][0].startswith("pc-20261214T000000.000Z.bug：")
     assert sum(len(g["rows"]) for g in body["groups"]) == 3
+
+
+def test_he_can_read_what_was_shown_from_the_board(client, repo, home):
+    """给他看这件时的正文:等他看的、他点过头的、今天换上的带着;他说不对、又在改的不带,存着的是改之前的样子;没给他看过的为空。"""
+    rounds = tb.rounds_dir_of(repo)
+    F.register(repo, ONE, "测试")
+    _alive(home, (ONE, "busy", "维修窗口"))
+    for name, wait in (("等他看的", tb.LOOK), ("点过头的", tb.OK), ("又在改的", None), ("要他选的", tb.ANSWER), ("换上了的", None)):
+        e = _said(repo, name)
+        _in(repo, e, ONE, since=_ago(minutes=3), **({"waits": wait} if wait else {}))
+        _put(repo, e, shown=f"{name}，换上后\nhttp://127.0.0.1:5190/x/1.png")
+    tb.update(rounds, e["id"], machine="pc", status=tb.FIXED)
+    _in(repo, _said(repo, "没写正文的"), ONE, waits=tb.LOOK)
+    got = {x["text"]: x["shown"] for g in client.get("/repairs").json()["groups"] for x in g["rows"]}
+    assert got == {**{n: f"{n}，换上后\nhttp://127.0.0.1:5190/x/1.png" for n in ("等他看的", "点过头的", "换上了的")},
+                   "又在改的": None, "要他选的": None, "没写正文的": None}
 
 
 def test_the_steps_survive_when_the_repairs_cannot_be_read(client, repo, monkeypatch):
