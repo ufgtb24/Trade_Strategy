@@ -344,6 +344,11 @@ describe('flowNav、otherRounds', () => {
     expect(roundLabelTip(between).en).toMatch(/^next round 5: not started; say "new round" in the annotation session to start it\./)
     expect(roundLabelTip(between).zh).toMatch(/^next round 5：还没开始；在标注对话里说一句「新一轮」就开始。/)
     expect(roundLabelTip(going).zh).toMatch(/^round 5：正在走；/)
+    // 怎么开和 look 那步写的一致:还没有 app 说「<名字> 做 app」,还没选 pattern 先选
+    const noApp = flowNav(undefined, 0, 'no_app', '旗形'), unsorted = flowNav(undefined, 0, 'unsorted')
+    expect(roundLabelTip(noApp).zh).toMatch(/^next round 1：还没开始；在标注对话里说一句「旗形 做 app」就开始。/)
+    expect(roundLabelTip(noApp).en).toMatch(/^next round 1: not started; say "旗形 make app" in the annotation session to start it\. /)
+    expect(roundLabelTip(unsorted).zh).toMatch(/^next round 1：还没开始；先选一个 pattern。/)
   })
 
   it('旧后端没带 ordinal:不写第几轮', () => {
