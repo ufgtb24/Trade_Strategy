@@ -86,7 +86,8 @@ export const BOX_NODE_ORIGIN = originTip(
 
 export const memberOfOrigin = (more: Bi): Bi => originTip(
   bi('the samples that take this box as evidence', '收了这个框当依据的 sample'),
-  bi('the page adds boxes near the sample date by itself; you click to add or remove', '离 sample date 近的框，页面自动收进；你点一下加进或移出'),
+  bi('the page adds boxes near the sample date by itself, except one that ends on the day of another sample; you click to add or remove',
+     '离 sample date 近的框，页面自动收进，正好画到另一个 sample 那天为止的除外；你点一下加进或移出'),
   bi('one box can be evidence for several samples; it must end on or before the sample date',
      '一个框可以给几个 sample 当依据；它要在 sample date 当天或之前结束'),
   more)
@@ -130,8 +131,9 @@ export const judgmentOrigin = (more: Bi): Bi => originTip(
 
 export const membersOrigin = (more: Bi): Bi => originTip(
   bi('the evidence for this judgment (member boxes)', '这次判断的依据（member box）'),
-  bi('you drew the boxes; the page adds those near the sample date that do not cross it, and you add or remove the rest',
-     '框是你画的；离 sample date 近、又没跨过它的，页面自动收进，其余由你加进或移出'),
+  bi('you drew the boxes; the page adds those near the sample date that do not cross it, except one that ends on the day of another '
+     + 'sample; you add or remove the rest',
+     '框是你画的；离 sample date 近、又没跨过它的，页面自动收进，正好画到另一个 sample 那天为止的除外；其余由你加进或移出'),
   bi('boxes are for the skill to read when it writes the app; the app itself finds buy points from the bars only, never from boxes',
      '框是给 skill 写 app 时看的；app 自己算 buy point 只看 K 线，不读框'),
   more)

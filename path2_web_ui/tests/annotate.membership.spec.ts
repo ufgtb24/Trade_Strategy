@@ -28,7 +28,8 @@ function run(c: any): unknown {
     case 'parents': return parents(d.boxes, days)
     case 'chart_parents': return chartParents(d.boxes, d.samples, days)
     case 'members': return sampleMembers(d.date, d.boxes, days,
-      { stored: d.stored ?? null, newBoxes: d.new_boxes ?? [], manual: d.manual ?? null, gap })
+      { stored: d.stored ?? null, newBoxes: d.new_boxes ?? [], manual: d.manual ?? null,
+        otherDates: (c.other_dates ?? []).map((i: number) => days[i]), gap })
     case 'tree': return { tree: memberTree(d.members, d.boxes, days), skeleton: skeleton(d.members, d.boxes, days),
                           dup: dupFeatures(d.members, d.boxes, days) }
     case 'slots': return emptySlots(d.charts, d.symbol, d.sample, days, near)

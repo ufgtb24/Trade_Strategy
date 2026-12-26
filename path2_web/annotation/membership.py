@@ -56,13 +56,15 @@ detach 和 attach 互斥,同一个框两个都有时报 MembershipInputError(cod
    循环到没有新增;
 3. 再带上被成员框包住的框、attach 到成员框上的框。这一步不用单独做:这样的框和某个成员框交叠,终点不早于
    那个成员框的起点,也就不早于边界,第 2 步停下时已经收进来了。attach 照「框套框」第 2 条,不算数的
-   attach 不带进来;detach 只管属不属于外框,不管是不是成员框。
+   attach 不带进来;detach 只管属不属于外框,不管是不是成员框;
+4. 终点正好是同一张图上同一 pattern 别的样本的样本日(other_dates)的框,新放的样本不收:那是给那个样本画的,
+   新样本的右边界该到自己的样本日,得另画一个。第 2 步照样拿它往前接,更早就走完的框不会因为少了它而够不着。
 
 成员框随后怎么变(sample_members)
 ----------------------------------
 - 新放的样本(还没有存下的成员框):成员框 = 推断结果;
-- 已有成员框的样本:存下的成员框就是冻结的那份。它是「当前样本」期间新画的框(new_boxes),推断会收的
-  就并进来,只加不踢;不是当前样本时 new_boxes 为空,成员框不变;
+- 已有成员框的样本:存下的成员框就是冻结的那份。它是「当前样本」期间新画的框(new_boxes),推断前三条会收的
+  就并进来,只加不踢(选着它画的就是给它画的,终点在哪个样本日都收);不是当前样本时 new_boxes 为空,成员框不变;
 - 手动点进点出(manual:框编号 → true 收进 / false 拿掉)最后生效,永远算数;
 - 最后只留在这张图上、且在样本日当天或之前结束的框:跨过样本日的框手动也收不进。
 存下的成员框也照最后这条读(两台机器的修改合在一起,可能让存下的成员框越过样本日):空槽用的就是这样读出的
@@ -80,7 +82,8 @@ detach 和 attach 互斥,同一个框两个都有时报 MembershipInputError(cod
 自成一组)的成员框里出现过;既不是这个样本的成员框,也不是同一张图上同一 pattern 别的样本的成员框。
 按原因分两种:
 - unclaimed(画了没收):在样本日当天或之前结束,终点序号 ≥ 样本范围起点 − NEAR。样本范围起点 = 样本日
-  和成员框起点里最早的那个。这种框可以收进;
+  和成员框起点里最早的那个。这种框可以收进;终点正好是同一张图上同一 pattern 别的样本的样本日的除外:那是给那个
+  样本画的,不是忘了收(同「成员框推断」第 4 条),空槽留在那个样本的成员链上;
 - crosses_sample_date(跨过样本日收不进):起点不晚于样本日、终点晚于样本日。
 整段在样本日之后的框、离得比 NEAR 远的框不留空槽。
 
@@ -166,15 +169,21 @@ def chart_parents(boxes: Sequence[dict], samples: Sequence[dict], days: Sequence
 
 def sample_members(date: str, boxes: Sequence[dict], days: Sequence[str], *,
                    stored: Sequence[str] | None = None, new_boxes: Iterable[str] = (),
-                   manual: dict[str, bool] | None = None, gap: int = GAP) -> list[str]:
+                   manual: dict[str, bool] | None = None, other_dates: Iterable[str] = (),
+                   gap: int = GAP) -> list[str]:
     """一个样本现在的成员框编号,按框的先后排。规则见模块说明「成员框推断」「成员框随后怎么变」。
 
     date:样本日;boxes:这只股票上的全部框;stored:存下的成员框(None 表示新放的样本);
-    new_boxes:它是当前样本期间新画的框;manual:手动点进点出,框编号 → true / false;gap:默认读 GAP。
+    new_boxes:它是当前样本期间新画的框;manual:手动点进点出,框编号 → true / false;
+    other_dates:这张图上同一 pattern 别的样本的样本日(只有新放的样本用得到);gap:默认读 GAP。
     """
     pool = _pool(boxes, days)
     auto = _infer(date, pool, days, gap)
-    chosen = set(auto) if stored is None else set(stored) | (auto & set(new_boxes))
+    if stored is None:
+        theirs = set(other_dates) - {date}
+        chosen = {bid for bid in auto if pool[bid].end not in theirs}
+    else:
+        chosen = set(stored) | (auto & set(new_boxes))
     for bid, keep in (manual or {}).items():
         if keep:
             chosen.add(bid)
@@ -230,6 +239,7 @@ def empty_slots(charts: Sequence[dict], symbol: str, sample_id: str, days: Seque
             for b in _current_member_boxes(s, c["boxes"])} - {None}
     others = {b["id"] for s in chart["samples"] if s["id"] != sample_id and s["pattern"] == pattern
               for b in _current_member_boxes(s, chart["boxes"])}
+    their_dates = {s["date"] for s in chart["samples"] if s["id"] != sample_id and s["pattern"] == pattern} - {date}
     mine = {b["id"] for b in _current_member_boxes(sample, chart["boxes"])}
     pool = _pool(chart["boxes"], days)
     range_start = min([_rank(days, date)] + [pool[bid].s for bid in mine])
@@ -241,7 +251,7 @@ def empty_slots(charts: Sequence[dict], symbol: str, sample_id: str, days: Seque
             if b.start > date:
                 continue
             reason = CROSSES_SAMPLE_DATE
-        elif b.e >= range_start - near:
+        elif b.e >= range_start - near and b.end not in their_dates:
             reason = UNCLAIMED
         else:
             continue
@@ -295,7 +305,7 @@ def _parent(b: _Box, pool: dict[str, _Box]) -> str | None:
 
 
 def _infer(date: str, pool: dict[str, _Box], days: Sequence[str], gap: int) -> set[str]:
-    """成员框推断(模块说明「成员框推断」):返回推断出的成员框编号。"""
+    """成员框推断的前三条(模块说明「成员框推断」):返回推断出的成员框编号。"""
     candidates = [b for b in pool.values() if b.end <= date]
     members: set[str] = set()
     edge = _rank(days, date)
