@@ -412,7 +412,7 @@ def test_cli_said_hands_it_over_and_prints_the_line_for_him(tmp_path, repo, caps
     out = capsys.readouterr().out
     assert handed == [[("题号想点一下就复制。", repo)]]                       # 交的时候已经存好了
     assert next(x for x in out.splitlines() if x.startswith("📝")) == (
-        "📝 **记下了，已经交给「维修窗口」**：题号想点一下就复制。你接着标，改好了弹桌面提醒，请你去那边看图，你回「好」才换上。记错了说一声。")
+        "📝 **记下了，已经交给「维修窗口」**：题号想点一下就复制。你接着标，改好了直接换上，换上时弹桌面提醒。记错了说一声。")
     assert "\n用 SendMessage 发给 X\n" in out and "修」" not in out.replace("「维修窗口」", "") and "「不算」" not in out
     bug = out.split("记下：")[1].split()[0]
     e = tb.get(rounds, bug)
@@ -451,12 +451,12 @@ def test_cli_said_asks_him_first_and_keeps_it_until_he_says_fix(tmp_path, repo, 
         out = capsys.readouterr().out
         return out, out.split("记下：")[1].split()[0]
     out, a = say("拨不到 1-31")
-    assert ("\n📝 **记下了，还没修**：拨不到 1-31\n1. **现在修（一般选这个）**：交给维修窗口去改，你接着标。改好了请你看图，你回「好」后，马上换上\n"
+    assert ("\n📝 **记下了，还没修**：拨不到 1-31\n1. **现在修（一般选这个）**：交给维修窗口去改，你接着标。改好了直接换上\n"
             "2. **先攒着**：同一处还有话没说完，或还没想清楚要改成什么样时选它；等你说「一起修」才修（不回就是攒着）\n"
             f"3. **撤销**：不记了\n他选 1、说修：{fix_window.OPEN} {a}\n") in out
     assert f"他选 3、说记错了（记了几件、没说哪件的，问一句）：uv run python {cli.SELF} update {a} --status unfounded --note" in out
     out, b = say("拨日期没有 undo")
-    assert "\n1. **现在修（一般选这个），攒着的 1 件也一起**（「拨不到 1-31」）：交给维修窗口去改，你接着标；只修这件，回「只修这件」。改好了请你看图，你回「好」后，马上换上\n" in out and f"{fix_window.OPEN} {a} {b}（他只要其中几件的，只写那几件）\n" in out
+    assert "\n1. **现在修（一般选这个），攒着的 1 件也一起**（「拨不到 1-31」）：交给维修窗口去改，你接着标；只修这件，回「只修这件」。改好了直接换上\n" in out and f"{fix_window.OPEN} {a} {b}（他只要其中几件的，只写那几件）\n" in out
     assert all(e["aside"] for e in tb.read(rounds).entries)
 
     def piled() -> list[str]:

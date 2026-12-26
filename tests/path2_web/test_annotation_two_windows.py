@@ -76,7 +76,7 @@ def test_it_goes_where_the_desk_says(cli, repo, home, two, capsys):
     """写明归谁的归它,按它现在的名字或对话编号的开头;都不写的归先开的。两边各发各的,说给他听的是各自的名字。"""
     a, b, c = (_said(repo, x) for x in ("甲", "乙", "丙"))
     out = _run(cli, capsys, "open", a["id"], "--to", "后开的")
-    assert _owner_of(repo, a) == TWO and "交给「后开的」了，改好了弹桌面提醒" in out
+    assert _owner_of(repo, a) == TWO and "交给「后开的」了，改好了直接换上" in out
     assert [_owner_of(repo, e) for e in (b, c)] == [ONE, ONE] and SOCK.findall(out) == ["41", "40"]      # 从没归过谁的,顺带接上:归先开的那个
     e = _said(repo, "戊")
     out = _run(cli, capsys, "open", e["id"])
@@ -320,7 +320,7 @@ def test_with_no_room_another_one_picks_up_the_branch(cli, repo, home, two, caps
     assert f"- {a['id']} 甲（原来在「关了的」改，那边关了：`here` 列着它原来分支的，从那里接着做）\n" in out
     two(ONE)
     out = _run(cli, capsys, "here")
-    assert f"甲 | 改过了，还没给他看 | 分支 fix-old（关了的那个窗口留下的，接着用它的副本 {copy}）\n" in out
+    assert f"甲 | 改过了，还没合 | 分支 fix-old（关了的那个窗口留下的，接着用它的副本 {copy}）\n" in out
 
 
 def test_what_a_closed_window_left_is_not_picked_up_in_passing(cli, repo, home, two, capsys):
@@ -465,7 +465,7 @@ def test_each_window_signs_with_its_own_name(cli, repo, home, two, capsys):
             _git(copy, "merge", "-q", "--no-edit", "work")
         _run(cli, capsys, "ok", br)
         merged = _run(cli, capsys, "merge", br)
-        assert f"要是还不对，在「{name}」或" in merged
+        assert f"哪处不对，在「{name}」或" in merged
         out += merged
     assert not re.search(r"维修窗口「|」窗口", said + text + out)
 
