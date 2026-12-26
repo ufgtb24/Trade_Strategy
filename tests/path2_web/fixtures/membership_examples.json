@@ -7,7 +7,7 @@
   "cases:每例有 name、covers(覆盖哪条要求)、why(为什么是这个答案)、fn、参数,以及 expect(期望结果)或 expect_error(期望报错的 code)。",
   "fn = parents:参数 boxes;expect 是 框编号 → 所属框编号或 null。对应 parents(boxes, days)。",
   "fn = chart_parents:参数 boxes、samples(状态里 charts[].samples 的形状);expect 是 框编号 → 所属框编号或 null。对应 chart_parents(boxes, samples, days):一张图上显示用的框套框,被样本收着的框只在和它同被一个样本收着的框里找。",
-  "fn = members:参数 date、boxes,可选 stored(存下的成员框;没有表示新放的样本)、new_boxes(它是当前样本期间新画的框)、manual(框编号 → true 收进 / false 拿掉);expect 是成员框编号,按框的先后排。对应 sample_members(date, boxes, days, stored=, new_boxes=, manual=, gap=)。",
+  "fn = members:参数 date、boxes,可选 stored(存下的成员框;没有表示新放的样本)、new_boxes(它是当前样本期间新画的框)、manual(框编号 → true 收进 / false 拿掉)、other_dates(同一张图上同一 pattern 别的样本的样本日,也写成 days 的下标);expect 是成员框编号,按框的先后排。对应 sample_members(date, boxes, days, stored=, new_boxes=, manual=, other_dates=, gap=)。",
   "fn = tree:参数 members、boxes;expect 是 {tree: [{box, kids}], skeleton: [特征编号或 null], dup: [特征编号]}。对应 member_tree、skeleton、dup_features(members, boxes, days)。",
   "fn = slots:参数 charts(状态里的 charts 形状)、symbol、sample;expect 是 [{box, feature, reason}],按框的先后排。对应 empty_slots(charts, symbol, sample, days, near=)。",
   "框的先后:起点早的在前,同起点长的在前,再按编号。"
@@ -180,6 +180,48 @@
    "expect": ["b3", "b2"]
   },
   {
+   "name": "later_sample_leaves_the_box_of_the_earlier_one",
+   "covers": ["other_sample_box"],
+   "fn": "members",
+   "why": "样本日 100 之前,同图同 pattern 已有样本日 88 的样本。b1 的终点正好是 88,是给那个样本画的,不收;b2、b3 早就走完了,照旧收。b2 终点 50 只有靠 b1 的起点 70 才接得上(正好隔 20 根,从 b3 的起点 72 往前就差两根):b1 不收,但照样拿它往前接。b4 终点 87,差一天,不是画到那个样本日为止的,照旧收。",
+   "date": 100,
+   "boxes": [
+    {"id": "b1", "feature": "平台", "start": 70, "end": 88},
+    {"id": "b2", "feature": "底", "start": 30, "end": 50},
+    {"id": "b3", "feature": "缩量", "start": 72, "end": 78},
+    {"id": "b4", "feature": "回踩", "start": 80, "end": 87}
+   ],
+   "other_dates": [88],
+   "expect": ["b2", "b3", "b4"]
+  },
+  {
+   "name": "own_date_and_drawn_while_current_still_join",
+   "covers": ["other_sample_box", "current_and_frozen"],
+   "fn": "members",
+   "why": "选着这个样本新画的 b2,终点碰巧是别的样本日 88:选着它画的就是给它画的,照收。存下的 b1 终点也是 88,早收进了,不踢。",
+   "date": 100,
+   "boxes": [
+    {"id": "b1", "feature": "平台", "start": 70, "end": 88},
+    {"id": "b2", "feature": "回踩", "start": 84, "end": 88}
+   ],
+   "stored": ["b1"],
+   "new_boxes": ["b2"],
+   "other_dates": [88],
+   "expect": ["b1", "b2"]
+  },
+  {
+   "name": "same_day_sample_does_not_block_own_box",
+   "covers": ["other_sample_box"],
+   "fn": "members",
+   "why": "other_dates 里和自己同一天的不算别的样本日:画到自己样本日为止的 b1 照收;晚于自己的 110 不影响谁。",
+   "date": 100,
+   "boxes": [
+    {"id": "b1", "feature": "平台", "start": 85, "end": 100}
+   ],
+   "other_dates": [100, 110],
+   "expect": ["b1"]
+  },
+  {
    "name": "current_sample_grows_with_new_boxes",
    "covers": ["current_and_frozen", "manual_overrides"],
    "fn": "members",
@@ -311,6 +353,58 @@
    "symbol": "AAA",
    "sample": "s1",
    "expect": [{"box": "b3", "feature": "横盘", "reason": "unclaimed"}, {"box": "b10", "feature": "横盘", "reason": "unclaimed"}, {"box": "b5", "feature": "突破", "reason": "crosses_sample_date"}]
+  },
+  {
+   "name": "slot_not_for_the_box_of_another_sample",
+   "covers": ["other_sample_box"],
+   "fn": "slots",
+   "why": "b1 画到 s1 的样本日 88 为止,是给 s1 画的,s2 的成员链上不提示它忘了收(s1 还没收它也一样);b2 早就走完了,照旧留空槽。",
+   "charts": [
+    {"symbol": "AAA",
+     "boxes": [
+      {"id": "b1", "feature": "平台", "start": 70, "end": 88},
+      {"id": "b2", "feature": "底", "start": 60, "end": 80}
+     ],
+     "samples": [
+      {"id": "s1", "date": 88, "pattern": "P", "judgment": "pos", "members": []},
+      {"id": "s2", "date": 92, "pattern": "P", "judgment": "pos", "members": []}
+     ]},
+    {"symbol": "BBB",
+     "boxes": [
+      {"id": "c1", "feature": "平台", "start": 10, "end": 20},
+      {"id": "c2", "feature": "底", "start": 5, "end": 12}
+     ],
+     "samples": [{"id": "t1", "date": 20, "pattern": "P", "judgment": "pos", "members": ["c2", "c1"]}]}
+   ],
+   "symbol": "AAA",
+   "sample": "s2",
+   "expect": [{"box": "b2", "feature": "底", "reason": "unclaimed"}]
+  },
+  {
+   "name": "slot_stays_on_the_sample_it_was_drawn_for",
+   "covers": ["other_sample_box"],
+   "fn": "slots",
+   "why": "同一张图换成看 s1:b1 正好画到它自己的样本日,画了没收,空槽留在它这里。",
+   "charts": [
+    {"symbol": "AAA",
+     "boxes": [
+      {"id": "b1", "feature": "平台", "start": 70, "end": 88},
+      {"id": "b2", "feature": "底", "start": 60, "end": 80}
+     ],
+     "samples": [
+      {"id": "s1", "date": 88, "pattern": "P", "judgment": "pos", "members": []},
+      {"id": "s2", "date": 92, "pattern": "P", "judgment": "pos", "members": []}
+     ]},
+    {"symbol": "BBB",
+     "boxes": [
+      {"id": "c1", "feature": "平台", "start": 10, "end": 20},
+      {"id": "c2", "feature": "底", "start": 5, "end": 12}
+     ],
+     "samples": [{"id": "t1", "date": 20, "pattern": "P", "judgment": "pos", "members": ["c2", "c1"]}]}
+   ],
+   "symbol": "AAA",
+   "sample": "s1",
+   "expect": [{"box": "b2", "feature": "底", "reason": "unclaimed"}, {"box": "b1", "feature": "平台", "reason": "unclaimed"}]
   },
   {
    "name": "stored_member_now_crossing",

@@ -363,6 +363,25 @@ describe('样本与成员框', () => {
     expect(s.state!.charts[0].samples.map(x => x.pattern)).toEqual([null, 'P'])
   })
 
+  it('再放一个更晚的样本:画到前一个样本那天为止的框不收,更早走完的照旧收;前一个样本不变;别的 pattern 不受影响', async () => {
+    const s = await withChart({ patterns: [{ name: 'P' }] })
+    const a = s.placeSample('AAA', '2025-02-28')!
+    const mine = s.createBox('AAA', '2025-02-14', '2025-02-28', null)!
+    await s.flushed()
+    const b = s.placeSample('AAA', '2025-03-04')!
+    await s.flushed()
+    const byId = (id: string) => s.state!.charts[0].samples.find(x => x.id === id)!
+    expect(byId(a).members).toEqual(['b-pc-1', 'b-pc-2', mine])
+    expect(byId(b).members).toEqual(['b-pc-1', 'b-pc-2'])
+    s.toggleMember(b, mine)                       // 真要共用的,点一下照样收得进
+    await s.flushed()
+    expect(byId(b).members).toContain(mine)
+    s.setCurrentPattern('P')
+    const other = s.placeSample('AAA', '2025-03-04')!
+    await s.flushed()
+    expect(byId(other).members).toContain(mine)
+  })
+
   it('当前样本期间新画的框,推断会收的就同一批并进它;跨过样本日的不收', async () => {
     const s = await withChart()
     const id = s.placeSample('AAA', '2025-02-28')!

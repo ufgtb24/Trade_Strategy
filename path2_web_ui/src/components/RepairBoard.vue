@@ -13,17 +13,27 @@
         <span class="mark">{{ unfolded ? '▾' : '▸' }}</span>{{ g.name }} <span class="n">{{ g.rows.length }}</span>
       </button>
       <template v-if="g.group !== 'landed' || unfolded">
-        <div v-for="(r, i) in g.rows" :key="i" class="item" data-testid="board-row" :data-kind="r.kind">
-          <div class="cells">
-            <span class="no" :title="tipText(noTip(r))">#{{ r.no }}</span>
+        <div v-for="(r, i) in g.rows" :key="i" :class="['item', { open: isOpen(r) }]" data-testid="board-row" :data-kind="r.kind">
+          <div :class="['cells', { more: r.shown }]" @click="selecting() || toggle(r)">
+            <span class="no" :title="tipText(noTip(r))">
+              <button v-if="r.shown" type="button" class="mark" data-testid="board-open" :aria-expanded="isOpen(r)" :title="tipText(OPEN_TIP)" @click.stop="toggle(r)">{{ isOpen(r) ? '▾' : '▸' }}</button>
+              <span v-else class="mark" />#{{ r.no }}</span>
             <span class="word">{{ r.word }}</span>
             <span class="text" :title="rawTip(full(r))"><span class="chip">{{ r.text }}</span></span>
             <span class="noted">{{ r.noted }} 记下</span>
             <span><button v-if="r.to" type="button" class="go" data-testid="board-go" :title="tipText(goTip(g, r, r.to))"
-                          @click="repairs.go(keyOf(g, r), r.to)">去「{{ r.to.name }}」 ↗</button></span>
+                          @click.stop="repairs.go(keyOf(g, r), r.to)">去「{{ r.to.name }}」 ↗</button></span>
             <span class="why">{{ r.why }}</span>
           </div>
           <SeatNote v-if="told && told.key === keyOf(g, r)" class="note" :say="told.seat.say?.zh ?? ''" :paste="told.seat.paste" />
+          <div v-if="isOpen(r)" class="shown" data-testid="board-shown">
+            <template v-for="(p, k) in shownParts(r.shown!)" :key="k">
+              <p v-if="p.text" class="words">{{ p.text }}</p>
+              <p v-else-if="lost.has(p.image!)" class="say" data-testid="board-image-lost">图打不开：只有出图的那台电脑上有，重启过也打不开。{{ again(r) }}</p>
+              <a v-else :href="p.image" target="_blank" :title="tipText(IMAGE_TIP)"><img :src="p.image" alt="" @error="lost.add(p.image!)"></a>
+            </template>
+            <p v-if="r.kind === 'review' && r.to" class="say">{{ replyWith(g, r, r.to) }}</p>
+          </div>
         </div>
       </template>
     </section>
@@ -40,11 +50,13 @@
  * 为什么停在这一步;短编号和哪天记下的是他 2026-12-25 要加的。
  * 单独一页、不放进标注页面,和只按轮到谁动分四组,都是他 2026-12-24 定的:一件只出现一次,不另外按窗口、按状态再列一遍。空的组不出现,
  * 「等你」排最前、蓝底,「今天换上的」折叠着。分组和写的话都是后端给的(annotate/repairs.ts)。
+ * 号前面有 ▸ 的点得开(整行都能点):维修窗口给他看这件时的正文和图。那条消息在窗口里会被后面的话顶上去,从这里看就不用往上翻(他 2026-12-25 要的);
+ * 开着哪几行按短编号记,自己刷新、换了组都不收。
  * 只读,唯一的动作是去那个窗口;去不成的、到了还要自己点标签的,在那一行下面写怎么办(SeatNote.vue)。页面看得见时每 BOARD_MS 取一次。
  */
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { storeToRefs } from 'pinia'
-import type { RepairGroup, RepairRow, Seat } from '../annotate/repairs'
+import { shownParts, type RepairGroup, type RepairRow, type Seat } from '../annotate/repairs'
 import { bi, biJoin, rawTip, tipText, type Bi } from '../i18n/tipText'
 import { useRepairsStore } from '../stores/repairs'
 import SeatNote from './SeatNote.vue'
@@ -55,6 +67,18 @@ const BOARD_MS = 5_000
 const repairs = useRepairsStore()
 const { groups, problems, readAt, failed, told } = storeToRefs(repairs)
 const unfolded = ref(false)
+const opened = reactive(new Set<number>())
+/** 没取到的图 */
+const lost = reactive(new Set<string>())
+const isOpen = (r: RepairRow) => !!r.shown && opened.has(r.no)
+/** 开、收这一行。重新点开时,上次没取到的图再取一次 */
+function toggle(r: RepairRow) {
+  if (!r.shown || opened.delete(r.no)) return
+  for (const p of shownParts(r.shown)) if (p.image) lost.delete(p.image)
+  opened.add(r.no)
+}
+/** 正在这一行上选字:选完松手不算点它 */
+const selecting = () => !!window.getSelection()?.toString()
 
 const shown = computed(() => groups.value.filter(g => g.rows.length))
 const busy = computed(() => shown.value.filter(g => g.group !== 'landed'))
@@ -68,6 +92,15 @@ const noTip = (r: RepairRow): Bi => bi(
 const goTip = (g: RepairGroup, r: RepairRow, to: Seat): Bi => biJoin([
   to.say ?? bi(`bring the window 「${to.name}」 to the front`, `把「${to.name}」窗口调到最前`),
   g.group === 'held' ? bi(`\nto have it fixed, say 「修 ${r.no}」 there`, `\n想修，到那边说「修 ${r.no}」`) : null])
+/** 看完怎么回:他在那个窗口回一个「好」,那边等他看图的几件都算,不止点开的这件 */
+function replyWith(g: RepairGroup, r: RepairRow, to: Seat): string {
+  const n = g.rows.filter(x => x.kind === 'review' && x.to?.name === to.name).length
+  return `${n > 1 ? `等你看图的 ${n} 件都对` : '对'}，就到「${to.name}」回「好」；${n > 1 ? '这件' : ''}不对，说「#${r.no}」哪里不对`
+}
+/** 图没取到时怎么办;换上了的、没有去处的不用再看,为空 */
+const again = (r: RepairRow) => !r.to ? '' : r.to.how === 'elsewhere' ? '到那台电脑上看' : `要看，到「${r.to.name}」说「#${r.no} 的图重新贴」`
+const OPEN_TIP = bi('what changed and its screenshots', '改了什么和它的图')
+const IMAGE_TIP = bi('click to see it full size in a new tab', '点一下，在新标签页里看原图')
 const READ_TIP = bi(`read again by itself every ${BOARD_MS / 1000} seconds`, `每 ${BOARD_MS / 1000} 秒自己读一次`)
 const two = (n: number) => String(n).padStart(2, '0')
 const clock = (d: Date) => `${two(d.getHours())}:${two(d.getMinutes())}:${two(d.getSeconds())}`
@@ -92,9 +125,16 @@ h2, .fold { margin: 0; padding: 9px 16px; font-family: inherit; font-size: 15px;
 .yours { border: 2px solid var(--blue); }
 .yours h2 { color: #fff; background: var(--blue); }
 .fold { display: block; width: 100%; border: none; background: none; text-align: left; cursor: pointer; }
-.mark { display: inline-block; width: 18px; font-size: 12px; }
+.mark { display: inline-block; width: 18px; padding: 0; border: none; background: none; font-size: 12px; text-align: left; color: inherit; }
+.more { cursor: pointer; }
+.open .chip { white-space: normal; }
+.shown { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 2px 16px 14px 34px; font-size: 14px; line-height: 1.6; }
+.shown p { margin: 0; }
+.words { padding: 4px 10px; border-radius: 3px; background: var(--chip-bg); white-space: pre-wrap; overflow-wrap: anywhere; }
+.shown img { display: block; max-width: 100%; border: 1px solid var(--card-line); }
+.say { font-family: var(--mono); font-size: 13px; }
 .item { border-top: 1px solid var(--card-line); }
-.cells { display: grid; grid-template-columns: 44px 84px minmax(160px, 1fr) 114px minmax(110px, 188px) minmax(110px, 300px); align-items: center; gap: 16px; padding: 7px 16px; font-size: 14px; }
+.cells { display: grid; grid-template-columns: 58px 84px minmax(160px, 1fr) 114px minmax(110px, 188px) minmax(110px, 300px); align-items: center; gap: 16px; padding: 7px 16px; font-size: 14px; }
 .word { font-size: 13px; font-weight: 700; }
 .text { min-width: 0; display: flex; }
 .chip { padding: 2px 7px; border-radius: 3px; background: var(--chip-bg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -106,7 +146,7 @@ h2, .fold { margin: 0; padding: 9px 16px; font-family: inherit; font-size: 15px;
 .no, .noted, .why { font-size: 13px; }
 .noted { white-space: nowrap; }
 .why { overflow-wrap: anywhere; }
-.note { padding: 0 16px 10px 176px; }
+.note { padding: 0 16px 10px 190px; }
 .top { margin-bottom: 14px; }
 .problems p { margin: 0 0 4px; font-size: 13px; }
 </style>

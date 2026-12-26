@@ -35,6 +35,7 @@ REQUIRED_COVERS = {
     "manual_overrides",             # 手动点进点出覆盖自动推断
     "skeleton_top_level_only",      # 骨架只取顶层框的特征的先后,子框和属性不进骨架
     "dup",                          # 顶层有两段同一特征时标出 dup
+    "other_sample_box",             # 画到同图同 pattern 别的样本日为止的框,新放的样本不收,但照样拿它往前接
     "chart_scope",                  # 一张图上的框套框:被样本收着的框只在同被一个样本收着的框里找
 }
 _DATE_KEYS = ("start", "end", "date")
@@ -63,7 +64,8 @@ def _run(case: dict):
         return m.chart_parents(c["boxes"], c["samples"], DAYS)
     if c["fn"] == "members":
         return m.sample_members(c["date"], c["boxes"], DAYS, stored=c.get("stored"),
-                                new_boxes=c.get("new_boxes", ()), manual=c.get("manual"), gap=GAP)
+                                new_boxes=c.get("new_boxes", ()), manual=c.get("manual"),
+                                other_dates=[DAYS[i] for i in c.get("other_dates", ())], gap=GAP)
     if c["fn"] == "tree":
         args = (c["members"], c["boxes"], DAYS)
         return {"tree": m.member_tree(*args), "skeleton": m.skeleton(*args), "dup": m.dup_features(*args)}

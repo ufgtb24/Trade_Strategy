@@ -6,7 +6,7 @@
     uv run python $P open --read-through            # 叫维修窗口从头看一遍标注时的对话
     uv run python $P here [<编号>…] [--start]      # 维修窗口跑:认领,打印每件到哪了、副本在哪、有没有开着的轮
     uv run python $P here --agreed "<他的原话>"     # 他明确说要这个对话收工具毛病:登记成维修窗口
-    uv run python $P show <分支>…                  # 给他看之前跑:标成在等他看、发桌面提醒,打印那条消息的开头
+    uv run python $P show <分支>… --text <文件>    # 给他看之前跑:标成在等他看、发桌面提醒,打印那条消息;每件的正文存下来,维修看板上点开那一行也看得到
     uv run python $P ask <编号>…                   # 有一处要他定,问之前跑:标成在等他回、发桌面提醒
     uv run python $P ok <分支>                     # 他点了头:当场跑,不再算在等他
     uv run python $P land <分支> --reviewed "<审查指出几处、各怎么了结>" --pages "<挑的页面测试,空格隔开;不相干写 none>：<为什么>"    # 审完、补完以后在后台跑:排队、并进工作分支、测,他点过头就合
@@ -24,8 +24,9 @@ here:登记过的维修窗口,顺手认下他说了修、又从没归过谁的;�
 不动「在等他看」的标记(窗口压缩后会照开场白的编号再跑一次)。--start:现在开始改这几件(合成一件改的一起写;他答了的、他说不对要重改的、他看过之后
 又改了那处的也是)——记下从几时起在改,不再算在等他;上一次写的、还没给他看的就不算正在改了。维修看板靠它写正在修哪件(fix_window.place)。
 认领和 open 拿同一把锁:open 弹窗的几十秒里跑它,要等弹完。--agreed 只在开着的不到两个、「做大件」窗口也没开着时登记得上。
-show:几个分支一起给他看就一起写,提醒只发一条。已经在等他看的不再列(只有改过的那处要再看);全都已经在等的,全列。有没带编号的提交时
-提醒一句,不拦。
+show:几个分支一起给他看就一起写,提醒只发一条。已经在等他看的不再列(只有改过的那处要再看),这次又写了它正文的除外;全都已经在等的,全列。有没带编号的提交时
+提醒一句,不拦。每件的正文先写进 --text 那个文件(_given),要列的缺一件都不做:只写进对话,窗口接着改下一件就把它顶上去了,他从看板过来找不到。已经在等他看、
+点过头的,不写就用上次存的——他要重看一遍时,只跑 show <分支>;图打不开、要重新贴的,重新生成链接,带 --text 只写那一件。
 ok:这一批里在等他看的几条记成点过头。前一批(这个分支从它的末尾长出来)的、还没给他看过的、他说先不修的不算在他那句「好」里,列出来。
 land:先审、补完再测——审查和测试同时跑,审查一指出问题,跑过的那遍就作废。一个进程从头做到尾:排队 → 把工作分支并进这个分支的副本 → 跑全量和
 窗口挑的页面测试(只跑还差的,一样没过就停) → 他点过头、又没有挡着的轮,就当场合(下面的 merge),不然说还差什么。
@@ -83,6 +84,9 @@ LOCK_WAIT = 60                       # 有票正往主目录合时等多少秒:�
 TAG = "他不要其中一件时退不干净，合了也没人告诉他。拆开、各带编号（长的那个，#63 这样的不认）重新提交（`git reset --soft`；内容没变的，测试不用重跑）"
 RUN_KEYS = {"commit", "dirty", "complete", "unrun", "only", "collected_files", "collected_whole", "files"}
 SELF = "uv run python .claude/skills/annotation-fix/scripts/window.py"
+TEXT_HEAD = re.compile(r"#(\d+)\s*")            # show --text 那个文件里一件的第一行
+HOW_TEXT = ("每件一段写进一个文件：第一行只写它的号，如 #63；下面写改了什么、现在怎样，每处一行，下一行是它那张图的链接，消息和题贴原文。每件自己写全，"
+            "不写「见上一条」；看板上照原样显示，不用表格、加粗")
 LAND_LOCK = "annotation-fix/land.lock"        # land 排队的锁,在主目录的 .git 里:各副本共用
 REVIEWED = "annotation-reviewed"              # 审查的结果记在 git 配置的 branch.<分支>.<这一项>:分支删了跟着没有
 PAGES = "annotation-pages"                    # 挑的页面测试,记法同上
@@ -629,6 +633,28 @@ def _my_name() -> str:
     return F.name_of(os.environ.get("CLAUDE_CODE_SESSION_ID"))
 
 
+def _given(f: Optional[str], entries: dict[str, dict], branches: list[str]) -> dict[str, str]:
+    """文件 f 里写的正文 {编号: 正文}:一件一段,一段的第一行只写它的短编号(TEXT_HEAD),空的不算;没给文件为空。文件读不出、写了这几个分支上没有的号、号后面接着
+    写了字(会并进上一件)、第一个号前面有字 → Refused。"""
+    try:
+        lines = Path(f).read_text(encoding="utf-8").splitlines() if f else []
+    except (OSError, UnicodeDecodeError) as e:
+        raise tb.Refused([f"{f} 读不出（{type(e).__name__}）"]) from None
+    out: dict[str, list[str]] = {}
+    of, at = {e["no"]: i for i, e in entries.items()}, None
+    for ln in lines:
+        if m := TEXT_HEAD.fullmatch(ln):
+            if not (at := of.get(int(m[1]))):
+                raise tb.Refused([f"#{m[1]} 不在这几个分支上：{'、'.join(branches)}"])
+        elif (m := re.match(r"#(\d+)(?!\d)", ln)) and int(m[1]) in of:
+            raise tb.Refused([f"「{tb.clip(ln)}」：号要单独一行，不然分不清是不是另一件的开头"])
+        elif at:
+            out.setdefault(at, []).append(ln)
+        elif ln.strip():
+            raise tb.Refused([f"「{tb.clip(ln)}」不知道是哪件的。{HOW_TEXT}"])
+    return {i: x for i, ls in out.items() if (x := "\n".join(ls).strip())}
+
+
 def _show(a, main: Path, rounds: Path, machine: str) -> int:
     on = {br: _on_branch(main, br) for br in a.branch}
     ids = list(dict.fromkeys(i for xs in on.values() for i in xs))
@@ -637,15 +663,21 @@ def _show(a, main: Path, rounds: Path, machine: str) -> int:
     entries = {i: tb.get(rounds, i) for i in ids}
     if no := _dropped(list(entries.values())):
         raise tb.Refused(no)
-    ids = [i for i in ids if F.waits(entries[i]) not in (tb.LOOK, tb.OK)] or ids
+    given, shown = _given(a.text, entries, a.branch), {i for i in ids if F.waits(entries[i]) in (tb.LOOK, tb.OK)}
+    ids = [i for i in ids if i not in shown or i in given] or ids
+    texts = {**{i: entries[i]["shown"] for i in shown if "shown" in entries[i]}, **given}
+    if left := [f"#{entries[i]['no']}" for i in ids if i not in texts]:
+        raise tb.Refused([f"还没写给他看什么：{'、'.join(left)}。{HOW_TEXT}，再跑 {SELF} show {' '.join(a.branch)} --text <文件>"])
+    for i in ids:
+        tb.put(rounds, [i], shown=texts[i])
     L.own(rounds, [e for e in entries.values() if "window" not in e], os.environ.get("CLAUDE_CODE_SESSION_ID") or "?", machine)
     for br, xs in reversed(on.items()):
         _mark(rounds, [i for i in xs if i in ids], waits=tb.LOOK, **({"beyond": True} if _beyond_page(main, br) else {}))
     names = [F.what(entries[i]) for i in ids]
-    L.notify(f"{len(ids)} 处改好了，请到「{_my_name()}」看图（网页还没换）：{''.join(F.named(entries[i]) for i in ids)}")
+    L.notify(f"{len(ids)} 处改好了，请到「{_my_name()}」看图，看板上点开那一行也有（网页还没换）：{''.join(F.named(entries[i]) for i in ids)}")
     if bare := list(dict.fromkeys(ln for br in a.branch for ln in _bare(main, br))):
         print(f"分支上有没带编号的提交，合不进：{'；'.join(bare)}。{TAG}")
-    print("标成在等他看了，桌面提醒也发了。这条消息照下面写（尖括号里的换成你的）：")
+    print("标成在等他看了，桌面提醒也发了。把下面这条发给他（尖括号里的换成你的；还有别的要说，写在后面）：")
     look = ("请看图：对就回「好」，不用等测试；不对，说哪里不对" if len(ids) == 1 else
             "请看图：都对就回一个「好」，不用等测试；哪处不对，说它的号、哪里不对")
     # 几个分支各合各的:不对的那处在另一个分支上时,别的不用等它
@@ -653,8 +685,9 @@ def _show(a, main: Path, rounds: Path, machine: str) -> int:
         f"只说其中一处不对，另外的就算你点过头；那处改好再给你看{'，一起换上' if len(a.branch) == 1 else ''}。")
     print(f"**{len(ids)} 处改好了，{look}。**{rest}\n"
           "网页上还是旧的：你回了「好」、测试也过了，我就换上。")
-    for name in names:
-        print(f"- {name}。换上后，<现在是什么样>。<它那张图的链接，或消息原文>")
+    for i, name in zip(ids, names):
+        print(f"- {name}\n" + "\n".join(f"  {ln}".rstrip() for ln in texts[i].splitlines()))
+    print("以后要是被别的话顶上去，不用往上翻：维修看板上点开那一行，也是这些字和图。")
     later = [i for br, xs in on.items() if open_now(rounds) and _beyond_page(main, br) for i in xs if i in ids]
     if later:
         print(f"{'、'.join(f'#{entries[i]["no"]}' for i in later)} 还改了出题的规矩，要{F.AFTER_ROUND}才换；"
@@ -913,6 +946,7 @@ def main(argv=None) -> int:
         x.add_argument("id", nargs=n, help="毛病编号,或短编号(只写数字 63,不带 #)")
     s = sub.add_parser("show", help="给他看之前跑:标成在等他看、发桌面提醒")
     s.add_argument("branch", nargs="+", help="改好的分支")
+    s.add_argument("--text", metavar="文件", help=f"给他看的正文。{HOW_TEXT}。已经在等他看的那几件可以不写,用上次存的")
     o = sub.add_parser("ok", help="他点了头:当场跑,不再算在等他")
     n = sub.add_parser("land", help="审完、补完以后在后台跑:排队、并进工作分支、测,他点过头就合")
     m = sub.add_parser("merge", help="land 测过了、他后来才点头的:核过就合进来")

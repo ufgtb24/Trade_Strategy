@@ -868,8 +868,9 @@ export const useAnnotationStore = defineStore('annotation', () => {
     const id = newId('s', machine.value, takeSeqs(1)[0])
     const days = daysBySymbol.value[symbol] ?? []
     commit((r) => {
-      const boxes = chartOf(r.state, symbol)?.boxes ?? []
-      const members = sampleMembers(date, boxes, days, { gap: r.membership.gap })
+      const chart = chartOf(r.state, symbol)
+      const otherDates = (chart?.samples ?? []).filter(x => x.pattern === pattern).map(x => x.date)
+      const members = sampleMembers(date, chart?.boxes ?? [], days, { otherDates, gap: r.membership.gap })
       return [{ kind: 'sample', id, base: null,
                 value: sampleValue(symbol, { id, date, pattern, judgment: 'pos', members }) }]
     })
