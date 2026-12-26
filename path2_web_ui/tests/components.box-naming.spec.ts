@@ -264,3 +264,35 @@ describe('加属性', () => {
     })
   })
 })
+
+describe('判过的属性不会看不见', () => {
+  it('别处把这个词画成了子框,这一行变成带 ⊂ 的:以前点的 true 照样显示、存的不动;点掉才没,点 false 就是 false', async () => {
+    fake.read.state.charts.push({ symbol: 'BBB', samples: [], feedback: [], boxes: [
+      { id: 'b-pc-3', feature: 'w-pc-1', start: '2025-01-06', end: '2025-01-17' },
+      { id: 'b-pc-4', feature: 'w-pc-2', start: '2025-01-07', end: '2025-01-09' }] })
+    const { ann, w } = await setup('b-pc-1')
+    const attrs = () => ann.state!.charts[0].boxes[0].attrs
+    const row = () => w.get('[data-testid="kid-缩量"]')
+    expect(row().findAll('button').map(b => [b.text(), b.classes().includes('on')])).toEqual([['true', true], ['false', false]])
+    expect(row().find('.ann-nil').exists()).toBe(false)
+    expect(attrs()).toEqual({ 'w-pc-2': true })
+    await w.get('[data-testid="attr-input"]').setValue('缩量')
+    expect(w.get('[data-testid="attr-add"]').attributes('title')).toBe('“⊂ 缩量” is already listed above, now true; to change it to lacks, press false in that row')
+    await row().findAll('button')[1].trigger('click')
+    await ann.flushed()
+    await flushPromises()
+    expect(attrs()).toEqual({ 'w-pc-2': false })
+    expect(row().findAll('button').map(b => [b.text(), b.classes().includes('on')])).toEqual([['false', true]])
+  })
+
+  it('刚选中就把唯一一个框上的属性点回 null:这一行还在,能再点', async () => {
+    const { ann, w } = await setup('b-pc-1')
+    await w.get('[data-testid="attr-true-缩量"]').trigger('click')
+    await ann.flushed()
+    await flushPromises()
+    expect(w.find('[data-testid="attr-null-缩量"]').exists()).toBe(true)
+    await w.get('[data-testid="attr-true-缩量"]').trigger('click')
+    await ann.flushed()
+    expect(ann.state!.charts[0].boxes[0].attrs).toEqual({ 'w-pc-2': true })
+  })
+})

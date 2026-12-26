@@ -88,6 +88,8 @@
             <span class="ann-biz">{{ ann.nameOf(w) }}</span>
             <span v-if="hasChild(w)" class="ann-sym" :title="tipText(HAS_CHILD_TIP)">true</span>
             <template v-else>
+              <button v-if="state(w) === 'true'" type="button" class="ann-btn on" :data-testid="`kid-true-${ann.nameOf(w)}`"
+                      :title="tipText(OLD_TRUE_TIP)" @click="ann.setAttr(sel.box.id, w, true)">true</button>
               <button type="button" :class="['ann-btn', { on: state(w) === 'false' }]"
                       :title="tipText(LACKS_TIP)" @click="ann.setAttr(sel.box.id, w, false)">false</button>
               <span v-if="state(w) === 'null'" class="ann-nil" :title="tipText(NOT_JUDGED_TIP)">null</span>
@@ -153,7 +155,8 @@
  * - 属性:列出同一特征的框用过的属性(全部图),默认 null;再点一下已按下的那个回到 null(这一行留着);加属性的输入框
  *   下拉里的特征照起名的排法排,输入框下面同样是看得见已有的;输入框空着时 `+ attr` 点不了;上面已经列着的名字
  *   (还没判的、带 ⊂ 的都算)不能再加:下拉里不列,`+ attr` 与下面那个名字点不了,悬停写该点哪里(listedTip);
- *   在这个特征下画成过子框的词写成「⊂ 词」,不给 true 按钮(有就在框里画,画了这一行写 true);
+ *   在这个特征下画成过子框的词写成「⊂ 词」,不给 true 按钮(有就在框里画,画了这一行写 true);还是普通属性时点过的 true
+ *   照样显示成按下的 true,点掉就没了;
  * - note:输入框照旧(离开或回车存)。存下的 note 里有和特征名一样的字时,下面另显示一行存下的 note、那几个字底下画线
  *   (自动匹配,有定义的实线、没定义的虚线;认法同原话编辑器与会话,annotate/textMentions.ts)。框的 note 里的引用只算
  *   提到、不进任何次数,也不提供逐处退出,所以这一行只读、点不了(规格 `.scratch/feature-unification/spec.md` 第 2 节、
@@ -199,6 +202,8 @@ const NO_SAMPLE_TIP = bi('no sample on or after its start yet', '它的起点当
 const ATTRS_TIP = attrsOrigin(bi('true: has · false: lacks · null: not judged yet. Judge only by what is visible on or before the sample date',
                      'true：有 · false：没有 · null：还没判。只按 sample date 当天及之前看得到的来判'))
 const HAS_CHILD_TIP = bi('a child box with this 特征 is drawn inside', '里面画了这个特征的子框')
+const OLD_TRUE_TIP = bi('has: pressed when this was an ordinary attribute, no box is drawn inside for it; click again = back to null',
+                        '有：还是普通属性时点的，框里面没画它的框；再点一次 = 回到 null')
 const HAS_TIP = bi('has; click again = back to null', '有；再点一次 = 回到 null')
 const LACKS_TIP = bi('lacks; click again = back to null', '没有；再点一次 = 回到 null')
 const NOT_JUDGED_TIP = bi('not judged yet', '还没判')
@@ -313,7 +318,7 @@ const attrWords = computed(() => {
 watch(attrWords, (ws) => {
   const cur = seenAttrs.value
   if (cur.key !== seenKey.value || ws.some(w => !cur.words.includes(w))) seenAttrs.value = { key: seenKey.value, words: ws }
-})
+}, { immediate: true })
 
 const state = (w: string) => attrState(sel.value!.box, w)
 const hasChild = (w: string) =>
@@ -349,6 +354,10 @@ function listedTip(name: string): Bi | null {
   if (hasChild(w)) {
     return bi(`“⊂ ${n}” is already listed above and shows true: a “${n}” box is already drawn inside`,
               `上面已经有「⊂ ${n}」这一行，写着 true：框里面已经画了一个「${n}」的框`)
+  }
+  if (now === 'true') {
+    return bi(`“⊂ ${n}” is already listed above, now true; to change it to lacks, press false in that row`,
+              `上面已经有「⊂ ${n}」这一行，现在是 true；要改成没有，点那一行的 false`)
   }
   const draw = bi(`if this box has it, draw a “${n}” box inside (the row then shows true; if not, see the tip on ⊂)`,
                   `这个框要是有它，就在框里面画一个「${n}」的框（画完那一行写 true，没变就看 ⊂ 的说明）`)
