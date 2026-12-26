@@ -400,8 +400,9 @@ watch(() => [ann.nameFocus, picking.value], async () => {
 
 <style src="./annotationPanel.css"></style>
 <style scoped>
-/* ∪ ∩:等宽字体里只有小写字母那么高,∪ 会看成 u,放大一点;不撑高这一行 */
-.nest { font-size: 17px; font-weight: 700; line-height: 0; }
+/* ∪ ∩:等宽字体里 ∪ 和字母 u、U 分不出,换成界面字体的;粗细跟着按钮(亮着才粗);上下收回一点,不撑高这一行 */
+.nest { font-family: system-ui, sans-serif; font-size: 15px; line-height: 1.2; margin-block: -2px; }
+.ann-btn .nest { line-height: 0; }
 .picker, .attrs, .parents { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 /* 名字加定义的那一块占满两列;feature 这个键和下面各键同宽,名字和下面各值对齐(两列网格的列距 8px,行里的间距 4px) */
 .span2 { grid-column: 1 / -1; min-width: 0; }
