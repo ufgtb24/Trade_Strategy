@@ -10,7 +10,7 @@ import {
 /**
  * 画框、起名与词表(annotate):
  * 1. 按代码打开 → 在 K 线区拖框 → 起名 → 刷新,框和名字都还在;在特征轨上拖出的框直接带这个名字;
- *    拖框边改起止;属性 true → 再点一下 → null(存下的是「没有这个键」),上面列着的名字不能再加;框套框的子框轨与 ⊂;
+ *    拖框边改起止;属性 true → 再点一下 → null(存下的是「没有这个键」),上面列着的名字不能再加;框套框的子框轨与 ∩;
  *    改名后所有用到这个名字的框处处跟着变(两只股票);合并先显示会波及几个框,刷新后照样能拆回,拆回后恢复原样。
  * 1b. 工具默认都不亮:K 线区、副图上拖动是平移、不画框,拖框边不改起止;Shift+B 点亮 box,画完一个框就熄;
  *    亮着时 Esc 只熄灭工具,选中的框还在。
@@ -77,7 +77,7 @@ test.describe('画框、起名与词表', () => {
     expect(boxesOf(await annState(page), A).find((b: any) => b.id === b1).end).toBe(dates[n - 50])
     expect(boxesOf(await annState(page), A)).toHaveLength(2)
 
-    // ── 子框:在大框里画一个小框,默认属于大框;子框轨写成「缩量 ⊂ 横盘」;⊂ 点掉 = detach ──
+    // ── 子框:在大框里画一个小框,默认属于大框;子框轨写成「缩量 ⊂ 横盘」;∩ 点掉 = detach ──
     await drawOnKline(page, n - 70, n - 60)
     await name(page, '缩量')
     await expect(page.getByTestId('parent-toggle').first()).toHaveClass(/on/)

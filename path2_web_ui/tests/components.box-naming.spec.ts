@@ -234,27 +234,27 @@ describe('加属性', () => {
       expect(unsavedNow()).toEqual(['input'])
     })
 
-    it('带 ⊂ 的那几行:悬停写有就在框里画、没有点 false;不会存成一个看不见的 true', async () => {
+    it('带 ∪ 的那几行:悬停写有就在框里画、没有点 false;不会存成一个看不见的 true', async () => {
       fake.read.state.charts.push({ symbol: 'BBB', samples: [], feedback: [], boxes: [
         { id: 'b-pc-3', feature: 'w-pc-1', start: '2025-01-06', end: '2025-01-17' },
         { id: 'b-pc-4', feature: 'w-pc-3', start: '2025-01-07', end: '2025-01-09' }] })
       const { ann, w } = await setup('b-pc-1')
       expect(w.find('[data-testid="kid-派发"]').exists()).toBe(true)
-      expect(await tryAll(w, '派发')).toBe('“⊂ 派发” is already listed above: if this box has it, draw a “派发” box inside (the row then shows true; if not, see the tip on ⊂); if it lacks it, press false in that row')
+      expect(await tryAll(w, '派发')).toBe('“∪ 派发” is already listed above: if this box has it, draw a “派发” box inside (the row then shows true; if not, see the tip on ∪); if it lacks it, press false in that row')
       expect(ann.state!.charts[0].boxes[0].attrs).toEqual({ 'w-pc-2': true })
       expect(w.findAll('#ann-attr-words option').map(o => o.attributes('value'))).not.toContain('派发')
       try {
         tipLang.value = 'zh'
         await flushPromises()
-        expect(w.get('[data-testid="attr-add"]').attributes('title')).toBe('上面已经有「⊂ 派发」这一行：这个框要是有它，就在框里面画一个「派发」的框（画完那一行写 true，没变就看 ⊂ 的说明）；要是没有，点那一行的 false')
+        expect(w.get('[data-testid="attr-add"]').attributes('title')).toBe('上面已经有「∪ 派发」这一行：这个框要是有它，就在框里面画一个「派发」的框（画完那一行写 true，没变就看 ∪ 的说明）；要是没有，点那一行的 false')
       } finally { tipLang.value = 'en' }
       await w.get('[data-testid="kid-派发"] button').trigger('click')
       await ann.flushed()
       await flushPromises()
-      expect(await tryAll(w, '派发')).toBe('“⊂ 派发” is already listed above, now false; if this box has it, draw a “派发” box inside (the row then shows true; if not, see the tip on ⊂)')
+      expect(await tryAll(w, '派发')).toBe('“∪ 派发” is already listed above, now false; if this box has it, draw a “派发” box inside (the row then shows true; if not, see the tip on ∪)')
       ann.selectBox('b-pc-3')                                              // 里面已经画了的那个框
       await flushPromises()
-      expect(await tryAll(w, '派发')).toBe('“⊂ 派发” is already listed above and shows true: a “派发” box is already drawn inside')
+      expect(await tryAll(w, '派发')).toBe('“∪ 派发” is already listed above and shows true: a “派发” box is already drawn inside')
     })
 
     it('按名字认:两台机器各建过一条同名的特征、列着的是后一条时也拦;打旧名时下面那条的两处悬停都写已经列着', async () => {
@@ -268,7 +268,7 @@ describe('加属性', () => {
 })
 
 describe('判过的属性不会看不见', () => {
-  it('别处把这个词画成了子框,这一行变成带 ⊂ 的:以前点的 true 照样显示、存的不动;点掉才没,点 false 就是 false', async () => {
+  it('别处把这个词画成了子框,这一行变成带 ∪ 的:以前点的 true 照样显示、存的不动;点掉才没,点 false 就是 false', async () => {
     fake.read.state.charts.push({ symbol: 'BBB', samples: [], feedback: [], boxes: [
       { id: 'b-pc-3', feature: 'w-pc-1', start: '2025-01-06', end: '2025-01-17' },
       { id: 'b-pc-4', feature: 'w-pc-2', start: '2025-01-07', end: '2025-01-09' }] })
@@ -279,7 +279,7 @@ describe('判过的属性不会看不见', () => {
     expect(row().find('.ann-nil').exists()).toBe(false)
     expect(attrs()).toEqual({ 'w-pc-2': true })
     await w.get('[data-testid="attr-input"]').setValue('缩量')
-    expect(w.get('[data-testid="attr-add"]').attributes('title')).toBe('“⊂ 缩量” is already listed above, now true; to change it to lacks, press false in that row')
+    expect(w.get('[data-testid="attr-add"]').attributes('title')).toBe('“∪ 缩量” is already listed above, now true; to change it to lacks, press false in that row')
     await row().findAll('button')[1].trigger('click')
     await ann.flushed()
     await flushPromises()

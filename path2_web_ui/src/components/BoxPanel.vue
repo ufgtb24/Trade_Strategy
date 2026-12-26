@@ -69,7 +69,7 @@
         <div class="parents" data-testid="box-parent">
           <div v-for="r in pRows" :key="r.other.id" class="ann-row">
             <button type="button" :class="['ann-btn', { on: r.on }]" data-testid="parent-toggle"
-                    :title="tipText(parentTip(r))" @click="ann.toggleBoxParent(sel.box.id, r)">⊂</button>
+                    :title="tipText(parentTip(r))" @click="ann.toggleBoxParent(sel.box.id, r)"><span class="nest">∩</span></button>
             <span class="ann-sym" data-testid="parent-rel" :title="tipText(REL_TIP[r.rel])">{{ r.rel }}</span>
             <span :class="{ 'ann-off': !r.on }">
               <span v-if="r.other.feature" class="ann-biz">{{ ann.nameOf(r.other.feature) }}</span>
@@ -84,7 +84,7 @@
         <span class="ann-k" :title="tipText(ATTRS_TIP)">attrs</span>
         <div class="attrs" data-testid="box-attrs">
           <div v-for="w in kidWords" :key="`kid-${w}`" class="ann-row" :data-testid="`kid-${ann.nameOf(w)}`">
-            <span class="ann-sym" :title="tipText(kidTip(w))">⊂</span>
+            <span class="ann-sym nest" :title="tipText(kidTip(w))">∪</span>
             <span class="ann-biz">{{ ann.nameOf(w) }}</span>
             <span v-if="hasChild(w)" class="ann-sym" :title="tipText(HAS_CHILD_TIP)">true</span>
             <template v-else>
@@ -133,7 +133,7 @@
 
 <script setup lang="ts">
 /**
- * selection 页里选中一个框时的内容:起止、特征(起名或换特征)、定义、member_of、parent(框套框的 ⊂)、属性三态、note。
+ * selection 页里选中一个框时的内容:起止、特征(起名或换特征)、定义、member_of、parent(框套框的 ∩)、属性三态、note。
  * - 特征与定义:起好名的框是名字加定义的那一块(components/FeatureNameDef.vue,规格 `.scratch/feature-edit-complete/spec.md`
  *   第二节,和 features 页、原话里 `def` 打开的定义面板同一块):名字、`rename`、⇄、定义。`rename` 改的是这个特征在各处的
  *   名字(所有图上它的框、属性、主动引用它的字一起换,在名字下面开改名的确认,同 features 页);⇄ 是起名或换特征,换的是
@@ -148,14 +148,14 @@
  *   输入框下面是看得见已有的(和输入同名、名字被输入包含的特征,各带框里、原话里用过几处,FeatureSeen.vue),点它是
  *   用这个特征;回车或 `+` 用输入的名字(有同名的特征就用它,没有就新起;输入框空着时 `+` 点不了);
  * - 定义:还空着时留一格写,写下后点 ✎ 随时能改(格与写之前的提示见 DefinitionField.vue);
- * - parent:它现在属于的框(⊂ 亮,点掉 = detach 或拿掉 attach),以及能手动挂上的交叠、更长的框(⊂ 灭,点上 = attach);
- *   每行 ⊂ 后面写一个词说明两个框在日期上的关系:contains(那个框把它整个包住,只有这种才默认属于)、
+ * - parent:它现在属于的框(∩ 亮,点掉 = detach 或拿掉 attach),以及能手动挂上的交叠、更长的框(∩ 灭,点上 = attach);
+ *   每行 ∩ 后面写一个词说明两个框在日期上的关系:contains(那个框把它整个包住,只有这种才默认属于)、
  *   overlaps(只重合一部分,要手动点上才属于);规则全文在 parent 这个键的悬停里。只列它范围里的框:
  *   它被样本收着时,只列和它同被一个样本收着的框(别的样本各自的框不列);没被收着时列整张图上的;
  * - 属性:列出同一特征的框用过的属性(全部图),默认 null;再点一下已按下的那个回到 null(这一行留着);加属性的输入框
  *   下拉里的特征照起名的排法排,输入框下面同样是看得见已有的;输入框空着时 `+ attr` 点不了;上面已经列着的名字
- *   (还没判的、带 ⊂ 的都算)不能再加:下拉里不列,`+ attr` 与下面那个名字点不了,悬停写该点哪里(listedTip);
- *   在这个特征下画成过子框的词写成「⊂ 词」,不给 true 按钮(有就在框里画,画了这一行写 true);还是普通属性时点过的 true
+ *   (还没判的、带 ∪ 的都算)不能再加:下拉里不列,`+ attr` 与下面那个名字点不了,悬停写该点哪里(listedTip);
+ *   在这个特征下画成过子框的词写成「∪ 词」,不给 true 按钮(有就在框里画,画了这一行写 true);还是普通属性时点过的 true
  *   照样显示成按下的 true,点掉就没了;
  * - note:输入框照旧(离开或回车存)。存下的 note 里有和特征名一样的字时,下面另显示一行存下的 note、那几个字底下画线
  *   (自动匹配,有定义的实线、没定义的虚线;认法同原话编辑器与会话,annotate/textMentions.ts)。框的 note 里的引用只算
@@ -221,24 +221,24 @@ function noteFeatTip(g: TextSeg): Bi {
     + 'in any count, and cannot be taken out here',
   `这几个字和特征「${g.name}」的名字一样（自动匹配）；框的 note 里只算提到了它，不进任何次数，这里也不能退出`)
 }
-/** 「⊂ 词」一行的悬停 */
+/** 「∪ 词」一行的悬停 */
 const kidTip = (w: string): Bi =>
   kidOrigin(ann.nameOf(w) ?? '', ann.nameOf(feature.value?.id ?? '') ?? '', kidSources.value.get(w) ?? [])
 
-// parent 一行的规则(键的悬停)、每行那个词的意思、⊂ 点下去会怎样
-const PARENT_RULE = parentOrigin(bi('⊂ on = belongs, off = does not. '
+// parent 一行的规则(键的悬停)、每行那个词的意思、∩ 点下去会怎样
+const PARENT_RULE = parentOrigin(bi('∩ on = belongs, off = does not. '
   + 'scope: a box held by samples (member_of) only looks among boxes held by one of the same samples; a box held by no sample looks among all boxes on the chart. '
-  + 'contains: the other box covers it entirely; it belongs to the shortest such box by default, click ⊂ off to say it just happens to lie inside. '
-  + 'overlaps: the other box is longer and shares only some days with it; never automatic, click ⊂ on to attach by hand.',
-'⊂ 亮 = 属于，灭 = 不属于。'
+  + 'contains: the other box covers it entirely; it belongs to the shortest such box by default, click ∩ off to say it just happens to lie inside. '
+  + 'overlaps: the other box is longer and shares only some days with it; never automatic, click ∩ on to attach by hand.',
+'∩ 亮 = 属于，灭 = 不属于。'
   + '范围：被 sample 收着（member_of）的框，只在同被其中某个 sample 收着的框里找；没被任何 sample 收着的框，在整张图的框里找。'
-  + 'contains：那个框把它整个包住；默认属于包住它的最短那个框，点灭 ⊂ 表示它只是碰巧落在里面。'
-  + 'overlaps：那个框更长，只和它重合一部分日子；从不自动属于，点亮 ⊂ 才手动挂上'))
+  + 'contains：那个框把它整个包住；默认属于包住它的最短那个框，点灭 ∩ 表示它只是碰巧落在里面。'
+  + 'overlaps：那个框更长，只和它重合一部分日子；从不自动属于，点亮 ∩ 才手动挂上'))
 const REL_TIP: Record<ParentRow['rel'], Bi> = {
   contains: bi('this box lies entirely inside that one; belongs by default to the shortest box that contains it',
                '这个框整个落在那个框里；默认属于包住它的最短那个框'),
-  overlaps: bi('that box is longer and shares only some days with this one; belongs only if you click ⊂ on',
-               '那个框更长，只和这个框重合一部分日子；点亮 ⊂ 才属于'),
+  overlaps: bi('that box is longer and shares only some days with this one; belongs only if you click ∩ on',
+               '那个框更长，只和这个框重合一部分日子；点亮 ∩ 才属于'),
 }
 const PARENT_TIP: Record<ParentRow['via'], Bi> = {
   default: bi('belongs by default (contained); click off = it just happens to lie inside', '默认属于（被包住）；点灭 = 它只是碰巧落在里面'),
@@ -340,7 +340,7 @@ function useFeature(it: HintItem) {
 }
 
 /**
- * 这个名字上面 attrs 里已经列着(⊂ 那几行、属性那几行,还没判的也算):不能再加一次,返回为什么、该点哪里;没列着为 null。
+ * 这个名字上面 attrs 里已经列着(∪ 那几行、属性那几行,还没判的也算):不能再加一次,返回为什么、该点哪里;没列着为 null。
  * 照那一行现在的值说:已经按下的那个再点一次会回到 null,不能叫他去点。
  */
 function listedTip(name: string): Bi | null {
@@ -354,18 +354,18 @@ function listedTip(name: string): Bi | null {
         : bi('already listed above, now false; to change it to has, press true in its row', '上面已经有这一行，现在是 false；要改成有，点那一行的 true')
   }
   if (hasChild(w)) {
-    return bi(`“⊂ ${n}” is already listed above and shows true: a “${n}” box is already drawn inside`,
-              `上面已经有「⊂ ${n}」这一行，写着 true：框里面已经画了一个「${n}」的框`)
+    return bi(`“∪ ${n}” is already listed above and shows true: a “${n}” box is already drawn inside`,
+              `上面已经有「∪ ${n}」这一行，写着 true：框里面已经画了一个「${n}」的框`)
   }
   if (now === 'true') {
-    return bi(`“⊂ ${n}” is already listed above, now true; to change it to lacks, press false in that row`,
-              `上面已经有「⊂ ${n}」这一行，现在是 true；要改成没有，点那一行的 false`)
+    return bi(`“∪ ${n}” is already listed above, now true; to change it to lacks, press false in that row`,
+              `上面已经有「∪ ${n}」这一行，现在是 true；要改成没有，点那一行的 false`)
   }
-  const draw = bi(`if this box has it, draw a “${n}” box inside (the row then shows true; if not, see the tip on ⊂)`,
-                  `这个框要是有它，就在框里面画一个「${n}」的框（画完那一行写 true，没变就看 ⊂ 的说明）`)
+  const draw = bi(`if this box has it, draw a “${n}” box inside (the row then shows true; if not, see the tip on ∪)`,
+                  `这个框要是有它，就在框里面画一个「${n}」的框（画完那一行写 true，没变就看 ∪ 的说明）`)
   return now === 'false'
-    ? biJoin([bi(`“⊂ ${n}” is already listed above, now false; `, `上面已经有「⊂ ${n}」这一行，现在是 false；`), draw])
-    : biJoin([bi(`“⊂ ${n}” is already listed above: `, `上面已经有「⊂ ${n}」这一行：`), draw,
+    ? biJoin([bi(`“∪ ${n}” is already listed above, now false; `, `上面已经有「∪ ${n}」这一行，现在是 false；`), draw])
+    : biJoin([bi(`“∪ ${n}” is already listed above: `, `上面已经有「∪ ${n}」这一行：`), draw,
               bi('; if it lacks it, press false in that row', '；要是没有，点那一行的 false')])
 }
 const attrDup = computed(() => listedTip(attrDraft.value))
@@ -400,6 +400,8 @@ watch(() => [ann.nameFocus, picking.value], async () => {
 
 <style src="./annotationPanel.css"></style>
 <style scoped>
+/* ∪ ∩:等宽字体里只有小写字母那么高,∪ 会看成 u,放大一点;不撑高这一行 */
+.nest { font-size: 17px; font-weight: 700; line-height: 0; }
 .picker, .attrs, .parents { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 /* 名字加定义的那一块占满两列;feature 这个键和下面各键同宽,名字和下面各值对齐(两列网格的列距 8px,行里的间距 4px) */
 .span2 { grid-column: 1 / -1; min-width: 0; }

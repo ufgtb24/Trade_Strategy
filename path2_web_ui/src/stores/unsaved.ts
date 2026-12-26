@@ -10,7 +10,7 @@
  *   (stores/boxDrafts.ts)也算;
  * - lost:没存成、又放不回原处的字,还列在页头的通知里(stores/annotation.ts 的 lostWords);
  * - saving:动作已经做了、后端还没回话(通常几十毫秒)。
- * 别的动作(画框、放样本、判断、⊂、盲看标记里逐处退出等)点一下当场就存,只可能落在 saving 里。
+ * 别的动作(画框、放样本、判断、∩、盲看标记里逐处退出等)点一下当场就存,只可能落在 saving 里。
  */
 import { onBeforeUnmount, onMounted } from 'vue'
 import { useAnnotationStore } from './annotation'

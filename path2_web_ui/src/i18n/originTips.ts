@@ -37,41 +37,41 @@ export const definitionOrigin = (more: Bi): Bi => originTip(
 export const attrsOrigin = (more: Bi): Bi => originTip(
   bi('whether this box has each thing listed below (each is itself a 特征)', '这个框上有没有下面这几样（每样自己也是一个特征）'),
   bi('you added them: type a name on any box with the same name and press + attr, and every such box lists it. Then you press '
-     + 'true / false on each box; not pressed = null. One with ⊂ comes from a smaller box you drew inside such a box: one on a '
+     + 'true / false on each box; not pressed = null. One with ∪ comes from a smaller box you drew inside such a box: one on a '
      + 'single stock is enough for every such box on every stock to list it. It has no true button: if this box has it, draw it inside',
      '你加的：在任一同名的框上打名字、点 + attr，同名的框就都列出它；再由你在每个框上点 true / false，没点是 null。'
-     + '带 ⊂ 的来自你在同名的框里画的小框：只要一只股票上有一个，所有股票上同名的框就都列出它。它没有 true 按钮：有，就在这个框里面画出来'),
+     + '带 ∪ 的来自你在同名的框里画的小框：只要一只股票上有一个，所有股票上同名的框就都列出它。它没有 true 按钮：有，就在这个框里面画出来'),
   bi('what is listed goes with the 特征 of this box (class); what you pressed belongs to this box only (instance)',
      '列哪几样，跟着这个框的特征（class）走；点了什么，只属于这个框（实例）'),
   more)
 
 /**
- * attrs 里「⊂ 词」一行的 ⊂。kid:那个词;parent:这个框标的特征;symbols:哪几只股票上有 kid 的框属于 parent 的框(annotate/model.ts 的
+ * attrs 里「∪ 词」一行的 ∪(开口向上:别的框在这个框里面;parent 一行的 ∩ 开口向下:这个框在别的框里面)。kid:那个词;parent:这个框标的特征;symbols:哪几只股票上有 kid 的框属于 parent 的框(annotate/model.ts 的
  * kidWordsOf)。源头是实例(那几只股票上的框),泛化到 class 的只是「列出这一行」;有没有,每个框各判各的。
  */
 export function kidOrigin(kid: string, parent: string, symbols: readonly string[]): Bi {
   const few = symbols.slice(0, 3), more = symbols.length - few.length
   const one = symbols.length === 1
   return originTip(
-    bi(`⊂ = belongs to: whether a “${kid}” box belongs to this box (the parent row is the other way round: which box this one belongs to)`,
-       `⊂ = 属于：有没有「${kid}」的框属于这个框（parent 那行反过来，是这个框属于谁）`),
+    bi(`∪: whether a “${kid}” box belongs to this box (∩ in the parent row is the other way round: which box this one belongs to)`,
+       `∪：有没有「${kid}」的框属于这个框（parent 那行的 ∩ 反过来，是这个框属于谁）`),
     bi(`from an instance: on ${few.join(', ')}${more ? ` and ${more} more` : ''} a “${kid}” box belongs to a “${parent}” box `
-       + '(its dates lie entirely inside, or you clicked ⊂ on to attach it). '
+       + '(its dates lie entirely inside, or you clicked ∩ on in its parent row to attach it). '
        + `Generalized to the 特征 (class): the “${parent}” boxes on every stock list this row, which does not mean they have one`,
        `源自实例：${few.join('、')}${more ? ` 等 ${symbols.length} 只股票` : ' '}上有「${kid}」的框属于「${parent}」的框`
-       + '（日期整个落在它里面，或你点亮 ⊂ 挂上的）。'
+       + '（日期整个落在它里面，或你在它的 parent 里点亮 ∩ 挂上的）。'
        + `泛化到特征（class）：所有股票上「${parent}」的框都列出这一行，不表示它们已经有`),
     bi('each box (instance) has its own value; judging it here changes no other box',
        '有没有，每个框（实例）各判各的，在这里判不改别的框'),
     biJoin([
-      bi(`has: draw a “${kid}” box inside this box, and it turns true; if it does not, the new box went to another box: select the new box and, in its parent row, click ⊂ on for the present box · `
+      bi(`has: draw a “${kid}” box inside this box, and it turns true; if it does not, the new box went to another box: select the new box and, in its parent row, click ∩ on for the present box · `
          + 'lacks: press false · null: not judged yet',
-         `有：在这个框里面画一个「${kid}」的框，变成 true；没变，是新画的归了别的框：选中新画的，在它的 parent 里点亮现在这个框的 ⊂ · `
+         `有：在这个框里面画一个「${kid}」的框，变成 true；没变，是新画的归了别的框：选中新画的，在它的 parent 里点亮现在这个框的 ∩ · `
          + '没有：点 false · null：还没判'),
-      bi(`to remove ⊂: not here; on ${one ? few[0] : 'those stocks'}, select each such “${kid}” box and click ⊂ off in its parent row (or delete it), and ⊂ leaves every box; `
-         + 'if any of these boxes has true / false pressed, only ⊂ goes: the row stays on all of them as an ordinary attribute',
-         `去掉 ⊂：这里点不了；到${one ? ` ${few[0]} ` : '那几只股票'}上把这样的「${kid}」框逐个选中，在它的 parent 里点灭 ⊂（或删掉它），所有框上的 ⊂ 就都没了；`
-         + '同名的框里有一个点过 true / false 的，就只去掉 ⊂，这一行还留在所有框上，当普通属性'),
+      bi(`to remove ∪: not here; on ${one ? few[0] : 'those stocks'}, select each such “${kid}” box and click ∩ off in its parent row (or delete it), and ∪ leaves every box; `
+         + 'if any of these boxes has true / false pressed, only ∪ goes: the row stays on all of them as an ordinary attribute',
+         `去掉 ∪：这里点不了；到${one ? ` ${few[0]} ` : '那几只股票'}上把这样的「${kid}」框逐个选中，在它的 parent 里点灭 ∩（或删掉它），所有框上的 ∪ 就都没了；`
+         + '同名的框里有一个点过 true / false 的，就只去掉 ∪，这一行还留在所有框上，当普通属性'),
     ], '\n'))
 }
 
@@ -93,7 +93,7 @@ export const memberOfOrigin = (more: Bi): Bi => originTip(
 
 export const parentOrigin = (more: Bi): Bi => originTip(
   bi('which box this one belongs to', '这个框属于哪个框'),
-  bi('the page picks the shortest box that contains it; you click ⊂ to change that', '页面按日期先定：属于包住它的最短那个框；你点 ⊂ 可改'),
+  bi('the page picks the shortest box that contains it; you click ∩ to change that', '页面按日期先定：属于包住它的最短那个框；你点 ∩ 可改'),
   bi('between two boxes (instance and instance): the outer box then shows this 特征 as true in its attrs',
      '框和框（实例和实例）之间的关系；属于哪个框，那个框的 attrs 里这个特征就是 true'),
   more)

@@ -843,7 +843,7 @@ export const useAnnotationStore = defineStore('annotation', () => {
     ifLost(`box-attr:${boxId}:${w.id}`, () => w.id in (boxNow(boxId)?.attrs ?? {}), () => keepWords('attr', at, name))
   }
 
-  /** 点 parent 一行的 ⊂(detach / attach,规则见 annotate/model.ts 的 parentRow)。 */
+  /** 点 parent 一行的 ∩(detach / attach,规则见 annotate/model.ts 的 parentRow)。 */
   function toggleBoxParent(boxId: string, row: ParentRow): void {
     commit(boxIntent(boxId, b => toggleParent(b, row)))
   }
