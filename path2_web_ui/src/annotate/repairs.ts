@@ -36,7 +36,15 @@ export interface RepairRow {
   why: string
   /** 没有要去的(在另一台修、换上了)为 null */
   to: Seat | null
+  /** 维修窗口给他看这件时的正文(改了什么、现在怎样、图的链接),点开那一行显示;没给他看过、又在改的为 null */
+  shown: string | null
 }
+
+/** 本机发图小服务的链接(~/.claude/bin/imglink.py):只有它当图显示,别处的地址照字写,看板不替谁去取外面的东西 */
+const IMAGE = /(https?:\/\/(?:127\.0\.0\.1|localhost)(?::\d+)?\/\S+?\.(?:png|jpe?g|gif|webp))/i
+/** 正文拆成一段字、一张图…,照原来的先后;字里的换行留着 */
+export const shownParts = (text: string): { text?: string; image?: string }[] =>
+  text.split(IMAGE).map((x, i) => (i % 2 ? { image: x } : { text: x.replace(/^\n+|\s+$/g, '') })).filter(p => p.image || p.text)
 
 export interface RepairGroup { group: RepairGroupKey; name: string; rows: RepairRow[] }
 

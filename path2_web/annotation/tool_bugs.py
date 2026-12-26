@@ -45,6 +45,8 @@
 - by、offered:可有可无。by 是在哪种对话里记的(KINDS;认法在 fix_window.py 的 kind_of),没有的(旧条目、不是他说的那几种来源)按 marking 算;offered 是
   三个选项(现在修、先攒着、撤销)摆给他的时刻,他自己先说了的也写上(转给客服安排的 put_to_desk、说了修又改口先不修的 put_aside)。和 raised 是两件事:raised 只说开轮前提过没有,合用一个,
   问过修不修以后,他放下的事开轮前就不会再问;
+- shown:可有可无,给他看这件时的正文(改了什么、现在怎样、图的链接或原文),由 window.py show 写、再给他看一次就换成新的。维修看板上点开那一行显示的就是它:
+  那条消息只在维修窗口的对话里,窗口接着改下一件,它就被顶上去了。图的链接只在出图的那台电脑上打得开;
 - tickets:可有可无,{dir, machine}:一个对话做不完、拆成了实施票的(fix_window.py「大件」),dir 是主目录里的实施目录(.scratch/<名字>-implementation,
   相对主目录),machine 是在哪台上做。写上它时去掉 window;重新归维修窗口时去掉它;
 - status 只取 STATUSES:recorded 记下、还没修完 → fixed 修好、合进来了 / declined 他说不要 / unfounded 不是毛病,必须带
@@ -507,7 +509,7 @@ def _shape_problems(e, stem: str) -> list[str]:
         out.append("挪出去的条目缺那一处或为什么挪")
     if "context" in e and not (isinstance(e["context"], str) and e["context"].strip()):
         out.append("context 要是一句非空的当时的情况")
-    for k in ("session", "held", "aside", "raised", "offered"):
+    for k in ("session", "held", "aside", "raised", "offered", "shown"):
         if k in e and not (isinstance(e[k], str) and e[k].strip()):
             out.append(f"{k} 要是非空字符串")
     if e.get("by", MARKING) not in KINDS:

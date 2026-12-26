@@ -6,7 +6,8 @@ import { HERE, REPO, routeTo, startBackend, stopBackend, type Backend } from './
 
 /**
  * 维修看板(board.html,components/RepairBoard.vue)与标注页头的 board、needs you N(components/RepairsNav.vue):
- * 1. 看板:四组、每行六格照后端给的,哪天记下的按这台的钟;长的截短、不撑出去;今天换上的点开才看得到;点「去」真的发到后端、到的是那个窗口;
+ * 1. 看板:四组、每行六格照后端给的,哪天记下的按这台的钟;长的截短、不撑出去;今天换上的点开才看得到;等他看图的、今天换上的那一行点得开,
+ *    看得到改了什么和图,自己刷新不收,图没了写一句;点「去」真的发到后端、到的是那个窗口;
  *    另一个对话也开在同一个终端窗口里的,写着自己点标签;客服没开着的给一行能粘贴的;一件都没有时写一句。
  * 2. 页头:没有事等他时只有 board;一个窗口等他时点 needs you 直接去、不展开单子;两个窗口时展开单子,点哪行去哪个;单子不出窗口、开着作答面板也
  *    不关。1640 宽(用户的窗口大小)下页头是一行。
@@ -65,7 +66,7 @@ test.describe('维修看板', () => {
   test.use({ viewport: { width: 1300, height: 700 }, deviceScaleFactor: 2 })
 
   test('四组照轮到谁动分,点「去」到那个窗口;去不成的写怎么办;一件都没有时写一句', async ({ page }, testInfo) => {
-    const texts = async (id: string) => (await page.getByTestId(id).getByTestId('board-row').allInnerTexts()).map(t => t.split(/\n+/))
+    const texts = async (id: string) => (await page.getByTestId(id).getByTestId('board-row').allInnerTexts()).map(t => t.replace(/^▸\s*/, '').split(/\n+/))
     setUp('board', [WINDOW_1, WINDOW_2, [OTHER, '别的对话', 222, 'idle']])
     await routeTo(page, backend!)
     await page.goto('/board.html')
@@ -94,6 +95,26 @@ test.describe('维修看板', () => {
     await expect(page.getByTestId('board-landed').getByTestId('board-row')).toHaveCount(1)
     await expect(page.getByTestId('board-landed').getByTestId('board-row')).toContainText(day(0))
     await shot(page, testInfo, 'board-notes.png')
+
+    // ── 点开那一行:改了什么和图 ──
+    const png = await page.screenshot()
+    await page.route('http://127.0.0.1:5190/e2e/1.png', r => r.fulfill({ contentType: 'image/png', body: png }))
+    const look = page.getByTestId('board-yours').getByTestId('board-row').first()
+    await look.locator('.text').click()
+    await expect(look.getByTestId('board-shown')).toContainText('存下的也是 1-31：')
+    await expect.poll(() => look.locator('img').evaluate((e: HTMLImageElement) => e.naturalWidth)).toBeGreaterThan(0)
+    const wide = (await look.locator('img').boundingBox())!, board = (await look.boundingBox())!
+    expect(wide.x >= board.x && wide.x + wide.width <= board.x + board.width).toBe(true)
+    await shot(page, testInfo, 'board-open.png')
+    const read = await page.getByTestId('board-read-at').innerText()
+    await expect(page.getByTestId('board-read-at')).not.toHaveText(read, { timeout: 15_000 })        // 自己刷新过了,还开着
+    await expect(look.getByTestId('board-shown')).toBeVisible()
+    await expect(page.getByTestId('board-yours').getByTestId('board-open')).toHaveCount(1)             // 选改法的那件没有可看的
+    await page.getByTestId('board-landed').getByTestId('board-open').click()
+    await expect(page.getByTestId('board-landed').getByTestId('board-image-lost')).toHaveText('图打不开：只有出图的那台电脑上有，重启过也打不开。')
+    await shot(page, testInfo, 'board-open-landed.png')
+    await look.getByTestId('board-open').press('Enter')                                                // 键盘也收得起
+    await expect(look.getByTestId('board-shown')).toHaveCount(0)
 
     await page.setViewportSize({ width: 900, height: 700 })                               // 窄了:长的截短,不撑出去,哪件事还认得出
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
