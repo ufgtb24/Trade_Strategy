@@ -3,9 +3,7 @@
   <div class="repairs-nav" data-testid="repairs-nav" data-feedback-keep>
     <a class="board" data-testid="board-link" :href="BOARD_URL" :target="BOARD_TAB" :title="tipText(BOARD_TIP)">board ↗</a>
     <div v-if="yours.length" class="mine">
-      <a v-if="look.length" ref="openerEl" class="needs" data-testid="needs-you" :href="BOARD_URL + LOOK_HASH" :target="BOARD_TAB"
-         :title="tipText(needsTip)" @click="pop.close(KEY)">needs you {{ yours.length }}</a>
-      <button v-else ref="openerEl" type="button" class="needs" data-testid="needs-you" :aria-expanded="open"
+      <button ref="openerEl" type="button" class="needs" data-testid="needs-you" :aria-expanded="open"
               :title="tipText(needsTip)" @click="press">needs you {{ yours.length }}</button>
       <div v-if="open" ref="panelEl" class="pop" data-testid="needs-you-list" :style="{ left: `${shift}px` }">
         <SeatNote v-if="told?.key === ''" class="note top" :say="tipText(told.seat.say)" :paste="null" />
@@ -63,8 +61,10 @@ const needsTip = computed<Bi>(() => biJoin([NEEDS_TIP, look.value.length
 const keyOf = (r: RepairRow) => `${r.kind} ${r.text}`
 const rowTip = (r: RepairRow): Bi => biJoin([yoursWord(r).tip, r.quote ? bi(`\nnoted as: ${r.quote}`, `\n原话：${r.quote}`) : null])
 
-/** 一个窗口的直接去,有话要说才展开;几个窗口的开关单子 */
+/** 有等他看图的到看板(已经开着就切过去);没有的,一个窗口的直接去,有话要说才展开;几个窗口的开关单子。去哪在按下那一刻才定,始终是同一个按钮:
+ *  换成链接的话,按下和松开之间刚好取到新的,这一下就丢了 */
 async function press() {
+  if (look.value.length) { pop.close(KEY); window.open(BOARD_URL + LOOK_HASH, BOARD_TAB); return }
   if (!only.value || open.value) { repairs.told = null; pop.toggle(KEY); return }
   await repairs.go(keyOf(yours.value[0]), only.value)
   if (told.value) pop.open(KEY)
@@ -81,7 +81,7 @@ watch(open, async (is) => {
 }, { flush: 'post' })
 watch(() => yours.value.length, (n) => { if (!n) pop.close(KEY) })
 
-const openerEl = ref<HTMLElement | null>(null)           // 链接或按钮,看点了去哪
+const openerEl = ref<HTMLElement | null>(null)
 const panelEl = ref<HTMLElement | null>(null)
 let offs: (() => void)[] = []
 onMounted(() => {

@@ -100,7 +100,7 @@ const goTip = (g: RepairGroup, r: RepairRow, to: Seat): Bi => biJoin([
   g.group === 'held' ? bi(`\nto have it fixed, say 「修 ${r.no}」 there`, `\n想修，到那边说「修 ${r.no}」`) : null])
 /** 看完怎么回:他在那个窗口回一个「好」,那边等他看图的几件都算,不止点开的这件 */
 function replyWith(g: RepairGroup, r: RepairRow, to: Seat): string {
-  const n = g.rows.filter(x => x.kind === 'review' && x.to?.name === to.name).length
+  const n = g.rows.filter(x => x.kind === 'review' && x.to?.name === to.name && x.to.session === to.session && x.to.how === to.how).length
   return `${n > 1 ? `等你看图的 ${n} 件都对` : '对'}，就到「${to.name}」回「好」；${n > 1 ? '这件' : ''}不对，说「#${r.no}」哪里不对`
 }
 /** 图没取到时怎么办;换上了的、没有去处的不用再看,为空 */
@@ -122,7 +122,7 @@ function arrive() {
 watch(readAt, () => {
   if (!unfold) return
   unfold = false
-  for (const r of toLook(rowsOf(groups.value, 'yours'))) if (!opened.has(r.no)) toggle(r)
+  for (const r of toLook(rowsOf(groups.value, 'yours'))) { opened.delete(r.no); toggle(r) }        // 开着的也重开一次:没取到的图再取
   window.scrollTo(0, 0)
 })
 

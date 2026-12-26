@@ -1,6 +1,6 @@
 // 页头上标注工具的毛病两个按钮(components/RepairsNav.vue)与维修看板(components/RepairBoard.vue),状态在 stores/repairs.ts:
 // - board 一直都在(进度没取到、取失败、没有毛病时也在),是到看板页的链接;
-// - needs you N 是「等你」那组的件数,0 件、读不到时不出现;有等他看图的(看板上有得看)是到看板的链接,那几行到了就展开;没有的,只牵涉一个窗口的点了直接去(几件都在它那里也一样),牵涉几个的展开单子,点哪行去哪个;
+// - needs you N 是「等你」那组的件数,0 件、读不到时不出现;有等他看图的(看板上有得看)点了到看板,那几行到了就展开;没有的,只牵涉一个窗口的点了直接去(几件都在它那里也一样),牵涉几个的展开单子,点哪行去哪个;
 // - 去不成的不问后端,直接写怎么办;到了还要自己点标签的、后端说没去成的、已经不在看板上的、后端没应答的,各写一句;能粘贴的一行有 copy;
 // - 看板:空的组不出现,今天换上的折叠着,一件都没有时写一句,读不到时写明、上一次的照旧留着,读不出的记录另列;
 // - 看板:带着正文的行点得开(整行都能点),看改了什么和图;自己刷新、换了组不收;图没取到写一句;别处的网址不当图取;
@@ -66,23 +66,30 @@ describe('页头 · board 与 needs you', () => {
     expect(has(w2, 'needs-you')).toBe(false)
   })
 
-  it('有等他看图的:是到看板的链接,几个窗口也一样;没存正文的看板上没得看,照旧去窗口', async () => {
+  it('有等他看图的:点了到看板那个标签页,几个窗口也一样;没存正文的看板上没得看,照旧去窗口', async () => {
+    const went = vi.spyOn(window, 'open').mockReturnValue(null)
     answer({ yours: [row('甲', seat('s-1'), 'review', { shown: '好了' }), row('乙', seat('s-2', '维修窗口 2'), 'decide')] })
     const w = await mounted(RepairsNav)
     const btn = () => get(w, 'needs-you')
-    expect([btn().text(), btn().attributes('href'), btn().attributes('target')]).toEqual(['needs you 2', '/board.html#look', get(w, 'board-link').attributes('target')])
+    expect(btn().text()).toBe('needs you 2')
     expect(btn().attributes('title')).toBe(
       'needs you: problems of the annotation tool waiting for you. Click to open the board: the ones with screenshots to look at are unfolded there')
     setTipLang('zh')
     await flushPromises()
     expect(btn().attributes('title')).toBe('needs you：标注工具有几件在等你。点一下到维修看板，等你看图的几件都展开着')
+    const el = btn().element
     await click(btn())
+    expect(went.mock.calls).toEqual([['/board.html#look', get(w, 'board-link').attributes('target')]])
     expect(has(w, 'needs-you-list')).toBe(false)
     expect(api.postRepairJump).not.toHaveBeenCalled()
     answer({ yours: [row('甲', seat('s-1'))] })
+    vi.mocked(api.postRepairJump).mockResolvedValue(seat('s-1'))
     window.dispatchEvent(new Event('focus'))
     await flushPromises()
-    expect(btn().element.tagName).toBe('BUTTON')
+    expect(btn().element).toBe(el)                                          // 去处变了还是同一个按钮,按到一半不会丢
+    await click(btn())
+    expect([went.mock.calls.length, vi.mocked(api.postRepairJump).mock.calls]).toEqual([1, [['s-1']]])
+    went.mockRestore()
   })
 
   it('只牵涉一个窗口:点了直接去,不展开单子,几件也一样;悬停写去哪', async () => {
@@ -290,6 +297,7 @@ describe('维修看板', () => {
     window.dispatchEvent(new Event('focus'))
     await flushPromises()
     expect(open(w)).toEqual(['丙好了'])                                      // 自己刷新不再展开
+    expect(get(w, 'board-shown').get('.say').text()).toContain('对，就到「维修窗口」回「好」')      // 同名、另一段对话的不数进来
     location.hash = '#look'
     window.dispatchEvent(new Event('hashchange'))
     await flushPromises()

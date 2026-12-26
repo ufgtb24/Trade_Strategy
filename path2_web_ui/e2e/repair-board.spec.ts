@@ -185,7 +185,7 @@ test.describe('标注页头', () => {
     // ── 有等他看图的:到看板那一页,那一行展开着 ──
     setUp('look', [WINDOW_1, WINDOW_2, SUPPORT])
     await refocus()
-    await expect(page.locator('a[data-testid="needs-you"]')).toHaveText('needs you 2')
+    await expect(page.getByTestId('needs-you')).toHaveText('needs you 2')
     await oneRow()
     await shot(page, testInfo, 'header-look.png', top)
     const png = await page.screenshot()

@@ -131,7 +131,7 @@ export async function routeTo(page: Page, b: Backend, opts: { itemsCollapsed?: b
 
 /** GET /repairs 的回答:有 n 件标注工具的毛病在等他(页头写 needs you n) */
 export const waitingFor = (n: number) => ({ problems: [], groups: [{ group: 'yours', name: '等你', rows: Array.from({ length: n }, (_, i) => ({
-  kind: 'review', word: '看改好的图', text: `第 ${i} 件`, quote: null, why: '等了 1 分钟',
+  kind: 'review', word: '看改好的图', text: `第 ${i} 件`, quote: null, why: '等了 1 分钟', shown: '改好了',
   to: { session: 'e2e', name: '维修窗口', how: 'jump', say: null, paste: null } })) }] })
 
 /** 打开一只股票,图窗缩到最后 200 根(K 线够宽,拖框、点框边才准)。 */
