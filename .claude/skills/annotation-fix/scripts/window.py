@@ -320,7 +320,7 @@ def _here(a, main: Path, rounds: Path, machine: str) -> int:
         print("手上只剩等他的了：后台也没有代理在跑，就用选择框问他（说明第 4 节末尾「怎么问他」）")
     for line in F.resume_lines(b):
         print(line)
-    print(f"这个窗口的副本 {len(copies)} 份（都在副本里改，不在主目录里改；只动字号、颜色、间距的除外）：")
+    print(f"这个窗口的副本 {len(copies)} 份（都在副本里改，不在主目录里改）：")
     for br, d in copies.items():
         print(f"- {d} | 分支 {br} | " + ("；".join(F.what(e) for e in mine if where.get(e["id"]) == br) or "还没有带编号的提交"))
     base, used = main / ".claude" / "worktrees" / f"fix-{me[:8]}", {d.name for d in copies.values()}
