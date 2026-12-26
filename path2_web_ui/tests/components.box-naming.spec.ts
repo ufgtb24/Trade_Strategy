@@ -5,8 +5,8 @@
 // 敲的字和已有特征同名、或含着它的名字时,输入框下面列出那个特征和它在框里、原话里用过几处,点它就是用它;
 // 回车用敲的名字(同名的就是那个特征,不另起)。加属性的下拉照同样的排法,输入框下面同样看得见已有的。
 // 后端换成内存里的假实现;别的读请求(含 mapping)一律挂起。
-import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
+import { afterEach, describe, it, expect, beforeEach, vi } from 'vitest'
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { setActivePinia, createPinia } from 'pinia'
 import type { AnnOp, AnnRead } from '../src/annotate/model'
 
@@ -32,7 +32,9 @@ vi.mock('../src/api', async (orig) => {
 })
 
 import BoxPanel from '../src/components/BoxPanel.vue'
+import { tipLang } from '../src/i18n/tipText'
 import { useAnnotationStore } from '../src/stores/annotation'
+import { unsavedNow } from '../src/stores/unsaved'
 
 const fb = (id: string, pattern: string, body: unknown[]) => ({
   id, pattern, app_id: 'app1', app_ver: 'v0', start: '2025-01-20', end: '2025-01-20', target: 'point', source: 'picked',
@@ -62,6 +64,7 @@ function annRead(): AnnRead {
   }
 }
 
+enableAutoUnmount(afterEach)          // 留着的面板里打了一半的字也会被算成没存的
 beforeEach(() => {
   setActivePinia(createPinia())
   fake.read = annRead()
@@ -153,7 +156,7 @@ describe('加属性', () => {
   it('下拉里的特征照起名的排法;敲的字含着已有特征的名字时输入框下面列出它,点它就加这个属性', async () => {
     const { w } = await setup('b-pc-1')
     expect(w.findAll('#ann-attr-words option').map(o => o.attributes('value')))
-      .toEqual(['横盘', '缩量', '回吐', '持续阴跌', '派发', '稳定'])
+      .toEqual(['横盘', '回吐', '持续阴跌', '派发', '稳定'])                   // 缩量上面已经列着,不再列
     await w.get('[data-testid="attr-input"]').setValue('有派发')
     expect(seenRows(w, 'attr-seen')).toEqual([['contained', '派发', 'box×0 · attr×0', 'words×1']])
     await w.get('[data-testid="attr-seen-pick"]').trigger('click')
@@ -184,5 +187,80 @@ describe('加属性', () => {
     await w1.get('[data-testid="attr-input"]').setValue('派发')
     expect(add().attributes('disabled')).toBeUndefined()
     expect(add().attributes('title')).toBe('add an attribute (an existing 特征, or a new one); starts as true')
+  })
+
+  describe('上面已经列着的名字不能再加:+ attr 灰、悬停写该点哪里,回车、点下面那条都不加,字留着', () => {
+    const tryAll = async (w: ReturnType<typeof mount>, typed: string) => {
+      const n = fake.batches.length
+      const input = w.get('[data-testid="attr-input"]')
+      await input.setValue(typed)
+      const add = w.get('[data-testid="attr-add"]')
+      expect(add.attributes('disabled')).toBeDefined()
+      const pick = w.find('[data-testid="attr-seen-pick"]')
+      if (pick.exists()) {
+        expect(pick.attributes('disabled')).toBeDefined()
+        expect(pick.attributes('title')).toBe(add.attributes('title'))
+      }
+      await input.trigger('keydown', { key: 'Enter' })
+      await add.trigger('click')
+      await flushPromises()
+      expect(fake.batches).toHaveLength(n)
+      expect((input.element as HTMLInputElement).value).toBe(typed)
+      return add.attributes('title')
+    }
+
+    it('属性那几行:判过的、点回 null 还列着的都算;首尾空格不算不同;照现在的值说该点哪个(按下的那个再点会回到 null);没有可存的,刷新时不拦', async () => {
+      const { ann, w } = await setup('b-pc-1')
+      expect(await tryAll(w, ' 缩量 ')).toBe('already listed above, now true; to change it to lacks, press false in its row')
+      await w.get('[data-testid="attr-false-缩量"]').trigger('click')
+      await ann.flushed()
+      await flushPromises()
+      expect(await tryAll(w, '缩量')).toBe('already listed above, now false; to change it to has, press true in its row')
+      expect(unsavedNow()).toEqual([])
+      await w.get('[data-testid="attr-input"]').setValue('稳定')
+      await w.get('[data-testid="attr-add"]').trigger('click')
+      await ann.flushed()
+      await flushPromises()
+      await w.get('[data-testid="attr-true-稳定"]').trigger('click')
+      await ann.flushed()
+      await flushPromises()
+      expect(w.find('[data-testid="attr-null-稳定"]').exists()).toBe(true)
+      expect(await tryAll(w, '稳定')).toBe('already listed above: press true / false in its row')
+      await w.get('[data-testid="attr-input"]').setValue('缩量明显')      // 只是含着它的,照样能加;下面那条「缩量」仍点不了
+      expect(w.get('[data-testid="attr-add"]').attributes('disabled')).toBeUndefined()
+      expect(w.get('[data-testid="attr-seen-pick"]').attributes('disabled')).toBeDefined()
+      expect(unsavedNow()).toEqual(['input'])
+    })
+
+    it('带 ⊂ 的那几行:悬停写有就在框里画、没有点 false;不会存成一个看不见的 true', async () => {
+      fake.read.state.charts.push({ symbol: 'BBB', samples: [], feedback: [], boxes: [
+        { id: 'b-pc-3', feature: 'w-pc-1', start: '2025-01-06', end: '2025-01-17' },
+        { id: 'b-pc-4', feature: 'w-pc-3', start: '2025-01-07', end: '2025-01-09' }] })
+      const { ann, w } = await setup('b-pc-1')
+      expect(w.find('[data-testid="kid-派发"]').exists()).toBe(true)
+      expect(await tryAll(w, '派发')).toBe('“⊂ 派发” is already listed above: if this box has it, draw a “派发” box inside (the row then shows true; if not, see the tip on ⊂); if it lacks it, press false in that row')
+      expect(ann.state!.charts[0].boxes[0].attrs).toEqual({ 'w-pc-2': true })
+      expect(w.findAll('#ann-attr-words option').map(o => o.attributes('value'))).not.toContain('派发')
+      try {
+        tipLang.value = 'zh'
+        await flushPromises()
+        expect(w.get('[data-testid="attr-add"]').attributes('title')).toBe('上面已经有「⊂ 派发」这一行：这个框要是有它，就在框里面画一个「派发」的框（画完那一行写 true，没变就看 ⊂ 的说明）；要是没有，点那一行的 false')
+      } finally { tipLang.value = 'en' }
+      await w.get('[data-testid="kid-派发"] button').trigger('click')
+      await ann.flushed()
+      await flushPromises()
+      expect(await tryAll(w, '派发')).toBe('“⊂ 派发” is already listed above, now false; if this box has it, draw a “派发” box inside (the row then shows true; if not, see the tip on ⊂)')
+      ann.selectBox('b-pc-3')                                              // 里面已经画了的那个框
+      await flushPromises()
+      expect(await tryAll(w, '派发')).toBe('“⊂ 派发” is already listed above and shows true: a “派发” box is already drawn inside')
+    })
+
+    it('按名字认:两台机器各建过一条同名的特征、列着的是后一条时也拦;打旧名时下面那条的两处悬停都写已经列着', async () => {
+      fake.read.state.features.push({ id: 'w-up-9', name: '缩量' })
+      fake.read.state.charts[0].boxes[0].attrs = { 'w-up-9': true }
+      const { w } = await setup('b-pc-1')
+      await tryAll(w, '缩量')
+      expect(w.get('[data-testid="attr-seen-row"] .seen-kind').attributes('title')).toMatch(/^already listed above/)
+    })
   })
 })

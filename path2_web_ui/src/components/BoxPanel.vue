@@ -104,13 +104,14 @@
           <div class="ann-row">
             <input v-model="attrDraft" class="ann-input attr-input" list="ann-attr-words" data-testid="attr-input"
                    spellcheck="false" autocomplete="off" @keydown.enter.prevent="addAttr()" />
-            <button type="button" class="ann-btn" data-testid="attr-add" :disabled="!attrDraft.trim()"
-                    :title="tipText(attrDraft.trim() ? ADD_ATTR_TIP : ADD_ATTR_OFF_TIP)" @click="addAttr()">+ attr</button>
+            <button type="button" class="ann-btn" data-testid="attr-add" :disabled="!attrDraft.trim() || !!attrDup"
+                    :title="tipText(attrDup ?? (attrDraft.trim() ? ADD_ATTR_TIP : ADD_ATTR_OFF_TIP))" @click="addAttr()">+ attr</button>
             <datalist id="ann-attr-words">
               <option v-for="f in attrChoices" :key="f.key" :value="f.text" />
             </datalist>
           </div>
-          <FeatureSeen :items="attrSeen" :reuse="reuseOf(hintPools.pool, attrDraft)" tid="attr-seen" @pick="it => addAttr(it.text)" />
+          <FeatureSeen :items="attrSeen" :reuse="reuseOf(hintPools.pool, attrDraft)" tid="attr-seen" :off="it => listedTip(it.text)"
+                       @pick="it => addAttr(it.text)" />
         </div>
       </template>
 
@@ -150,7 +151,8 @@
  *   overlaps(只重合一部分,要手动点上才属于);规则全文在 parent 这个键的悬停里。只列它范围里的框:
  *   它被样本收着时,只列和它同被一个样本收着的框(别的样本各自的框不列);没被收着时列整张图上的;
  * - 属性:列出同一特征的框用过的属性(全部图),默认 null;再点一下已按下的那个回到 null(这一行留着);加属性的输入框
- *   下拉里的特征照起名的排法排,输入框下面同样是看得见已有的;输入框空着时 `+ attr` 点不了;
+ *   下拉里的特征照起名的排法排,输入框下面同样是看得见已有的;输入框空着时 `+ attr` 点不了;上面已经列着的名字
+ *   (还没判的、带 ⊂ 的都算)不能再加:下拉里不列,`+ attr` 与下面那个名字点不了,悬停写该点哪里(listedTip);
  *   在这个特征下画成过子框的词写成「⊂ 词」,不给 true 按钮(有就在框里画,画了这一行写 true);
  * - note:输入框照旧(离开或回车存)。存下的 note 里有和特征名一样的字时,下面另显示一行存下的 note、那几个字底下画线
  *   (自动匹配,有定义的实线、没定义的虚线;认法同原话编辑器与会话,annotate/textMentions.ts)。框的 note 里的引用只算
@@ -174,9 +176,9 @@ import FeatureNameDef from './FeatureNameDef.vue'
 import FeatureSeen from './FeatureSeen.vue'
 import { defTip } from './seenTips'
 import MemberChain from './MemberChain.vue'
-import { bi, tipText, type Bi } from '../i18n/tipText'
+import { bi, biJoin, tipText, type Bi } from '../i18n/tipText'
 import {
-  attrsOrigin, BOX_NODE_ORIGIN, BOX_NOTE_ORIGIN, FEATURE_ORIGIN, memberOfOrigin, parentOrigin,
+  attrsOrigin, BOX_NODE_ORIGIN, BOX_NOTE_ORIGIN, FEATURE_ORIGIN, kidOrigin, memberOfOrigin, parentOrigin,
 } from '../i18n/originTips'
 
 // 各格的悬停(两版;特征名、定义原文是用户的字,两版原样);字段名的悬停先说它是什么、怎么来的、和谁对应(i18n/originTips.ts)
@@ -214,11 +216,8 @@ function noteFeatTip(g: TextSeg): Bi {
   `这几个字和特征「${g.name}」的名字一样（自动匹配）；框的 note 里只算提到了它，不进任何次数，这里也不能退出`)
 }
 /** 「⊂ 词」一行的悬停 */
-function kidTip(w: string): Bi {
-  const n = ann.nameOf(w)
-  return bi(`“${n}” is drawn as a child box under this 特征: if present, draw it inside`,
-            `「${n}」在这个特征下画成子框：有就画在这个框里面`)
-}
+const kidTip = (w: string): Bi =>
+  kidOrigin(ann.nameOf(w) ?? '', ann.nameOf(feature.value?.id ?? '') ?? '', kidSources.value.get(w) ?? [])
 
 // parent 一行的规则(键的悬停)、每行那个词的意思、⊂ 点下去会怎样
 const PARENT_RULE = parentOrigin(bi('⊂ on = belongs, off = does not. '
@@ -279,7 +278,8 @@ const nameInput = ref<HTMLInputElement | null>(null)
 const attrDraft = ref('')
 const noteInput = ref<HTMLInputElement | null>(null)
 // 打了还没确认的名字、属性,离开那一格才存的 note(单行输入框里换行会被去掉,比的时候一样去掉)
-useUnsavedInput(() => !!sel.value && (!!(picking.value ? query.value : feature.value && attrDraft.value)?.trim()
+// 属性名上面已经列着的不算:它加不进去,没有可存的
+useUnsavedInput(() => !!sel.value && (!!(picking.value ? query.value : feature.value && !attrDup.value ? attrDraft.value : '').trim()
   || (!!noteInput.value && noteInput.value.value !== (sel.value.box.note ?? '').replace(/[\r\n]/g, ''))))
 
 const hintPools = useHintPoolStore()
@@ -288,15 +288,16 @@ const namingCtx = computed<HintCtx>(() => ({ pattern: ann.currentPattern, nodes:
                                             mapped: hintPools.mappedOf(ann.currentPattern) }))
 const naming = computed(() => namingHints(hintPools.pool, namingCtx.value, query.value))
 /** 加属性:下拉里的特征按起名的排法;输入框下面是看得见已有的 */
-const attrChoices = computed(() => namingHints(hintPools.pool, namingCtx.value, '').list)
+const attrChoices = computed(() => namingHints(hintPools.pool, namingCtx.value, '').list.filter(f => !listedTip(f.text)))
 const attrSeen = computed(() => seenOf(hintPools.pool, namingCtx.value, attrDraft.value))
 
 const pRows = computed(() => (sel.value
   ? parentRows(sel.value.box, sel.value.chart.boxes, sel.value.chart.samples, days.value) : []))
 const parentsHere = computed(() => (sel.value
   ? chartParents(sel.value.chart.boxes, sel.value.chart.samples, days.value) : {}))
-const kidWords = computed(() => (feature.value && ann.state
-  ? kidWordsOf(feature.value.id, ann.state.charts, s => ann.daysBySymbol[s] ?? null) : []))
+const kidSources = computed(() => (feature.value && ann.state
+  ? kidWordsOf(feature.value.id, ann.state.charts, s => ann.daysBySymbol[s] ?? null) : new Map<string, string[]>()))
+const kidWords = computed(() => [...kidSources.value.keys()])
 
 // 选中这个框期间列出过的属性一直留着:点回 null 后,即使没有别的框用它,这一行也不消失
 const seenAttrs = ref<{ key: string; words: string[] }>({ key: '', words: [] })
@@ -331,9 +332,36 @@ function useFeature(it: HintItem) {
   ann.setBoxFeature(sel.value.box.id, id ? { id } : { name: it.text })
 }
 
-/** 加属性:name 不给时用输入框里的字 */
+/**
+ * 这个名字上面 attrs 里已经列着(⊂ 那几行、属性那几行,还没判的也算):不能再加一次,返回为什么、该点哪里;没列着为 null。
+ * 照那一行现在的值说:已经按下的那个再点一次会回到 null,不能叫他去点。
+ */
+function listedTip(name: string): Bi | null {
+  const n = name.trim()
+  const w = [...kidWords.value, ...attrWords.value].find(x => ann.nameOf(x) === n)
+  if (!w) return null
+  const now = state(w)
+  if (!kidWords.value.includes(w)) {
+    return now === 'null' ? bi('already listed above: press true / false in its row', '上面已经有这一行：直接点那一行的 true / false')
+      : now === 'true' ? bi('already listed above, now true; to change it to lacks, press false in its row', '上面已经有这一行，现在是 true；要改成没有，点那一行的 false')
+        : bi('already listed above, now false; to change it to has, press true in its row', '上面已经有这一行，现在是 false；要改成有，点那一行的 true')
+  }
+  if (hasChild(w)) {
+    return bi(`“⊂ ${n}” is already listed above and shows true: a “${n}” box is already drawn inside`,
+              `上面已经有「⊂ ${n}」这一行，写着 true：框里面已经画了一个「${n}」的框`)
+  }
+  const draw = bi(`if this box has it, draw a “${n}” box inside (the row then shows true; if not, see the tip on ⊂)`,
+                  `这个框要是有它，就在框里面画一个「${n}」的框（画完那一行写 true，没变就看 ⊂ 的说明）`)
+  return now === 'false'
+    ? biJoin([bi(`“⊂ ${n}” is already listed above, now false; `, `上面已经有「⊂ ${n}」这一行，现在是 false；`), draw])
+    : biJoin([bi(`“⊂ ${n}” is already listed above: `, `上面已经有「⊂ ${n}」这一行：`), draw,
+              bi('; if it lacks it, press false in that row', '；要是没有，点那一行的 false')])
+}
+const attrDup = computed(() => listedTip(attrDraft.value))
+
+/** 加属性:name 不给时用输入框里的字;上面已经列着的不加,字留着 */
 function addAttr(name: string = attrDraft.value) {
-  if (!sel.value || !name.trim()) return
+  if (!sel.value || !name.trim() || listedTip(name)) return
   ann.addAttr(sel.value.box.id, name)
   attrDraft.value = ''
 }
