@@ -3,14 +3,15 @@ import { execFileSync, spawn, type ChildProcess } from 'node:child_process'
 import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { HERE, REPO, routeTo, startBackend, stopBackend, type Backend } from './annotateHelpers'
+import { apiBase } from './ports'
 
 /**
  * 维修看板(board.html,components/RepairBoard.vue)与标注页头的 board、needs you N(components/RepairsNav.vue):
  * 1. 看板:四组、每行六格照后端给的,哪天记下的按这台的钟;长的截短、不撑出去;今天换上的点开才看得到;等他看图的、今天换上的那一行点得开,
  *    看得到改了什么和图,自己刷新不收,图没了写一句;点「去」真的发到后端、到的是那个窗口;
  *    另一个对话也开在同一个终端窗口里的,写着自己点标签;客服没开着的给一行能粘贴的;一件都没有时写一句。
- * 2. 页头:没有事等他时只有 board;一个窗口等他时点 needs you 直接去、不展开单子;两个窗口时展开单子,点哪行去哪个;单子不出窗口、开着作答面板也
- *    不关。1640 宽(用户的窗口大小)下页头是一行。
+ * 2. 页头:没有事等他时只有 board;有等他看图的,点 needs you 到看板那一页,那几行展开着,看板开着时再点一次也一样、不另开一页;没有要看图的,一个窗口
+ *    等他时直接去、不展开单子,两个窗口时展开单子,点哪行去哪个;单子不出窗口。1640 宽(用户的窗口大小)下页头是一行。
  *
  * 临时后端(e2e/annotationBackend.py),毛病记录、归哪个窗口由 e2e/repairRecords.py 造。对话的进程是这里起的 sleep(窗口号写在它的环境里),把窗口调到
  * 最前的命令是假的,只记下窗口号:绝不真切窗口,也不问用户开着哪些对话。
@@ -35,7 +36,7 @@ const went = () => {
 }
 
 /** 摆一套毛病记录和开着的对话(见 repairRecords.py) */
-function setUp(which: 'none' | 'one' | 'two' | 'board' | 'rest', talks: Talk[]) {
+function setUp(which: 'none' | 'pick' | 'picks' | 'look' | 'board' | 'rest', talks: Talk[]) {
   const rows = talks.map(([sessionId, name, window, status], startedAt) => {
     const p = spawn('sleep', ['300'], { env: { PATH: '/usr/bin:/bin', DISPLAY: ':7', WINDOWID: String(window) }, stdio: 'ignore' })
     started.push(p)
@@ -136,7 +137,7 @@ test.describe('维修看板', () => {
 test.describe('标注页头', () => {
   test.use({ viewport: { width: 1640, height: 850 }, deviceScaleFactor: 2 })
 
-  test('没有事等他、一个窗口、两个窗口:页头都是一行;点 needs you 直接去或展开单子', async ({ page }, testInfo) => {
+  test('没有事等他、一个窗口、两个窗口、有图要看:页头都是一行;点 needs you 直接去、展开单子或到看板', async ({ page }, testInfo) => {
     const top = { x: 0, y: 0, width: 1640, height: 150 }
     const oneRow = async () => {
       expect(await page.getByTestId('top-bar').getAttribute('data-rows')).toBe('1')
@@ -156,7 +157,7 @@ test.describe('标注页头', () => {
     await oneRow()
     await shot(page, testInfo, 'header-none.png', top)
 
-    setUp('one', [WINDOW_1, SUPPORT])
+    setUp('pick', [WINDOW_1, SUPPORT])
     await refocus()
     await expect(page.getByTestId('needs-you')).toHaveText('needs you 1')
     await oneRow()
@@ -165,7 +166,7 @@ test.describe('标注页头', () => {
     await expect.poll(() => went().slice(before)).toEqual(['111'])
     await expect(page.getByTestId('needs-you-list')).toHaveCount(0)
 
-    setUp('two', [WINDOW_1, WINDOW_2, SUPPORT])
+    setUp('picks', [WINDOW_1, WINDOW_2, SUPPORT])
     await refocus()
     await expect(page.getByTestId('needs-you')).toHaveText('needs you 2')
     await oneRow()
@@ -180,5 +181,28 @@ test.describe('标注页头', () => {
     await expect.poll(() => went().slice(before)).toEqual(['111', '222'])
     await page.keyboard.press('Escape')
     await expect(page.getByTestId('needs-you-list')).toHaveCount(0)
+
+    // ── 有等他看图的:到看板那一页,那一行展开着 ──
+    setUp('look', [WINDOW_1, WINDOW_2, SUPPORT])
+    await refocus()
+    await expect(page.getByTestId('needs-you')).toHaveText('needs you 2')
+    await oneRow()
+    await shot(page, testInfo, 'header-look.png', top)
+    const png = await page.screenshot()
+    await page.context().route('http://127.0.0.1:5190/e2e/1.png', r => r.fulfill({ contentType: 'image/png', body: png }))
+    await page.context().route(u => u.href.startsWith(`${apiBase}/`), async r =>      // 新开的那一页也只连测试后端
+      r.fulfill({ response: await r.fetch({ url: r.request().url().replace(apiBase, backend!.base) }) }))
+    const [board] = await Promise.all([page.waitForEvent('popup'), page.getByTestId('needs-you').click()])
+    await expect(board.getByTestId('board-shown')).toHaveCount(1)
+    await expect(board.getByTestId('board-shown')).toContainText('CBUS 上 1-30 往后拨一格')
+    await shot(board, testInfo, 'board-from-needs-you.png')
+    await board.getByTestId('board-go-end').click()                                        // 看到底了,从末尾去窗口
+    await expect.poll(() => went().slice(before)).toEqual(['111', '222', '111'])
+    await board.getByTestId('board-open').click()
+    await expect(board.getByTestId('board-shown')).toHaveCount(0)
+    await page.getByTestId('needs-you').click()
+    await expect(board.getByTestId('board-shown')).toHaveCount(1)
+    expect(page.context().pages()).toHaveLength(2)
+    expect(went().slice(before)).toEqual(['111', '222', '111'])                           // 点 needs you 没有切过窗口
   })
 })

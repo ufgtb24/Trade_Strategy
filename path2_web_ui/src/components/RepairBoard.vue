@@ -32,7 +32,10 @@
               <p v-else-if="lost.has(p.image!)" class="say" data-testid="board-image-lost">图打不开：只有出图的那台电脑上有，重启过也打不开。{{ again(r) }}</p>
               <a v-else :href="p.image" target="_blank" :title="tipText(IMAGE_TIP)"><img :src="p.image" alt="" @error="lost.add(p.image!)"></a>
             </template>
-            <p v-if="r.kind === 'review' && r.to" class="say">{{ replyWith(g, r, r.to) }}</p>
+            <p v-if="r.kind === 'review' && r.to" class="say">{{ replyWith(g, r, r.to) }}
+              <button type="button" class="go" data-testid="board-go-end" :title="tipText(goTip(g, r, r.to))"
+                      @click="repairs.go(endKey(g, r), r.to)">去「{{ r.to.name }}」 ↗</button></p>
+            <SeatNote v-if="told?.key === endKey(g, r)" :say="told.seat.say?.zh ?? ''" :paste="told.seat.paste" />
           </div>
         </div>
       </template>
@@ -51,12 +54,13 @@
  * 单独一页、不放进标注页面,和只按轮到谁动分四组,都是他 2026-12-24 定的:一件只出现一次,不另外按窗口、按状态再列一遍。空的组不出现,
  * 「等你」排最前、蓝底,「今天换上的」折叠着。分组和写的话都是后端给的(annotate/repairs.ts)。
  * 号前面有 ▸ 的点得开(整行都能点):维修窗口给他看这件时的正文和图。那条消息在窗口里会被后面的话顶上去,从这里看就不用往上翻(他 2026-12-25 要的);
- * 开着哪几行按短编号记,自己刷新、换了组都不收。
+ * 开着哪几行按短编号记,自己刷新、换了组都不收。从页头 needs you 过来的(网址带 LOOK_HASH),等他看图的几行取到就展开;用过就从网址里去掉,
+ * 这一页开着时他再点一次才认得出。
  * 只读,唯一的动作是去那个窗口;去不成的、到了还要自己点标签的,在那一行下面写怎么办(SeatNote.vue)。页面看得见时每 BOARD_MS 取一次。
  */
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
-import { shownParts, type RepairGroup, type RepairRow, type Seat } from '../annotate/repairs'
+import { LOOK_HASH, rowsOf, shownParts, toLook, type RepairGroup, type RepairRow, type Seat } from '../annotate/repairs'
 import { bi, biJoin, rawTip, tipText, type Bi } from '../i18n/tipText'
 import { useRepairsStore } from '../stores/repairs'
 import SeatNote from './SeatNote.vue'
@@ -84,6 +88,8 @@ const shown = computed(() => groups.value.filter(g => g.rows.length))
 const busy = computed(() => shown.value.filter(g => g.group !== 'landed'))
 
 const keyOf = (g: RepairGroup, r: RepairRow) => `${g.group} ${r.kind} ${r.text}`
+/** 展开的末尾那个去窗口的按钮:图长,看到底了不用再翻回那一行;去不成的写在它下面 */
+const endKey = (g: RepairGroup, r: RepairRow) => `${keyOf(g, r)} 末尾`
 /** 放不下时截掉了的整句,连同原话 */
 const full = (r: RepairRow) => (r.quote ? `${r.text}\n「${r.quote}」` : r.text)
 const noTip = (r: RepairRow): Bi => bi(
@@ -94,7 +100,7 @@ const goTip = (g: RepairGroup, r: RepairRow, to: Seat): Bi => biJoin([
   g.group === 'held' ? bi(`\nto have it fixed, say 「修 ${r.no}」 there`, `\n想修，到那边说「修 ${r.no}」`) : null])
 /** 看完怎么回:他在那个窗口回一个「好」,那边等他看图的几件都算,不止点开的这件 */
 function replyWith(g: RepairGroup, r: RepairRow, to: Seat): string {
-  const n = g.rows.filter(x => x.kind === 'review' && x.to?.name === to.name).length
+  const n = g.rows.filter(x => x.kind === 'review' && x.to?.name === to.name && x.to.session === to.session && x.to.how === to.how).length
   return `${n > 1 ? `等你看图的 ${n} 件都对` : '对'}，就到「${to.name}」回「好」；${n > 1 ? '这件' : ''}不对，说「#${r.no}」哪里不对`
 }
 /** 图没取到时怎么办;换上了的、没有去处的不用再看,为空 */
@@ -105,9 +111,28 @@ const READ_TIP = bi(`read again by itself every ${BOARD_MS / 1000} seconds`, `�
 const two = (n: number) => String(n).padStart(2, '0')
 const clock = (d: Date) => `${two(d.getHours())}:${two(d.getMinutes())}:${two(d.getSeconds())}`
 
+/** 从 needs you 过来的,等下一次取到就展开等他看图的几行 */
+let unfold = false
+function arrive() {
+  if (location.hash !== LOOK_HASH) return
+  history.replaceState(null, '', location.pathname)
+  unfold = true
+  void repairs.refresh()
+}
+watch(readAt, () => {
+  if (!unfold) return
+  unfold = false
+  for (const r of toLook(rowsOf(groups.value, 'yours'))) { opened.delete(r.no); toggle(r) }        // 开着的也重开一次:没取到的图再取
+  window.scrollTo(0, 0)
+})
+
 let stop = () => {}
-onMounted(() => { stop = repairs.watch(BOARD_MS) })
-onBeforeUnmount(() => stop())
+onMounted(() => {
+  stop = repairs.watch(BOARD_MS)
+  arrive()
+  window.addEventListener('hashchange', arrive)
+})
+onBeforeUnmount(() => { stop(); window.removeEventListener('hashchange', arrive) })
 </script>
 
 <style scoped>
@@ -133,6 +158,7 @@ h2, .fold { margin: 0; padding: 9px 16px; font-family: inherit; font-size: 15px;
 .words { padding: 4px 10px; border-radius: 3px; background: var(--chip-bg); white-space: pre-wrap; overflow-wrap: anywhere; }
 .shown img { display: block; max-width: 100%; border: 1px solid var(--card-line); }
 .say { font-family: var(--mono); font-size: 13px; }
+.say .go { margin-left: 10px; }
 .item { border-top: 1px solid var(--card-line); }
 .cells { display: grid; grid-template-columns: 58px 84px minmax(160px, 1fr) 114px minmax(110px, 188px) minmax(110px, 300px); align-items: center; gap: 16px; padding: 7px 16px; font-size: 14px; }
 .word { font-size: 13px; font-weight: 700; }

@@ -2,7 +2,7 @@
 
     python path2_web_ui/e2e/repairRecords.py <后端目录> <哪一套> <开着的对话,JSON>
 
-哪一套:one 只有「维修窗口」里一件等他看图;two 再加「维修窗口 2」里一件等他选改法;board 四组都有(照用户点过头的那张图);rest 是那张图
+哪一套:pick 只有「维修窗口」里一件等他选改法;picks 再加「维修窗口 2」里一件等他选改法;look 一件等他看图、一件等他选改法;board 四组都有(照用户点过头的那张图);rest 是那张图
 上没有的各种;none 清空。每次先清掉
 上一套。开着的对话是 `claude agents --json` 那样的几行,进程号由测试给。由测试调起、不给人手动运行。
 """
@@ -75,13 +75,16 @@ def main() -> None:
         noted("逐天题的顺序和图上不一样", ago=dt.timedelta(days=1), aside=True, by=tb.MARKING)
         tb.put_aside(rounds, noted("样本能不能按形状排"), "在走 wayfinder")
         return
+    if which in ("pick", "picks"):
+        given(noted("框和样本怎么连"), ONE, 5.5, waits=tb.ANSWER)
+        if which == "picks":
+            given(noted("逐天题按同一条反馈并成一道"), TWO, 3.5, waits=tb.ANSWER)
+        return
     look = noted("日期拨到哪天就停在哪天，不再变回前一个交易日", quote="CBUS 这张，1-30 之后是 2-01，我拨动不到 1-31")
     given(look, ONE, 12.5, waits=tb.LOOK)
     tb.put(rounds, [look], shown=SHOWN)
-    if which == "one":
-        return
     given(noted("逐天题按同一条反馈并成一道", ago=dt.timedelta(days=1)), TWO, 3.5, waits=tb.ANSWER)
-    if which == "two":
+    if which == "look":
         return
     given(noted("答题时的 note 换成和写反馈一样的原话框"), ONE, 8.5)
     given(noted("features 页加一个新建入口"), ONE)

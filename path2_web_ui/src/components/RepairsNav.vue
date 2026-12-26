@@ -1,7 +1,7 @@
 <template>
   <!-- data-feedback-keep:去看板、去维修窗口,开着的作答面板不关(回来还要接着写) -->
   <div class="repairs-nav" data-testid="repairs-nav" data-feedback-keep>
-    <a class="board" data-testid="board-link" href="/board.html" target="path2_repair_board" :title="tipText(BOARD_TIP)">board ↗</a>
+    <a class="board" data-testid="board-link" :href="BOARD_URL" :target="BOARD_TAB" :title="tipText(BOARD_TIP)">board ↗</a>
     <div v-if="yours.length" class="mine">
       <button ref="openerEl" type="button" class="needs" data-testid="needs-you" :aria-expanded="open"
               :title="tipText(needsTip)" @click="press">needs you {{ yours.length }}</button>
@@ -25,13 +25,14 @@
 /**
  * 页头上标注工具的毛病两个按钮(流程导航末尾,FlowNav.vue;不属于哪个 pattern):
  * - board ↗:维修看板(RepairBoard.vue),另一个标签页,一直都在;已经开着的,切到那一页。
- * - needs you N:等他的几件(看改好的图、选改法……),0 件不出现。看图、回话只能在那个窗口里做,所以点了直接去:几件都在一个窗口的,按一下就到;
- *   牵涉几个窗口的,往下展开单子,一行一件,点哪行去哪个。去不成的、到了还要自己点标签的,在那一行下面写怎么办。
+ * - needs you N:等他的几件(看改好的图、选改法……),0 件不出现。有等他看图的,点了到看板,那几行展开着(他 2026-12-26 定:那条消息在窗口里会被顶上去,
+ *   看板上点开就能看)。没有的(选改法、点选择框……只能在窗口里做)直接去窗口:几件都在一个窗口的,按一下就到;牵涉几个窗口的,往下展开单子,一行
+ *   一件,点哪行去哪个。去不成的、到了还要自己点标签的,在那一行下面写怎么办。
  * 单子照弹层共用的开关规矩(stores/popovers.ts,key needs-you)。页面看得见时每分钟取一次,窗口重新拿到焦点时再取(stores/repairs.ts)。
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
-import { seatsOf, yoursWord, type RepairRow } from '../annotate/repairs'
+import { BOARD_TAB, BOARD_URL, LOOK_HASH, seatsOf, toLook, yoursWord, type RepairRow } from '../annotate/repairs'
 import { bi, biJoin, tipText, type Bi } from '../i18n/tipText'
 import { usePopoverStore } from '../stores/popovers'
 import { POLL_MS } from '../stores/progress'
@@ -50,15 +51,20 @@ const { yours, told } = storeToRefs(repairs)
 const open = computed(() => pop.current === KEY && yours.value.length > 0)
 const seats = computed(() => seatsOf(yours.value))
 const only = computed(() => (seats.value.length === 1 ? seats.value[0] : null))
-const needsTip = computed<Bi>(() => biJoin([NEEDS_TIP, only.value
+const look = computed(() => toLook(yours.value))
+const needsTip = computed<Bi>(() => biJoin([NEEDS_TIP, look.value.length
+  ? bi('Click to open the board: the ones with screenshots to look at are unfolded there', '点一下到维修看板，等你看图的几件都展开着')
+  : only.value
   ? bi(`Click to go to the window 「${only.value.name}」`, `点一下到「${only.value.name}」窗口去`)
   : bi('Click to list them, then click a row to go to its window', '点一下列出来，再点哪行就到哪个窗口去')]))
 
 const keyOf = (r: RepairRow) => `${r.kind} ${r.text}`
 const rowTip = (r: RepairRow): Bi => biJoin([yoursWord(r).tip, r.quote ? bi(`\nnoted as: ${r.quote}`, `\n原话：${r.quote}`) : null])
 
-/** 一个窗口的直接去,有话要说才展开;几个窗口的开关单子 */
+/** 有等他看图的到看板(已经开着就切过去);没有的,一个窗口的直接去,有话要说才展开;几个窗口的开关单子。去哪在按下那一刻才定,始终是同一个按钮:
+ *  换成链接的话,按下和松开之间刚好取到新的,这一下就丢了 */
 async function press() {
+  if (look.value.length) { pop.close(KEY); window.open(BOARD_URL + LOOK_HASH, BOARD_TAB); return }
   if (!only.value || open.value) { repairs.told = null; pop.toggle(KEY); return }
   await repairs.go(keyOf(yours.value[0]), only.value)
   if (told.value) pop.open(KEY)
