@@ -47,7 +47,7 @@
     <div v-if="fbHint" class="resize-stop" :data-testid="FB_HINT[fbHint.kind].testid"
          :style="{ left: `${fbHint.x + 12}px`, top: `${fbHint.y + 12}px` }">{{ FB_HINT[fbHint.kind].text }}</div>
     <!-- compare 的反馈作答面板(默认靠在竖带旁、贴住显示栏上沿,可拖走;状态在 stores/feedback.ts) -->
-    <FeedbackPanel v-if="comparing && fb.panel" :feature-of="featureOfNode" :anchor="panelAnchor" @hover-node="onHoverNode" />
+    <FeedbackPanel v-if="comparing && fb.panel" :feature-of="featureOfNode" :where-feature-of="whereFeatureOfNode" :anchor="panelAnchor" @hover-node="onHoverNode" />
     <CutPanel v-if="comparing && bandCut.draft" :anchor="panelAnchor" />
     <div v-if="contextMenuVisible" ref="driverMenuEl" class="driver-menu"
          :style="{ left: contextMenuPos.x + 'px', top: contextMenuPos.y + 'px' }">
@@ -196,7 +196,9 @@ const shownPeaks = computed(() => refs.peaks && refs.available ? refs.lines : []
 const annChart = computed(() => (ann.state ? chartOf(ann.state, symbol.value) : null))
 // 轨序:当前 pattern 里各段的先后(annotate/grouping.ts 的 featureOrder),不在其中的特征按这张图上首次出现排
 const annOrder = computed(() => featureOrder(ann.state ? patternSamples(ann.state, ann.currentPattern) : []))
-const baseLanes = computed(() => {
+// 特征轨:这张图上画过框的特征才有一条,annotate、compare 同一份。只当属性、只在原话里引用的特征没有自己的起止,不占轨;
+// 特征名写在它对的 node 那条 band 的表头上
+const annLanes = computed<Lane[]>(() => {
   const chart = annChart.value
   return chart ? computeLanes(chart.boxes, chart.samples, (f) => ann.nameOf(f) ?? f, annDates.value, annOrder.value) : []
 })
@@ -205,19 +207,6 @@ const landing = useLandingStore()
 // compare:app 跑完、当前 pattern 有 mapping 时,副图是主视图那张副图 + 标注层;还没跑完时照 annotate 只画标注
 const compareReady = computed(() => comparing.value && !!effectiveAnalysis.value && !!effectivePattern.value
                                     && !!appLink.mapping && tagMap.value.tagList.length > 0)
-// compare:map 了的特征这张图上还没有框时另起一条空轨(排在特征轨之后、unnamed 之前),标题照样写 ⇣ node,
-// 可以直接在上面画框
-const annLanes = computed<Lane[]>(() => {
-  const base = baseLanes.value
-  const features = compareReady.value ? appLink.mapping?.features : null
-  if (!features) return base
-  const have = new Set(base.map(l => l.key))
-  const extra: Lane[] = Object.keys(features).filter(fid => !have.has(fid) && cmp.nodeOfFeature(fid) !== null)
-    .sort((a, b) => ((ann.nameOf(a) ?? a) < (ann.nameOf(b) ?? b) ? -1 : 1))
-    .map(fid => ({ key: fid, parent: null, rows: 1, boxes: [] }))
-  const unnamed = base.findIndex(l => l.key === null)
-  return unnamed < 0 ? [...base, ...extra] : [...base.slice(0, unnamed), ...extra, ...base.slice(unnamed)]
-})
 // compare 分两区:上区用户(特征轨照 annotate 顺序,样本跨度 user 行在最后),下区 app(和主视图一样);
 // 这里只算两区之间的对应(轨 → node、unmapped、app_only、选中框要加粗的 band)
 const cmpLayout = computed(() => {
@@ -362,6 +351,10 @@ function bandOfNode(node: string): string | null {
 function featureOfNode(node: string): string | null {
   const b = bandOfNode(node)
   return b ? bandExtras.value[b]?.feature ?? null : null
+}
+function whereFeatureOfNode(node: string): string | null {
+  const b = bandOfNode(node)
+  return b ? bandExtras.value[b]?.whereFeature ?? null : null
 }
 function onHoverNode(node: string | null) { hoverBand.value = node ? bandOfNode(node) : null }
 watch(() => fb.panel, (p) => { if (!p) hoverBand.value = null })
@@ -528,7 +521,7 @@ const cmpLinkedBands = computed<string[]>(() => {
 })
 const APP_ONLY_TIP = bi('app_only: none of your 特征 is mapped to this part of the app; the app checks something you did not annotate',
                         'app_only：你的特征没有一个 map 到 app 的这一部分；app 在查你没标过的东西')
-// band 表头:node 名后跟用户的特征名(mapping 对到它的特征;app 模式与 compare 都写);compare 下所在组没有 node 被 map 的挂 app_only
+// band 表头:node 名后跟用户的特征名(mapping 对到它的特征;app 模式与 compare 都写),由一条 where 认的写在 where 后面;compare 下所在组没有 node 被 map 的挂 app_only
 const shownMapping = computed(() => {
   if (comparing.value) return appLink.mapping
   const ms = (appLink.mappings ?? []).filter(m => m.app === view.appId && !m.problem)
@@ -541,9 +534,12 @@ const bandExtras = computed<Record<string, BandLabelExtra>>(() => {
   if (m) {
     for (const tag of tags) {
       const nodes = tagMap.value.tagToNodes[tag] ?? [tag]
-      const names = Object.entries(m.features).filter(([fid, node]) => ann.featureById.has(fid) && nodes.includes(node))
-        .map(([fid]) => ann.nameOf(fid) ?? fid)
-      if (names.length) out[tag] = { feature: names.join(' / ') }
+      const fids = Object.entries(m.features).filter(([fid, node]) => ann.featureById.has(fid) && nodes.includes(node))
+        .map(([fid]) => fid)
+      const names = (byWhere: boolean) => fids.filter(fid => !!m.feature_wheres?.[fid] === byWhere)
+        .map(fid => ann.nameOf(fid) ?? fid).join(' / ') || null
+      const whereIds = [...new Set(fids.map(fid => m.feature_wheres?.[fid]).filter(Boolean))].join(' / ') || null
+      if (fids.length) out[tag] = { feature: names(false), whereFeature: names(true), whereIds }
     }
   }
   const lay = cmpLayout.value
@@ -1145,7 +1141,7 @@ function renderAnnotateLayers() {
 }
 
 // compare 的副图:主视图那张副图(buildSubOption,app 的 hit 行与族行,顶上让出用户区),
-// 再合进标注层(annotateLayer:用户区的特征轨与 user 行、⇣ / unmapped / ✓ ✗、两区分界的分界线)
+// 再合进标注层(annotateLayer:用户区的特征轨与 user 行、→ / unmapped / ✓ ✗、两区分界的分界线)
 function renderCompareSub() {
   const lay = cmpLayout.value
   if (!chartSub || !lay || !effectiveAnalysis.value) return
@@ -1170,7 +1166,8 @@ function renderCompareSub() {
     selectedId: hl.focus?.kind === 'box' ? hl.focus.boxId : null,
     preview: preview.value, draft: draft.value, zoom, width: chartSub.getWidth(),
     bracket: annBracket.value, marks: annMarks.value, getChartEl: () => subInnerEl.value,
-    compare: { laneNode: lay.laneNode, unmapped: lay.unmapped, edges: subGeom.userAppEdges, highlight: hl },
+    compare: { laneNode: lay.laneNode, laneWhere: new Set(annLanes.value.flatMap((l, i) => (cmp.whereOfFeature(l.key) ? [i] : []))),
+               unmapped: lay.unmapped, edges: subGeom.userAppEdges, highlight: hl },
   })
   opt.graphic.push(...layer.graphics)
   opt.series.push(...layer.series)
@@ -1837,6 +1834,11 @@ watch(bandExtras, () => { if (!annotating.value) render(false) })
 // compare:选中样本 → 当前日落在样本日、选中配对的那个;选中框 → 落在框终点(stores/compare.ts)
 watch(() => ann.selectedSampleId, (id) => { if (id && compareReady.value) cmp.focusSample(id) })
 watch(() => ann.selectedBoxId, (id) => { if (id && compareReady.value) cmp.focusBox(id) })
+// 新画的框起了名(换成 map 了的特征)才对得上 app,这时才成为图上的选中。只认他给选中的框起名、换特征:mapping 重读、app 重跑
+// 也会让框对上,那时不动他在图上的选中
+watch(() => [ann.selectedBoxId, ann.selectedBox?.box.feature ?? null] as const, ([id, feature], [was, before]) => {
+  if (id && id === was && feature && feature !== before && compareReady.value) cmp.focusBox(id)
+})
 // 进 compare、换股票后 app 跑完:侧栏点行 / 落在 compare 的链接有待落的那天就落那天(stores/landing.ts,
 // 消费掉);否则有选中的样本 / 框就聚焦它,再否则默认聚焦离图窗中心最近的样本
 // (只设当前日与 app 的选中,不动标注的选中,侧栏不翻页)

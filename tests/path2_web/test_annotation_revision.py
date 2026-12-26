@@ -1091,7 +1091,7 @@ def test_round_digest_reads_everything_for_the_round(env, capsys):
     assert "- 读不到行情、没比的股票：NOPE" in digest and "- 注意：bo_only 的 mapping.yaml 里的定格不是这一轮开头那份" in digest
     sec = _section(digest, "定义")
     assert "> 横盘后放量突破\n> 不追高" in sec
-    assert "对到 node 的特征：\n- `w-pc-1` 突破 → node `bo`（用在：mapping、框 1 个、pattern 定义 1 处）\n  > 收盘站上平台上沿" in sec
+    assert "对到 node 的特征：\n- `w-pc-1` 突破 → node `bo`（node 本身就是它）（用在：mapping、框 1 个、pattern 定义 1 处）\n  > 收盘站上平台上沿" in sec
     assert ("还没对到 node 的特征：\n- `w-pc-2` 放量（用在：框 1 个、pattern 定义 1 处、feedback 原话 1 处）\n  > （没写）"
             in sec and "w-pc-3" not in digest)
     assert "- notes：\n  - `bo`：放量突破那一根" in _section(digest, "mapping")

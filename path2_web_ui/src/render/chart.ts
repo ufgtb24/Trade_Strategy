@@ -129,7 +129,7 @@ export interface BandRenderInput {
   zoomFactor?: number
   // ── 当前日(竖线落点,bar 索引);缺省不画 ──
   currentDay?: number | null
-  // ── band 表头:node 名后跟用户的特征名(mapping 对到它的特征)、compare 下所在组没有 node 被 map 的挂 app_only;键是 band ──
+  // ── band 表头:node 名后跟用户的特征名(mapping 对到它的特征;由 where 认的写在 where 后面)、compare 下所在组没有 node 被 map 的挂 app_only;键是 band ──
   bandExtras?: Readonly<Record<string, BandLabelExtra>>
   // ── compare:选中的框对的 node 及其子孙 node 的 band,表头加粗(用户区与 app 区不相邻,靠它配对) ──
   linkedBands?: readonly string[]
@@ -146,9 +146,13 @@ export interface FeedbackStripInput {
   tip: (id: string) => string
 }
 
-/** band 表头 node 名后面跟的东西:用户特征名(浅灰底)、程序标记(如 app_only,等宽)及它的悬停说明 tagTip
- *  (接在这条表头「node 是什么、怎么来的」的说明后面)。 */
-export interface BandLabelExtra { feature?: string | null; tag?: string | null; tagTip?: Bi | null }
+/** band 表头 node 名后面跟的东西:
+ *  - feature:node 本身就是的那个特征(浅灰底);
+ *  - whereFeature:由一条 where 认的特征(对这一段的要求),写在 where 后面;whereIds 是那条 where(node.where 名),写进悬停;
+ *  - 程序标记 tag(如 app_only,等宽)及它的悬停说明 tagTip(接在这条表头「node 是什么、怎么来的」的说明后面)。 */
+export interface BandLabelExtra {
+  feature?: string | null; whereFeature?: string | null; whereIds?: string | null; tag?: string | null; tagTip?: Bi | null
+}
 
 // ─── Task 5: 共享 event 数据抽取(供 buildMainOption/buildSubOption 消费) ──────
 
@@ -829,10 +833,11 @@ export function buildSubDecorGraphics(
     const weight = active.linked?.includes(bi) ? 'bold' : 'normal'
     const hidden = active.hidden === bi
     // 特征名是用户写的内容:正常字体、浅灰底(隔行灰条上深一档 CHIP_BG_ON_STRIPE,白行上 CHIP_BG,两处和这一行的底
-    // 拉开的深浅一样);app_only、hidden 是程序固定文字:等宽
+    // 拉开的深浅一样);where、app_only、hidden 是程序固定文字:等宽
     const esc = (t: string) => t.replace(/[{}|]/g, ' ')
-    const rich = (ex && (ex.feature || ex.tag)) || hidden
-      ? `{n|${esc(text)}}${ex?.feature ? `  {biz|${esc(ex.feature)}}` : ''}${ex?.tag ? `  {tag|${esc(ex.tag)}}` : ''}`
+    const rich = (ex && (ex.feature || ex.whereFeature || ex.tag)) || hidden
+      ? `{n|${esc(text)}}${ex?.feature ? `  {biz|${esc(ex.feature)}}` : ''}`
+        + `${ex?.whereFeature ? `  {w|where} {biz|${esc(ex.whereFeature)}}` : ''}${ex?.tag ? `  {tag|${esc(ex.tag)}}` : ''}`
         + (hidden ? '  {hid|hidden}' : '')
       : null
     // 垫一块和这一行同色的底,压在记号上面(轨名伸进 grid 时不被格、条盖住)
@@ -849,6 +854,7 @@ export function buildSubDecorGraphics(
             n: { fill: '#000000', fontSize: 13, fontWeight: weight },
             biz: { fill: '#000000', fontSize: 12, backgroundColor: stripe ? CHIP_BG_ON_STRIPE : CHIP_BG, padding: [1, 4],
                    borderRadius: 3 },
+            w: { fill: '#000000', fontSize: 11, fontFamily: MONO },
             tag: { fill: '#000000', fontSize: 11, fontFamily: MONO },
             // 选中的 event 画不出来时的替身:粗框框住它(全图唯一的粗框仍指着选中的那一个)
             hid: { fill: '#000000', fontSize: 11, fontFamily: MONO, borderColor: FRAME_EDGE, borderWidth: FRAME_W,
@@ -863,7 +869,7 @@ export function buildSubDecorGraphics(
           },
       z: SUB_TITLE_Z,
       // 接鼠标只为弹说明(轨名不能选中)
-      ...rowTip(nodeRowTip({ feature: !!ex?.feature, more: ex?.tag ? ex.tagTip : null }), getChartEl),
+      ...rowTip(nodeRowTip({ feature: !!ex?.feature, whereIds: ex?.whereFeature ? ex.whereIds ?? '' : null, more: ex?.tag ? ex.tagTip : null }), getChartEl),
     })
   })
 
