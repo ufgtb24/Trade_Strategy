@@ -437,7 +437,7 @@ INTRO = """**工具的事在这里说**：怎么用、为什么这样、哪里�
 
 **在别处也能报：**
 - **标注对话里顺口说**：它记下，转到这里。
-- **维修窗口里看图时想起的**：直接说，它记下就改。
+- **维修窗口里想起的**：直接说，它记下就改。
 - **别的对话里聊着发现的**：在那里打 `/annotation-support`，就带过来，不用重说。
 
 **修不修**：想修就说「修」；只修其中几件，照维修看板上每件前面的号说，如「修 61、63」。同一处还有话没说完、或还没想清楚要改成什么样，才先攒着。改好了直接换上，弹提醒告诉你换了哪几处，哪处不对说一声，它接着改或退掉；会改变你怎么操作的，才先请你看、你回「好」再换。
@@ -647,7 +647,7 @@ def test_each_says_its_own_when_they_differ(bug, cli, repo, four, monkeypatch, c
     ids = [e["id"] for e in F.piled(_board(repo)) if e["summary"] in "一二四"]
     assert ("改好了，#3「一」直接换上；#5「二」要等这一轮的新版 app 交给你以后才换上；#9「四」还说不准能不能马上换上，换上时弹桌面提醒\n") in _run(cli, capsys, "open", *ids)
     e, _ = _say(bug, capsys, "五", "--context", "没写")
-    assert "改好了还说不准能不能马上换上，换上时弹桌面提醒\n" in _run(cli, capsys, "open", e["id"])
+    assert "改好了弹桌面提醒；能不能马上换上还说不准\n" in _run(cli, capsys, "open", e["id"])
 
 
 def test_only_one_desk_at_a_time(bug, repo, home, monkeypatch, capsys):

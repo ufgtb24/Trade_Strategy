@@ -111,7 +111,7 @@ INTRO = f"""**工具的事在这里说**：怎么用、为什么这样、哪里�
 
 **在别处也能报：**
 - **标注对话里顺口说**：它记下，转到这里。
-- **{NAME}里看图时想起的**：直接说，它记下就改。
+- **{NAME}里想起的**：直接说，它记下就改。
 - **别的对话里聊着发现的**：在那里打 `/{DESK_SKILL}`，就带过来，不用重说。
 
 **修不修**：想修就说「修」；只修其中几件，照维修看板上每件前面的号说，如「修 61、63」。同一处还有话没说完、或还没想清楚要改成什么样，才先攒着。改好了直接换上，弹提醒告诉你换了哪几处，哪处不对说一声，它接着改或退掉；会改变你怎么操作的，才先请你看、你回「好」再换。
@@ -650,6 +650,8 @@ def lands_words(b: Board, es: list[dict]) -> str:
     groups: dict[Optional[bool], list[str]] = {}
     for e in es:
         groups.setdefault(b.lands(e), []).append(named(e))
+    if groups.keys() == {None}:
+        return "弹桌面提醒；能不能马上换上还说不准"
     return _goes_in({k: "".join(names) for k, names in groups.items()}) + "，换上时弹桌面提醒"
 
 
@@ -902,7 +904,7 @@ def place(b: Board, e: dict) -> Place:
     if nobody:
         return Place("stalled", f"{'原来修它的窗口关了' if s == CLOSED else f'{here}停住了' if on else '还没交到维修窗口'}，去「{b.called(tb.DESK)}」说一声接着修", tb.DESK)
     if w == tb.OK:
-        rest = f"{AFTER_ROUND}换上" if b.in_round and e["window"].get("beyond") else "审完就换上"
+        rest = f"{AFTER_ROUND}换上" if b.in_round and e["window"].get("beyond") else "就要换上"
         return Place("agreed", f"{_when(since) if since else ''}改好，{rest}", on)
     if unsure:
         return Place("unsure", f"没查到{here}开没开着", on)

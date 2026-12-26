@@ -94,7 +94,8 @@ def _git(repo: Path, *args: str) -> str:
 
 @pytest.fixture
 def cli(repo, monkeypatch):
-    """window.py 的 main:轮次目录是临时主目录里的,机器名 pc。给他看(show)没写 --text 的,每件的正文当写了「换好了」;真的怎么取在 cli.given。"""
+    """window.py 的 main:轮次目录是临时主目录里的,机器名 pc。给他看、合(show、merge)没写 --text 的,每件的正文当写了「换好了」;真的怎么取在 cli.given、
+    cli.texts。"""
     import path2_web.config as config
     monkeypatch.setattr(config, "load_config", lambda: {**config.DEFAULT_CONFIG, "machine": "pc"})
     spec = importlib.util.spec_from_file_location("_annotation_fix_window", SCRIPT)
@@ -103,6 +104,9 @@ def cli(repo, monkeypatch):
     mod.given = mod._given
     monkeypatch.setattr(mod, "_given", lambda f, entries, branches: mod.given(f, entries, branches) if f else {
         i: "换好了" for i, e in entries.items() if "shown" not in e or F.waits(e) not in (tb.LOOK, tb.OK)})
+    mod.texts = mod._texts
+    monkeypatch.setattr(mod, "_texts", lambda f, entries, branches, old, again, given=None: mod.texts(
+        f, entries, branches, old, again, dict.fromkeys(entries, "换好了") if f is None and given is None else given))
     return mod
 
 
@@ -543,7 +547,7 @@ def test_what_he_is_shown_is_kept_with_each_bug(window, repo, home, capsys, monk
         got = window.main(["show", "fix-1", *(["--text", str(f)] if text is not None else [])])
         return got, capsys.readouterr().out
     link = "http://127.0.0.1:5190/1226-010203-abcdef/1.png"
-    for text, why in ((None, "还没写给他看什么：#1、#3。"), (f"#1\n拨得到了\n{link}\n\n#3\n\n", "还没写给他看什么：#3。"),
+    for text, why in ((None, "也要重写）：#1、#3。"), (f"#1\n拨得到了\n{link}\n\n#3\n\n", "也要重写）：#3。"),
                       ("#1\n拨得到了\n#5\n别的\n", "#5 不在这几个分支上：fix-1"), ("两处都改好了\n#1\n拨得到了\n#3\n灰了\n", "「两处都改好了」不知道是哪件的。"),
                       ("#1\n拨得到了\n#3 灰了\n", "「#3 灰了」：号要单独一行")):
         got, out = show(text)
@@ -557,7 +561,7 @@ def test_what_he_is_shown_is_kept_with_each_bug(window, repo, home, capsys, monk
     assert got == 0 and "  1-31 拨得到了\n" in out and "  存过了，save 是灰的\n" in out                  # 他要重看一遍
     assert window.main(["here", b["id"], "--start"]) == 0
     capsys.readouterr()
-    assert "还没写给他看什么：#3。" in show(None)[1] and show("#3\n灰了，悬停说为什么\n")[0] == 0
+    assert "也要重写）：#3。" in show(None)[1] and show("#3\n灰了，悬停说为什么\n")[0] == 0
     assert [_now(repo, e)["shown"] for e in (a, b)] == [f"1-31 拨得到了\n{link}\n\n别的日子照旧", "灰了，悬停说为什么"]
     got, out = show("#1\n新的链接\n")                                                                       # 图重新贴:只列写了的那件
     assert got == 0 and "\n- #1 拨不到 1-31\n  新的链接\n" in out and "- #3" not in out and _now(repo, a)["shown"] == "新的链接"
@@ -672,7 +676,7 @@ def test_without_a_round_nothing_is_said_to_wait_for_one(window, repo, home, cap
 
 
 def test_only_what_he_was_told_about_goes_in(window, repo, home, capsys):
-    """没带编号的提交不合;他点头以后又补的提交,合好时逐条列给他,他点头之前的、只改了说明的不列。"""
+    """没带编号的提交不合;他点头以后又动过的,正文要重写,只改了提交说明的不用。"""
     a, b, _ = window.three
     _fix(repo, window.copy, "fix-1", a, b)
     assert window.main(["show", "fix-1"]) == window.main(["ok", "fix-1"]) == 0
@@ -684,9 +688,11 @@ def test_only_what_he_was_told_about_goes_in(window, repo, home, capsys):
     out = capsys.readouterr().out
     assert "有没带编号的提交：" in out and " 没带编号就补了一处。" in out and "只改了说明" not in out and _now(repo, a)["status"] == tb.RECORDED
     _git(window.copy, "commit", "-q", "--amend", "-m", "补齐了对不齐的一处", "-m", tb.trailer_line(a["id"]))
-    assert window.main(["merge", "fix-1"]) == 0
-    out = capsys.readouterr().out
-    assert "\n你点头以后又补了（样子和用法没变，不用再看）：补齐了对不齐的一处\n" in out and out.count("你点头以后又补了") == 1
+    window._given, window._texts = window.given, window.texts
+    assert window.main(["merge", "fix-1"]) == 1 and "写过、以后分支又动了的也要重写）：#" in capsys.readouterr().out
+    said = window.copy.parent / "正文.txt"
+    said.write_text(f"#{_now(repo, a)['no']}\n拨得到了\n#{_now(repo, b)['no']}\n点不动了，对齐了\n", encoding="utf-8")
+    assert window.main(["merge", "fix-1", "--text", str(said)]) == 0 and "点不动了，对齐了" in capsys.readouterr().out
     assert set(_now(repo, a)["window"]) == {"session", "machine", "at"}
 
 
@@ -702,6 +708,7 @@ def test_his_ok_counts_for_what_he_has_seen(window, repo, home, capsys):
     assert (F.waits(_now(repo, a)), F.waits(_now(repo, b))) == (tb.OK, None)
     first = _now(repo, a)["window"]["tip"]
     _fix(repo, window.copy, "fix-1", b)
+    assert window.main(["merge", "fix-1"]) == 1 and "他说过不对、改了还没再给他看的：存过了 save 还能点。" in capsys.readouterr().out
     assert window.main(["show", "fix-1"]) == window.main(["ok", "fix-1"]) == 0
     assert _now(repo, a)["window"]["tip"] == first != _now(repo, b)["window"]["tip"]        # 各记各的那一次
     assert window.main(["merge", "fix-1"]) == 0
@@ -834,9 +841,9 @@ def test_it_goes_in_without_asking_him(window, repo, home, capsys, tmp_path, sho
     """改好就合,不用先给他看;正文没写的不合。开着一轮、动到页面以外的先不合,正文存下来、记成改好等着合,交还以后不用再写。"""
     a, b, _ = window.three
     said = tmp_path / "正文.txt"
-    window._given = window.given
+    window._given, window._texts = window.given, window.texts
     _fix(repo, window.copy, "fix-page", a)
-    assert window.main(["merge", "fix-page"]) == 1 and "还没写给他看什么：#1。" in capsys.readouterr().out and _now(repo, a)["status"] == tb.RECORDED
+    assert window.main(["merge", "fix-page"]) == 1 and "以后分支又动了的也要重写）：#1。" in capsys.readouterr().out and _now(repo, a)["status"] == tb.RECORDED
     said.write_text("#1\n拨得到了\n", encoding="utf-8")
     assert window.main(["merge", "fix-page", "--text", str(said)]) == 0
     assert "\n  拨得到了\n" in capsys.readouterr().out and (_now(repo, a)["status"], _now(repo, a)["shown"]) == (tb.FIXED, "拨得到了")
@@ -849,6 +856,9 @@ def test_it_goes_in_without_asking_him(window, repo, home, capsys, tmp_path, sho
     assert F.place(_board(repo), _now(repo, b)).why.endswith("改好，等这一轮的新版 app 交给你以后换上")
     (tb.rounds_dir_of(repo) / "p" / "2026-12-19-1.handback.md").write_text("交还了\n", encoding="utf-8")
     capsys.readouterr()
+    _fix(repo, window.copy.with_name("copy-2"), "fix-rule", b, path=RULE)                    # 审查以后又改了:存着的正文过时了
+    assert window.main(["merge", "fix-rule"]) == 1 and "以后分支又动了的也要重写）：#3" in capsys.readouterr().out
+    _git(window.copy.with_name("copy-2"), "reset", "-q", "--hard", "HEAD~1")
     assert window.main(["merge", "fix-rule"]) == 0 and "\n  存过了就点不动\n" in capsys.readouterr().out
 
 
@@ -963,7 +973,7 @@ def test_told_to_stop_while_merging_it_finishes_first(window, repo, home, spawn)
 
 
 @pytest.mark.skipif(not TICKETS.is_dir(), reason="这台没装 parallel-tickets")
-@pytest.mark.parametrize("change, why", [("他改口", "还没写给他看什么：#"), ("又开一轮", "先不合：有开着的轮"),
+@pytest.mark.parametrize("change, why", [("他改口", "等着合的时候变了：拨不到 1-31"), ("又开一轮", "先不合：有开着的轮"),
                                          ("又合进来", "和 work 有冲突")])
 def test_what_changed_while_waiting_for_the_lock(window, repo, home, monkeypatch, capsys, change, why):
     """有票正往主目录合,这边在等锁;这时变了的,拿到锁以后都再核一次,不合。"""
@@ -980,7 +990,6 @@ def test_what_changed_while_waiting_for_the_lock(window, repo, home, monkeypatch
          "又合进来": lambda: _commit(repo, RULE, "那边写的\n")}[change]()
     # 只换这个脚本眼里的 time:换掉全局的,subprocess 等命令退出时也会叫到 meanwhile,它跑 here 时手上还拿着的锁就等死了
     monkeypatch.setattr(window, "time", SimpleNamespace(monotonic=time.monotonic, sleep=meanwhile))
-    monkeypatch.setattr(window, "_given", window.given)                    # 正文真的去取:他改口的那件,上次存的不能再用
     capsys.readouterr()
     assert window.main(["merge", "fix-1"]) == 1
     assert why in capsys.readouterr().out and _now(repo, a)["status"] == tb.RECORDED and _git(repo, "log", "--merges", "--format=%H") == ""

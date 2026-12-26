@@ -28,10 +28,10 @@ show:几个分支一起给他看就一起写,提醒只发一条。已经在等�
 点过头的,不写就用上次存的——他要重看一遍时,只跑 show <分支>;图打不开、要重新贴的,重新生成链接,带 --text 只写那一件。
 ok:这一批里在等他看的几条记成点过头。前一批(这个分支从它的末尾长出来)的、还没给他看过的、他说先不修的不算在他那句「好」里,列出来。
 merge:改好就合,合了再告诉他(他 2026-12-26 定:等他点头才换上,活就停在那里等他,心智负担重);只有会改变他怎么操作的先 show。不核测过什么、审没审:要测哪些、要不要审由窗口自己定,审过的把
-结果写进合并说明(--reviewed)。每件的正文(--text,写法同 show)存下来,维修看板上点开那一行也看得到;在等交还的已经存过,再跑时不用写。不合的几种——分支上有他不要的、说先不修的、拆成票在做的、
+结果写进合并说明(--reviewed)。每件的正文(--text,写法同 show)存下来,维修看板上点开那一行也看得到;在等交还的已经存过,分支没再动过的不用再写。不合的几种——分支上有他不要的、说先不修的、拆成票在做的、
 还在等他看、等他定的、没带编号的提交;还带着前一批没合的(前一批可能还在审);副本里有没提交的改动(合进来就没有它);和工作分支有冲突(先算一遍并起来的样子,不动工作区,写明撞在哪几个文件);并起来规则总量超了上限;主目录里
 有人合到一半;开着一轮而动到页面以外的文件(记成改好等着合,看板写等交还)。合好把这个分支的副本删掉。先给他看的,他不要其中一件:把它的每个提交逐个 git revert,清单就认得出
-没生效。他点头之后又加的提交,合好时逐条列出来给他。
+没生效。先给他看过的(needs_ok),他说了不对、改了还没再给他看的也不合。
 主目录的合并锁(_locked)只在合的那几秒拿着,票的执行者也在等它:他们在锁里核过分支没变才合,中间不能插进来别的合并。那几秒不响应终止信号(_unstoppable):合并锁记的持有者
 是会话进程,命令被停掉、会话还开着,别人就收拾不了。
 dispatch:实施目录记进这几条(tool_bugs 的 tickets),省略时用记着的。弹不弹、怎么告诉他,照它打印的。
@@ -97,18 +97,6 @@ def _bare(main: Path, branch: str) -> list[str]:
     log = _git(main, "log", "--no-merges", "--format=%h %s%x1f%n%b%x1e", branch, f"^{tb.checked_out_branch(main)}").stdout
     return [ln.partition("\x1f")[0].strip() for ln in log.split("\x1e")
             if ln.strip() and not tb.ids_in_message(ln) and "This reverts commit" not in ln]
-
-
-def _since_ok(main: Path, branch: str, entries: list[dict], on: dict[str, list[str]]) -> list[str]:
-    """他点头之后这几条又加的提交(window.tip 之后的)的标题;只改了说明、换了位置的不算。"""
-    out: dict[str, str] = {}
-    for e in entries:
-        if not e["window"].get("tip"):
-            continue
-        new = _git(main, "log", "--no-merges", "--reverse", "--right-only", "--cherry-pick", "--format=%H %s", f"{e['window']['tip']}...{branch}",
-                   check=False).stdout.splitlines()
-        out.update(ln.split(" ", 1) for ln in new if ln.split(" ", 1)[0] in on[e["id"]])
-    return list(out.values())
 
 
 def _where(main: Path, b: F.Board) -> dict[str, str]:
@@ -384,7 +372,7 @@ def _dropped(entries: list[dict]) -> list[str]:
         out.append(f"他不要的，提交却还在分支上：{'；'.join(no)}。它的每个提交都要逐个 `git revert`")
     if later:
         out.append(f"他说先不修的，提交却还在分支上：{'；'.join(F.what(e) for e in later)}。它的每个提交都逐个 `git revert`；或者问他要不要修，"
-                   f"他应了跑 {SELF} here {' '.join(e['id'] for e in later)}，再给他看")
+                   f"他应了跑 {SELF} here {' '.join(e['id'] for e in later)}")
     if big:
         out.append(f"拆成票在做的，这个分支的提交却写着它的编号：{'；'.join(big)}。票的事不在这里改，去掉提交说明里的那一行")
     if away:
@@ -420,12 +408,12 @@ def _given(f: Optional[str], entries: dict[str, dict], branches: list[str]) -> d
     return {i: x for i, ls in out.items() if (x := "\n".join(ls).strip())}
 
 
-def _texts(f: Optional[str], entries: dict[str, dict], branches: list[str], kept: tuple[str, ...], again: str, given: Optional[dict[str, str]] = None) -> dict[str, str]:
-    """这几件写给他的正文 {编号: 正文}:文件里写了的用新写的(_given),没写的、又在等 kept 里那几样的用上次存的;缺一件都 → Refused。"""
+def _texts(f: Optional[str], entries: dict[str, dict], branches: list[str], old: set[str], again: str, given: Optional[dict[str, str]] = None) -> dict[str, str]:
+    """这几件写给他的正文 {编号: 正文}:文件里写了的用新写的(_given),没写的、在 old 里的用上次存的;缺一件都 → Refused。"""
     given = _given(f, entries, branches) if given is None else given
-    texts = {**{i: e["shown"] for i, e in entries.items() if "shown" in e and F.waits(e) in kept}, **given}
+    texts = {**{i: e["shown"] for i, e in entries.items() if "shown" in e and i in old}, **given}
     if left := [f"#{e['no']}" for i, e in entries.items() if i not in texts]:
-        raise tb.Refused([f"还没写给他看什么：{'、'.join(left)}。{HOW_TEXT}，再跑 {SELF} {again} --text <文件>"])
+        raise tb.Refused([f"还没写给他看什么（写过、以后分支又动了的也要重写）：{'、'.join(left)}。{HOW_TEXT}，再跑 {SELF} {again} --text <文件>"])
     return texts
 
 
@@ -444,9 +432,9 @@ def _show(a, main: Path, rounds: Path, machine: str) -> int:
         raise tb.Refused(no)
     given, shown = _given(a.text, entries, a.branch), {i for i in ids if F.waits(entries[i]) in (tb.LOOK, tb.OK)}
     ids = [i for i in ids if i not in shown or i in given] or ids
-    texts = _texts(a.text, {i: entries[i] for i in ids}, a.branch, (tb.LOOK, tb.OK), f"show {' '.join(a.branch)}", given)
+    texts = _texts(a.text, {i: entries[i] for i in ids}, a.branch, shown, f"show {' '.join(a.branch)}", given)
     for i in ids:
-        tb.put(rounds, [i], shown=texts[i])
+        tb.put(rounds, [i], shown=texts[i], needs_ok=True)
     L.own(rounds, [e for e in entries.values() if "window" not in e], os.environ.get("CLAUDE_CODE_SESSION_ID") or "?", machine)
     for br, xs in reversed(on.items()):
         _mark(rounds, [i for i in xs if i in ids], waits=tb.LOOK, **({"beyond": True} if _beyond_page(main, br) else {}))
@@ -467,7 +455,7 @@ def _show(a, main: Path, rounds: Path, machine: str) -> int:
     if later:
         print(f"{'、'.join(f'#{entries[i]["no"]}' for i in later)} 还改了出题的规矩，要{F.AFTER_ROUND}才换；"
               "别的你回了「好」就换。")
-    print("（不写给他）要审的（说明第 4 节第 2 条）还没审完，在上面加一句「还在审查，大约要 <几> 分钟，你点过头、审完就换」。他点了头跑 "
+    print("（不写给他）要审的（说明第 4 节第 3 条）还没审完，在上面加一句「还在审查，大约要 <几> 分钟，你点过头、审完就换」。他点了头跑 "
           + "、".join(f"`{SELF} ok {br}`" for br in a.branch))
     return 0
 
@@ -495,7 +483,9 @@ def _ok(a, main: Path, rounds: Path, machine: str) -> int:
     for branch in dict.fromkeys(where[e["id"]] for e in look if e not in seen):
         left.append(f"前一批的、他还没点头的：{'；'.join(F.what(e) for e in look if where[e['id']] == branch)}。他那句「好」说的也有它，就跑 "
                     f"{SELF} ok {branch}；没说到，先问他")
-    if again := [F.what(e) for e in entries if "shown" in e and not F.waits(e)]:
+    for e in seen:
+        tb.put(rounds, [e["id"]], needs_ok=None)
+    if again := [F.what(e) for e in entries if "needs_ok" in e and not F.waits(e)]:
         left.append(f"他看过又重改的：{'；'.join(again)}。他说的「好」不包括它，改好了再给他看：{SELF} show {a.branch}")
     if left:
         print("还合不了：\n- " + "\n- ".join(left))
@@ -531,10 +521,12 @@ def _wanted(main: Path, rounds: Path, branch: str) -> tuple[dict[str, list[str]]
 
 
 def _agreed(main: Path, rounds: Path, branch: str) -> tuple[dict[str, list[str]], list[dict]]:
-    """没有还在等他看、等他定的,才给出合的是哪几件(_wanted)。"""
+    """没有还在等他看、等他定、他说了不对又没再给他看的,才给出合的是哪几件(_wanted)。"""
     on, entries = _wanted(main, rounds, branch)
     if unseen := [F.what(e) for e in entries if F.waits(e) in (tb.LOOK, tb.ANSWER)]:
         raise tb.Refused([f"还在等他看、等他定的：{'；'.join(unseen)}。他说了好，跑 {SELF} ok {branch} 再合；他定了，先跑 {SELF} here <编号> --start 照他定的改"])
+    if again := [F.what(e) for e in entries if "needs_ok" in e]:
+        raise tb.Refused([f"他说过不对、改了还没再给他看的：{'；'.join(again)}。改好了跑 {SELF} show {branch} --text <文件>，他说了好再合"])
     return on, entries
 
 
@@ -544,7 +536,7 @@ def _combined(main: Path, branch: str) -> str:
     r = _git(main, "merge-tree", "--write-tree", "--name-only", "--no-messages", work, branch, check=False)
     if r.returncode == 1:
         raise tb.Refused([f"和 {work} 有冲突，没合，什么也没动。撞在：{'、'.join(r.stdout.splitlines()[1:])}。看清那边改了什么，在副本里 `git merge {work}`、"
-                          f"解开、测过、提交；解的时候动到他看过的样子的，先再给他看那一处。然后再跑 {SELF} merge {branch}"])
+                          f"解开、测过、提交；先给他看过的那处样子变了的，再给他看。然后再跑 {SELF} merge {branch}"])
     if r.returncode:
         raise tb.Refused([f"{branch} 和 {work} 并不起来，什么也没动：{(r.stderr or r.stdout).strip()}"])
     return r.stdout.strip()
@@ -579,30 +571,35 @@ def _merging(repo: Path) -> bool:
 def _merge(a, main: Path, rounds: Path, machine: str) -> int:
     _, entries = _agreed(main, rounds, a.branch)
     L.own(rounds, [e for e in entries if "window" not in e], os.environ.get("CLAUDE_CODE_SESSION_ID") or "?", machine)
+    was = {e["id"]: tb.get(rounds, e["id"])["window"] for e in entries}
     with _locked(main) as release:                    # 等锁的时候他可能改了口、又开了一轮:在锁里再核一次
+        if changed := [F.what(e) for i, w in was.items() if (e := tb.get(rounds, i)).get("window") != w]:
+            raise tb.Refused([f"等着合的时候变了：{'；'.join(changed)}。看清他说了什么、是不是又在改，再跑这条"])
         return _merge_in(main, rounds, machine, a.branch, " ".join((a.reviewed or "").split()), a.text, release)
 
 
 def _merge_in(main: Path, rounds: Path, machine: str, branch: str, reviewed: str, text: Optional[str], release) -> int:
     """拿着合并锁:合进来、标成修好、删掉副本,打印怎么告诉他、别的几批还差什么。release 放开那把锁。"""
     on, entries = _agreed(main, rounds, branch)
-    texts = _texts(text, {e["id"]: e for e in entries}, [branch], (tb.OK,), f"merge {branch}")
+    where = _where(main, F.look(rounds, lambda: main, machine))
+    if before := [f"{F.what(e)}（{br}）" for e in entries if (br := _earlier(main, branch, where, e))]:
+        raise tb.Refused([f"还带着前一批没合的：{'；'.join(before)}。先合前一批（还在审的，等它审完、改完），再合这一批"])
+    tip = _git(main, "rev-parse", branch).stdout.strip()
+    still = {e["id"] for e in entries if F.waits(e) == tb.OK and (t := e["window"].get("tip")) and not _git(main, "diff", "--name-only", t, tip).stdout}
+    texts = _texts(text, {e["id"]: e for e in entries}, [branch], still, f"merge {branch}")
     if (now := open_now(rounds)) and (files := _beyond_page(main, branch)):
         for e in entries:
             tb.put(rounds, [e["id"]], shown=texts[e["id"]])
-            _mark(rounds, [e["id"]], waits=tb.OK, beyond=True, tip=e["window"].get("tip"))
+            _mark(rounds, [e["id"]], waits=tb.OK, beyond=True, tip=tip)
         print(f"先不合：有开着的轮（{'、'.join(now)}），这个分支动到页面以外（{_few(files)}）。"
               f"后台跑 `{F.STEP} open --wait`（timeout 给 7200000），它结束就是交还了，再跑 {SELF} merge {branch}；到时间没等到就再挂一次，"
               "不用他来说。这期间照常改下一件")
         return 1
     if _merging(main):
         raise tb.Refused(["主目录里有人合到一半，还没提交：等那边弄完再合。不是你起的，别替他取消"])
-    where = _where(main, F.look(rounds, lambda: main, machine))
-    if before := [f"{F.what(e)}（{br}）" for e in entries if (br := _earlier(main, branch, where, e))]:
-        raise tb.Refused([f"还带着前一批没合的：{'；'.join(before)}。先合前一批（还在审的，等它审完、改完），再合这一批"])
     _all_committed(main, branch)
     _rules_fit(main, _combined(main, branch))
-    names, later = [F.what(e) for e in entries], _since_ok(main, branch, entries, on)
+    names = [F.what(e) for e in entries]
     with (main / ".git/land.lock").open("w") as turn:                    # 普通对话合进来也拿这把(CLAUDE.md「交付」):两边同时合,主目录会留下半截
         fcntl.flock(turn, fcntl.LOCK_EX)
         r = _git(main, "merge", "--no-ff", "-m", f"合并 {branch}：{'；'.join(names)}", *(["-m", f"审查：{reviewed}"] if reviewed else []), branch, check=False)
@@ -627,7 +624,6 @@ def _merge_in(main: Path, rounds: Path, machine: str, branch: str, reviewed: str
              + (f"。你放下的事现在能弄了：{'；'.join(held)}" if held else ""))
     print(f"桌面提醒发了。把下面这条发给他，第一句不改（他平时那个空闲提醒只显示开头）：\n**换上了，刷新页面就是新的：**{''.join(map(F.named, entries))}\n"
           f"哪处不对，在「{_my_name()}」或客服说它的号、哪里不对，接着改或退掉；都对不用回。\n{_told(texts, entries)}\n"
-          + "".join(f"你点头以后又补了（样子和用法没变，不用再看）：{x}\n" for x in later)
           + (f"你放下的事现在能弄了：{'；'.join(held)}\n" if held else ""))
     # 这个窗口还没合的别的几批各差什么
     rest: dict[str, list[dict]] = {}
