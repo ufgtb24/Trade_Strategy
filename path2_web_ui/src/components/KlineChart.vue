@@ -196,7 +196,9 @@ const shownPeaks = computed(() => refs.peaks && refs.available ? refs.lines : []
 const annChart = computed(() => (ann.state ? chartOf(ann.state, symbol.value) : null))
 // 轨序:当前 pattern 里各段的先后(annotate/grouping.ts 的 featureOrder),不在其中的特征按这张图上首次出现排
 const annOrder = computed(() => featureOrder(ann.state ? patternSamples(ann.state, ann.currentPattern) : []))
-const baseLanes = computed(() => {
+// 特征轨:这张图上画过框的特征才有一条,annotate、compare 同一份。只当属性、只在原话里引用的特征没有自己的起止,不占轨;
+// 它对的 node 写在 app 区那条 band 的表头上
+const annLanes = computed<Lane[]>(() => {
   const chart = annChart.value
   return chart ? computeLanes(chart.boxes, chart.samples, (f) => ann.nameOf(f) ?? f, annDates.value, annOrder.value) : []
 })
@@ -205,19 +207,6 @@ const landing = useLandingStore()
 // compare:app 跑完、当前 pattern 有 mapping 时,副图是主视图那张副图 + 标注层;还没跑完时照 annotate 只画标注
 const compareReady = computed(() => comparing.value && !!effectiveAnalysis.value && !!effectivePattern.value
                                     && !!appLink.mapping && tagMap.value.tagList.length > 0)
-// compare:map 了的特征这张图上还没有框时另起一条空轨(排在特征轨之后、unnamed 之前),标题照样写 ⇣ node,
-// 可以直接在上面画框
-const annLanes = computed<Lane[]>(() => {
-  const base = baseLanes.value
-  const features = compareReady.value ? appLink.mapping?.features : null
-  if (!features) return base
-  const have = new Set(base.map(l => l.key))
-  const extra: Lane[] = Object.keys(features).filter(fid => !have.has(fid) && cmp.nodeOfFeature(fid) !== null)
-    .sort((a, b) => ((ann.nameOf(a) ?? a) < (ann.nameOf(b) ?? b) ? -1 : 1))
-    .map(fid => ({ key: fid, parent: null, rows: 1, boxes: [] }))
-  const unnamed = base.findIndex(l => l.key === null)
-  return unnamed < 0 ? [...base, ...extra] : [...base.slice(0, unnamed), ...extra, ...base.slice(unnamed)]
-})
 // compare 分两区:上区用户(特征轨照 annotate 顺序,样本跨度 user 行在最后),下区 app(和主视图一样);
 // 这里只算两区之间的对应(轨 → node、unmapped、app_only、选中框要加粗的 band)
 const cmpLayout = computed(() => {
@@ -1145,7 +1134,7 @@ function renderAnnotateLayers() {
 }
 
 // compare 的副图:主视图那张副图(buildSubOption,app 的 hit 行与族行,顶上让出用户区),
-// 再合进标注层(annotateLayer:用户区的特征轨与 user 行、⇣ / unmapped / ✓ ✗、两区分界的分界线)
+// 再合进标注层(annotateLayer:用户区的特征轨与 user 行、→ / unmapped / ✓ ✗、两区分界的分界线)
 function renderCompareSub() {
   const lay = cmpLayout.value
   if (!chartSub || !lay || !effectiveAnalysis.value) return

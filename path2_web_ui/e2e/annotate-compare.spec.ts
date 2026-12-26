@@ -8,12 +8,12 @@ import { closeDisplay, openDisplay } from './displayPopover'
  * 顶栏 mode 的 compare / app。compare = 主视图那张图(app 的族行、bracket 的 hit 行、K 线区的记号、档位按钮)+ 标注层
  * (spec 5.8,2026-11-05 改)。
  * 规格变更,不是放宽:实施票 11 时这里断言「event 叠在特征轨上、图上没有任何对照 tag、主图不变」;spec 5.8 改为
- * compare 复用主视图那张图、map 了的轨写 ⇣ node、没 map 的挂 unmapped、▲ 字母后挂 ✓ / ✗、selection 页出 diagnose,
+ * compare 复用主视图那张图、map 了的轨写 → node、没 map 的挂 unmapped、▲ 字母后挂 ✓ / ✗、selection 页出 diagnose,
  * 所以改成下面的检查;第二段的 link tag、diff tag、chance_high 与档位小字仍一个都不许出现。
  * 1. 用现成的 app bo_only 加一份手写的 mapping(pattern W底:突破 → bo、横盘 → pk;e2e 后端从临时目录读它,
  *    见 e2e/annotationBackend.py):没有 mapping 的 pattern 下 compare、app 是灰的;W底 下切到 compare,
  *    app 的每个 event 都画出来(bo、pk 画在 K 线区)、每个 hit 都在 bracket 的 hit 行上,数目与后端 /preview 给的一致;
- *    用户轨照 annotate 的顺序,map 了的写 ⇣ node、没 map 的挂 unmapped,停在 user 这个字上弹出虚线怎么来的、点它算点空白,停在别的行名上弹它怎么来的;档位按钮在、和 app 模式同一份状态;
+ *    用户轨照 annotate 的顺序,map 了的写 → node、没 map 的挂 unmapped,停在 user 这个字上弹出虚线怎么来的、点它算点空白,停在别的行名上弹它怎么来的;档位按钮在、和 app 模式同一份状态;
  *    选中的样本 → 当前日落在样本日,selection 页出 diagnose;→ 走到下一个样本;选中框后点 app 的东西,Delete 删不到框;
  *    选中框后点 ▲ 选中样本,Delete 既不删样本、也删不到之前选中的框;
  *    app 的全部输出都落在截到 2025-12-31 的 K 线里;参照层 peaks 在 compare 下照样能开。
@@ -120,7 +120,7 @@ test.describe('compare / app 叠画(bo_only + 手写 mapping)', () => {
   })
   test.afterAll(() => stopBackend(backend))
 
-  test('compare 是主视图那张图 + 标注层:event、hit 都画出来,⇣ / unmapped / diagnose,聚焦样本与 →,Delete 删不到框,不越过 2025-12-31;没有 mapping 的 pattern 下 compare 是灰的', async ({ page }, testInfo) => {
+  test('compare 是主视图那张图 + 标注层:event、hit 都画出来,→ / unmapped / diagnose,聚焦样本与 →,Delete 删不到框,不越过 2025-12-31;没有 mapping 的 pattern 下 compare 是灰的', async ({ page }, testInfo) => {
     await routeTo(page, backend!)
     await page.goto('/#sample=s-pc-11')
     await waitChart(page, 'AAPL')
@@ -155,10 +155,10 @@ test.describe('compare / app 叠画(bo_only + 手写 mapping)', () => {
     // K 线主图不被副图挤掉
     expect(await page.evaluate(() => (window as any).__e2e.chartMain().getHeight())).toBeGreaterThanOrEqual(300)
 
-    // 上区(用户):特征轨照 annotate 的顺序,map 了的写 ⇣ node,没 map 的挂 unmapped,user 行在这一区最后;
+    // 上区(用户):特征轨照 annotate 的顺序,map 了的写 → node,没 map 的挂 unmapped,user 行在这一区最后;
     // 粗深线下面是 app 区,hits 行在第一行
     const titles = await subTitles(page)
-    expect(titles).toEqual(['横盘  ⇣ pk', '缩量 ⊂ 横盘  unmapped', '突破  ⇣ bo', '派发  unmapped', 'user', 'hits'])
+    expect(titles).toEqual(['横盘  → pk', '缩量 ⊂ 横盘  unmapped', '突破  → bo', '派发  unmapped', 'user', 'hits'])
     const graphic = await page.evaluate(() => JSON.stringify((window as any).__e2e.chartSub().getOption().graphic ?? []))
     for (const w of TAG_WORDS) expect(graphic).not.toContain(w)
 
@@ -371,8 +371,15 @@ test.describe('compare / app 叠画(bo_only + 手写 mapping)', () => {
     await waitChart(page, 'NVDA')
     expect(await view(page, 'mode')).toBe('compare')
     await expect.poll(() => runSymbol(page), { timeout: 60_000 }).toBe('NVDA')
+    // 一个框都没画过的股票:用户区没有特征行,map 了的特征(横盘、突破)也不留空行;user 行与 app 区照旧
+    await page.getByTestId('symbol-input').fill('AMD')
+    await page.getByTestId('symbol-input').press('Enter')
+    await waitChart(page, 'AMD')
+    await expect.poll(() => runSymbol(page), { timeout: 60_000 }).toBe('AMD')
+    await expect.poll(() => subTitles(page)).toEqual(['user', 'hits'])
+    await page.screenshot({ path: testInfo.outputPath('compare-no-boxes.png'), fullPage: true })
     await page.getByTestId('random-button').click()
-    await expect.poll(() => view(page, 'symbol'), { timeout: 120_000 }).not.toBe('NVDA')
+    await expect.poll(() => view(page, 'symbol'), { timeout: 120_000 }).not.toBe('AMD')
     expect(await view(page, 'mode')).toBe('compare')
     await expect.poll(async () => runSymbol(page), { timeout: 60_000 }).toBe(await view(page, 'symbol'))
     // 左栏 rally 页(打开时就落在这一页)点一行

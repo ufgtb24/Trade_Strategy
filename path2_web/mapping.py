@@ -72,7 +72,7 @@ mapping 随 app 进 git,不进标注文件:标注文件只由工具写,会话不
 - 反馈编号、样本编号在不在标注里由前端核对(后端不读标注);where 不对着 dag 查(推出的条件可能还没写进 app)。
 
 compare 怎么用它(前端):当前 pattern 恰好有一个没有问题的 mapping 时,`compare` / `app` 两档可用;
-compare 把 map 了的特征轨放在它对的 node 那组 band(这个 node 及其子 node)正上方,轨标题写 `⇣ node`;
+compare 把 map 了的特征轨放在它对的 node 那组 band(这个 node 及其子 node)正上方,轨标题写 `→ node`;
 样本、框和 app 怎么对、认没认出,按样本日 / 框终点那天配对那一格读(path2_web_ui/src/stores/compare.ts)。
 app 模式与 compare 的 band 表头都在 node 名后写对到它的特征名。
 

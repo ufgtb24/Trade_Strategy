@@ -190,7 +190,7 @@ export function featureLaneTip(o: { unnamed?: boolean; parent?: boolean; node?: 
     bi('the row name is a class; each box in the row is one instance of it', '行名是 class，这一行的每个框是它的一个实例'),
     biNonEmpty([
       o.parent ? bi('A ⊂ B: the boxes of A in this row belong to boxes of B', 'A ⊂ B：这一行的框是 A，属于 B 的框') : null,
-      o.node ? biJoin(['⇣ ', o.node, bi(': the node of the app that recognizes this 特征; the skill decided it',
+      o.node ? biJoin(['→ ', o.node, bi(': the node of the app that recognizes this 特征; the skill decided it',
                                         '：app 里认这个特征的 node，由 skill 定')]) : null,
       o.unmapped ? bi('unmapped: no part of the app recognizes this 特征 yet', 'unmapped：app 还没有哪一部分认这个特征') : null,
     ]))

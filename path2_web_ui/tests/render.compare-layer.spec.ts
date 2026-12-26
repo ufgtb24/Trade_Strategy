@@ -1,10 +1,10 @@
 // compare 的标注层(render/annotateLanes.ts 的 annotateLayer + LaneDraw.compare)与合进主视图副图的几样东西:
-// 轨标题的 ⇣ node / unmapped、组的竖线、bracket 的 user 行与 ▲ 字母后的 ✓ / ✗、框右端的 missing、
+// 轨标题的 → node / unmapped、组的竖线、bracket 的 user 行与 ▲ 字母后的 ✓ / ✗、框右端的 missing、
 // 主视图副图 band 表头带用户特征名与 app_only、hit 行让出 user 行。
 //
 // 规格变更(spec 5.8,2026-11-05),不是放宽:实施票 11 的旧测试(tests/render.compare-overlay.spec.ts,已删)断言
 // 「compare 只把 event 叠到用户框所在的轨上、图上没有任何对照 tag 的字样」。spec 5.8 改为 compare = 主视图那张副图 +
-// 标注层,并把 ⇣ node、unmapped、✓ / ✗、missing 提前到第一段显示,所以那条断言换成下面「只出这几样、不出别的」的检查:
+// 标注层,并把 → node、unmapped、✓ / ✗、missing 提前到第一段显示,所以那条断言换成下面「只出这几样、不出别的」的检查:
 // 第二段的 link tag、diff tag、chance_high 与档位小字(detected_only / qualified_only)仍一个都不许出现。
 import { describe, it, expect } from 'vitest'
 import {
@@ -55,11 +55,11 @@ const texts = (l: { graphics: any[] }) => l.graphics.filter(g => g.type === 'tex
 const api = (row: any[]) => ({ size: () => [10], coord: ([i]: number[]) => [i * 10 + 5], value: (k: number) => row[k] })
 
 describe('compare 的标注层', () => {
-  it('map 了的轨标题在特征名后写 ⇣ node;没 map 的挂 unmapped(白底中蓝描边黑字);unnamed 轨不挂', () => {
+  it('map 了的轨标题在特征名后写 → node;没 map 的挂 unmapped(白底中蓝描边黑字);unnamed 轨不挂', () => {
     const l = layer(CMP)
     const t = texts(l)
     expect(t[0]).toBe('user')
-    expect(t[1]).toBe('{biz|站上新平台}{node|  ⇣ plateau}')
+    expect(t[1]).toBe('{biz|站上新平台}{node|  → plateau}')
     expect(t[2]).toBe('{biz|底部平稳}{node|  }{tag|unmapped}')
     expect(t[3]).toBe('{sym|unnamed}')
     const g = l.graphics.find(x => x.type === 'text' && x.style.text.includes('unmapped'))
@@ -68,10 +68,10 @@ describe('compare 的标注层', () => {
     expect(g.style.rich.tag.borderWidth).toBe(1.5)
     expect(g.style.rich.tag.color).toBe(INK)
   })
-  it('annotate(不给 compare)照旧:bracket 标题、轨标题里没有 ⇣ / unmapped', () => {
+  it('annotate(不给 compare)照旧:bracket 标题、轨标题里没有 → / unmapped', () => {
     const t = texts(layer(null))
     expect(t[0]).toBe('bracket')
-    expect(t.join(' ')).not.toMatch(/⇣|unmapped/)
+    expect(t.join(' ')).not.toMatch(/→|unmapped/)
   })
   it('compare 的 bracket 可以放在用户区最后一行(特征轨下面):bracketGeometry 按给的顶排', () => {
     const g = bracketGeometry(2, COMPARE_BRACKET_ROW_H, 90)
@@ -165,7 +165,7 @@ describe('compare 的标注层', () => {
       expect(own.tooltip.formatter()).toBe(user.tooltip.formatter())
     } finally { tipLang.value = 'en' }
   })
-  it('停在特征轨的行名上弹它怎么来的:行名是 class、框是实例;⇣ node、unmapped、unnamed 各说各的;分隔线、底色不接鼠标', () => {
+  it('停在特征轨的行名上弹它怎么来的:行名是 class、框是实例;→ node、unmapped、unnamed 各说各的;分隔线、底色不接鼠标', () => {
     const l = layer(CMP)
     const [, mapped, unmapped, unnamed] = l.graphics.filter(g => g.type === 'text')
     const own = layer(null).graphics.filter(g => g.type === 'text')[1]
@@ -173,9 +173,9 @@ describe('compare 的标注层', () => {
     try {
       const tip = (g: any) => g.tooltip.formatter() as string
       for (const g of [mapped, unmapped, own]) expect(tip(g)).toContain('对应：行名是 class，这一行的每个框是它的一个实例')
-      expect(tip(mapped)).toContain('<br>⇣ plateau：app 里认这个特征的 node，由 skill 定')
+      expect(tip(mapped)).toContain('<br>→ plateau：app 里认这个特征的 node，由 skill 定')
       expect(tip(unmapped)).toContain('unmapped：app 还没有哪一部分认这个特征')
-      expect(tip(own)).not.toMatch(/⇣|unmapped/)
+      expect(tip(own)).not.toMatch(/→|unmapped/)
       expect(tip(unnamed)).toContain('起了名，就成了那个特征的实例')
     } finally { tipLang.value = 'en' }
     expect(l.graphics.filter(g => g.type !== 'text').every(g => g.silent)).toBe(true)
