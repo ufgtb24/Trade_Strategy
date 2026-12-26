@@ -162,7 +162,7 @@
  *     没有可挑的、草稿要存成新形状(挂了行首、标了原子或整行挑来了)时不出这一行。挑一行已有的话(新形状的整行)
  *     在原话编辑器的提示列表里(见下 lines);
  *   · nodes:node 按钮,拓扑里的全部 node、按 band 的顺序(按钮文字同 band 表头:node 名等宽 + 对到它的用户特征名
- *     浅灰底;悬停写 mapping 里这个 node 的原话、并让父组件把对应 band 加亮;记录里有、当前 app 已没有的排最后、
+ *     浅灰底,由 where 认的写在 where 后面;悬停写 mapping 里这个 node 的原话、并让父组件把对应 band 加亮;记录里有、当前 app 已没有的排最后、
  *     虚线框)。点一个 = 挂到当前行的行首(写没写字都是当前行,不另起一行),按钮加黑边表示当前行挂着它,
  *     再点一下拿掉;这只股票的 app 还没跑出结果时点不了(块里的日期从它取)。没有可点的写灰字 none;
  *   · stretch:紧接 nodes 下面单独一行,只有 `+stretch` 一个按钮(不混在 node 按钮里,免得被当成又一个 node),给当前行
@@ -245,7 +245,7 @@ import LinesEditor from './LinesEditor.vue'
 import { pressKept } from './pressKeep'
 
 const props = defineProps<{
-  /** node 对到的用户特征名(同 band 表头里写的);没有为 null */
+  /** node 本身就是的那个用户特征名(同 band 表头里写的);没有为 null */
   featureOf: (node: string) => string | null
   /** 对这一段的要求(由一条 where 认的特征,同 band 表头里 where 后面写的);没有为 null */
   whereFeatureOf?: (node: string) => string | null

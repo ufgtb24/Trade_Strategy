@@ -45,10 +45,10 @@
       </template>
 
       <template v-if="read">
-        <span class="ann-k" :title="tipText(NODE_TIP)">node</span>
+        <span class="ann-k" :title="tipText(boxWhere ? BOX_WHERE_ORIGIN : NODE_TIP)">node</span>
         <div class="ann-row" data-testid="box-node">
-          <span class="ann-sym">{{ read.node }}{{ cmp.whereOfFeature(sel.box.feature) ? ' where' : '' }}</span>
-          <span v-if="cmp.notes[read.node]" class="ann-biz">{{ cmp.notes[read.node] }}</span>
+          <span class="ann-sym">{{ read.node }}{{ boxWhere ? ' where' : '' }}</span>
+          <span v-if="cmp.notes[boxWhere ?? read.node]" class="ann-biz">{{ cmp.notes[boxWhere ?? read.node] }}</span>
         </div>
       </template>
 
@@ -182,7 +182,7 @@ import { defTip } from './seenTips'
 import MemberChain from './MemberChain.vue'
 import { bi, biJoin, tipText, type Bi } from '../i18n/tipText'
 import {
-  attrsOrigin, BOX_NODE_ORIGIN, BOX_NOTE_ORIGIN, FEATURE_ORIGIN, kidOrigin, memberOfOrigin, parentOrigin,
+  attrsOrigin, BOX_NODE_ORIGIN, BOX_WHERE_ORIGIN, BOX_NOTE_ORIGIN, FEATURE_ORIGIN, kidOrigin, memberOfOrigin, parentOrigin,
 } from '../i18n/originTips'
 
 // 各格的悬停(两版;特征名、定义原文是用户的字,两版原样);字段名的悬停先说它是什么、怎么来的、和谁对应(i18n/originTips.ts)
@@ -198,6 +198,8 @@ const CHANGE_FEATURE_TIP = bi('⇄: give this box another 特征 (pick one, or t
                                '⇄：给这个框换一个特征（挑一个，或打一个新名字）；只改这个框属于哪个特征，不改任何特征名'
   + '（改特征名用 rename）')
 const NODE_TIP = BOX_NODE_ORIGIN
+/** 认这个框的特征的那条 where(它说的是那一段的性质);node 本身就是它的为 null */
+const boxWhere = computed(() => cmp.whereOfFeature(sel.value?.box.feature ?? null))
 const MEMBER_OF_KEY_TIP = memberOfOrigin(bi('Samples of other patterns are read-only', '别的 pattern 的 sample 只读'))
 const NO_SAMPLE_TIP = bi('no sample on or after its start yet', '它的起点当天及之后还没有 sample')
 const ATTRS_TIP = attrsOrigin(bi('true: has · false: lacks · null: not judged yet. Judge only by what is visible on or before the sample date',

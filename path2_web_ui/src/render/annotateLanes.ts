@@ -20,7 +20,7 @@
  * compare 下这一层(annotateLayer 的 graphics + series)合进主视图那张副图(render/chart.ts 的 buildSubOption),
  * 副图分两区(见 render/compareLayout.ts):上区是用户的,特征轨照 annotate 的顺序在上,样本跨度那一行(user)在
  * 这一区最后一行;下区是 app 的,和主视图那张副图一样(hits 第一行,band 在下)。这一层在 compare 下多画(LaneDraw.compare):
- * - 轨标题:map 了的轨在特征名后写 `→ <node>`,没 map 的挂会话蓝 `unmapped`;
+ * - 轨标题:map 了的轨在特征名后写 `→ <node>`(由一条 where 认的再写 where),没 map 的挂会话蓝 `unmapped`;
  * - bracket 的 user 行:▲ 字母后挂 app 与用户判断一致与否的记号 `✓` / `✗`(✗ 朱红底),matched / unmatched 在悬停;
  * - 选中后怎么画跟着图上的选中走(render/selHighlight.ts,CompareMarks.highlight):粗框(选中的框、样本的现有选中画法)
  *   只给选中的那一个;路径外层的框、样本在它的记号下面画一道底线(压在当前日竖线上面);选中样本、它有成员框时,

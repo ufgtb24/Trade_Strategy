@@ -343,7 +343,7 @@ def build_router(*, registry, config_path, get_config, set_config,
     @router.get("/mappings")
     def get_mappings():
         """compare 用的 mapping 文件(path2_apps/<app>/mapping.yaml,格式见 path2_web/mapping.py):
-        [{app, pattern, features: {特征编号: node_id}, notes, problem, problem_bi, session, session_problem,
+        [{app, pattern, features: {特征编号: node_id}, feature_wheres: {特征编号: node.where 名}, notes, problem, problem_bi, session, session_problem,
         session_problem_bi, verdicts, said_samples}],problem 为 null 才能用;session 是会话段(原样带出,两种格式都可能;写坏了为
         null、原因在 session_problem,不影响 problem)。verdicts 是用户说的逐天判断 {反馈编号: {upheld, cleared}}
         (path2_web/annotation/ledger.py 的 status_inputs:两种格式都读成现在的值,和页面上的作答取晚的;会话段写坏了

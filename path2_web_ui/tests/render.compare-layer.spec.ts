@@ -317,13 +317,14 @@ describe('合进的主视图副图', () => {
       .toContain('{n|plateau}  {biz|站上新平台}')
     // 由一条 where 认的特征写在 where 后面:它是对这一段的要求,不是这个 node 本身
     const by: any = buildSubOption(bars, bundle, geom, { ...input, bandExtras: {
-      plateau: { feature: '站上新平台', whereFeature: '稳定' }, step: { whereFeature: '平台交界放量 / 放量' } } }, 800)
+      plateau: { feature: '站上新平台', whereFeature: '稳定', whereIds: 'plateau.settled' }, step: { whereFeature: '平台交界放量 / 放量' } } }, 800)
     const t = by.graphic.filter((x: any) => x.type === 'text').map((x: any) => x.style.text)
     expect(t).toContain('{n|plateau}  {biz|站上新平台}  {w|where} {biz|稳定}')
     expect(t.some((x: string) => x.endsWith('step}  {w|where} {biz|平台交界放量 / 放量}'))).toBe(true)
     const tips = by.graphic.filter((x: any) => x.type === 'text').map((x: any) => x.tooltip?.formatter?.() ?? '')
-    expect(tips.filter((x: string) => x.includes('on gray after where: your 特征 that this part must have'))).toHaveLength(2)
-    expect(tips.filter((x: string) => x.includes('on gray: the 特征 of yours that this node is'))).toHaveLength(1)
+    expect(tips.filter((x: string) => x.includes('on gray after where: a 特征 of yours that this part must have'))).toHaveLength(2)
+    expect(tips.filter((x: string) => x.includes('checks it with a where (plateau.settled); '))).toHaveLength(1)
+    expect(tips.filter((x: string) => x.includes('on gray: the 特征 of yours that this node looks for'))).toHaveLength(1)
   })
   it('user 行最后一行样本跨度的下沿:行底往上让出轨的内边距与条外的空', () => {
     const g = bracketGeometry(1, 18, 50)                       // h = 4*2 + 18 = 26,条高 18-(13-9) = 14

@@ -129,7 +129,7 @@ export interface BandRenderInput {
   zoomFactor?: number
   // ── 当前日(竖线落点,bar 索引);缺省不画 ──
   currentDay?: number | null
-  // ── band 表头:node 名后跟用户的特征名(mapping 对到它的特征)、compare 下所在组没有 node 被 map 的挂 app_only;键是 band ──
+  // ── band 表头:node 名后跟用户的特征名(mapping 对到它的特征;由 where 认的写在 where 后面)、compare 下所在组没有 node 被 map 的挂 app_only;键是 band ──
   bandExtras?: Readonly<Record<string, BandLabelExtra>>
   // ── compare:选中的框对的 node 及其子孙 node 的 band,表头加粗(用户区与 app 区不相邻,靠它配对) ──
   linkedBands?: readonly string[]
@@ -146,11 +146,12 @@ export interface FeedbackStripInput {
   tip: (id: string) => string
 }
 
-/** band 表头 node 名后面跟的东西:用户特征名(浅灰底)、程序标记(如 app_only,等宽)及它的悬停说明 tagTip
- *  (接在这条表头「node 是什么、怎么来的」的说明后面)。 */
-/** 表头 node 名后跟的东西:feature 是 node 本身就是的那个特征;whereFeature 是由一条 where 认的特征(对这一段的要求),写在 where 后面 */
+/** band 表头 node 名后面跟的东西:
+ *  - feature:node 本身就是的那个特征(浅灰底);
+ *  - whereFeature:由一条 where 认的特征(对这一段的要求),写在 where 后面;whereIds 是那条 where(node.where 名),写进悬停;
+ *  - 程序标记 tag(如 app_only,等宽)及它的悬停说明 tagTip(接在这条表头「node 是什么、怎么来的」的说明后面)。 */
 export interface BandLabelExtra {
-  feature?: string | null; whereFeature?: string | null; tag?: string | null; tagTip?: Bi | null
+  feature?: string | null; whereFeature?: string | null; whereIds?: string | null; tag?: string | null; tagTip?: Bi | null
 }
 
 // ─── Task 5: 共享 event 数据抽取(供 buildMainOption/buildSubOption 消费) ──────
@@ -868,7 +869,7 @@ export function buildSubDecorGraphics(
           },
       z: SUB_TITLE_Z,
       // 接鼠标只为弹说明(轨名不能选中)
-      ...rowTip(nodeRowTip({ feature: !!ex?.feature, whereFeature: !!ex?.whereFeature, more: ex?.tag ? ex.tagTip : null }), getChartEl),
+      ...rowTip(nodeRowTip({ feature: !!ex?.feature, whereIds: ex?.whereFeature ? ex.whereIds ?? '' : null, more: ex?.tag ? ex.tagTip : null }), getChartEl),
     })
   })
 

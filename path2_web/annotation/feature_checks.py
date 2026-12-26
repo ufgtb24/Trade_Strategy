@@ -748,7 +748,7 @@ def four_checks(state: Mapping, feature: Mapping, changes: Sequence[Change], map
                 history: Optional[Mapping] = None) -> FourChecks:
     """一个特征的一组改动跑四项核对(口径见模块说明「四项核对的口径」)。state 是标注现在的状态;feature 是这个特征
     ({id, name, definition});mappings 是全部 app 的 mapping(path2_web.mapping 读出的样子,用 pattern、app、notes、
-    features、session);history 是名字历史 by_name(read_annotations 的 name_history.by_name),不给就只认现在的
+    features、feature_wheres、session);history 是名字历史 by_name(read_annotations 的 name_history.by_name),不给就只认现在的
     名字。"""
     fid, name = feature["id"], feature["name"]
     features = state.get("features", [])

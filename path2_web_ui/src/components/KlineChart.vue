@@ -538,7 +538,8 @@ const bandExtras = computed<Record<string, BandLabelExtra>>(() => {
         .map(([fid]) => fid)
       const names = (byWhere: boolean) => fids.filter(fid => !!m.feature_wheres?.[fid] === byWhere)
         .map(fid => ann.nameOf(fid) ?? fid).join(' / ') || null
-      if (fids.length) out[tag] = { feature: names(false), whereFeature: names(true) }
+      const whereIds = [...new Set(fids.map(fid => m.feature_wheres?.[fid]).filter(Boolean))].join(' / ') || null
+      if (fids.length) out[tag] = { feature: names(false), whereFeature: names(true), whereIds }
     }
   }
   const lay = cmpLayout.value
@@ -1833,11 +1834,11 @@ watch(bandExtras, () => { if (!annotating.value) render(false) })
 // compare:选中样本 → 当前日落在样本日、选中配对的那个;选中框 → 落在框终点(stores/compare.ts)
 watch(() => ann.selectedSampleId, (id) => { if (id && compareReady.value) cmp.focusSample(id) })
 watch(() => ann.selectedBoxId, (id) => { if (id && compareReady.value) cmp.focusBox(id) })
-// 新画的框起了名(换成 map 了的特征)才对得上 app,这时才成为图上的选中
-watch(() => [ann.selectedBoxId, compareReady.value, !!cmp.boxReads.get(ann.selectedBoxId ?? '')] as const,
-      ([id, ready, read], [was, wasReady, wasRead]) => {
-        if (id && id === was && ready && wasReady && read && !wasRead) cmp.focusBox(id)
-      })
+// 新画的框起了名(换成 map 了的特征)才对得上 app,这时才成为图上的选中。只认他给选中的框起名、换特征:mapping 重读、app 重跑
+// 也会让框对上,那时不动他在图上的选中
+watch(() => [ann.selectedBoxId, ann.selectedBox?.box.feature ?? null] as const, ([id, feature], [was, before]) => {
+  if (id && id === was && feature && feature !== before && compareReady.value) cmp.focusBox(id)
+})
 // 进 compare、换股票后 app 跑完:侧栏点行 / 落在 compare 的链接有待落的那天就落那天(stores/landing.ts,
 // 消费掉);否则有选中的样本 / 框就聚焦它,再否则默认聚焦离图窗中心最近的样本
 // (只设当前日与 app 的选中,不动标注的选中,侧栏不翻页)
