@@ -24,9 +24,9 @@ here:登记过的维修窗口,顺手认下他说了修、又从没归过谁的;�
 不动「在等他看」的标记(窗口压缩后会照开场白的编号再跑一次)。--start:现在开始改这几件(合成一件改的一起写;他答了的、他说不对要重改的、他看过之后
 又改了那处的也是)——记下从几时起在改,不再算在等他;上一次写的、还没给他看的就不算正在改了。维修看板靠它写正在修哪件(fix_window.place)。
 认领和 open 拿同一把锁:open 弹窗的几十秒里跑它,要等弹完。--agreed 只在开着的不到两个、「做大件」窗口也没开着时登记得上。
-show:几个分支一起给他看就一起写,提醒只发一条。已经在等他看的不再列(只有改过的那处要再看);全都已经在等的,全列。有没带编号的提交时
-提醒一句,不拦。每件的正文先写进 --text 那个文件(_texts),要列的缺一件都不做:只写进对话,窗口接着改下一件就把它顶上去了,他从看板过来找不到。已经在等他看、
-点过头的,不写就用上次存的——他要重看一遍时,只跑 show <分支>。
+show:几个分支一起给他看就一起写,提醒只发一条。已经在等他看的不再列(只有改过的那处要再看),这次又写了它正文的除外;全都已经在等的,全列。有没带编号的提交时
+提醒一句,不拦。每件的正文先写进 --text 那个文件(_given),要列的缺一件都不做:只写进对话,窗口接着改下一件就把它顶上去了,他从看板过来找不到。已经在等他看、
+点过头的,不写就用上次存的——他要重看一遍时,只跑 show <分支>;图打不开、要重新贴的,重新生成链接,带 --text 只写那一件。
 ok:这一批里在等他看的几条记成点过头。前一批(这个分支从它的末尾长出来)的、还没给他看过的、他说先不修的不算在他那句「好」里,列出来。
 land:先审、补完再测——审查和测试同时跑,审查一指出问题,跑过的那遍就作废。一个进程从头做到尾:排队 → 把工作分支并进这个分支的副本 → 跑全量和
 窗口挑的页面测试(只跑还差的,一样没过就停) → 他点过头、又没有挡着的轮,就当场合(下面的 merge),不然说还差什么。
@@ -633,28 +633,26 @@ def _my_name() -> str:
     return F.name_of(os.environ.get("CLAUDE_CODE_SESSION_ID"))
 
 
-def _texts(f: Optional[str], entries: dict[str, dict], ids: list[str], branches: list[str]) -> dict[str, str]:
-    """每件给他看的正文 {编号: 正文}:从文件 f 里取,一件一段,一段的第一行只写它的短编号(TEXT_HEAD)。ids(这次要列的)里没写的,已经在等他看、点过头的用上次存的;
-    别的缺了、写了这几个分支上没有的号、第一个号前面有字 → Refused。"""
+def _given(f: Optional[str], entries: dict[str, dict], branches: list[str]) -> dict[str, str]:
+    """文件 f 里写的正文 {编号: 正文}:一件一段,一段的第一行只写它的短编号(TEXT_HEAD),空的不算;没给文件为空。文件读不出、写了这几个分支上没有的号、号后面接着
+    写了字(会并进上一件)、第一个号前面有字 → Refused。"""
+    try:
+        lines = Path(f).read_text(encoding="utf-8").splitlines() if f else []
+    except (OSError, UnicodeDecodeError) as e:
+        raise tb.Refused([f"{f} 读不出（{type(e).__name__}）"]) from None
     out: dict[str, list[str]] = {}
-    of, wrong, at = {e["no"]: i for i, e in entries.items()}, [], None
-    for ln in Path(f).read_text(encoding="utf-8").splitlines() if f else ():
+    of, at = {e["no"]: i for i, e in entries.items()}, None
+    for ln in lines:
         if m := TEXT_HEAD.fullmatch(ln):
             if not (at := of.get(int(m[1]))):
                 raise tb.Refused([f"#{m[1]} 不在这几个分支上：{'、'.join(branches)}"])
+        elif (m := re.match(r"#(\d+)(?!\d)", ln)) and int(m[1]) in of:
+            raise tb.Refused([f"「{tb.clip(ln)}」：号要单独一行，不然分不清是不是另一件的开头"])
         elif at:
             out.setdefault(at, []).append(ln)
         elif ln.strip():
-            wrong.append(ln)
-    if wrong:
-        raise tb.Refused([f"「{tb.clip(wrong[0])}」不知道是哪件的。{HOW_TEXT}"])
-    texts = {i: x for i, lines in out.items() if (x := "\n".join(lines).strip())}
-    for i in ids:
-        if i not in texts and F.waits(entries[i]) in (tb.LOOK, tb.OK) and "shown" in entries[i]:
-            texts[i] = entries[i]["shown"]
-    if left := [f"#{entries[i]['no']}" for i in ids if i not in texts]:
-        raise tb.Refused([f"还没写给他看什么：{'、'.join(left)}。{HOW_TEXT}，再跑 {SELF} show {' '.join(branches)} --text <文件>"])
-    return texts
+            raise tb.Refused([f"「{tb.clip(ln)}」不知道是哪件的。{HOW_TEXT}"])
+    return {i: x for i, ls in out.items() if (x := "\n".join(ls).strip())}
 
 
 def _show(a, main: Path, rounds: Path, machine: str) -> int:
@@ -665,10 +663,13 @@ def _show(a, main: Path, rounds: Path, machine: str) -> int:
     entries = {i: tb.get(rounds, i) for i in ids}
     if no := _dropped(list(entries.values())):
         raise tb.Refused(no)
-    ids = [i for i in ids if F.waits(entries[i]) not in (tb.LOOK, tb.OK)] or ids
-    texts = _texts(a.text, entries, ids, a.branch)
-    for i, x in texts.items():
-        tb.put(rounds, [i], shown=x)
+    given, shown = _given(a.text, entries, a.branch), {i for i in ids if F.waits(entries[i]) in (tb.LOOK, tb.OK)}
+    ids = [i for i in ids if i not in shown or i in given] or ids
+    texts = {**{i: entries[i]["shown"] for i in shown if "shown" in entries[i]}, **given}
+    if left := [f"#{entries[i]['no']}" for i in ids if i not in texts]:
+        raise tb.Refused([f"还没写给他看什么：{'、'.join(left)}。{HOW_TEXT}，再跑 {SELF} show {' '.join(a.branch)} --text <文件>"])
+    for i in ids:
+        tb.put(rounds, [i], shown=texts[i])
     L.own(rounds, [e for e in entries.values() if "window" not in e], os.environ.get("CLAUDE_CODE_SESSION_ID") or "?", machine)
     for br, xs in reversed(on.items()):
         _mark(rounds, [i for i in xs if i in ids], waits=tb.LOOK, **({"beyond": True} if _beyond_page(main, br) else {}))

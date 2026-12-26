@@ -14,9 +14,9 @@
       </button>
       <template v-if="g.group !== 'landed' || unfolded">
         <div v-for="(r, i) in g.rows" :key="i" :class="['item', { open: isOpen(r) }]" data-testid="board-row" :data-kind="r.kind">
-          <div :class="['cells', { more: r.shown }]" @click="toggle(r)">
+          <div :class="['cells', { more: r.shown }]" @click="selecting() || toggle(r)">
             <span class="no" :title="tipText(noTip(r))">
-              <button v-if="r.shown" type="button" class="mark" data-testid="board-open" :aria-expanded="isOpen(r)" :title="tipText(OPEN_TIP)">{{ isOpen(r) ? '▾' : '▸' }}</button>
+              <button v-if="r.shown" type="button" class="mark" data-testid="board-open" :aria-expanded="isOpen(r)" :title="tipText(OPEN_TIP)" @click.stop="toggle(r)">{{ isOpen(r) ? '▾' : '▸' }}</button>
               <span v-else class="mark" />#{{ r.no }}</span>
             <span class="word">{{ r.word }}</span>
             <span class="text" :title="rawTip(full(r))"><span class="chip">{{ r.text }}</span></span>
@@ -29,8 +29,7 @@
           <div v-if="isOpen(r)" class="shown" data-testid="board-shown">
             <template v-for="(p, k) in shownParts(r.shown!)" :key="k">
               <p v-if="p.text" class="words">{{ p.text }}</p>
-              <p v-else-if="lost.has(p.image!)" class="say" data-testid="board-image-lost">图打不开：只有出图的那台电脑上有，重启过也打不开。{{
-                r.to ? `要看，到「${r.to.name}」说「#${r.no} 的图重新贴」` : '' }}</p>
+              <p v-else-if="lost.has(p.image!)" class="say" data-testid="board-image-lost">图打不开：只有出图的那台电脑上有，重启过也打不开。{{ again(r) }}</p>
               <a v-else :href="p.image" target="_blank" :title="tipText(IMAGE_TIP)"><img :src="p.image" alt="" @error="lost.add(p.image!)"></a>
             </template>
             <p v-if="r.kind === 'review' && r.to" class="say">{{ replyWith(g, r, r.to) }}</p>
@@ -72,10 +71,14 @@ const opened = reactive(new Set<number>())
 /** 没取到的图 */
 const lost = reactive(new Set<string>())
 const isOpen = (r: RepairRow) => !!r.shown && opened.has(r.no)
-/** 在那一行上选字的不算点 */
+/** 开、收这一行。重新点开时,上次没取到的图再取一次 */
 function toggle(r: RepairRow) {
-  if (r.shown && !window.getSelection()?.toString() && !opened.delete(r.no)) opened.add(r.no)
+  if (!r.shown || opened.delete(r.no)) return
+  for (const p of shownParts(r.shown)) if (p.image) lost.delete(p.image)
+  opened.add(r.no)
 }
+/** 正在这一行上选字:选完松手不算点它 */
+const selecting = () => !!window.getSelection()?.toString()
 
 const shown = computed(() => groups.value.filter(g => g.rows.length))
 const busy = computed(() => shown.value.filter(g => g.group !== 'landed'))
@@ -94,6 +97,8 @@ function replyWith(g: RepairGroup, r: RepairRow, to: Seat): string {
   const n = g.rows.filter(x => x.kind === 'review' && x.to?.name === to.name).length
   return `${n > 1 ? `等你看图的 ${n} 件都对` : '对'}，就到「${to.name}」回「好」；${n > 1 ? '这件' : ''}不对，说「#${r.no}」哪里不对`
 }
+/** 图没取到时怎么办;换上了的、没有去处的不用再看,为空 */
+const again = (r: RepairRow) => !r.to ? '' : r.to.how === 'elsewhere' ? '到那台电脑上看' : `要看，到「${r.to.name}」说「#${r.no} 的图重新贴」`
 const OPEN_TIP = bi('what changed and its screenshots', '改了什么和它的图')
 const IMAGE_TIP = bi('click to see it full size in a new tab', '点一下，在新标签页里看原图')
 const READ_TIP = bi(`read again by itself every ${BOARD_MS / 1000} seconds`, `每 ${BOARD_MS / 1000} 秒自己读一次`)
