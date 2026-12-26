@@ -903,7 +903,7 @@ def place(b: Board, e: dict) -> Place:
     if nobody:
         return Place("stalled", f"{'原来修它的窗口关了' if s == CLOSED else f'{here}停住了' if on else '还没交到维修窗口'}，去「{b.called(tb.DESK)}」说一声接着修", tb.DESK)
     if w == tb.OK:
-        rest = f"{AFTER_ROUND}换上" if b.in_round and e["window"].get("beyond") else "在等测试"
+        rest = f"{AFTER_ROUND}换上" if b.in_round and e["window"].get("beyond") else "就要换上"
         return Place("agreed", f"{_when(since) if since else ''}你点过头，{rest}", on)
     if unsure:
         return Place("unsure", f"没查到{here}开没开着", on)
@@ -991,7 +991,7 @@ def told(e: dict) -> str:
 
 # 放下的事旁边,工具那处到哪了;%s 是那个窗口的名字
 _TOOL_NOW = {tb.LOOK: "工具这处改好了，在「%s」等你看图", tb.ANSWER: "工具这处要你定一下，在「%s」等你回",
-             tb.OK: "工具这处你点过头了，测试过了就换上", "done": "工具已经改好换上了，刷新页面就能弄（弄不了的话，多半是这台还没更新代码，先在这台拉一次代码）",
+             tb.OK: "工具这处你点过头了，就要换上", "done": "工具已经改好换上了，刷新页面就能弄（弄不了的话，多半是这台还没更新代码，先在这台拉一次代码）",
              "aside": "工具这处还没修，你说要修就修"}
 
 

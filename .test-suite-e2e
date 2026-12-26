@@ -1,5 +1,5 @@
 # test-suite 清单：页面测试（path2_web_ui/e2e/ 下的 Playwright spec），每个 spec 文件一个命令单元（~/.claude/skills/test-suite/SKILL.md）。
-# 单开、不并进 .test-suite：合回前的全量要快。跑法见 CLAUDE.md「开发环境」。
+# 单开、不并进 .test-suite：全跑约 10 分钟，全量要快。跑法见 CLAUDE.md「开发环境」。
 
 # 没有 Python 测试：起点目录里没有 test_*.py，collect 只为让跑器能用
 python {root}/.venv/bin/python
@@ -35,6 +35,6 @@ serial cmd:e2e-sample-note
 
 # 已知失败（test-suite「已知失败」）：一个单元整个算一例，登记了就盖住这个文件里所有用例的新失败
 
-# path2_web_ui/e2e/ 下每个 *.spec.ts 一个单元 cmd:e2e-<文件名去掉 .spec.ts>，加减文件不用改这里。合回前跑哪几份由改代码的
+# path2_web_ui/e2e/ 下每个 *.spec.ts 一个单元 cmd:e2e-<文件名去掉 .spec.ts>，加减文件不用改这里。跑哪几份由改代码的
 # 对话自己挑（见 ~/.claude/skills/test-suite/references/页面测试.md）
 command-each e2e- path2_web_ui/e2e/*.spec.ts sh path2_web_ui/e2e/runSpec.sh {name}
