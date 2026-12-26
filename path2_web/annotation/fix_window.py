@@ -78,7 +78,7 @@ MOST = 2                                  # 一台机器最多开几个维修窗
 DESK_NAME, DESK_SKILL = "客服", "annotation-support"
 WINDOWS = "annotation-fix/windows.json"   # 登记过的维修窗口,在主目录的 .git 里:各副本共用、不进提交、不同步
 LISTS = {tb.DESK: "annotation-fix/desks.json", tb.REPAIR: WINDOWS}        # 两种登记各一份,两份里都有的算前一种
-LATER = "弹桌面提醒，请你去那边看图，你回「好」才换上"        # 交过去以后会怎样,给他看的
+LATER = "直接换上，换上时弹桌面提醒"        # 交过去以后会怎样,给他看的
 BIG = "做大件"                           # 调度窗口的名字
 _ROUND = ".claude/skills/annotation-round"
 _WINDOW = "uv run python .claude/skills/annotation-fix/scripts/window.py"
@@ -105,16 +105,16 @@ PASTE_KNOWN = "把它从 📝 起的那一行原样贴进给他的回话，单�
 PAGE_DIR = "path2_web_ui/"                # 页面的代码与测试都在它下面:只动它的,开着轮也合得进
 PAGE_TESTS = ".test-suite-e2e"            # 页面测试的清单,也算页面的
 AFTER_ROUND = "等这一轮的新版 app 交给你以后"                 # 给他看的一律这么写:「等这一轮交还」会读成等他把题答完交回去
-LANDS = {True: "马上换上", False: f"要{AFTER_ROUND}才换上", None: "还说不准能不能马上换上"}        # Board.lands 写给他看的(_after_his_ok)
+LANDS = {True: "直接换上", False: f"要{AFTER_ROUND}才换上", None: "还说不准能不能马上换上"}        # Board.lands 写给他看的(_goes_in)
 # 客服每次打开,登记完先贴给他的,不等查完原因(introduced);字句是他 2026-12-24 看过原文定的,annotation-support 说明「不归这里的」改了,这里跟着核
 INTRO = f"""**工具的事在这里说**：怎么用、为什么这样、哪里不对，都行。说不出具体哪里不顺，就说「从头看一遍」，会有{NAME}去翻你标注时的对话来找。
 
 **在别处也能报：**
 - **标注对话里顺口说**：它记下，转到这里。
-- **{NAME}里看图时想起的**：直接说，它记下就改。
+- **{NAME}里想起的**：直接说，它记下就改。
 - **别的对话里聊着发现的**：在那里打 `/{DESK_SKILL}`，就带过来，不用重说。
 
-**修不修**：想修就说「修」；只修其中几件，照维修看板上每件前面的号说，如「修 61、63」。同一处还有话没说完、或还没想清楚要改成什么样，才先攒着。改好了弹提醒，去「{NAME}」看图，你回「好」才换上。
+**修不修**：想修就说「修」；只修其中几件，照维修看板上每件前面的号说，如「修 61、63」。同一处还有话没说完、或还没想清楚要改成什么样，才先攒着。改好了直接换上，弹提醒告诉你换了哪几处，哪处不对说一声，它接着改或退掉；会改变你怎么操作的，才先请你看、你回「好」再换。
 
 **不在这里说的：**
 - 股票走势（这天该不该买、平台到哪天结束），和这一轮怎么标（反馈挂哪个 node、题还要不要答）：回标注对话，app 是它改的。
@@ -622,7 +622,7 @@ def _short(pile: list[dict]) -> str:
 
 
 def swap_words(b: Board, es: list[dict], pile: list[dict]) -> str:
-    """「现在修」那一项末尾:改好、他看图点过头以后,能不能马上换上(Board.lands)。都一样的只写一句,不一样的各写各的;都说不准的只说这个。es、pile 同
+    """「现在修」那一项末尾:改好以后能不能直接换上(Board.lands)。都一样的只写一句,不一样的各写各的;都说不准的只说这个。es、pile 同
     choice_lines。"""
     groups: dict[Optional[bool], tuple[list[str], list[dict]]] = {}
     for e in es:
@@ -635,15 +635,14 @@ def swap_words(b: Board, es: list[dict], pile: list[dict]) -> str:
     def who(numbers: list[str], old: list[dict]) -> str:
         new = "、".join(numbers) + " " if len(es) > 1 else "这件"
         return "和".join([new] * bool(numbers) + [f"攒着的{_short(old)}"] * bool(old))
-    return _after_his_ok("改好了请你看图", {k: who(*g) for k, g in groups.items()})
+    return "改好了" + _goes_in({k: who(*g) for k, g in groups.items()})
 
 
-def _after_his_ok(look_at: str, who: dict[Optional[bool], str]) -> str:
-    """请他看图以后会怎样:who 是 Board.lands 的每一种各是哪几件。少了「你回「好」后」,会读成改好它自己就换了。"""
-    if who.keys() == {None}:
-        return f"{look_at}；{LANDS[None]}"
-    each = "；".join(f"{who[k] if len(who) > 1 else ''}{LANDS[k]}" for k in LANDS if k in who)
-    return f"{look_at}，你回「好」后，{each}"
+def _goes_in(who: dict[Optional[bool], str]) -> str:
+    """接在「改好了」后面:会怎样换上。who 是 Board.lands 的每一种各是哪几件;都一样的不写是哪几件。"""
+    if len(who) == 1:
+        return LANDS[next(iter(who))]
+    return "，" + "；".join(f"{who[k]}{LANDS[k]}" for k in LANDS if k in who)
 
 
 def lands_words(b: Board, es: list[dict]) -> str:
@@ -651,7 +650,9 @@ def lands_words(b: Board, es: list[dict]) -> str:
     groups: dict[Optional[bool], list[str]] = {}
     for e in es:
         groups.setdefault(b.lands(e), []).append(named(e))
-    return _after_his_ok(LATER.partition("，你回")[0], {k: "".join(names) for k, names in groups.items()})
+    if groups.keys() == {None}:
+        return "弹桌面提醒；能不能马上换上还说不准"
+    return _goes_in({k: "".join(names) for k, names in groups.items()}) + "，换上时弹桌面提醒"
 
 
 def choice_lines(es: list[dict], pile: list[dict], swap: str = "") -> str:
@@ -899,12 +900,12 @@ def place(b: Board, e: dict) -> Place:
         kind, plain = ("review", "改好了，等你看图") if w == tb.LOOK else ("decide", "有几种改法，等你选")
         return Place(kind, (_for("等了", since) or plain) + (f"，在 {e['window']['machine']} 上" if s == ELSEWHERE else ""), on)
     if s == ELSEWHERE:
-        return Place("away", f"在 {e['window']['machine']} 上{'，你点过头了' if w == tb.OK else ''}")
+        return Place("away", f"在 {e['window']['machine']} 上{'，改好了，等着换上' if w == tb.OK else ''}")
     if nobody:
         return Place("stalled", f"{'原来修它的窗口关了' if s == CLOSED else f'{here}停住了' if on else '还没交到维修窗口'}，去「{b.called(tb.DESK)}」说一声接着修", tb.DESK)
     if w == tb.OK:
-        rest = f"{AFTER_ROUND}换上" if b.in_round and e["window"].get("beyond") else "审完就换上"
-        return Place("agreed", f"{_when(since) if since else ''}你点过头，{rest}", on)
+        rest = f"{AFTER_ROUND}换上" if b.in_round and e["window"].get("beyond") else "就要换上"
+        return Place("agreed", f"{_when(since) if since else ''}改好，{rest}", on)
     if unsure:
         return Place("unsure", f"没查到{here}开没开着", on)
     if s == WAITING and b.boxed(on):
@@ -914,7 +915,7 @@ def place(b: Board, e: dict) -> Place:
     if being_fixed(e):
         return Place("fixing", _for("修了", since) or "那个窗口关掉又开过，没记这次修了多久", on)
     if e["id"] in b._changed:
-        return Place("fixing", "改过了，还没给你看", on)
+        return Place("fixing", "改过了，还没换上", on)
     if now := [x for x in b.hands(on) if being_fixed(x)]:
         return Place("queued", f"排在「{tb.clip(title(now[0]), 10)}」{f'等 {len(now)} 件' if len(now) > 1 else ''}后面", on)
     return Place("unnoted", "那个窗口在忙，没记是哪件在修", on)
@@ -991,7 +992,7 @@ def told(e: dict) -> str:
 
 # 放下的事旁边,工具那处到哪了;%s 是那个窗口的名字
 _TOOL_NOW = {tb.LOOK: "工具这处改好了，在「%s」等你看图", tb.ANSWER: "工具这处要你定一下，在「%s」等你回",
-             tb.OK: "工具这处你点过头了，审完就换上", "done": "工具已经改好换上了，刷新页面就能弄（弄不了的话，多半是这台还没更新代码，先在这台拉一次代码）",
+             tb.OK: "工具这处改好了，就要换上", "done": "工具已经改好换上了，刷新页面就能弄（弄不了的话，多半是这台还没更新代码，先在这台拉一次代码）",
              "aside": "工具这处还没修，你说要修就修"}
 
 

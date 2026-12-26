@@ -26,7 +26,7 @@ from tests.path2_web.test_annotation_fix_window import (  # noqa: F401  home、r
 MARK, DESK, FIX, TALK = (f"{n}0000000-aaaa-bbbb-cccc-000000000000" for n in "1234")
 OTHER_PC = "50000000-aaaa-bbbb-cccc-000000000000"               # 另一台机器上的一段对话
 PIDS = {MARK: 40, DESK: 41, FIX: 42, TALK: 43}                    # _alive 从 40 起按次序给
-OPTIONS = ("1. **现在修（一般选这个）**：交给维修窗口去改，你接着标。改好了请你看图，你回「好」后，马上换上\n2. **先攒着**：同一处还有话没说完，或还没想清楚要改成什么样时选它；等你说「一起修」才修（不回就是攒着）\n3. **撤销**：不记了\n")
+OPTIONS = ("1. **现在修（一般选这个）**：交给维修窗口去改，你接着标。改好了直接换上\n2. **先攒着**：同一处还有话没说完，或还没想清楚要改成什么样时选它；等你说「一起修」才修（不回就是攒着）\n3. **撤销**：不记了\n")
 SOCK = re.compile(r"cc-socks/(\d+)\.sock")
 
 
@@ -121,7 +121,7 @@ def test_he_says_fix_at_the_desk(bug, repo, four, monkeypatch, capsys):
     monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", DESK)
     e, out = _say(bug, capsys, "拨不到 1-31", "--fix")
     assert e["by"] == "desk" and e["window"]["session"] == FIX and not {"aside", "offered"} & e.keys()
-    assert "📝 **记下了，已经交给「修着的」**：拨不到 1-31。你接着标，改好了弹桌面提醒，请你去那边看图，你回「好」后，马上换上。记错了说一声。" in out
+    assert "📝 **记下了，已经交给「修着的」**：拨不到 1-31。你接着标，改好了直接换上，换上时弹桌面提醒。记错了说一声。" in out
     assert SOCK.findall(out) == [str(PIDS[FIX])] and "先攒着**" not in out
 
 
@@ -208,7 +208,7 @@ def test_he_says_fix_in_the_marking_talk(bug, cli, repo, four, monkeypatch, caps
     assert f"他在别的对话里说了修、等你安排的 1 条：照说明「别的对话发来消息」查完、分好就交，不问他：{F.OPEN} {e['id']} --arranged\n" in out
     assert "还没问过他修不修的" not in out and "没人在修的" not in out and _run(bug, capsys, "offer") == "没有还没问过他的\n"
     out = _run(cli, capsys, "open", e["id"], "--arranged")
-    assert "是他刚应了的，跟他说一句：交给「修着的」了，改好了弹桌面提醒，请你去那边看图，你回「好」后，马上换上\n" in out
+    assert "是他刚应了的，跟他说一句：交给「修着的」了，改好了直接换上，换上时弹桌面提醒\n" in out
     assert _now(repo, e)["window"]["session"] == FIX and "to_desk" not in _now(repo, e) and _arranging(repo) == []
 
 
@@ -437,10 +437,10 @@ INTRO = """**工具的事在这里说**：怎么用、为什么这样、哪里�
 
 **在别处也能报：**
 - **标注对话里顺口说**：它记下，转到这里。
-- **维修窗口里看图时想起的**：直接说，它记下就改。
+- **维修窗口里想起的**：直接说，它记下就改。
 - **别的对话里聊着发现的**：在那里打 `/annotation-support`，就带过来，不用重说。
 
-**修不修**：想修就说「修」；只修其中几件，照维修看板上每件前面的号说，如「修 61、63」。同一处还有话没说完、或还没想清楚要改成什么样，才先攒着。改好了弹提醒，去「维修窗口」看图，你回「好」才换上。
+**修不修**：想修就说「修」；只修其中几件，照维修看板上每件前面的号说，如「修 61、63」。同一处还有话没说完、或还没想清楚要改成什么样，才先攒着。改好了直接换上，弹提醒告诉你换了哪几处，哪处不对说一声，它接着改或退掉；会改变你怎么操作的，才先请你看、你回「好」再换。
 
 **不在这里说的：**
 - 股票走势（这天该不该买、平台到哪天结束），和这一轮怎么标（反馈挂哪个 node、题还要不要答）：回标注对话，app 是它改的。
@@ -561,7 +561,7 @@ def test_what_was_noted_while_the_desk_was_closed_is_all_put_to_him(bug, cli, re
     assert "攒着的，他说修" not in out
     out = _run(bug, capsys, "offer")
     assert ("📝 **记下了 2 件，还没修**：\n- #1 拨不到 1-31\n- #3 存过了 save 还能点\n\n"
-            "1. **现在修（一般选这个）**：都交给维修窗口去改，你接着标；只修其中几件，回「修 1」这样。改好了请你看图，你回「好」后，马上换上\n2. **先攒着**：同一处还有话没说完，或还没想清楚要改成什么样时选它；等你说「一起修」才修（不回就是攒着）\n"
+            "1. **现在修（一般选这个）**：都交给维修窗口去改，你接着标；只修其中几件，回「修 1」这样。改好了直接换上\n2. **先攒着**：同一处还有话没说完，或还没想清楚要改成什么样时选它；等你说「一起修」才修（不回就是攒着）\n"
             "3. **撤销**：不记了；只撤其中几件，回「撤 1」这样\n") in out
     assert f"他选 1、说修：{F.OPEN} {a['id']} {b['id']}（他只要其中几件的，只写那几件）\n" in out
     assert _run(bug, capsys, "offer") == "没有还没问过他的\n" and "还没问过他修不修的" not in _run(bug, capsys, "list", "--open")
@@ -603,7 +603,7 @@ def test_he_is_told_whether_the_fix_can_go_in_right_away(bug, repo, four, monkey
     monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", DESK)
     for f in ("path2_web_ui/src/annotate/progress.ts", "path2_web_ui/index.html", "docs/index.html", "path2_web/annotation/revision.py"):
         _commit(repo, f, "x")
-    now, later, unsure = ("改好了请你看图，你回「好」后，马上换上", "改好了请你看图，你回「好」后，要等这一轮的新版 app 交给你以后才换上", "还说不准能不能马上换上")
+    now, later, unsure = ("改好了直接换上", "改好了要等这一轮的新版 app 交给你以后才换上", "还说不准能不能马上换上")
     cases = [("path2_web_ui/src/a.vue 和 .test-suite-e2e", now), ("annotate/progress.ts:114 那句悬停", now),
              ("progress.ts 和 path2_web/api.py", later), ("revision.py", later), ("path2_web/annotation/new_one.py(新建)", later),
              (f"{repo}/path2_web_ui/src/a.vue", now), (f"{repo}/.claude/worktrees/fix-1/path2_web_ui/src/new.vue", now), ("./path2_web_ui/src/a.vue", now),
@@ -640,14 +640,14 @@ def test_each_says_its_own_when_they_differ(bug, cli, repo, four, monkeypatch, c
         _said(repo, what, aside=True, context=context)
     _open_round(repo)
     monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", DESK)
-    assert "回「修 3」这样。改好了请你看图，你回「好」后，#3、#7 马上换上；#5 和攒着的#1「早先攒着的」要等这一轮的新版 app 交给你以后才换上\n2. " in _run(bug, capsys, "offer")
+    assert "回「修 3」这样。改好了，#3、#7 直接换上；#5 和攒着的#1「早先攒着的」要等这一轮的新版 app 交给你以后才换上\n2. " in _run(bug, capsys, "offer")
     assert "回「只修这件」。" in (out := _say(bug, capsys, "四", "--context", "没写")[1])
-    assert ("。改好了请你看图，你回「好」后，攒着的#3「一」、#7「三」马上换上；攒着的#1「早先攒着的」、#5「二」要等这一轮的新版 app 交给你以后才换上；"
+    assert ("。改好了，攒着的#3「一」、#7「三」直接换上；攒着的#1「早先攒着的」、#5「二」要等这一轮的新版 app 交给你以后才换上；"
             "这件还说不准能不能马上换上\n2. ") in out
     ids = [e["id"] for e in F.piled(_board(repo)) if e["summary"] in "一二四"]
-    assert ("请你去那边看图，你回「好」后，#3「一」马上换上；#5「二」要等这一轮的新版 app 交给你以后才换上；#9「四」还说不准能不能马上换上\n") in _run(cli, capsys, "open", *ids)
+    assert ("改好了，#3「一」直接换上；#5「二」要等这一轮的新版 app 交给你以后才换上；#9「四」还说不准能不能马上换上，换上时弹桌面提醒\n") in _run(cli, capsys, "open", *ids)
     e, _ = _say(bug, capsys, "五", "--context", "没写")
-    assert "改好了弹桌面提醒，请你去那边看图；还说不准能不能马上换上\n" in _run(cli, capsys, "open", e["id"])
+    assert "改好了弹桌面提醒；能不能马上换上还说不准\n" in _run(cli, capsys, "open", e["id"])
 
 
 def test_only_one_desk_at_a_time(bug, repo, home, monkeypatch, capsys):
@@ -843,7 +843,7 @@ def test_carried_with_fix_but_no_desk_goes_straight_to_repair(bug, repo, four, h
     _alive(home, (TALK, "busy"), (FIX, "busy", "修着的"))
     monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", TALK)
     e, out = _say(bug, capsys, "没有 undo", "--to-desk", "--fix")
-    gone = "- 「没有 undo」：你说了修，已经交给「修着的」，改好了弹桌面提醒，请你去那边看图，你回「好」才换上\n"
+    gone = "- 「没有 undo」：你说了修，已经交给「修着的」，改好了直接换上，换上时弹桌面提醒\n"
     assert f"📝 **记下了**：\n{gone}这个对话可以关掉。\n下面的现在就照做，不等都记完：\n用 SendMessage" in out and "你接着标" not in out
     assert e["window"]["session"] == FIX and not {"to_desk", "aside"} & e.keys()
     _say(bug, capsys, "没说修的", "--to-desk")

@@ -176,10 +176,10 @@ def test_each_row_of_the_table(repo, home, monkeypatch):
         "别的机器上看图的": (F.YOURS, "review", "等了 5 分钟，在 upc 上"),
         "弹着框的": (F.YOURS, "dialog", "那边弹着一个框，你点完它才接着做"), "停在对话里的": (F.YOURS, "reply", "停在那个对话里，你回一句才接着做"),
         "窗口关了的": (F.YOURS, "stalled", "原来修它的窗口关了，去「客服」说一声接着修"), "没交成的": (F.YOURS, "stalled", "还没交到维修窗口，去「客服」说一声接着修"),
-        "答题时的 note 换成原话框": (F.GOING, "fixing", "修了 8 分钟"), "改过没给看的": (F.GOING, "fixing", "改过了，还没给你看"),
+        "答题时的 note 换成原话框": (F.GOING, "fixing", "修了 8 分钟"), "改过没给看的": (F.GOING, "fixing", "改过了，还没换上"),
         "排着的": (F.GOING, "queued", "排在「答题时的 note …」后面"),
-        "等着合的": (F.GOING, "agreed", f"{at:%H:%M} 你点过头，审完就换上"),
-        "昨天点头等交还的": (F.GOING, "agreed", "昨天你点过头，等这一轮的新版 app 交给你以后换上"),
+        "等着合的": (F.GOING, "agreed", f"{at:%H:%M} 改好，就要换上"),
+        "昨天点头等交还的": (F.GOING, "agreed", "昨天改好，等这一轮的新版 app 交给你以后换上"),
         "别的机器上的": (F.GOING, "away", "在 upc 上"),
         "攒着的": (F.HELD, "piled", "12-03 起先攒着"), "没问过的": (F.HELD, "unasked", "12-03 你说到的，没说要不要修"),
         "数出来的": (F.HELD, "unasked", "开轮时数出来的"), "检查判错": (F.HELD, "unasked", "标注时自动记下的"),
@@ -310,7 +310,7 @@ def test_when_each_step_began(cli, repo, home, monkeypatch, capsys):
     copy = repo / ".claude/worktrees" / f"fix-{ONE[:8]}"
     _fix(repo, copy, "fix-1", a, path="path2_web_ui/src/a.ts")
     run("here", c["id"], "--start")
-    assert _where(repo)["甲"][1:] == ("fixing", "改过了，还没给你看") and _where(repo)["丙"][1] == "fixing"
+    assert _where(repo)["甲"][1:] == ("fixing", "改过了，还没换上") and _where(repo)["丙"][1] == "fixing"
     run("show", "fix-1")
     assert step(a) == (tb.LOOK, True)
     shown = _now(repo, a)["window"]["since"]
@@ -358,7 +358,7 @@ def test_old_records_without_the_time(repo, home):
     for w, x in e.items():
         _in(repo, x, ONE, waits=w)
     assert {t: why for t, (_, _, why) in _where(repo).items()} == {
-        "look": "改好了，等你看图", "answer": "有几种改法，等你选", "ok": "你点过头，审完就换上"}
+        "look": "改好了，等你看图", "answer": "有几种改法，等你选", "ok": "改好，就要换上"}
     _in(repo, e["look"], ONE, since=5)
     assert len(tb.read(tb.rounds_dir_of(repo)).unreadable) == 1
 

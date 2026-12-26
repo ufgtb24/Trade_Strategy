@@ -73,7 +73,7 @@ def page(b: F.Board) -> list[dict]:
 
 
 def _shown(e: dict, p: F.Place) -> Optional[str]:
-    """给他看这件时的正文(tool_bugs 的 shown),看板上点开那一行显示。只有等他看的、他点过头的、换上了的才有:他说不对、又在改的,存着的是改之前的样子。"""
+    """给他看这件时的正文(tool_bugs 的 shown),看板上点开那一行显示。只有等他看的、改好等着合的、换上了的才有:他说不对、又在改的,存着的是改之前的样子。"""
     return e.get("shown") if p.kind == "landed" or F.waits(e) in (tb.LOOK, tb.OK) else None
 
 

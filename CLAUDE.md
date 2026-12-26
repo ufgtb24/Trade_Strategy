@@ -83,7 +83,7 @@ FastAPI 后端（pattern 发现 / 扫描 / 序列化 / 诊断）+ Vue3 前端（
 
 ## 在 git worktree 里开发
 
-**普通对话里只动字号、颜色、间距的**：直接在主目录改，不开 worktree、不测、不审。请我刷新自己的页面看（开着的那份关了热更新，不刷新看不到），我说好就只提交这几个文件。要改的文件在主目录里已经有没提交的改动（别的对话正在改），照旧开 worktree。
+**普通对话里只动字号、颜色、间距的**：直接在主目录改，不开 worktree、不测、不审，改完就提交（只提交这几个文件），告诉我改了哪、刷新页面看（开着的那份关了热更新，不刷新看不到），我说不好再调或退掉。要改的文件在主目录里已经有没提交的改动（别的对话正在改），照旧开 worktree。
 
 普通对话改代码或标注工具的其余改动，先从工作分支开一个 worktree（`git worktree add .claude/worktrees/<名字> -b <名字>`），不在主目录里改：我开着的页面、标注对话用的脚本都是主目录那一份，一存就生效。按合并算，合一次开一个：还没合回去的几轮修改、有关联的几件都在同一个里，不相干的另开；合回后连分支删掉，下一件重新开。只问答、只改几行文档的不用开；标注的一轮、调参照各自的说明，在主目录做。
 
@@ -91,7 +91,7 @@ FastAPI 后端（pattern 发现 / 扫描 / 序列化 / 诊断）+ Vue3 前端（
 
 - **共用数据**：`datasets/` 所有 worktree 读写同一份。`scripts/data/data_download.py` 更新行情会原地改写 pkl（`clear=True` 时整目录删掉重下），`scripts/data/preprocess.py` 会写 `datasets/process_pkls/`；跑这两个时，别在任何 worktree 同时跑扫描、评估或调参。要在固定数据上做的实验，先把数据复制一份快照再跑。`outputs/` 不共用，各 worktree 的扫描结果留在自己目录里。
 - **运行环境**：各 worktree 在自己根目录运行 `uv sync` 建 `.venv`，不借主目录的：那里装的是主目录的代码，在 worktree 里跑子目录下的脚本会悄悄导入它。
-- **改标注工具**（标注的规则、脚本、页面）：先看有没有开着的轮（`uv run python .claude/skills/annotation-round/scripts/round_step.py open`），有的话，动到页面（`path2_web_ui/`）以外的等交还再合，只动页面的随时能合，正在走的那一轮照常走。改页面之前，先在 `.claude/skills/annotation-round/` 里搜一遍要改的东西：规则只是提到它的字，一起改；流程靠它走的（叫用户去哪点、什么时候看得到什么），先告诉用户会牵动哪一步，等他定了再动手。两种都算动到规则。用户只说得出标注哪里不顺、说不出要改什么的，照 `.claude/skills/annotation-fix/SKILL.md` 第 2 节自己找原因，讲给他听再改。动到存取、流程的，合之前照那份说明第 4 节第 2 条派一个代理审，指出的改完再合；动到标注规则文字的，合之前跑 `uv run python .claude/skills/annotation-fix/scripts/rules.py count`，超了上限照它打印的办。他明确说以后标注的工具毛病都收在这个对话的，跑 `uv run python .claude/skills/annotation-fix/scripts/window.py here --agreed "<他的原话>"`。
+- **改标注工具**（标注的规则、脚本、页面）：先看有没有开着的轮（`uv run python .claude/skills/annotation-round/scripts/round_step.py open`），有的话，动到页面（`path2_web_ui/`）以外的等交还再合，只动页面的随时能合，正在走的那一轮照常走。改页面之前，先在 `.claude/skills/annotation-round/` 里搜一遍要改的东西：规则只是提到它的字，一起改；流程靠它走的（叫用户去哪点、什么时候看得到什么），先告诉用户会牵动哪一步，等他定了再动手。两种都算动到规则。用户只说得出标注哪里不顺、说不出要改什么的，照 `.claude/skills/annotation-fix/SKILL.md` 第 2 节自己找原因，讲给他听再改。动到存取、流程的，合之前照那份说明第 4 节第 3 条派一个代理审，指出的改完再合；动到标注规则文字的，合之前跑 `uv run python .claude/skills/annotation-fix/scripts/rules.py count`，超了上限照它打印的办。他明确说以后标注的工具毛病都收在这个对话的，跑 `uv run python .claude/skills/annotation-fix/scripts/window.py here --agreed "<他的原话>"`。
 
 ## 编码规范
 - 语言：注释/文档中文
@@ -111,7 +111,7 @@ FastAPI 后端（pattern 发现 / 扫描 / 序列化 / 诊断）+ Vue3 前端（
 
 - **后台会话为本任务自己开了 worktree 的**（`claude agents`、`/bg`、`claude --bg` 起的）：做完提交、推送该分支到 `origin`、报分支名就停。没开 worktree 的不走这条。
 - **实施票**（`.scratch/<effort>-implementation/issues/` 下的）：审查通过后由执行者用 `--no-ff` 合回调度分支（主目录当前检出的工作分支）并写完成记录，照 `docs/agents/implementation-tickets.md`「Execution in linked worktrees」和 parallel-tickets 的 `references/ticket-agent.md`。后台会话做实施票也照这条，不走上一条。
-- **其余对话**（不是上面两种，也不在维修窗口里）做完在主目录 `flock .git/land.lock git merge --no-ff <分支>`（几个对话同时合，主目录会留下半截）；合出冲突的马上 `git merge --abort`，在分支里并进工作分支、解开再合。
+- **其余对话**（不是上面两种，也不在维修窗口里）做完、测过就直接合，不等我看：合了告诉我改了哪几处、附图，我说不对再改或退；会改变我怎么操作的（点哪里、按什么键），先问。在主目录 `flock .git/land.lock git merge --no-ff <分支>`（几个对话同时合，主目录会留下半截）；合出冲突的马上 `git merge --abort`，在分支里并进工作分支、解开再合。
 - **都不开 PR**（`gh`、API、`curl` 都不行）。后台会话推上去的分支、调度分支合进 `master`，都由我手动合。
 
 ## 修改 CLAUDE.md 时的动态化建议
