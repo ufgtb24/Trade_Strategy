@@ -61,7 +61,8 @@
                 :disabled="!fb.canAttach && !fb.panelCurNodes.includes(n)"
                 @mousedown.prevent @click="toggleNode(n)"
                 @mouseenter="emit('hover-node', n)" @mouseleave="emit('hover-node', null)">
-          <span>{{ n }}</span><span v-if="featureOf(n)" class="ann-biz fb-feat">{{ featureOf(n) }}</span>
+          <span>{{ n }}</span><span v-if="featureOf(n)" class="ann-biz fb-feat">{{ featureOf(n) }}</span><template
+            v-if="whereFeatureOf?.(n)"><span class="fb-where">where</span><span class="ann-biz fb-feat">{{ whereFeatureOf(n) }}</span></template>
         </button>
         <span v-if="!fb.panelNodes.length" class="ann-nil">none</span>
       </div>
@@ -246,6 +247,8 @@ import { pressKept } from './pressKeep'
 const props = defineProps<{
   /** node 对到的用户特征名(同 band 表头里写的);没有为 null */
   featureOf: (node: string) => string | null
+  /** 对这一段的要求(由一条 where 认的特征,同 band 表头里 where 后面写的);没有为 null */
+  whereFeatureOf?: (node: string) => string | null
   /** 默认落点要用的竖带与显示栏(视口坐标);量不出来时为 null,面板落在视口底部正中 */
   anchor: PanelAnchor | null
 }>()
@@ -720,4 +723,5 @@ onBeforeUnmount(() => {
 }
 .fb-places { white-space: nowrap; }
 .fb-feat { font-family: system-ui, sans-serif; font-weight: 400; }
+.fb-where { font-size: 11px; font-weight: 400; }
 </style>

@@ -235,6 +235,11 @@ describe('FeedbackPanel · 样子', () => {
     expect(btns().map(s => s.attributes('data-node'))).toEqual(['plateau', 'step', 'today'])
     expect(btns()[1].text()).toBe('step一步')
     expect(btns()[1].find('.ann-biz').text()).toBe('一步')
+    // 由一条 where 认的特征写在 where 后面(同副图的 node 行)
+    await w!.setProps({ whereFeatureOf: (n: string) => (n === 'step' ? '放量' : null) })
+    expect(btns()[1].text()).toBe('step一步where放量')
+    expect(btns()[0].text()).toBe('plateau')
+    await w!.setProps({ whereFeatureOf: undefined })
     const says = (n: string) => `${n}: click to say the current line is about the chart in ${n}; `
       + 'this says nothing about whether the app cut it right'
     expect(btns()[0].attributes('title')).toBe(`${says('plateau')}\n整体都不像`)

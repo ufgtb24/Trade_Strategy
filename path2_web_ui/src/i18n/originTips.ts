@@ -179,8 +179,9 @@ export const notInHitOrigin = (more: Bi): Bi => originTip(
 
 const LANE_ORIGIN = bi('you drew every box in this row', '这一行的框都是你画的')
 
-/** 特征轨的行名。parent:子框轨(「缩量 ⊂ 横盘」);node / unmapped:compare 下行名后面写的那一样 */
-export function featureLaneTip(o: { unnamed?: boolean; parent?: boolean; node?: string | null; unmapped?: boolean }): Bi {
+/** 特征轨的行名。parent:子框轨(「缩量 ⊂ 横盘」);node / unmapped:compare 下行名后面写的那一样;where:认它的是 node 上的
+ *  一条 where,不是 node 本身 */
+export function featureLaneTip(o: { unnamed?: boolean; parent?: boolean; node?: string | null; where?: boolean; unmapped?: boolean }): Bi {
   if (o.unnamed) {
     return originTip(bi('boxes with no name yet', '还没起名的框'), LANE_ORIGIN,
                      bi('once named, a box becomes an instance of that 特征', '起了名，就成了那个特征的实例'))
@@ -190,14 +191,17 @@ export function featureLaneTip(o: { unnamed?: boolean; parent?: boolean; node?: 
     bi('the row name is a class; each box in the row is one instance of it', '行名是 class，这一行的每个框是它的一个实例'),
     biNonEmpty([
       o.parent ? bi('A ⊂ B: the boxes of A in this row belong to boxes of B', 'A ⊂ B：这一行的框是 A，属于 B 的框') : null,
-      o.node ? biJoin(['→ ', o.node, bi(': the node of the app that recognizes this 特征; the skill decided it',
+      o.node && o.where ? biJoin(['→ ', o.node, bi(' where: this 特征 is a condition on that part, recognized by a where of the app; '
+                                                  + 'the skill decided it', ' where：这个特征是对这一段的要求，app 用一条 where 认它，由 skill 定')]) : null,
+      o.node && !o.where ? biJoin(['→ ', o.node, bi(': the node of the app that recognizes this 特征; the skill decided it',
                                         '：app 里认这个特征的 node，由 skill 定')]) : null,
       o.unmapped ? bi('unmapped: no part of the app recognizes this 特征 yet', 'unmapped：app 还没有哪一部分认这个特征') : null,
     ]))
 }
 
-/** app 的 node 行(band)的行名。feature:行名后跟着用户的特征名;more:如 app_only 的说明 */
-export function nodeRowTip(o: { feature?: boolean; more?: Bi | null }): Bi {
+/** app 的 node 行(band)的行名。feature:行名后跟着这个 node 就是的那个特征;whereFeature:where 后面跟着对这一段的要求;
+ *  more:如 app_only 的说明 */
+export function nodeRowTip(o: { feature?: boolean; whereFeature?: boolean; more?: Bi | null }): Bi {
   return originTip(
     bi('a node of the app: one part of the shape, plus the conditions (where) it must pass', 'app 的一个 node：走势里的一段，加上它要满足的条件（where）'),
     bi('the skill made the node when writing the app, following your 定义 and samples; the marks in this row are 事件 the app '
@@ -207,7 +211,11 @@ export function nodeRowTip(o: { feature?: boolean; more?: Bi | null }): Bi {
        + 'node (drawn only at 显示档位 detected), but the app does not buy on it',
        'node 是 class，这一行的每个记号是一个事件，即它的实例。条件没过的事件也归它（显示档位 detected 下才画），只是 app 不靠它买'),
     biNonEmpty([
-      o.feature ? bi('on gray: your 特征 that this node recognizes', '灰底的字：这个 node 认的是你的哪个特征') : null,
+      o.feature ? bi('on gray: the 特征 of yours that this node is; one 事件 here = one place that has it',
+                     '灰底的字：这个 node 就是你的这个特征，找到一个事件就是有一处') : null,
+      o.whereFeature ? bi('on gray after where: your 特征 that this part must have; the node finds the part whether or not it does, '
+                          + 'but the app does not buy when it does not',
+                          'where 后面灰底的字：你的这个特征是对这一段的要求；没做到的也还是这个 node 的事件，只是 app 不买') : null,
       o.more ?? null,
     ]))
 }

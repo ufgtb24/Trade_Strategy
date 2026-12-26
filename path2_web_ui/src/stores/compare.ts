@@ -71,6 +71,8 @@ export const useCompareStore = defineStore('compare', () => {
     const n = features.value[fid]
     return n && topoNodes.value.some(t => t.node_id === n) ? n : null
   }
+  /** 认这个特征的那条 where(`node.where 名`):它说的是那一段的性质;node 本身就是它的、没 map 的为 null。 */
+  const whereOfFeature = (fid: string | null): string | null => (fid ? appLink.mapping?.feature_wheres?.[fid] ?? null : null)
   const pairNode = computed(() => view.endNode?.split('.')[0] ?? null)
   const ready = computed(() => !!analysis.value && !!appLink.mapping && !!ann.match && !!pairNode.value)
 
@@ -306,6 +308,6 @@ export const useCompareStore = defineStore('compare', () => {
 
   return {
     ready, pairNode, samples, sampleDays, sampleReads, said, covered, saidReads, boxReads, focusedSampleId, focusedSample,
-    focusSample, focusBox, pickCard, stackCards, clearSampleFocus, diagnose, notes, nodeOfFeature,
+    focusSample, focusBox, pickCard, stackCards, clearSampleFocus, diagnose, notes, whereOfFeature,
   }
 })

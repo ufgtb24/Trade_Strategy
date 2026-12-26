@@ -158,6 +158,9 @@ export interface PeakLine { date: string; price: number; end: string }
  *  作答取晚的);缺这个键时退回读旧格式会话段里的 verdicts。 */
 export interface AppMapping {
   app: string; pattern: string | null; features: Record<string, string>; notes?: Record<string, string>
+  /** 说某一段的性质、由一条 where 认的特征:特征编号 → `node.where 名`;不在里面的,features 写的 node 本身就是它
+   *  (老后端没有这个键,当空) */
+  feature_wheres?: Record<string, string>
   /** 基准 node(path2/GLOSSARY.md 的 reference node):三种反馈都按它认「同一次形状」;没写或写错时为 null,
    *  这时 problem 非 null(mapping 不能用) */
   reference?: string | null

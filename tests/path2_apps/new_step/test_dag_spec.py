@@ -152,3 +152,5 @@ def test_mapping_has_no_problem():
     assert m["problem"] is None
     assert m["pattern"] == "new_step"
     assert m["features"] == {"w-pc-11": "plateau", "w-pc-26": "step", "w-pc-19": "step", "w-upc-120": "new_plat"}
+    # 说某一段的性质、由一条 where 认的;站上新平台不在里面:plateau 本身就是它
+    assert m["feature_wheres"] == {"w-pc-26": "step.step_vol", "w-pc-19": "step.step_vol", "w-upc-120": "plateau.settled"}

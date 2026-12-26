@@ -47,7 +47,7 @@
       <template v-if="read">
         <span class="ann-k" :title="tipText(NODE_TIP)">node</span>
         <div class="ann-row" data-testid="box-node">
-          <span class="ann-sym">→ {{ read.node }}</span>
+          <span class="ann-sym">{{ read.node }}{{ cmp.whereOfFeature(sel.box.feature) ? ' where' : '' }}</span>
           <span v-if="cmp.notes[read.node]" class="ann-biz">{{ cmp.notes[read.node] }}</span>
         </div>
       </template>
@@ -161,7 +161,7 @@
  *   (自动匹配,有定义的实线、没定义的虚线;认法同原话编辑器与会话,annotate/textMentions.ts)。框的 note 里的引用只算
  *   提到、不进任何次数,也不提供逐处退出,所以这一行只读、点不了(规格 `.scratch/feature-unification/spec.md` 第 2 节、
  *   第 4 节末)。没有对上的字时不出这一行;
- * - compare 下特征 map 到 app 的某个 node 时多一行 node:app 用哪一部分认这个特征(→ node 名 + mapping 里的说明)。
+ * - compare 下特征 map 到 app 的某个 node 时多一行 node:app 用哪一部分认这个特征(node 名 + mapping 里的说明;由 node 上的一条 where 认的,名字后写 where)。
  *   不写 app 把这个框认到哪一档:那是找 app 错在哪一步用的,归会话看
  *   (stores/compare.ts 的 boxReads;框的左端不比)。
  */

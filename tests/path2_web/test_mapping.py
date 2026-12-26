@@ -68,8 +68,8 @@ def test_reads_valid_mapping_and_skips_apps_without_file(files):
     files("x", "pattern: 放量突破\nreference: a\nfeatures:\n  w-pc-3: a\n  w-pc-7: b\n")
     reg = _Registry({"x": _fake("x"), "y": _fake("y")})
     assert mapping_mod.read_mappings(reg) == [
-        {"app": "x", "pattern": "放量突破", "reference": "a", "features": {"w-pc-3": "a", "w-pc-7": "b"}, "notes": {},
-         "problem": None, "problem_bi": None, "session": None, "session_problem": None, "session_problem_bi": None}]
+        {"app": "x", "pattern": "放量突破", "reference": "a", "features": {"w-pc-3": "a", "w-pc-7": "b"},
+         "feature_wheres": {}, "notes": {}, "problem": None, "problem_bi": None, "session": None, "session_problem": None, "session_problem_bi": None}]
 
 
 def test_real_app_nodes_checked(files):
@@ -113,8 +113,8 @@ def test_route_rereads_files_each_request(tmp_path, files):
     assert c.get("/mappings").json() == []
     files("bo_only", "pattern: p\nreference: bo\nfeatures: {w-pc-1: bo}\n")
     assert c.get("/mappings").json() == [
-        {"app": "bo_only", "pattern": "p", "reference": "bo", "features": {"w-pc-1": "bo"}, "notes": {},
-         "problem": None, "problem_bi": None, "session": None, "session_problem": None, "session_problem_bi": None,
+        {"app": "bo_only", "pattern": "p", "reference": "bo", "features": {"w-pc-1": "bo"}, "feature_wheres": {},
+         "notes": {}, "problem": None, "problem_bi": None, "session": None, "session_problem": None, "session_problem_bi": None,
          "verdicts": {}, "said_samples": []}]
     # 用户说的逐天判断按账本现在的值带出(旧格式、新格式一样);会话段原样带出
     files("bo_only", "pattern: p\nreference: bo\nfeatures: {w-pc-1: bo}\nsession:\n"
@@ -125,6 +125,28 @@ def test_route_rereads_files_each_request(tmp_path, files):
     m = c.get("/mappings").json()[0]
     assert m["session_problem"] is None and m["session"]["format"] == 2
     assert m["verdicts"] == {"f-pc-1": {"upheld": ["2025-05-08"], "cleared": []}}
+
+
+def test_feature_wheres_say_which_where_recognizes_a_feature(files):
+    """说某一段的性质的特征:features 写那一段,feature_wheres 写认它的那条 where;where 可以挂在别的 node 上。"""
+    files("x", "pattern: p\nreference: a\nfeatures: {w-pc-1: a, w-pc-2: a, w-pc-3: b}\n"
+               "feature_wheres: {w-pc-2: a.flat, w-pc-3: a.calm}\n")
+    [m] = mapping_mod.read_mappings(_Registry({"x": _fake("x", wheres={"a": ["flat", "calm"]})}))
+    assert m["problem"] is None
+    assert m["feature_wheres"] == {"w-pc-2": "a.flat", "w-pc-3": "a.calm"}
+
+
+@pytest.mark.parametrize("wheres, problem", [
+    ("[a.flat]", "feature_wheres must map 特征 ids to node.where names"),
+    ("{w-pc-1: 3}", "feature_wheres must map 特征 ids to node.where names"),
+    ("{w-pc-9: a.flat}", "feature_wheres has 特征 that features does not: w-pc-9"),
+    ("{w-pc-1: a.nope}", "where not in app x: a.nope"),
+    ("{w-pc-1: a}", "where not in app x: a"),
+])
+def test_bad_feature_wheres_report_problem(files, wheres, problem):
+    files("x", f"pattern: p\nreference: a\nfeatures: {{w-pc-1: a}}\nfeature_wheres: {wheres}\n")
+    [m] = mapping_mod.read_mappings(_Registry({"x": _fake("x", wheres={"a": ["flat"]})}))
+    assert m["problem"] == problem
 
 
 def test_notes_for_nodes_and_wheres(files):

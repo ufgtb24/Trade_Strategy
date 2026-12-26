@@ -6,6 +6,10 @@ features:
   w-pc-26: step       # 平台交界放量(框上的属性) ← 阶跃段,带 step_vol
   w-pc-19: step       # 放量(pattern 定义「大涨幅，放量」) ← 阶跃段,带 step_vol
   w-upc-120: new_plat # 稳定(正样本原话;定义「右侧在企稳后站上新平台」) ← 新平台段,企稳检查 settled 读它
+feature_wheres:       # 说的是那一段的性质、由一条 where 认的特征;没写的(站上新平台)就是 node 本身认它
+  w-pc-26: step.step_vol
+  w-pc-19: step.step_vol
+  w-upc-120: plateau.settled
 # 给用户看的说明(格式见 path2_web/mapping.py):条件名、子段名旁显示的用户原话,取自 dag_spec.py 开头「约束归宿」那张表
 notes:
   plateau: 站上新平台(旧平台 → 阶跃 → 新平台,新平台上每天截到当天)

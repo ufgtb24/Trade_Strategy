@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { REPO, TRAIN_END, lanes, routeTo, startBackend, stopBackend, type Backend } from './annotateHelpers'
+import { REPO, TRAIN_END, barCount, drawOnKline, lanes, name, routeTo, startBackend, stopBackend, type Backend } from './annotateHelpers'
 import { closeDisplay, openDisplay } from './displayPopover'
 
 /**
@@ -378,6 +378,15 @@ test.describe('compare / app 叠画(bo_only + 手写 mapping)', () => {
     await expect.poll(() => runSymbol(page), { timeout: 60_000 }).toBe('AMD')
     await expect.poll(() => subTitles(page)).toEqual(['user', 'hits'])
     await page.screenshot({ path: testInfo.outputPath('compare-no-boxes.png'), fullPage: true })
+    // 在 K 线区画一个、起名成 map 了的特征:出现它那一行,这个框成为图上的选中(起名之前对不上 app);删掉后行也没了
+    const n = await barCount(page)
+    const boxId = await drawOnKline(page, n - 60, n - 40)
+    await expect.poll(() => subTitles(page)).toEqual(['unnamed', 'user', 'hits'])
+    await name(page, '突破')
+    await expect.poll(() => subTitles(page)).toEqual(['突破  → bo', 'user', 'hits'])
+    await expect.poll(async () => (await view(page, 'selPath'))[0]).toMatchObject({ kind: 'box', boxId })
+    await page.getByTestId('box-delete').click()
+    await expect.poll(() => subTitles(page)).toEqual(['user', 'hits'])
     await page.getByTestId('random-button').click()
     await expect.poll(() => view(page, 'symbol'), { timeout: 120_000 }).not.toBe('AMD')
     expect(await view(page, 'mode')).toBe('compare')

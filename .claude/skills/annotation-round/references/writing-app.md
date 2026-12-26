@@ -31,7 +31,7 @@
 - **框**：看 `mapping.yaml` 的 `features` 把这个特征对到哪个 node，再看**框终点那天**这个 node 有没有「跨度盖住那天、到那天已经确认」的事件；框的起点不看。那天一个都没有，页面上这个框就是 `missing`。
   - 所以「特征对到哪个 node」决定它的框去和谁比：对到的 node 要在用户画完框的那种日子上有事件在场。一个每天产一个「截到当天」实例的复合事件（`path2/GLOSSARY.md:62`）天然满足；只在形态走完之后才产一次的事件，框画在途中时就对不上。
   - 框里套的子框对子段：子段终点落在子框终点前后几根之内算对上。
-- **属性**（框上的是 / 否）是特征，但没有自己的框：把它对到带那条 where 的 node，where 的名字在 `notes` 里写上用户的原话。
+- **说某一段的性质的特征**（框上的属性，「放量」「稳定」这类词）：`features` 里对到它说的那一段，另在 `feature_wheres` 里写认它的那条 where（`node.where 名`），这条 where 在 `notes` 里写上用户的原话。`feature_wheres` 漏写不报错，页面会说成这个 node 本身就是它。
 - 一个特征只能对一个 node，几个特征可以对同一个 node；`features` 的键是特征编号（摘要里每个特征带着），不是特征名。没写进 `features` 的特征，它的框轨在页面上一直挂 `unmapped`。
 
 ## 3. 由 issue 加一条条件
@@ -60,7 +60,7 @@
    - 新参数加长了买点当天的回看：`eval_meta` 里算首部缓冲的式子跟着加（第 8 节）；
    - `mapping.yaml` 的 `notes`：`node.where 名: 用户原话`；
    - `tests/path2_apps/<app>/`：钉住 where 名单、参数个数与默认值、合成 K 线上哪几天买、mapping 的 `features` 的测试会红，照新的声明改，并给新条件补一条「卡在它上面就不买、放开就买」的测试。
-8. **不随手改 node 名和 where 名。** `mapping.yaml` 的 `features`、`notes`，会话段 `conditions` 的 `where`，还有用户每条反馈里点出的 node，都按名字指过来；反馈存在用户的标注里，会话改不了。改了 node 名，旧反馈上点的那个 node 就成了「当前 app 已没有的」。非改不可时，同一步把 mapping 里的引用全部改掉，记账时照 [ledger.md](ledger.md)「node 改名」用 `rename` 把账本里引旧名的地方换成新名（行首、切法记录存的仍是旧名），并告诉用户。
+8. **不随手改 node 名和 where 名。** `mapping.yaml` 的 `features`、`feature_wheres`、`notes`，会话段 `conditions` 的 `where`，还有用户每条反馈里点出的 node，都按名字指过来；反馈存在用户的标注里，会话改不了。改了 node 名，旧反馈上点的那个 node 就成了「当前 app 已没有的」。非改不可时，同一步把 mapping 里的引用全部改掉，记账时照 [ledger.md](ledger.md)「node 改名」用 `rename` 把账本里引旧名的地方换成新名（行首、切法记录存的仍是旧名），并告诉用户。
 
 ## 4. app 包的骨架
 

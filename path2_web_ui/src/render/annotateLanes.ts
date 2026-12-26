@@ -253,6 +253,8 @@ export interface LaneDraw {
 export interface CompareMarks {
   /** 轨(下标)→ 它对的 node:标题写 `→ node` */
   laneNode: ReadonlyMap<number, string>
+  /** 由 node 上的一条 where 认的特征轨(下标;说的是那一段的性质):标题写 `→ node where` */
+  laneWhere?: ReadonlySet<number>
   /** 没 map 的特征轨(下标):标题挂 unmapped */
   unmapped: ReadonlySet<number>
   /** 图上的选中(render/selHighlight.ts):框的粗框、画淡与外层底线、样本跨度的外层底线跟着它走;不给照标注的选中画 */
@@ -263,9 +265,9 @@ export interface CompareMarks {
 
 /**
  * 轨标题:特征名(浅灰底)、子框轨写成「缩量 ⊂ 横盘」,还没起名的轨写 unnamed。
- * compare:map 了的轨后面写 `→ <node>`(等宽),没 map 的挂会话蓝 unmapped。
+ * compare:map 了的轨后面写 `→ <node>`(等宽;由一条 where 认的再写 where),没 map 的挂会话蓝 unmapped。
  */
-function laneTitle(l: Lane, nameOf: LaneDraw['nameOf'], cmp: { node?: string | null; unmapped?: boolean } = {}): any {
+function laneTitle(l: Lane, nameOf: LaneDraw['nameOf'], cmp: { node?: string | null; where?: boolean; unmapped?: boolean } = {}): any {
   const rich = {
     biz: { backgroundColor: CHIP_BG, color: INK, fontSize: 12, padding: [1, 4], borderRadius: 3 },
     sym: { fontFamily: MONO, fontSize: 12, color: INK, fontWeight: 'bold' },
@@ -276,7 +278,7 @@ function laneTitle(l: Lane, nameOf: LaneDraw['nameOf'], cmp: { node?: string | n
   const esc = (t: string) => t.replace(/[{}|]/g, ' ')
   const biz = (t: string) => `{biz|${esc(t)}}`
   let text = l.parent ? `${biz(nameOf(l.key) ?? '')}{sym| ⊂ }${biz(nameOf(l.parent) ?? '')}` : biz(nameOf(l.key) ?? '')
-  if (cmp.node) text += `{node|  → ${esc(cmp.node)}}`
+  if (cmp.node) text += `{node|  → ${esc(cmp.node)}${cmp.where ? ' where' : ''}}`
   else if (cmp.unmapped) text += '{node|  }{tag|unmapped}'
   return { text, rich }
 }
@@ -360,7 +362,7 @@ export function annotateLayer(bars: Bar[], d: LaneDraw): { graphics: any[]; seri
     if (!g) return
     graphics.push({ type: 'rect', left: SUB_ROW_LEFT, top: g.top + g.h - 0.5, shape: { width: w, height: 1 },
                     style: { fill: LANE_LINE }, z: 1, silent: true })
-    const own = { node: cmp?.laneNode.get(i) ?? null, unmapped: cmp?.unmapped.has(i) }
+    const own = { node: cmp?.laneNode.get(i) ?? null, where: cmp?.laneWhere?.has(i) ?? false, unmapped: cmp?.unmapped.has(i) }
     const t = laneTitle(d.lanes[i], d.nameOf, own)
     const tip = featureLaneTip({ ...own, unnamed: d.lanes[i].key === null, parent: !!d.lanes[i].parent })
     graphics.push({ type: 'text', left: SUB_TITLE_LEFT, top: g.top + LANE_PAD, z: 30, ...rowTip(tip, d.getChartEl),
