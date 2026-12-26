@@ -11,6 +11,7 @@
  *   删正写着的那条反馈由 stores/feedback.ts 的 remove 自己问(撤回删除找不回没存的字)。
  *   新加一处会换走它们的,也在最前面、别的状态还没变的时候先问。
  * 各样由管它的 store 登记(hold):有没有没存的、怎么丢。这里不去引它们,免得问一声就把它们提前建起来。
+ * 框页的起名框、+ attr 里打了还没加的字不在这里:按框留着、回来还在,用不着问(stores/boxDrafts.ts)。
  * 刷新、关页面由浏览器问(stores/unsaved.ts)。app 自己重跑(mapping 换了 app)时面板照旧关:那不是他的动作,没有可问的时刻。
  */
 import { defineStore } from 'pinia'

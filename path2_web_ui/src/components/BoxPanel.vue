@@ -165,12 +165,13 @@
  *   不写 app 把这个框认到哪一档:那是找 app 错在哪一步用的,归会话看
  *   (stores/compare.ts 的 boxReads;框的左端不比)。
  */
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useAnnotationStore } from '../stores/annotation'
 import { useCompareStore } from '../stores/compare'
 import { useViewStore } from '../stores/view'
 import { useUnsavedInput } from '../stores/unsaved'
-import { attrState, attrWordsOf, chartParents, kidWordsOf, parentRows, type ParentRow } from '../annotate/model'
+import { useBoxDraftsStore } from '../stores/boxDrafts'
+import { attrState, attrWordsOf, chartParents, findBox, kidWordsOf, parentRows, type ParentRow } from '../annotate/model'
 import { namingHints, reuseOf, seenOf, type HintCtx, type HintItem } from '../annotate/hints'
 import { useHintPoolStore } from '../stores/hintPool'
 import { memberOfRows, sampleLetters, sampleTag } from '../annotate/samples'
@@ -287,6 +288,7 @@ const noteInput = ref<HTMLInputElement | null>(null)
 useUnsavedInput(() => !!sel.value && (!!(picking.value ? query.value : feature.value && !attrDup.value ? attrDraft.value : '').trim()
   || (!!noteInput.value && noteInput.value.value !== (sel.value.box.note ?? '').replace(/[\r\n]/g, ''))))
 
+const drafts = useBoxDraftsStore()
 const hintPools = useHintPoolStore()
 /** 起名、加属性的排法看当前 pattern 用到没有(mapping 写了的也算) */
 const namingCtx = computed<HintCtx>(() => ({ pattern: ann.currentPattern, nodes: [], selfId: null, naming: true,
@@ -375,8 +377,20 @@ function addAttr(name: string = attrDraft.value) {
   attrDraft.value = ''
 }
 
-// 换了选中的框就清空起名框;刚画的框(还没起名)把光标放进起名框
-watch(() => sel.value?.box.id, () => { query.value = ''; attrDraft.value = '' })
+// 走开时两个输入框里打了还没加的字按框留着,回到这个框再放回来(stores/boxDrafts.ts)。清掉选中时这块先被拆掉、看不到变化,
+// 所以自己记着现在是哪个框
+let onBox: string | null = null
+function moveTo(id: string | null) {
+  const was = onBox && ann.state ? findBox(ann.state, onBox)?.box : null       // 删掉了的不留
+  if (was) drafts.park(was.id, { name: was.feature ? '' : query.value, attr: attrDraft.value })
+  onBox = id
+  const d = drafts.take(id)
+  query.value = d.name
+  attrDraft.value = d.attr
+}
+watch(() => sel.value?.box.id ?? null, moveTo, { immediate: true })
+onBeforeUnmount(() => moveTo(null))
+// 刚画的框(还没起名)把光标放进起名框
 watch(() => [ann.nameFocus, picking.value], async () => {
   if (!picking.value) return
   await nextTick()

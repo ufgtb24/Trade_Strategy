@@ -10,7 +10,7 @@ import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { setActivePinia, createPinia } from 'pinia'
 import type { AnnOp, AnnRead } from '../src/annotate/model'
 
-const fake = vi.hoisted(() => ({ read: null as any, batches: [] as any[] }))
+const fake = vi.hoisted(() => ({ read: null as any, batches: [] as any[], fail: false }))
 
 vi.mock('../src/api', async (orig) => {
   const m: Record<string, any> = await orig()
@@ -21,6 +21,7 @@ vi.mock('../src/api', async (orig) => {
     ...out,
     getAnnotations: async () => structuredClone(fake.read),
     postAnnotationBatch: async (ops: AnnOp[]) => {
+      if (fake.fail) throw new Error('down')
       fake.batches.push(structuredClone(ops))
       const next = model.applyOps(fake.read, ops)
       const revs = structuredClone(fake.read.revs)
@@ -69,6 +70,7 @@ beforeEach(() => {
   setActivePinia(createPinia())
   fake.read = annRead()
   fake.batches = []
+  fake.fail = false
   localStorage.clear()
 })
 
@@ -294,5 +296,56 @@ describe('判过的属性不会看不见', () => {
     await w.get('[data-testid="attr-true-缩量"]').trigger('click')
     await ann.flushed()
     expect(ann.state!.charts[0].boxes[0].attrs).toEqual({ 'w-pc-2': true })
+  })
+})
+
+describe('打了还没加的字不丢(stores/boxDrafts.ts)', () => {
+  const val = (w: ReturnType<typeof mount>, tid: string) => (w.get(`[data-testid="${tid}"]`).element as HTMLInputElement).value
+  it('换框、清掉选中、换页签(面板拆掉)都按框留着,回来还在;别的框上没有;加进去、框删了就不算没存的', async () => {
+    const { ann, w } = await setup('b-pc-1')
+    await w.get('[data-testid="attr-input"]').setValue('跳空')
+    ann.selectBox('b-pc-2')
+    await flushPromises()
+    await w.get('[data-testid="feature-input"]').setValue('高位')
+    expect(unsavedNow()).toEqual(['input'])
+    ann.selectBox('b-pc-1')
+    await flushPromises()
+    expect(val(w, 'attr-input')).toBe('跳空')
+    ann.clearSelection()                              // 侧栏这时把整块拆掉(AnnotationSidebar.vue 的 v-if)
+    w.unmount()
+    expect(unsavedNow()).toEqual(['input'])
+    ann.selectBox('b-pc-1')
+    const w2 = mount(BoxPanel)
+    expect(val(w2, 'attr-input')).toBe('跳空')
+    await w2.get('[data-testid="attr-add"]').trigger('click')
+    await ann.flushed()
+    ann.selectBox('b-pc-2')
+    await flushPromises()
+    expect(val(w2, 'feature-input')).toBe('高位')
+    ann.selectBox('b-pc-1')
+    await flushPromises()
+    expect(val(w2, 'attr-input')).toBe('')
+    expect(unsavedNow()).toEqual(['input'])           // 只剩 b-pc-2 上那个名字
+    ann.deleteBox('b-pc-2')
+    await ann.flushed()
+    expect(unsavedNow()).toEqual([])
+  })
+
+  it('没存成的:加的属性名、起的名字都留在页头的通知里,写明是哪个框的', async () => {
+    const { ann, w } = await setup('b-pc-1')
+    fake.fail = true
+    await w.get('[data-testid="attr-input"]').setValue('跳空')
+    await w.get('[data-testid="attr-add"]').trigger('click')
+    await ann.flushed()
+    ann.selectBox('b-pc-2')
+    await flushPromises()
+    await w.get('[data-testid="feature-input"]').setValue('高位')
+    await w.get('[data-testid="feature-input"]').trigger('keydown', { key: 'Enter' })
+    await ann.flushed()
+    expect(ann.lostWords).toEqual([
+      { field: 'attr', at: 'AAA 2025-01-06 – 2025-01-10', text: '跳空' },
+      { field: 'feature', at: 'AAA 2025-01-13 – 2025-01-17', text: '高位' },
+    ])
+    expect(ann.state!.charts[0].boxes.map(b => [b.feature, b.attrs])).toEqual([['w-pc-1', { 'w-pc-2': true }], [null, undefined]])
   })
 })
