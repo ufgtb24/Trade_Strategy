@@ -35,7 +35,7 @@
                  spellcheck="false" autocomplete="off" @keydown.enter.prevent="pickTyped" />
           <button type="button" class="ann-btn" data-testid="feature-use-typed" :disabled="!query.trim()"
                   :title="tipText(query.trim() ? USE_NAME_TIP : USE_NAME_OFF_TIP)" @click="pickTyped">+</button>
-          <button v-if="sel.box.feature" type="button" class="ann-btn" @click="ann.renaming = false">cancel</button>
+          <button v-if="sel.box.feature" type="button" class="ann-btn" data-testid="feature-cancel" @click="ann.renaming = false; query = ''">cancel</button>
         </div>
         <FeatureSeen :items="naming.seen" :reuse="reuseOf(hintPools.pool, query)" tid="feature-seen" @pick="useFeature" />
       </div>
@@ -171,7 +171,7 @@ import { useCompareStore } from '../stores/compare'
 import { useViewStore } from '../stores/view'
 import { useUnsavedInput } from '../stores/unsaved'
 import { useBoxDraftsStore } from '../stores/boxDrafts'
-import { attrState, attrWordsOf, chartParents, findBox, kidWordsOf, parentRows, type ParentRow } from '../annotate/model'
+import { attrState, attrWordsOf, chartParents, kidWordsOf, parentRows, type ParentRow } from '../annotate/model'
 import { namingHints, reuseOf, seenOf, type HintCtx, type HintItem } from '../annotate/hints'
 import { useHintPoolStore } from '../stores/hintPool'
 import { memberOfRows, sampleLetters, sampleTag } from '../annotate/samples'
@@ -285,7 +285,7 @@ const attrDraft = ref('')
 const noteInput = ref<HTMLInputElement | null>(null)
 // 打了还没确认的名字、属性,离开那一格才存的 note(单行输入框里换行会被去掉,比的时候一样去掉)
 // 属性名上面已经列着的不算:它加不进去,没有可存的
-useUnsavedInput(() => !!sel.value && (!!(picking.value ? query.value : feature.value && !attrDup.value ? attrDraft.value : '').trim()
+useUnsavedInput(() => !!sel.value && (!!query.value.trim() || !attrDup.value && !!attrDraft.value.trim()
   || (!!noteInput.value && noteInput.value.value !== (sel.value.box.note ?? '').replace(/[\r\n]/g, ''))))
 
 const drafts = useBoxDraftsStore()
@@ -337,6 +337,7 @@ function useFeature(it: HintItem) {
   if (!sel.value) return
   const id = it.fids?.[0]
   ann.setBoxFeature(sel.value.box.id, id ? { id } : { name: it.text })
+  query.value = ''
 }
 
 /**
@@ -377,16 +378,16 @@ function addAttr(name: string = attrDraft.value) {
   attrDraft.value = ''
 }
 
-// 走开时两个输入框里打了还没加的字按框留着,回到这个框再放回来(stores/boxDrafts.ts)。清掉选中时这块先被拆掉、看不到变化,
-// 所以自己记着现在是哪个框
+// 走开时两个输入框里打了还没加的字按框留着,回到这个框再放回来(stores/boxDrafts.ts);正用 ⇄ 换特征、名字打了一半的,回来时
+// 照样开着那一格。清掉选中时这块先被拆掉、看不到变化,所以自己记着现在是哪个框
 let onBox: string | null = null
 function moveTo(id: string | null) {
-  const was = onBox && ann.state ? findBox(ann.state, onBox)?.box : null       // 删掉了的不留
-  if (was) drafts.park(was.id, { name: was.feature ? '' : query.value, attr: attrDraft.value })
+  if (onBox) drafts.park(onBox, { name: query.value, attr: attrDraft.value })
   onBox = id
   const d = drafts.take(id)
   query.value = d.name
   attrDraft.value = d.attr
+  if (d.name && sel.value?.box.feature) ann.renaming = true
 }
 watch(() => sel.value?.box.id ?? null, moveTo, { immediate: true })
 onBeforeUnmount(() => moveTo(null))

@@ -348,4 +348,65 @@ describe('打了还没加的字不丢(stores/boxDrafts.ts)', () => {
     ])
     expect(ann.state!.charts[0].boxes.map(b => [b.feature, b.attrs])).toEqual([['w-pc-1', { 'w-pc-2': true }], [null, undefined]])
   })
+
+  it('⇄ 换特征时打了一半的名字也留着,回来那一格照样开着;cancel、点了候选就清掉,不再冒出来', async () => {
+    const { ann, w } = await setup('b-pc-1')
+    const open = () => w.get('[data-testid="box-change-feature"]').trigger('click')
+    await open()
+    await w.get('[data-testid="feature-input"]').setValue('高位')
+    ann.selectBox('b-pc-2')
+    await flushPromises()
+    expect(val(w, 'feature-input')).toBe('')
+    ann.selectBox('b-pc-1')
+    await flushPromises()
+    expect(val(w, 'feature-input')).toBe('高位')
+    await w.get('[data-testid="feature-cancel"]').trigger('click')
+    expect(unsavedNow()).toEqual([])
+    await open()
+    expect(val(w, 'feature-input')).toBe('')
+    await w.get('[data-testid="feature-input"]').setValue('缩')
+    await w.get('[data-testid="suggest-派发"]').trigger('click')
+    await ann.flushed()
+    await open()
+    expect(val(w, 'feature-input')).toBe('')
+  })
+
+  it('打着字时删掉这个框:刷新不问,撤销后字回来', async () => {
+    const { ann, w } = await setup('b-pc-1')
+    await w.get('[data-testid="attr-input"]').setValue('跳空')
+    ann.deleteBox('b-pc-1')
+    await ann.flushed()
+    await flushPromises()
+    expect(unsavedNow()).toEqual([])
+    ann.undoDeletion()
+    await ann.flushed()
+    ann.selectBox('b-pc-1')
+    await flushPromises()
+    expect(val(w, 'attr-input')).toBe('跳空')
+  })
+
+  it('留着的属性名后来在那个框上列着了(在同名的另一个框上加了它):没有可存的,刷新不问', async () => {
+    fake.read.state.charts[0].boxes[1].feature = 'w-pc-1'
+    const { ann, w } = await setup('b-pc-1')
+    await w.get('[data-testid="attr-input"]').setValue('派发')
+    ann.selectBox('b-pc-2')
+    await flushPromises()
+    expect(unsavedNow()).toEqual(['input'])
+    await w.get('[data-testid="attr-input"]').setValue('派发')
+    await w.get('[data-testid="attr-add"]').trigger('click')
+    await ann.flushed()
+    expect(unsavedNow()).toEqual([])
+  })
+
+  it('框没了(画它那次没存成),接着起的新名字:不单独留下一个没人用的特征,名字进通知', async () => {
+    const { ann } = await setup('b-pc-1')
+    fake.fail = true
+    const id = ann.createBox('AAA', '2025-01-20', '2025-01-24', null)!
+    ann.setBoxFeature(id, { name: '高位' })
+    await new Promise(r => setTimeout(r, 0))
+    fake.fail = false
+    await ann.flushed()
+    expect(ann.state!.features.some(f => f.name === '高位')).toBe(false)
+    expect(ann.lostWords).toEqual([{ field: 'feature', at: 'AAA 2025-01-20 – 2025-01-24', text: '高位' }])
+  })
 })

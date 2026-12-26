@@ -750,6 +750,12 @@ export const useAnnotationStore = defineStore('annotation', () => {
       ? [{ kind: 'feature', id: create.id, base: null, value: featureValue(create) }] : []
   }
 
+  /** 改框的同一批里先建它要用的新词;框已经不在了就什么都不做,不留下一个没人用的词。 */
+  const withWord = (create: AnnFeature | null, box: Intent): Intent => (r) => {
+    const ops = box(r)
+    return ops.length ? [...createIfMissing(r, create), ...ops] : []
+  }
+
   // ── 框 ──
 
   /**
@@ -813,7 +819,7 @@ export const useAnnotationStore = defineStore('annotation', () => {
     if ('name' in pick && !pick.name.trim()) return
     const { id: fid, create } = 'id' in pick ? { id: pick.id, create: null } : wordFor(pick.name)
     const at = boxPlace(boxId)
-    commit((r) => [...createIfMissing(r, create), ...boxIntent(boxId, b => ({ ...b, feature: fid }))(r)])
+    commit(withWord(create, boxIntent(boxId, b => ({ ...b, feature: fid }))))
     if ('name' in pick) ifLost(`box-feature:${boxId}`, () => boxNow(boxId)?.feature === fid, () => keepWords('feature', at, pick.name))
     renaming.value = false
   }
@@ -838,8 +844,7 @@ export const useAnnotationStore = defineStore('annotation', () => {
   function addAttr(boxId: string, name: string): void {
     if (!name.trim()) return
     const w = wordFor(name), at = boxPlace(boxId)
-    commit((r) => [...createIfMissing(r, w.create),
-      ...boxIntent(boxId, b => (b.attrs && w.id in b.attrs ? b : { ...b, attrs: { ...(b.attrs ?? {}), [w.id]: true } }))(r)])
+    commit(withWord(w.create, boxIntent(boxId, b => (b.attrs && w.id in b.attrs ? b : { ...b, attrs: { ...(b.attrs ?? {}), [w.id]: true } }))))
     ifLost(`box-attr:${boxId}:${w.id}`, () => w.id in (boxNow(boxId)?.attrs ?? {}), () => keepWords('attr', at, name))
   }
 
