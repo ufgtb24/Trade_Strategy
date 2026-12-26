@@ -32,7 +32,10 @@
               <p v-else-if="lost.has(p.image!)" class="say" data-testid="board-image-lost">图打不开：只有出图的那台电脑上有，重启过也打不开。{{ again(r) }}</p>
               <a v-else :href="p.image" target="_blank" :title="tipText(IMAGE_TIP)"><img :src="p.image" alt="" @error="lost.add(p.image!)"></a>
             </template>
-            <p v-if="r.kind === 'review' && r.to" class="say">{{ replyWith(g, r, r.to) }}</p>
+            <p v-if="r.kind === 'review' && r.to" class="say">{{ replyWith(g, r, r.to) }}
+              <button type="button" class="go" data-testid="board-go-end" :title="tipText(goTip(g, r, r.to))"
+                      @click="repairs.go(endKey(g, r), r.to)">去「{{ r.to.name }}」 ↗</button></p>
+            <SeatNote v-if="told?.key === endKey(g, r)" :say="told.seat.say?.zh ?? ''" :paste="told.seat.paste" />
           </div>
         </div>
       </template>
@@ -85,6 +88,8 @@ const shown = computed(() => groups.value.filter(g => g.rows.length))
 const busy = computed(() => shown.value.filter(g => g.group !== 'landed'))
 
 const keyOf = (g: RepairGroup, r: RepairRow) => `${g.group} ${r.kind} ${r.text}`
+/** 展开的末尾那个去窗口的按钮:图长,看到底了不用再翻回那一行;去不成的写在它下面 */
+const endKey = (g: RepairGroup, r: RepairRow) => `${keyOf(g, r)} 末尾`
 /** 放不下时截掉了的整句,连同原话 */
 const full = (r: RepairRow) => (r.quote ? `${r.text}\n「${r.quote}」` : r.text)
 const noTip = (r: RepairRow): Bi => bi(
@@ -153,6 +158,7 @@ h2, .fold { margin: 0; padding: 9px 16px; font-family: inherit; font-size: 15px;
 .words { padding: 4px 10px; border-radius: 3px; background: var(--chip-bg); white-space: pre-wrap; overflow-wrap: anywhere; }
 .shown img { display: block; max-width: 100%; border: 1px solid var(--card-line); }
 .say { font-family: var(--mono); font-size: 13px; }
+.say .go { margin-left: 10px; }
 .item { border-top: 1px solid var(--card-line); }
 .cells { display: grid; grid-template-columns: 58px 84px minmax(160px, 1fr) 114px minmax(110px, 188px) minmax(110px, 300px); align-items: center; gap: 16px; padding: 7px 16px; font-size: 14px; }
 .word { font-size: 13px; font-weight: 700; }

@@ -196,11 +196,13 @@ test.describe('标注页头', () => {
     await expect(board.getByTestId('board-shown')).toHaveCount(1)
     await expect(board.getByTestId('board-shown')).toContainText('CBUS 上 1-30 往后拨一格')
     await shot(board, testInfo, 'board-from-needs-you.png')
+    await board.getByTestId('board-go-end').click()                                        // 看到底了,从末尾去窗口
+    await expect.poll(() => went().slice(before)).toEqual(['111', '222', '111'])
     await board.getByTestId('board-open').click()
     await expect(board.getByTestId('board-shown')).toHaveCount(0)
     await page.getByTestId('needs-you').click()
     await expect(board.getByTestId('board-shown')).toHaveCount(1)
     expect(page.context().pages()).toHaveLength(2)
-    expect(went().slice(before)).toEqual(['111', '222'])                                  // 没有切过窗口
+    expect(went().slice(before)).toEqual(['111', '222', '111'])                           // 点 needs you 没有切过窗口
   })
 })
